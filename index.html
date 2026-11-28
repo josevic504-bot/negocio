@@ -3640,7 +3640,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 16; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 17; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -3775,6 +3775,7 @@ function sfListaHTML() {
       <div class="pn-k"><small>En prueba</small><b>${n('pru')}</b><i>${n('vence') ? n('vence') + ' por vencer en 7 días' : 'ninguna por vencer'}</i></div>
       <div class="pn-k"><small>Facturas este mes</small><b>${fact}</b><i>todas las empresas</i></div>
       <div class="pn-k"><small>Sin acceso</small><b${n('sus') ? ' style="color:var(--bad)"' : ''}>${n('sus')}</b><i>suspendidas o vencidas</i></div></div>
+    ${l.some(e => e.solicitudes) ? `<div class="aviso warn" style="margin-top:14px">${ic('key', 18)}<div><b>Hay usuarios que olvidaron su contraseña</b><small>${l.filter(e => e.solicitudes).map(e => esc(e.nombre)).join(', ')}. El administrador de cada empresa puede atenderlos; si el que olvidó es el administrador, abre la empresa y usa «Nueva clave».</small></div></div>` : ''}
     <button class="pn-cta" data-a="sfAlta" style="margin-top:14px">${ic('plus', 22)}<div><b>Dar de alta una empresa</b><small>Crea el código, los 4 usuarios y sus claves, listos para enviar por WhatsApp</small></div></button>
     <div class="srch" style="margin:14px 0 10px">${ic('search', 18)}<input id="sf-q" placeholder="Buscar empresa, código o contacto…" value="${esc(SFM.q)}"></div>
     <div class="chips pn-chips">${SF_FILTROS.map(f => `<button class="chip ${SFM.f === f[0] ? 'on' : ''}" data-a="sfFiltro" data-k="${f[0]}">${f[1]} · ${n(f[0])}</button>`).join('')}</div>
@@ -3788,7 +3789,7 @@ function sfPintaLista() {
   el.innerHTML = l.map(e => {
     const s = sfEst(e, h);
     return `<div class="cc cc2" data-a="sfAbrir" data-c="${esc(e.codigo)}"><div class="cc-h"><div class="av ${colorDe(e.nombre)}">${esc(iniciales(e.nombre))}</div>
-      <div class="tx"><b>${esc(e.nombre)}<span class="sf-tag sf-${s[0]}">${s[1]}</span>${e.demo ? '<span class="sf-tag sf-demo">Demo</span>' : ''}</b>
+      <div class="tx"><b>${esc(e.nombre)}<span class="sf-tag sf-${s[0]}">${s[1]}</span>${e.demo ? '<span class="sf-tag sf-demo">Demo</span>' : ''}${e.solicitudes ? `<span class="sf-tag sf-pru">🔑 ${e.solicitudes} pide${e.solicitudes === 1 ? '' : 'n'} clave</span>` : ''}</b>
       <small><span class="sf-cod">${esc(e.codigo)}</span> · ${sfVenceTxt(e, h)} · ${e.facturasMes} factura${e.facturasMes === 1 ? '' : 's'} este mes · ${sfEntro(e.ultimoAcceso, h)}</small></div>${ic('right', 16)}</div></div>`;
   }).join('') || '<div class="empty">Sin resultados</div>';
 }
@@ -3852,7 +3853,7 @@ ACC.sfAbrir = async el => {
     const r = await sfApi('molinaEmpresa', { codigo: e.codigo });
     usuarios = r.usuarios || [];
     const box = $('#sf-us', h.el);
-    if (box) box.innerHTML = r.usuarios.map(u => `<div class="sf-us"><div class="tx"><b>${esc(u.usuario)}${u.activo ? '' : ' <span class="sf-tag sf-sus">Inactivo</span>'}${u.bloqueado ? ' <span class="sf-tag sf-pru">Bloqueado</span>' : ''}</b>
+    if (box) box.innerHTML = r.usuarios.map(u => `<div class="sf-us"><div class="tx"><b>${esc(u.usuario)}${u.activo ? '' : ' <span class="sf-tag sf-sus">Inactivo</span>'}${u.bloqueado ? ' <span class="sf-tag sf-pru">Bloqueado</span>' : ''}${u.solicito ? ' <span class="sf-tag sf-pru">🔑 Pidió clave nueva</span>' : ''}</b>
       <small>${esc(SF_ROLC[u.rol] || u.rol)} · caja ${u.terminal} · ${sfEntro(u.ultimoAcceso, hoyD)}</small></div><button type="button" class="btn sm" data-x="clave" data-u="${esc(u.usuario)}">${ic('key', 14)} Nueva clave</button></div>`).join('');
   } catch (x) { const box = $('#sf-us', h.el); if (box) box.innerHTML = `<div class="empty" style="padding:10px">${esc(x.message)}</div>`; }
 };
@@ -3919,7 +3920,7 @@ function sfClavesHoja(nombre, codigo, claves, tel, nueva, info) {
       `Entra aquí (el código ya va puesto):\n${sfEnlace(codigo)}\n\nUsuarios:\n${lineas.join('\n')}\n\n` +
       'Te recomendamos cambiar las claves al entrar (botón «Clave», junto a tu nombre).\nCualquier duda, escríbeme por aquí.\n— Molina Soluciones Digitales'
     : `${sfSaludo(info.contacto)}, esta es tu clave nueva de SarFact-VM 🧾\n\nEmpresa: ${nombre}\nCódigo de empresa: ${codigo}\n\nEntra aquí:\n${sfEnlace(codigo)}\n\n${lineas.join('\n')}\n\n` +
-      'Cámbiala al entrar (botón «Clave», junto a tu nombre).\n— Molina Soluciones Digitales';
+      'Es temporal: al entrar te pedirá crear tu contraseña nueva.\n— Molina Soluciones Digitales';
   sfMensajeHoja(nueva ? 'Empresa creada' : 'Clave nueva', msg, tel,
     ['Copia o envía estas claves ahora.', 'No se vuelven a mostrar. Si se pierden, genera una clave nueva desde la ficha de la empresa.']);
 }
