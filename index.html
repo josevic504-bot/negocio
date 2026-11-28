@@ -3474,7 +3474,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 14; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 15; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -3613,7 +3613,7 @@ function sfListaHTML() {
     <div class="srch" style="margin:14px 0 10px">${ic('search', 18)}<input id="sf-q" placeholder="Buscar empresa, código o contacto…" value="${esc(SFM.q)}"></div>
     <div class="chips pn-chips">${SF_FILTROS.map(f => `<button class="chip ${SFM.f === f[0] ? 'on' : ''}" data-a="sfFiltro" data-k="${f[0]}">${f[1]} · ${n(f[0])}</button>`).join('')}</div>
     <div class="list" id="sf-list"></div>
-    <div class="row sp" style="margin-top:12px"><small class="h">Las empresas entran en <a href="${SF_APP}" target="_blank" rel="noopener">sarfact.molinasoluciones.com</a></small><button class="btn sm ghost" data-a="sfRecargar">${ic('refresh', 15)} Actualizar</button></div>`;
+    <div class="row sp" style="margin-top:12px"><small class="h">Las empresas entran en <a href="${SF_APP}" target="_blank" rel="noopener">sarfact.molinasoluciones.com</a> · cada una tiene su enlace con el código</small><button class="btn sm ghost" data-a="sfRecargar">${ic('refresh', 15)} Actualizar</button></div>`;
 }
 function sfPintaLista() {
   const el = $('#sf-list'); if (!el || !SFM.d) return;
@@ -3636,7 +3636,7 @@ ACC.sfFiltro = el => { SFM.f = el.dataset.k || ''; $$('#sf-pn .pn-chips .chip').
 ACC.sfAbrir = async el => {
   const e = SFM.d && SFM.d.empresas.find(x => x.codigo === el.dataset.c); if (!e) return;
   const hoyD = SFM.d.hoy;
-  let est = e.estado;
+  let est = e.estado, usuarios = [];
   const h = hoja({
     titulo: esc(e.nombre), html: `<div class="sf-cod" style="font-size:13px">${esc(e.codigo)}${e.demo ? ' · empresa demo' : ''}</div>
       <div class="sf-sec">Licencia</div>
@@ -3653,7 +3653,14 @@ ACC.sfAbrir = async el => {
   });
   const tel = () => $('#sf-tel', h.el).value.trim();
   h.botones([
-    { t: `${ic('wa', 16)} WhatsApp`, cls: 'wa', fn: async () => { if (!tel()) { toast('Anota primero el WhatsApp del contacto', 'error'); return; } window.open(waLink(tel(), 'Hola' + ($('#sf-con', h.el).value.trim() ? ' ' + $('#sf-con', h.el).value.trim().split(' ')[0] : '') + ', le saluda Molina Soluciones Digitales sobre su sistema de facturación SarFact-VM.'), '_blank'); } },
+    { t: `${ic('send', 16)} Enviar acceso`, cls: 'wa', fn: async () => {
+      const us = usuarios.length ? usuarios.filter(u => u.activo) : ['admin', 'auditor', 'facturador2', 'facturador'].map(u => ({ usuario: u, rol: u === 'admin' ? 'administrador' : u }));
+      const nombre = $('#sf-nom', h.el).value.trim() || e.nombre;
+      const msg = `${sfSaludo($('#sf-con', h.el).value)}, este es tu acceso a SarFact-VM 🧾\n\nEmpresa: ${nombre}\nCódigo de empresa: ${e.codigo}\nLicencia: ${sfLicTxt(est, $('#sf-vence', h.el).value, $('#sf-plan', h.el).value.trim())}\n\n` +
+        `Entra aquí (el código ya va puesto):\n${sfEnlace(e.codigo)}\n\nUsuarios: ${us.map(u => u.usuario + ' (' + (SF_ROLC[u.rol] || u.rol) + ')').join(', ')}\n\n` +
+        'Si olvidaste una clave, avísame y te genero una nueva.\n— Molina Soluciones Digitales';
+      sfMensajeHoja('Enviar acceso', msg, tel());
+    } },
     { t: 'Guardar', cls: 'pri', fn: async () => {
       await sfApi('molinaGuardar', { codigo: e.codigo, estado: est, vence: $('#sf-vence', h.el).value, plan: $('#sf-plan', h.el).value, nombre: $('#sf-nom', h.el).value,
         contacto: $('#sf-con', h.el).value, telefono: tel(), notas: $('#sf-notas', h.el).value });
@@ -3670,11 +3677,12 @@ ACC.sfAbrir = async el => {
     if (b.dataset.x === 'clave') {
       const u = b.dataset.u;
       if (!(await confirmar(`¿Generar una clave nueva para <b>${esc(u)}</b> en ${esc(e.nombre)}? La clave actual deja de servir y se cierran sus sesiones abiertas.`, { si: 'Generar clave' }))) return;
-      try { const r = await sfApi('molinaNuevaClave', { codigo: e.codigo, usuario: u }); sfClavesHoja(e.nombre, e.codigo, { [u]: r.clave }, tel(), false); } catch (x) { err(x); }
+      try { const r = await sfApi('molinaNuevaClave', { codigo: e.codigo, usuario: u }); sfClavesHoja(e.nombre, e.codigo, { [u]: r.clave }, tel(), false, { contacto: $('#sf-con', h.el).value.trim() }); } catch (x) { err(x); }
     }
   });
   try {
     const r = await sfApi('molinaEmpresa', { codigo: e.codigo });
+    usuarios = r.usuarios || [];
     const box = $('#sf-us', h.el);
     if (box) box.innerHTML = r.usuarios.map(u => `<div class="sf-us"><div class="tx"><b>${esc(u.usuario)}${u.activo ? '' : ' <span class="sf-tag sf-sus">Inactivo</span>'}${u.bloqueado ? ' <span class="sf-tag sf-pru">Bloqueado</span>' : ''}</b>
       <small>${esc(SF_ROLC[u.rol] || u.rol)} · caja ${u.terminal} · ${sfEntro(u.ultimoAcceso, hoyD)}</small></div><button type="button" class="btn sm" data-x="clave" data-u="${esc(u.usuario)}">${ic('key', 14)} Nueva clave</button></div>`).join('');
@@ -3710,26 +3718,42 @@ ACC.sfAlta = () => {
     const tel = $('#sfa-tel', h.el).value.trim();
     const r = await sfApi('molinaAlta', { nombre: nom.value.trim(), codigo: cod.value.trim(), contacto: $('#sfa-con', h.el).value.trim(), telefono: tel,
       estado: est, vence: $('#sfa-vence', h.el).value, plan: $('#sfa-plan', h.el).value.trim() });
-    h.cerrar(); sfClavesHoja(nom.value.trim(), r.codigo, r.claves, tel, true); sfCargar();
+    h.cerrar(); sfClavesHoja(nom.value.trim(), r.codigo, r.claves, tel, true, { contacto: $('#sfa-con', h.el).value.trim(), estado: est, vence: $('#sfa-vence', h.el).value, plan: $('#sfa-plan', h.el).value.trim() }); sfCargar();
   } }]);
 };
 
-// Claves recién creadas: se muestran una sola vez, listas para copiar o mandar por WhatsApp
-function sfClavesHoja(nombre, codigo, claves, tel, nueva) {
-  const lineas = Object.keys(claves).map(u => `${SF_ROL[u] || u} → usuario: ${u} · clave: ${claves[u]}`);
-  const msg = (nueva ? `¡Bienvenido a SarFact-VM, ${nombre}! 🧾\n\n` : `Nueva clave de SarFact-VM para ${nombre}:\n\n`) +
-    `Entra en: ${SF_APP}\nCódigo de empresa: ${codigo}\n\n${lineas.join('\n')}\n\n` +
-    (nueva ? 'Te recomendamos cambiar las claves al entrar (botón «Clave», junto a tu nombre).' : 'Cámbiala al entrar (botón «Clave», junto a tu nombre).');
+// Enlace personal: el código de empresa ya va puesto en la pantalla de acceso
+const sfEnlace = codigo => SF_APP + '/?empresa=' + encodeURIComponent(codigo);
+function sfLicTxt(estado, vence, plan) {
+  const v = vence ? ' hasta el ' + fCorta(vence) : '';
+  const t = estado === 'suspendida' ? 'Suspendida' : estado === 'prueba' ? 'Prueba' + v : 'Activa' + (vence ? v : ' (sin vencimiento)');
+  return t + (plan ? ' · ' + plan : '');
+}
+const sfSaludo = contacto => 'Hola' + (contacto ? ' ' + String(contacto).trim().split(/\s+/)[0] : '');
+// Muestra un mensaje listo para copiar o enviar por WhatsApp
+function sfMensajeHoja(titulo, msg, tel, aviso) {
   const h = hoja({
-    titulo: nueva ? 'Empresa creada' : 'Clave nueva', fijo: true, html: `
-      <div class="aviso warn" style="margin-bottom:12px">${ic('alert', 18)}<div><b>Copia o envía estas claves ahora.</b><small>No se vuelven a mostrar. Si se pierden, genera una clave nueva desde la ficha de la empresa.</small></div></div>
-      <pre class="sf-msg">${esc(msg)}</pre>`
+    titulo, fijo: !!aviso, html: `${aviso ? `<div class="aviso warn" style="margin-bottom:12px">${ic('alert', 18)}<div><b>${aviso[0]}</b><small>${aviso[1]}</small></div></div>` : ''}
+      <pre class="sf-msg">${esc(msg)}</pre>${tel ? '' : '<small class="hint">Anota el WhatsApp del contacto en la ficha para enviarlo directo.</small>'}`
   });
   h.botones([
     { t: `${ic('copy', 16)} Copiar`, fn: async () => { try { await navigator.clipboard.writeText(msg); toast('Mensaje copiado', 'ok'); } catch (e) { toast('No se pudo copiar: selecciona el texto y cópialo', 'error'); } } },
     ...(tel ? [{ t: `${ic('wa', 16)} Enviar`, cls: 'wa', fn: async () => { window.open(waLink(tel, msg), '_blank'); } }] : []),
     { t: 'Listo', cls: 'pri', fn: async () => h.cerrar() }
   ]);
+}
+// Claves recién creadas (alta o clave nueva): se muestran una sola vez
+function sfClavesHoja(nombre, codigo, claves, tel, nueva, info) {
+  info = info || {};
+  const lineas = Object.keys(claves).map(u => `${SF_ROL[u] || u} → usuario: ${u} · clave: ${claves[u]}`);
+  const msg = nueva
+    ? `${sfSaludo(info.contacto)}, ¡bienvenido a SarFact-VM! 🧾\n\nEmpresa: ${nombre}\nCódigo de empresa: ${codigo}\nLicencia: ${sfLicTxt(info.estado, info.vence, info.plan)}\n\n` +
+      `Entra aquí (el código ya va puesto):\n${sfEnlace(codigo)}\n\nUsuarios:\n${lineas.join('\n')}\n\n` +
+      'Te recomendamos cambiar las claves al entrar (botón «Clave», junto a tu nombre).\nCualquier duda, escríbeme por aquí.\n— Molina Soluciones Digitales'
+    : `${sfSaludo(info.contacto)}, esta es tu clave nueva de SarFact-VM 🧾\n\nEmpresa: ${nombre}\nCódigo de empresa: ${codigo}\n\nEntra aquí:\n${sfEnlace(codigo)}\n\n${lineas.join('\n')}\n\n` +
+      'Cámbiala al entrar (botón «Clave», junto a tu nombre).\n— Molina Soluciones Digitales';
+  sfMensajeHoja(nueva ? 'Empresa creada' : 'Clave nueva', msg, tel,
+    ['Copia o envía estas claves ahora.', 'No se vuelven a mostrar. Si se pierden, genera una clave nueva desde la ficha de la empresa.']);
 }
 const pnMes = d => esc(fMes(d.hoy.slice(0, 7)).split(' ')[0]);
 const pnFila = (a, ico, fondo, t, s, n, extra) => `<button class="pn-it" data-a="${a}"${extra || ''}><span class="pn-ico" style="background:${fondo}">${ic(ico, 18)}</span><div><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${n ? `<span class="pn-n">${n}</span>` : ic('right', 16)}</button>`;
