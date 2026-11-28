@@ -3474,7 +3474,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 15; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 16; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -3653,13 +3653,15 @@ ACC.sfAbrir = async el => {
   });
   const tel = () => $('#sf-tel', h.el).value.trim();
   h.botones([
-    { t: `${ic('send', 16)} Enviar acceso`, cls: 'wa', fn: async () => {
+    { t: `${ic('wa', 16)} Enviar acceso`, cls: 'wa', fn: async () => {
       const us = usuarios.length ? usuarios.filter(u => u.activo) : ['admin', 'auditor', 'facturador2', 'facturador'].map(u => ({ usuario: u, rol: u === 'admin' ? 'administrador' : u }));
       const nombre = $('#sf-nom', h.el).value.trim() || e.nombre;
       const msg = `${sfSaludo($('#sf-con', h.el).value)}, este es tu acceso a SarFact-VM 🧾\n\nEmpresa: ${nombre}\nCódigo de empresa: ${e.codigo}\nLicencia: ${sfLicTxt(est, $('#sf-vence', h.el).value, $('#sf-plan', h.el).value.trim())}\n\n` +
         `Entra aquí (el código ya va puesto):\n${sfEnlace(e.codigo)}\n\nUsuarios: ${us.map(u => u.usuario + ' (' + (SF_ROLC[u.rol] || u.rol) + ')').join(', ')}\n\n` +
         'Si olvidaste una clave, avísame y te genero una nueva.\n— Molina Soluciones Digitales';
-      sfMensajeHoja('Enviar acceso', msg, tel());
+      // Con WhatsApp anotado se abre directo el chat con el mensaje listo; sin número, se muestra para copiarlo
+      if (tel()) { window.open(waLink(tel(), msg), '_blank'); toast('Abriendo WhatsApp con el mensaje listo', 'ok'); }
+      else sfMensajeHoja('Enviar acceso', msg, '');
     } },
     { t: 'Guardar', cls: 'pri', fn: async () => {
       await sfApi('molinaGuardar', { codigo: e.codigo, estado: est, vence: $('#sf-vence', h.el).value, plan: $('#sf-plan', h.el).value, nombre: $('#sf-nom', h.el).value,
