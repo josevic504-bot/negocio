@@ -21,10 +21,13 @@
  */
 const MULTI_NEGOCIO = true;
 const DIAS_PRUEBA = 7;              // días de prueba gratis (0 = sin límite en modo un solo negocio)
+// Promoción del sorteo (20 de diciembre): los negocios que se inscriben antes tienen prueba hasta ese día completo (vencePrueba = día siguiente, vence a las 00:00).
+// Si 7 días normales llegan más lejos, se usan los 7 días. Pasada la fecha no hace nada.
+const PROMO_PRUEBA = { hasta: '2026-12-21', nota: 'Sorteo 20 de diciembre' };
 const CONTACTO_WA = '50433130265';  // WhatsApp para activar el sistema (con código de país)
-const URL_APP = 'https://josevic504-bot.github.io/negocio/'; // dirección pública de la app (para enlaces en correos)
+const URL_APP = 'https://app.molinasoluciones.com/'; // dirección pública de la app (para enlaces en correos)
 const CARPETA_DATOS = 'Gestión de Negocio VM – Datos';
-const VERSION = '1.9.85';
+const VERSION = '1.9.88';
 // Revisión de las hojas: cuando cambia, cada negocio agrega solo las columnas nuevas (giro, anticipo…) la próxima vez que abre el programa
 const ESQUEMA = VERSION + '-g6';
 const DIAS_FOTO = 90;               // las fotos de productos agotados y sin movimiento por más de estos días se borran solas
@@ -35,7 +38,7 @@ const DIAS_FOTO = 90;               // las fotos de productos agotados y sin mov
  */
 
 const SCHEMA_M = {
-  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos'],
+  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio'],
   Accesos:     ['whatsapp','negocioId','usuarioId','activo'],
   // Panel Molina (súper admin): soporte, seguimiento y pagos de licencias
   Soporte:     ['id','negocioId','negocio','dueno','whatsapp','motivo','modulo','estado','version','diaPrueba','ultimo','ultimoTexto','deCliente','sinLeerAdm','sinLeerCli','creado'],
@@ -51,7 +54,12 @@ const SCHEMA_M = {
   // Contratos de licencia: Vic los crea desde el Panel y el dueño los firma desde su celular (la firma es una imagen pequeña)
   Contratos:   ['id','negocioId','fecha','titulo','texto','monto','desde','hasta','estado','firma','firmadoEl','firmadoPor','huella','pdfId','creado'],
   // Contador de visitas a las páginas (catálogo, Negocio VM, Salón VM, Eventos VM). Sin datos personales: vid es un número al azar del navegador.
-  Visitas:     ['id','fecha','pagina','origen','disp','vid','ref']
+  Visitas:     ['id','fecha','pagina','origen','disp','vid','ref'],
+  // Tiendas Catrachas: negocios con tienda propia (no usan el programa) que piden aparecer en el directorio. estado: nueva, contactada, aprobada, descartada
+  Solicitudes: ['id','fecha','negocio','nombre','whatsapp','tipo','ciudad','enlace','nota','estado','creado'],
+  // Tiendas Catrachas: lo que escribieron en Google y Bing para llegar al sitio. La llena una vez al día la función «buscadores» de Supabase.
+  // Una fila por día, buscador (google, bing) y búsqueda; consulta vacía = total del día. posicion: lugar promedio en la lista de resultados
+  Buscadores:  ['id','fecha','motor','consulta','impresiones','clics','posicion']
 };
 const PANEL_SEG = 7776000; // 90 días sin usarlo (se renueva al entrar); en Supabase ya no aplica el límite de 6 horas de Google
 const GRACIA_DEF = 5; // días después de la fecha de pago antes de pausar el programa
@@ -65,7 +73,7 @@ const SESION_SEG = 21600; // 6 horas (máximo permitido por CacheService)
 
 const SCHEMA = {
   Usuarios:       ['id','usuario','nombre','rol','color','hash','salt','activo','creado','sucursal'],
-  Productos:      ['id','codigo','nombre','categoria','tipo','unidad','precio','costo','margen','stock','stockMin','tasaIsv','icono','foto','fotoFecha','descripcion','tienda','activo','creado','opciones','plataforma','entrega','incluye','caduca','garantia','giro','sub','lema','puntos','precioEsp','minEsp','variantes','rinde','lotes'],
+  Productos:      ['id','codigo','nombre','categoria','tipo','unidad','precio','costo','margen','stock','stockMin','tasaIsv','icono','foto','fotoFecha','descripcion','tienda','activo','creado','opciones','plataforma','entrega','incluye','caduca','garantia','giro','sub','lema','puntos','precioEsp','minEsp','variantes','rinde','lotes','parte','alterno','marcaRep','compat','despiece','receta','recetaExtra','paquete'],
   PlanCuentas:    ['id','codigo','nombre','tipo','naturaleza','padre','activo','creado'],
   Asientos:       ['id','numero','fecha','tipo','concepto','lineas','ref','usuarioId','anulado','anulacion','creado'],
   Conciliacion:   ['id','mes','saldoBanco','marcados','nota','actualizado','listo'],
@@ -73,7 +81,7 @@ const SCHEMA = {
   Suscripciones:  ['id','ventaId','clienteId','cliente','telefono','productoId','producto','plataforma','cuentaId','perfil','pin','inicio','vence','meses','precio','estado','nota','creado','renueva'],
   Clientes:       ['id','nombre','telefono','rtn','direccion','correo','limite','notas','activo','creado','equipo'],
   Proveedores:    ['id','nombre','telefono','contacto','rtn','direccion','notas','activo','creado'],
-  Ventas:         ['id','numero','fecha','clienteId','usuarioId','subtotal','descuento','isv','total','costo','metodo','recibido','cambio','saldo','pedidoId','anulada','nota','factura','fiscal','anulacion','servicio','mesa','cocina','anticipo','corrige','corregida','edicion','sucursal','cotizacionId','mesero'],
+  Ventas:         ['id','numero','fecha','clienteId','usuarioId','subtotal','descuento','isv','total','costo','metodo','recibido','cambio','saldo','pedidoId','anulada','nota','factura','fiscal','anulacion','servicio','mesa','cocina','anticipo','corrige','corregida','edicion','sucursal','cotizacionId','mesero','clienteNombre','clave'],
   VentaDetalle:   ['id','ventaId','productoId','descripcion','cantidad','precio','costo','total','serie','garantia','giro'],
   Ordenes:        ['id','numero','clienteId','cliente','telefono','equipo','placa','falla','diagnostico','estado','promesa','anticipo','presupuesto','ventaId','nota','lavador','usuarioId','creado','actualizado'],
   Agenda:         ['id','tipo','clienteId','cliente','telefono','dia','hora','detalle','productoId','monto','anticipo','atiende','estado','ventaId','nota','usuarioId','creado','actualizado','mascotaId','mascota'],
@@ -84,7 +92,7 @@ const SCHEMA = {
   Cotizaciones:   ['id','numero','fecha','clienteId','cliente','telefono','proyecto','entrega','items','descuento','conIsv','subtotal','total','anticipo','validez','condiciones','gracias','notas','planPagos','estado','proyectoId','aceptadaEl','contrato','contratoFirma','contratoPor','contratoEl','acta','actaFirma','actaPor','actaEl','usuarioId','creado','actualizado'],
   Vacunas:        ['id','mascotaId','consultaId','tipo','nombre','productoId','fecha','proxima','lote','estado','avisado','usuarioId','creado'],
   Abonos:         ['id','fecha','clienteId','monto','metodo','aplicado','usuarioId','nota','anulado','anulacion','ref','sucursal'],
-  Compras:        ['id','numero','fecha','proveedorId','factura','total','saldo','metodo','usuarioId','anulada','nota','anulacion','sucursal'],
+  Compras:        ['id','numero','fecha','proveedorId','factura','total','saldo','metodo','usuarioId','anulada','nota','anulacion','sucursal','proyectoId'],
   CompraDetalle:  ['id','compraId','productoId','descripcion','cantidad','costo','total','precioAnt','precio'],
   Pagos:          ['id','fecha','proveedorId','monto','metodo','aplicado','usuarioId','nota','anulado','anulacion','sucursal'],
   Gastos:         ['id','fechaGasto','categoria','detalle','proveedor','monto','metodo','usuarioId','nota','anulado','creado','anulacion','giro','sucursal'],
@@ -93,7 +101,7 @@ const SCHEMA = {
   Cierres:        ['id','desde','hasta','usuarioId','fondo','ventas','cobros','gastos','pagos','esperado','contado','diferencia','nota','marca','sucursal'],
   Distribuciones: ['id','mes','tipo','destino','detalle','monto','usuarioId','nota','anulado','creado'],
   Proyectos:      ['id','nombre','cliente','descripcion','estado','inicio','fin','margen','presupuesto','usuarioId','nota','creado','actualizado','cotizacionId','clienteId','entrega'],
-  ProyectoGastos: ['id','proyectoId','dia','categoria','descripcion','cantidad','costoUnit','monto','productoId','caja','usuarioId','anulado','creado','anulacion','sucursal'],
+  ProyectoGastos: ['id','proyectoId','dia','categoria','descripcion','cantidad','costoUnit','monto','productoId','caja','usuarioId','anulado','creado','anulacion','sucursal','compraId'],
   ProyectoProductos: ['id','proyectoId','nombre','cantidad','unidad','peso','precio','productoId','inventario','creado','estado','entregado'],
   Chats:          ['id','telefono','nombre','clienteId','clave','productoId','producto','ultimo','ultimoTexto','deCliente','sinLeer','creado'],
   Mensajes:       ['id','chatId','de','texto','usuarioId','fecha'],
@@ -105,7 +113,7 @@ const SCHEMA = {
 };
 const PREFIJO = { Usuarios:'U', Productos:'R', Clientes:'C', Proveedores:'B', Ventas:'V', VentaDetalle:'D', Abonos:'A', Compras:'K', CompraDetalle:'E',
   Pagos:'G', Gastos:'X', Inventario:'I', Pedidos:'P', Cierres:'Z', Distribuciones:'Q', Proyectos:'J', ProyectoGastos:'Y', ProyectoProductos:'W', Chats:'H', Mensajes:'M', Ordenes:'O', Agenda:'T', Cuentas:'N', Suscripciones:'S', PlanCuentas:'F', Asientos:'L', Mascotas:'A', Consultas:'Q', Vacunas:'Y', Cotizaciones:'Z', MesaCuentas:'MC', Comandas:'CM' };
-const NUMS = new Set(['sinLeer','margen','precio','costo','stock','stockMin','limite','subtotal','descuento','isv','total','recibido','cambio','saldo','cantidad','monto',
+const NUMS = new Set(['paquete','recetaExtra','sinLeer','margen','precio','costo','stock','stockMin','limite','subtotal','descuento','isv','total','recibido','cambio','saldo','cantidad','monto',
   'envio','fondo','ventas','cobros','gastos','pagos','esperado','contado','diferencia','costoUnit','peso','presupuesto','precioAnt','anticipo','garantia','temperatura','validez','precioEsp','minEsp','rinde','personas']);
 const BOOLS = new Set(['activo','anulada','anulado','tienda','caja','deCliente']);
 const SOLO_FECHA = new Set(['fechaGasto','dia','inicio','fin','inventario','vence','caduca','promesa','nacimiento','control','proxima','avisado','entrega']);
@@ -123,7 +131,7 @@ const CONFIG_DEF = {
   tienda: 'no', tiendaMensaje: '', tiendaEntrega: 'ambos', tiendaEnvio: '0', tiendaMinimo: '0', tiendaHorario: '',
   tiendaPagos: 'Efectivo,Transferencia', tiendaDatosPago: '', tiendaEnlacePago: '', tiendaTigo: '', tiendaMostrarStock: 'no', tiendaSinStock: 'no',
   // Información del negocio en la tienda y sección del propietario
-  tiendaSobre: '', tiendaInstagram: '', tiendaFacebook: '', tiendaMapa: '', tiendaAbre: '', tiendaCierra: '', tiendaDias: '1,2,3,4,5,6', citaCupo: '3', ramoPrecios: 'si', tiendaChat: 'si', tiendaFuente: 'elegante', tiendaModo: 'auto', tiendaPortada: '', tiendaSecciones: '', catalogo: '', secciones: '', venderInicio: 'catalogo', suscripciones: '', plataformas: '', susAviso: '7', msjSusPorVencer: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} vence el *{vence}*. ¿La renovamos? Son {precio} por mes. — {negocio}', msjSusVencida: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} venció el {vence}. Si quieres seguir disfrutándola, renuévala por {precio} al mes. — {negocio}', caducidad: '', lotes: '', recompra: '', recAviso: '7', recompraAv: '', msjRecompra: 'Hola {cliente} 👋 Tu *{producto}* ya casi se termina. ¿Te apartamos otro? — {negocio}', comanda: '', mesas: '', mesasZonas: '', tiempoPrep: '', ordenes: '', series: '', variantes: '', encargos: '', agenda: '', mascotas: '',
+  tiendaSobre: '', tiendaInstagram: '', tiendaFacebook: '', tiendaMapa: '', tiendaAbre: '', tiendaCierra: '', tiendaDias: '1,2,3,4,5,6', citaCupo: '3', sinOrdenes: '', ramoPrecios: 'si', tiendaChat: 'si', tiendaFuente: 'elegante', tiendaModo: 'auto', tiendaPortada: '', dirOn: 'no', dirCiudad: '', dirFrase: '', tiendaSecciones: '', catalogo: '', secciones: '', venderInicio: 'catalogo', suscripciones: '', plataformas: '', susAviso: '7', msjSusPorVencer: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} vence el *{vence}*. ¿La renovamos? Son {precio} por mes. — {negocio}', msjSusVencida: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} venció el {vence}. Si quieres seguir disfrutándola, renuévala por {precio} al mes. — {negocio}', caducidad: '', lotes: '', recompra: '', recAviso: '7', recompraAv: '', msjRecompra: 'Hola {cliente} 👋 Tu *{producto}* ya casi se termina. ¿Te apartamos otro? — {negocio}', comanda: '', mesas: '', mesasZonas: '', tiempoPrep: '', ordenes: '', series: '', variantes: '', encargos: '', agenda: '', mascotas: '',
   // Veterinaria: quién firma las recetas, si llevan diagnóstico y los recordatorios de vacunas
   vetNombre: '', vetRegistro: '', vetFirma: '', recetaDx: 'si', vacAviso: '7',
   // Cotizaciones y contratos (servicios)
@@ -195,8 +203,16 @@ const GIROS = {
       ['Proteína whey 2 lb','Deporte','💪',890,600,6,'Sabor: Vainilla, Chocolate',{ rinde: 30, vm: 3 }],
       ['Creatina 300 g','Deporte','🏋️',650,420,5,'',{ rinde: 60, vm: 16 }],
       ['Vitaminas masticables niños','Niños','🧸',240,140,10,'',{ rinde: 30, vm: 9 }]] },
-  repuestos:  { n: 'Taller mecánico y repuestos', ant: ['Repuestos / taller'], cats: ['Motor','Frenos','Eléctrico','Aceites','Llantas','Servicios'],
-    ej: [['Aceite 20W-50 (litro)','Aceites','🛢️',190,130,30],['Filtro de aceite','Motor','🧰',150,90,20,'Vehículo: Toyota, Nissan, Honda'],['Pastillas de freno','Frenos','🛞',650,420,8],['Bujía','Motor','⚡',95,55,40],['Batería 12 V','Eléctrico','🔋',2300,1700,4],['Cambio de aceite (mano de obra)','Servicios','🔧',250,0,0],['Alineado y balanceo','Servicios','🛠️',450,0,0],['Llanta rin 14','Llantas','🛞',1650,1150,6]] },
+  repuestos:  { n: 'Repuestos y taller (carro y moto)', ant: ['Repuestos / taller', 'Taller mecánico y repuestos'], cats: ['Motor','Frenos','Suspensión','Eléctrico','Filtros','Aceites','Llantas','Motos','Servicios'],
+    ej: [['Pastillas de freno delanteras','Frenos','🛑',850,520,12,'',{ marcaRep: 'Bosch', parte: '04465-02220', descripcion: 'Juego de 4 pastillas para el freno delantero. Cerámicas, bajo polvo.', compat: { t: 'carro', v: [['Toyota','Corolla',2009,2013],['Toyota','Yaris',2010,2014],['Toyota','Matrix',2009,2013]] } }],
+      ['Filtro de aceite','Filtros','🛢️',150,90,20,'',{ marcaRep: 'Denso', parte: '90915-YZZE1', descripcion: 'Filtro de aceite de motor. Cámbialo con cada cambio de aceite.', compat: { t: 'carro', v: [['Toyota','Corolla',2003,2019],['Toyota','Hilux',2005,2015],['Toyota','Yaris',2006,2018]] } }],
+      ['Bujía iridium (c/u)','Motor','⚡',210,130,24,'',{ marcaRep: 'NGK', parte: 'IFR5T11', descripcion: 'Bujía de iridio de larga duración.', compat: { t: 'carro', v: [['Toyota','Corolla',2009,2018],['Nissan','Sentra',2007,2012]] } }],
+      ['Amortiguador delantero','Suspensión','🔩',1350,880,6,'Lado: Izquierdo, Derecho',{ marcaRep: 'KYB', parte: '339025', descripcion: 'Amortiguador de gas para la suspensión delantera.', compat: { t: 'carro', v: [['Nissan','Sentra',2007,2012]] } }],
+      ['Kit de arrastre (cadena y piñones)','Motos','⛓️',1150,760,8,'',{ marcaRep: 'DID', parte: '428H-118L', descripcion: 'Cadena 428 con piñón y corona.', compat: { t: 'moto', v: [['Honda','XR150L',2015,2024],['Honda','CGL125',2010,2022]] } }],
+      ['Zapatas de freno trasero','Motos','🛞',280,160,15,'',{ parte: '06430-KRE', descripcion: 'Par de zapatas para freno de tambor trasero.', compat: { t: 'moto', v: [['Honda','XR150L',2015,2024],['Yamaha','YBR125',2012,2022]] } }],
+      ['Aceite 20W-50 (litro)','Aceites','🛢️',190,130,30,'',{ marcaRep: 'Castrol', descripcion: 'Aceite mineral para motor a gasolina.', compat: { t: 'ambos', v: [] } }],
+      ['Batería 12 V','Eléctrico','🔋',2300,1700,4,'',{ marcaRep: 'LTH', descripcion: 'Batería libre de mantenimiento.', compat: { t: 'carro', v: [] } }],
+      ['Cambio de aceite (mano de obra)','Servicios','🔧',250,0,0],['Alineado y balanceo','Servicios','🛠️',450,0,0]] },
   carwash:    { n: 'Carwash / lavado de autos', cats: ['Lavado','Detallado','Motos','Extras','Productos'],
     ej: [['Lavado y aspirado','Lavado','🚿',250,0,0,'Tamaño: Sedán, Camioneta, Microbús',{ vars: { 'Tamaño: Sedán': { p: 250, s: 0 }, 'Tamaño: Camioneta': { p: 320, s: 0 }, 'Tamaño: Microbús': { p: 400, s: 0 } } }],
       ['Lavado express (solo exterior)','Lavado','💦',150,0,0,'Tamaño: Sedán, Camioneta',{ vars: { 'Tamaño: Sedán': { p: 150, s: 0 }, 'Tamaño: Camioneta': { p: 190, s: 0 } } }],
@@ -312,7 +328,9 @@ function route_(req) {
   if (a === 'registrar') return registrar_(d);
   if (a === 'info') return { multi: MULTI_NEGOCIO, version: VERSION };
   // Contador de visitas (público, sin usuario)
-  if (a === 'visita') return visita_(d);
+  if (a === 'visita') return visita_(d, ipDe_(req));
+  // Tiendas Catrachas: formulario público «Aparece aquí» (molinasoluciones.com/aparecer/)
+  if (a === 'solicitudDir') return solicitudDir_(d, ipDe_(req));
   // Tienda en línea (página pública, sin usuario)
   if (a === 'tiendaInfo') return tiendaInfo_(d);
   if (a === 'pedir') { pedirLimites_(d); return lock_(() => pedir_(d)); }
@@ -336,7 +354,7 @@ function route_(req) {
 }
 
 // Acciones del Panel que solo leen: no esperan ni frenan el candado que usan las ventas de todos los negocios
-const PANEL_LECTURA = ['panelResumen', 'panelNegocio', 'panelGastos', 'panelTasa', 'panelSoporte', 'panelPlantillas', 'panelVisitas', 'panelVendedores', 'panelSalir'];
+const PANEL_LECTURA = ['panelSolicitudes', 'panelCatrachas', 'panelResumen', 'panelNegocio', 'panelGastos', 'panelTasa', 'panelSoporte', 'panelPlantillas', 'panelVisitas', 'panelVendedores', 'panelSalir'];
 function sinCostos_(x) {
   if (Array.isArray(x)) return x.map(sinCostos_);
   if (!x || typeof x !== 'object') return x;
@@ -352,6 +370,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'inicio':          return inicio_(u, d);
     case 'tiendas':         return tiendas_(u);
     case 'tiendaVisitas':   return tiendaVisitas_(u, d);
+    case 'tiendaEnlace':    return lock_(() => tiendaEnlace_(u, d));
     case 'pendientes':      return pendientes_(u, d);
     case 'guardar':         return lock_(() => guardar_(u, d));
     case 'eliminar':        return lock_(() => eliminar_(u, d));
@@ -376,19 +395,22 @@ function rutaUsuario_(a, u, d, req) {
     case 'ventas':          return ventas_(u, d);
     case 'anularVenta':     return lock_(() => anularVenta_(u, d));
     case 'editarVenta':     return lock_(() => editarVenta_(u, d));
-    case 'abono':           return lock_(() => abono_(u, d));
+    case 'abono':           return lock_(() => unaVez_('ab', d, () => abono_(u, d)));
     case 'anularAbono':     return lock_(() => anularAbono_(u, d));
     case 'cuentaCliente':   return cuentaCliente_(u, d);
-    case 'compra':          return lock_(() => compra_(u, d));
+    case 'compra':          return lock_(() => unaVez_('co', d, () => compra_(u, d)));
     case 'compras':         return compras_(u, d);
     case 'anularCompra':    return lock_(() => anularCompra_(u, d));
-    case 'pago':            return lock_(() => pago_(u, d));
+    case 'pago':            return lock_(() => unaVez_('pg', d, () => pago_(u, d)));
     case 'anularPago':      return lock_(() => anularPago_(u, d));
     case 'cuentaProveedor': return cuentaProveedor_(u, d);
-    case 'ajusteStock':     return lock_(() => ajusteStock_(u, d));
+    case 'ajusteStock':     return lock_(() => unaVez_('aj', d, () => ajusteStock_(u, d)));
     case 'kardex':          return kardex_(u, d);
+    case 'conteoAplicar':   return lock_(() => unaVez_('ct', d, () => conteoAplicar_(u, d)));
+    case 'conteoDetalle':   return conteoDetalle_(u, d);
+    case 'conteos':         return conteos_(u);
     case 'gastos':          return gastos_(u, d);
-    case 'guardarGasto':    return lock_(() => guardarGasto_(u, d));
+    case 'guardarGasto':    return lock_(() => d && d.registro && !d.registro.id ? unaVez_('ga', d, () => guardarGasto_(u, d)) : guardarGasto_(u, d));
     case 'anularGasto':     return lock_(() => anularGasto_(u, d));
     case 'pedidos':         return pedidos_(u, d);
     case 'estadoPedido':    return lock_(() => estadoPedido_(u, d));
@@ -401,6 +423,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'compraLlego':     return lock_(() => compraLlego_(u, d));
     case 'liberarApartado': return lock_(() => liberarApartado_(u, d));
     case 'pedidoManual':    return lock_(() => pedidoManual_(u, d));
+    case 'pedidoNegocio':   return lock_(() => pedidoNegocio_(u, d));
     case 'fotosArticulo':   return lock_(() => fotosArticulo_(u, d));
     case 'vistaEnlace':     return lock_(() => vistaEnlace_(u, d));
     case 'anuncioVisto':    return lock_(() => anuncioVisto_(u, d));
@@ -448,7 +471,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'cotizacionFirmar': return lock_(() => cotizacionFirmar_(u, d));
     case 'entregable':      return lock_(() => entregable_(u, d));
     case 'caja':            return caja_(u, d);
-    case 'cerrarCaja':      return lock_(() => cerrarCaja_(u, d));
+    case 'cerrarCaja':      return lock_(() => unaVez_('cc', d, () => cerrarCaja_(u, d)));
     case 'reporte':         return reporte_(u, d);
     case 'diario':          return diario_(u, d);
     case 'historial':       return historial_(u);
@@ -736,9 +759,9 @@ function publico_(u) { const o = Object.assign({}, u); delete o.hash; delete o.s
 
 /* ---- Intentos fallidos con bloqueo progresivo ----
  * k identifica a quién se cuenta (WhatsApp, usuario, conexión «i…», Panel «p…»). Al llegar al máximo de fallos seguidos se bloquea
- * 10 minutos; si vuelve a pasar el mismo día, 1 hora; la tercera vez, 24 horas. El bloqueo es solo para ese k: a nadie más le afecta. */
-const BLOQ_ESC = [600, 3600, 86400];
-const bloqTexto_ = seg => seg >= 86400 ? 'hasta mañana' : seg >= 3600 ? '1 hora' : '10 minutos';
+ * 10 minutos; si vuelve a pasar el mismo día, 1 hora; la tercera vez, 6 horas (24 era demasiado). El bloqueo es solo para ese k: a nadie más le afecta. */
+const BLOQ_ESC = [600, 3600, 21600];
+const bloqTexto_ = seg => seg >= 21600 ? '6 horas' : seg >= 3600 ? '1 hora' : '10 minutos';
 function bloqueado_(k, msg) { const b = CacheService.getScriptCache().get('BL_' + k); if (b) throw new Error((msg || 'Demasiados intentos fallidos.') + ' Espera ' + b + '.'); }
 // Anota un fallo; devuelve los segundos de bloqueo si con este fallo quedó bloqueado (0 si todavía no)
 function fallo_(k, max) {
@@ -903,7 +926,7 @@ function limpiezaVer_(u) {
   return {
     desde: D.corte ? Utilities.formatDate(new Date(D.corte), TZ, 'yyyy-MM-dd') : '',
     productos: D.ej.map(p => ({ id: p.id, n: p.nombre, i: p.icono || '', dep: D.deps(p.id) })),
-    ventas: T.Ventas.map(v => ({ id: v.id, n: v.numero, f: v.fecha, c: D.cli[v.clienteId] ? D.cli[v.clienteId].nombre : '', t: r2_(v.total), a: !!v.anulada })),
+    ventas: T.Ventas.map(v => ({ id: v.id, n: v.numero, f: v.fecha, c: D.cli[v.clienteId] ? D.cli[v.clienteId].nombre : v.clienteNombre || '', t: r2_(v.total), a: !!v.anulada })),
     compras: T.Compras.map(c => ({ id: c.id, n: c.numero, f: c.fecha, c: D.prov[c.proveedorId] ? D.prov[c.proveedorId].nombre : '', t: r2_(c.total), a: !!c.anulada })),
     gastos: T.Gastos.map(g => ({ id: g.id, n: [g.categoria, g.detalle].filter(Boolean).join(' · '), f: g.fechaGasto || g.creado, t: r2_(g.monto), a: !!g.anulado })),
     pedidos: T.Pedidos.map(p => ({ id: p.id, n: p.numero, f: p.fecha, c: p.nombre, t: r2_(p.total), e: p.estado })),
@@ -1005,6 +1028,8 @@ function guardarUsuario_(u, d) {
     if (r.usuario.length < 10) throw new Error('Escribe un número de WhatsApp válido');
     const grupo = new Set(grupoDe_(NEG.lic).map(x => x.id));
     if (mRows_('Accesos').some(x => String(x.whatsapp) === r.usuario && !(x.negocioId === NEG.id && x.usuarioId === r.id) && !grupo.has(x.negocioId))) throw new Error('Ese WhatsApp ya está registrado en otra cuenta');
+    // Un WhatsApp que ya entra a OTRO negocio del mismo dueño da acceso a ese negocio: solo el dueño (administrador sin tienda asignada) puede repetirlo
+    if (tiendaAsignada_(u, girosActivos_()) && mRows_('Accesos').some(x => String(x.whatsapp) === r.usuario && x.negocioId !== NEG.id && grupo.has(x.negocioId))) throw new Error('Ese WhatsApp ya entra a otro negocio del dueño. Solo el dueño puede agregarlo aquí.');
   }
   if (/\s/.test(r.usuario)) throw new Error('El usuario no debe tener espacios');
   if (todos.some(x => x.usuario === r.usuario && x.id !== r.id)) throw new Error('Ese usuario ya existe');
@@ -1121,8 +1146,11 @@ function bootstrap_(u, d) {
     version: VERSION,
     sar: estadoSAR_()
   };
+  if (u.rol === 'admin' || u.rol === 'bodega') { const hc = parseJ_(r.config.sysConteos, []); r.ultimoConteo = Array.isArray(hc) && hc[0] ? hc[0] : null; } // para el botón «Contar inventario»
   sinInternos_(r.config);
   if (MULTI_NEGOCIO && NEG) { try { const dsf = licDesfase_(r.config), upd = Object.assign({ ultimaConexion: ahora_().replace('T', ' ') }, dsf); if (d && d.app) upd.version = String(d.app).slice(0, 12); if (d && d.vid && !NEG.lic.vid && u.rol === 'admin') upd.vid = String(d.vid).replace(/[^A-Za-z0-9]/g, '').slice(0, 24); mSet_('Licencias', NEG.lic, Object.assign(upd, usoLic_())); if (Object.keys(dsf).length) CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {} }
+  if (MULTI_NEGOCIO && NEG) { try { r.enlace = enlaceAsegurar_(NEG.lic); } catch (e) { r.enlace = ''; } }
+  if (MULTI_NEGOCIO && NEG && d && d.inicio) { try { ingresoCliente_(u, d); } catch (e) {} }
   if (u.rol === 'admin' && !encargado_(u)) { try { const lz = limpiezaEstado_(r.licencia); if (lz) r.limpieza = lz; } catch (e) {} }
   if (d && d.inicio) r.inicio = inicio_(u, d);
   if (MULTI_NEGOCIO && NEG && u.rol === 'admin' && !encargado_(u)) { const cb = cobroDe_(NEG.lic); if (cb && (cb.vencidas.length || (cb.proxima && cb.proxima.f <= addDiasIso_(hoy_(), 5)))) r.cobroVM = cb; try { r.contratoVM = contratosResumen_(NEG.id); } catch (e) {} }
@@ -1214,7 +1242,7 @@ function mRows_(name) {
   return MEMO[key];
 }
 
-const M_TEXTO = ['persona','giros','pagina','origen','vid','ref','desde','hasta','llegoPor','whatsapp','id','negocioId','usuarioId','hojaId','registro','ultimaConexion','ultimaVenta','version','chatId','fecha','ultimo','creado','version','firmadoEl','huella'];
+const M_TEXTO = ['enlace','persona','giros','pagina','origen','vid','ref','desde','hasta','llegoPor','whatsapp','id','negocioId','usuarioId','hojaId','registro','ultimaConexion','ultimaVenta','version','chatId','fecha','ultimo','creado','version','firmadoEl','huella'];
 function mId_(p) { return p + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1296).toString(36).toUpperCase().padStart(2, '0'); }
 // Día de prueba en que va el negocio (1 = el día que se registró)
 function diaPrueba_(l) { const ms = msDeLocal_(String(l.registro || '').replace(' ', 'T')); return ms ? Math.floor((Date.now() - ms) / 86400000) + 1 : 0; }
@@ -1260,12 +1288,57 @@ function waNorm_(w) {
 }
 
 function negocioPorId_(id) {
+  // Enlace con nombre (…/variedades-sofia): se busca el negocio que lo tiene y se sigue con su código de siempre
+  if (/^[a-z0-9-]{3,30}$/.test(String(id)) && !mRows_('Licencias').some(x => x.id === id)) { const e = mRows_('Licencias').find(x => String(x.enlace || '') === id && !esEliminada_(x)); if (e) id = e.id; }
   const c = CacheService.getScriptCache();
   try { const x = c.get('L_' + id); if (x) return JSON.parse(x); } catch (e) {}
   let l = mRows_('Licencias').find(x => x.id === id) || null;
   if (l && esEliminada_(l)) l = null; // cliente eliminado desde el Panel: ni sesión ni tienda
   if (l) { try { c.put('L_' + id, JSON.stringify(l), 120); } catch (e) {} }
   return l;
+}
+/* Enlace con nombre de la tienda (1.9.88): app.molinasoluciones.com/nombre-del-negocio. Sale del nombre del negocio la primera vez
+ * que alguien del negocio abre la app y el dueño puede cambiarlo. El enlace con código (?tienda=CÓDIGO) sigue funcionando siempre. */
+const ENLACE_RES = ['panel', 'tiendas', 'tienda', 'app', 'guia', 'iconos', 'catrachas', 'demo', 'index', 'admin', 'api', 'soporte', 'molina', 'negocio', 'ayuda', 'login', 'registro', 'www', 'visitas', 'codigo'];
+function enlaceLimpio_(t) { return norm_(t).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/-+$/, ''); }
+function enlaceLibre_(e, propioId) { return e.length >= 3 && ENLACE_RES.indexOf(e) < 0 && !mRows_('Licencias').some(l => l.id !== propioId && !esEliminada_(l) && (String(l.enlace || '') === e || String(l.id).toLowerCase() === e)); }
+function enlaceAsegurar_(lic) {
+  const f = mRows_('Licencias').find(x => x.id === lic.id); if (!f) return '';
+  if (f.enlace) return (lic.enlace = String(f.enlace));
+  let base = enlaceLimpio_(f.negocio); if (base.length < 3) base = 'tienda-' + String(f.id).toLowerCase().slice(-5);
+  let e = base, n = 2; while (!enlaceLibre_(e, f.id) && n < 300) e = base.slice(0, 26).replace(/-+$/, '') + '-' + (n++);
+  mSet_('Licencias', f, { enlace: e }); lic.enlace = e;
+  try { CacheService.getScriptCache().remove('L_' + f.id); } catch (z) {}
+  return e;
+}
+function tiendaEnlace_(u, d) {
+  req_(u, ['admin']);
+  if (encargado_(u)) throw new Error('Solo el dueño del negocio puede cambiar el enlace de la tienda');
+  if (!MULTI_NEGOCIO || !NEG) throw new Error('Este sistema no usa enlaces con nombre');
+  const e = enlaceLimpio_(d && d.enlace), actual = enlaceAsegurar_(NEG.lic);
+  if (e.length < 3) throw new Error('El nombre del enlace debe tener al menos 3 letras o números');
+  const libre = e === actual || enlaceLibre_(e, NEG.id);
+  if (d && d.probar) return { enlace: e, libre: libre };
+  if (!libre) throw new Error(ENLACE_RES.indexOf(e) >= 0 ? 'Ese nombre está reservado. Prueba con otro.' : 'Ese nombre ya lo usa otra tienda. Prueba con otro.');
+  if (e !== actual) { const f = mRows_('Licencias').find(x => x.id === NEG.id); mSet_('Licencias', f, { enlace: e }); NEG.lic.enlace = e; try { CacheService.getScriptCache().remove('L_' + NEG.id); } catch (z) {} }
+  return { enlace: e };
+}
+/* Entradas de los clientes a su programa (1.9.88): cada vez que alguien de un negocio abre la app queda una fila en Visitas con
+ * página «c-código», quién entró y desde qué equipo (una por usuario cada 30 minutos). Van aparte: no se suman a las visitas
+ * de las páginas de Molina ni a las de las tiendas. Solo las ve Vic en el Panel (Visitas › «Clientes que entraron»). */
+function esCli_(p) { return String(p).indexOf('c-') === 0; }
+function ingresoCliente_(u, d) {
+  const c = CacheService.getScriptCache(), k = 'IN_' + NEG.id + '_' + u.id;
+  if (c.get(k)) return;
+  c.put(k, '1', 1800);
+  mAppend_('Visitas', { id: mId_('VI'), fecha: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'), pagina: 'c-' + String(NEG.id).toLowerCase(), origen: 'cliente',
+    disp: d && d.disp === 'pc' ? 'pc' : 'cel', vid: String(u.id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24), ref: txt_(String(u.nombre || '').split(' ')[0], 20).replace(/\|/g, '') + '|' + String(u.rol || '') });
+}
+// Panel: entradas de clientes entre dos días (la más antigua primero)
+function ingresosClientes_(desde, hasta) {
+  const lic = {}; mRows_('Licencias').forEach(l => { lic['c-' + String(l.id).toLowerCase()] = l; });
+  return visitasFilas_(60000, 'cli').filter(x => { const k = x.fecha.slice(0, 10); return k >= desde && k <= hasta; }).map(x => { const l = lic[x.pagina], r = String(x.ref || '').split('|');
+    return { f: x.fecha, id: l && !esEliminada_(l) ? l.id : '', n: l ? l.negocio : 'Negocio eliminado', q: r[0] || '', rol: r[1] || '', d: x.disp === 'pc' ? 'pc' : 'cel' }; });
 }
 function esEliminada_(l) { return String(l && l.estado || '').trim().toLowerCase() === 'eliminada';
 }
@@ -1302,7 +1375,7 @@ function licNegocio_(l) {
   if (est === 'activa' || est === 'colaborador') return { estado: 'completa' };
   if (est === 'bloqueada' || est === 'eliminada') return { estado: 'bloqueada', contacto: CONTACTO_WA, eliminada: est === 'eliminada' && !!l.eliminadoEl };
   const vence = String(l.vencePrueba || '').slice(0, 10);
-  const fin = /^\d{4}-\d{2}-\d{2}$/.test(vence) ? new Date(vence + 'T00:00:00').getTime() : 0;
+  const fin = /^\d{4}-\d{2}-\d{2}$/.test(vence) ? msDeLocal_(vence + 'T00:00') : 0; // medianoche de Honduras (antes dependía de la hora del servidor y vencía a las 6 p. m. del día anterior)
   const resta = Math.ceil((fin - Date.now()) / 86400000);
   const r = { estado: resta > 0 ? 'prueba' : 'vencida', diasRestantes: Math.max(0, resta), vence: vence, dia: diaPrueba_(l), contacto: CONTACTO_WA };
   const debe = r.estado === 'prueba' ? 'Prueba' : 'Vencida';
@@ -1325,7 +1398,7 @@ function bloquearSiVence_() {
 
 function loginMulti_(d, ip) {
   const wa = waNorm_(d.whatsapp);
-  // Bloqueo progresivo por WhatsApp (5 fallos) y por conexión (20 fallos con cualquier número): 10 min → 1 h → 24 h
+  // Bloqueo progresivo por WhatsApp (5 fallos) y por conexión (20 fallos con cualquier número): 10 min → 1 h → 6 h
   bloqueado_(wa, 'Demasiados intentos fallidos.');
   if (ip) bloqueado_('i' + ip, 'Demasiados intentos fallidos desde esta conexión.');
   // Una persona puede tener varios negocios con el mismo WhatsApp y PIN (los vincula Vic desde el Panel)
@@ -1418,6 +1491,8 @@ function registrar_(d) {
   if (!nombre) throw new Error('Escribe tu nombre');
   if (wa.length < 10) throw new Error('Escribe tu número de WhatsApp');
   if (!/^\d{4,6}$/.test(pin)) throw new Error('El PIN debe tener de 4 a 6 números');
+  // La ciudad es obligatoria: es la ciudad con la que el negocio sale en Tiendas Catrachas (dirCiudad)
+  if ((txt_(d.ciudad, 40).match(/[a-záéíóúüñ]/gi) || []).length < 3) throw new Error('Escribe la ciudad donde está tu negocio. Si no ves ese campo, cierra la app y vuelve a abrirla.');
   const yaExiste = () => { delete MEMO._m_Accesos; return mRows_('Accesos').some(x => String(x.whatsapp) === wa); };
   if (yaExiste()) throw new Error('Ese WhatsApp ya tiene una cuenta. Toca «Ya tengo cuenta» para ingresar.');
   const cs = CacheService.getScriptCache(), nReg = Number(cs.get('REG_H') || 0);
@@ -1428,6 +1503,12 @@ function registrar_(d) {
   cs.put(kReg, '1', 180);
   try { return registrarCrear_(d, negocio, nombre, giro, wa, pin, yaExiste, cs, nReg); } finally { try { cs.remove(kReg); } catch (e) {} }
 }
+// Fecha en que vence la prueba de un negocio nuevo: 7 días, o la fecha de la promoción si llega más lejos
+function vencePruebaNueva_() {
+  const normal = Utilities.formatDate(new Date(Date.now() + DIAS_PRUEBA * 86400000), TZ, 'yyyy-MM-dd');
+  const p = PROMO_PRUEBA && PROMO_PRUEBA.hasta;
+  return p && /^\d{4}-\d{2}-\d{2}$/.test(p) && p > normal ? p : normal;
+}
 function registrarCrear_(d, negocio, nombre, giro, wa, pin, yaExiste, cs, nReg) {
   // La hoja del negocio se crea y se prepara fuera del candado (tarda): así no detiene las ventas de los demás negocios
   const libro = SpreadsheetApp.create('Negocio – ' + negocio);
@@ -1435,12 +1516,14 @@ function registrarCrear_(d, negocio, nombre, giro, wa, pin, yaExiste, cs, nReg) 
   const id = 'N' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1296).toString(36).toUpperCase();
   const ahora = ahora_().replace('T', ' ');
   const lic = { id: id, negocio: negocio, giro: GIROS[giro].n, dueno: nombre, whatsapp: wa, registro: ahora,
-    vencePrueba: Utilities.formatDate(new Date(Date.now() + DIAS_PRUEBA * 86400000), TZ, 'yyyy-MM-dd'),
+    vencePrueba: vencePruebaNueva_(),
     estado: 'Prueba', usuarios: 1, ultimaConexion: ahora, hojaId: libro.getId(),
     origen: slug_(d.origen && d.origen.o, 20), vid: String(d.origen && d.origen.v || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24) };
   NEG = { id: id, hojaId: libro.getId(), lic: lic };
   MEMO._ss = libro;
   instalarNegocio_({ nombre: negocio, giro: giro, telefono: wa.length === 11 && wa.indexOf('504') === 0 ? wa.slice(3, 7) + '-' + wa.slice(7) : wa,
+    sinOrdenes: giro === 'repuestos' && d.taller === 'no', // «Repuestos y taller»: si solo vende repuestos, las órdenes de trabajo empiezan apagadas
+    ciudad: txt_(d.ciudad, 40), // la ciudad se pide al registrarse: con ella el negocio sale bien ubicado en Tiendas Catrachas desde el inicio
     admin: { usuario: wa, nombre: nombre, pin: pin } });
   const adm = rows_('Usuarios').find(x => x.usuario === wa);
   return lock_(() => {
@@ -1454,8 +1537,10 @@ function registrarCrear_(d, negocio, nombre, giro, wa, pin, yaExiste, cs, nReg) 
 
 /* ===================== FUNCIONES POR TIPO DE NEGOCIO ===================== */
 /* Cada giro trae encendidas las funciones que le sirven; cualquier negocio puede encender las demás desde Ajustes. */
-const MODULOS_GIRO = { farmacia: ['caducidad'], tienda: ['caducidad'], comida: ['comanda', 'mesas'], repuestos: ['ordenes'], carwash: ['ordenes', 'agenda', 'variantes'], floristeria: ['variantes'], manualidades: ['variantes'], joyeria: ['variantes', 'series'], servicios: ['ordenes'], tecnologia: ['series', 'ordenes'], boutique: ['variantes'], variedades: ['variantes'], compras: ['variantes'], panaderia: ['encargos'], belleza: ['agenda'], catalogo: ['variantes', 'catalogo'], streaming: ['suscripciones', 'secciones'], recargas: ['secciones'], veterinaria: ['mascotas', 'agenda', 'caducidad', 'ordenes'], servicios: ['ordenes', 'cotizaciones'], vitaminas: ['caducidad', 'lotes', 'recompra', 'variantes', 'catalogo', 'secciones'] };
-function modOn_(k) { const cfg = config_(); return cfg[k] === 'si' || girosActivos_(cfg).some(g => (MODULOS_GIRO[g] || []).indexOf(k) >= 0); }
+const MODULOS_GIRO = { farmacia: ['caducidad'], tienda: ['caducidad'], comida: ['comanda', 'mesas', 'cotizaciones'], repuestos: ['ordenes'], carwash: ['ordenes', 'agenda', 'variantes'], floristeria: ['variantes'], manualidades: ['variantes'], joyeria: ['variantes', 'series'], servicios: ['ordenes'], tecnologia: ['series', 'ordenes'], boutique: ['variantes'], variedades: ['variantes'], compras: ['variantes'], panaderia: ['encargos'], belleza: ['agenda'], catalogo: ['variantes', 'catalogo'], streaming: ['suscripciones', 'secciones'], recargas: ['secciones'], veterinaria: ['mascotas', 'agenda', 'caducidad', 'ordenes'], servicios: ['ordenes', 'cotizaciones'], vitaminas: ['caducidad', 'lotes', 'recompra', 'variantes', 'catalogo', 'secciones'] };
+// ¿La función k viene incluida en el giro g? En «Repuestos y taller» las órdenes se pueden apagar (sinOrdenes = solo vende repuestos)
+function modFijo_(k, g, cfg) { return (MODULOS_GIRO[g] || []).indexOf(k) >= 0 && !(g === 'repuestos' && k === 'ordenes' && cfg && cfg.sinOrdenes === 'si'); }
+function modOn_(k) { const cfg = config_(); return cfg[k] === 'si' || girosActivos_(cfg).some(g => modFijo_(k, g, cfg)); }
 // Funciones que se encienden por negocio o por tienda (las mismas de «Funciones» en la app)
 const MODULOS_SRV = ['caducidad', 'lotes', 'recompra', 'mesas', 'comanda', 'ordenes', 'series', 'variantes', 'encargos', 'agenda', 'suscripciones', 'mascotas', 'secciones', 'catalogo', 'cotizaciones'];
 const EST_ORDEN = ['recibido', 'proceso', 'listo', 'entregado', 'cancelado'];
@@ -1470,6 +1555,113 @@ function caducan_() {
   return { n: l.length, vencidos: l.filter(x => x.vencido).length, lista: l.slice(0, 8) };
 }
 
+/* ---- Repuestos: a qué vehículos le queda cada repuesto (1.9.94) ----
+   compat = JSON { t: 'carro' | 'moto' | 'ambos', v: [[marca, modelo, desde, hasta], …] } · sin vehículos = universal */
+const COMPAT_MAX = 40;
+const MARCAS_2P = ['Mercedes Benz', 'Land Rover', 'Alfa Romeo', 'Great Wall', 'Aston Martin', 'Harley Davidson', 'Royal Enfield', 'Rolls Royce'];
+const titulo_ = t => t === t.toLowerCase() ? t.replace(/(^|\s)\S/g, m => m.toUpperCase()) : t;
+function anioCompat_(x) { const n = parseInt(x, 10), tope = new Date().getFullYear() + 1; return isNaN(n) ? NaN : Math.max(1950, Math.min(tope, n)); }
+/* ---- Restaurante: despiece y receta ----
+ * despiece (en lo que se compra entero): { m: 'peso' | 'igual', v: [{ id: pieza, n: piezas por cada unidad comprada, p: peso relativo }] }
+ * receta (en el plato): [{ id: pieza o insumo, n: cantidad por plato }] + recetaExtra (lo demás del plato, en lempiras)
+ * Las piezas deben ser productos que controlan existencias; el producto no puede ser pieza de sí mismo. */
+function piezasValidas_(lista, propio, que) {
+  const pm = porId_(rows_('Productos')), vistos = {};
+  return lista.filter(x => x && typeof x === 'object').map(x => {
+    const id = String(x.id || ''), n = r3_(Number(x.n) || 0);
+    const p = pm[id];
+    if (!p) throw new Error('Una pieza ' + que + ' ya no existe');
+    if (propio && id === propio) throw new Error('«' + p.nombre + '» no puede ser pieza de sí mismo');
+    if (p.tipo !== 'producto') throw new Error('«' + p.nombre + '» no controla existencias: no puede ser pieza ' + que);
+    if (!(n > 0) || n > 9999) throw new Error('Escribe cuántas «' + p.nombre + '» van ' + que);
+    if (vistos[id]) throw new Error('«' + p.nombre + '» está dos veces ' + que);
+    vistos[id] = 1;
+    return { id: id, n: n, p: x.p };
+  });
+}
+function despieceLimpio_(x, propio) {
+  if (!x) return '';
+  const o = typeof x === 'object' ? x : parseJ_(x, null);
+  if (!o || !Array.isArray(o.v)) throw new Error('El despiece no es válido');
+  if (o.v.length > 12) throw new Error('El despiece admite hasta 12 piezas');
+  const m = o.m === 'igual' ? 'igual' : 'peso';
+  const v = piezasValidas_(o.v, propio, 'del despiece').map(y => ({ id: y.id, n: y.n, p: m === 'igual' ? 1 : Math.max(0.01, Math.min(1000, r2_(Number(y.p) || 1))) }));
+  return v.length ? JSON.stringify({ m: m, v: v }) : '';
+}
+function recetaLimpia_(x, propio) {
+  if (!x) return '';
+  const o = typeof x === 'object' ? x : parseJ_(x, null);
+  if (!Array.isArray(o)) throw new Error('Lo que lleva el plato no es válido');
+  if (o.length > 12) throw new Error('Un plato admite hasta 12 piezas o insumos');
+  const v = piezasValidas_(o, propio, 'en el plato').map(y => ({ id: y.id, n: y.n }));
+  return v.length ? JSON.stringify(v) : '';
+}
+function despieceDe_(p) { const o = p && p.despiece ? parseJ_(p.despiece, null) : null; return o && Array.isArray(o.v) && o.v.length ? o : null; }
+function recetaDe_(p) { const o = p && p.receta ? parseJ_(p.receta, null) : null; return Array.isArray(o) && o.length ? o : null; }
+function tieneReceta_(p) { return !!recetaDe_(p) || Number(p && p.recetaExtra) > 0; }
+// Costo de un plato: piezas al costo actual de cada una + lo demás del plato (una pieza borrada no suma)
+function costoReceta_(p, pm) {
+  pm = pm || porId_(rows_('Productos'));
+  const rc = recetaDe_(p) || [];
+  return r4_(rc.reduce((a, x) => a + (pm[x.id] ? (Number(pm[x.id].costo) || 0) * x.n : 0), 0) + (Number(p.recetaExtra) || 0));
+}
+// Reparto del costo de una línea de compra entre las piezas: { id: { cant, costo unitario } }
+// Los platos que llevan estas piezas actualizan su costo (para que la lista y los reportes muestren el costo de hoy)
+function refrescarRecetas_(ids) {
+  const set = {}; (ids || []).forEach(id => { set[id] = 1; });
+  const prods = rows_('Productos'), pm = porId_(prods);
+  prods.forEach(p => { const rc = recetaDe_(p); if (!rc || !rc.some(x => set[x.id])) return;
+    const c = costoReceta_(p, pm); if (Math.abs(c - (Number(p.costo) || 0)) > 0.00005) upsert_('Productos', { id: p.id, costo: c }); });
+}
+function insumos_(ventas, pm) {
+  const set = {};
+  Object.keys(pm).forEach(id => { const p = pm[id], dp = despieceDe_(p), rc = recetaDe_(p);
+    if (dp) dp.v.forEach(x => { set[x.id] = 1; }); if (rc) rc.forEach(x => { set[x.id] = 1; }); });
+  const ids = Object.keys(set).filter(id => pm[id] && pm[id].tipo === 'producto');
+  if (!ids.length) return null;
+  const vids = {}; ventas.forEach(v => { vids[v.id] = 1; });
+  const desde = ventas.reduce((a, v) => Math.min(a, idMs_(v.id) || a), Date.now()) - 60000;
+  let usado = 0;
+  if (ventas.length) rowsDesde_('Inventario', desde).forEach(m => { if (m.tipo === 'venta' && vids[m.refId] && set[m.productoId]) usado += -(Number(m.cantidad) || 0) * (Number(m.costo) || 0); });
+  const quedan = ids.map(id => pm[id]).filter(p => Number(p.stock) > 0).map(p => ({ nombre: p.nombre, stock: r3_(p.stock), valor: r2_(p.stock * (Number(p.costo) || 0)) })).sort((a, b) => b.valor - a.valor);
+  return { usado: r2_(usado), queda: r2_(quedan.reduce((a, x) => a + x.valor, 0)), detalle: quedan.slice(0, 4), faltan: ids.filter(id => Number(pm[id].stock) < 0).map(id => pm[id].nombre).slice(0, 4) };
+}
+function fmtPaq_(cant, paq) { const n = cant / paq; return (Math.abs(n - Math.round(n)) < 0.0005 ? Math.round(n) : r2_(n)) + (n === 1 ? ' paquete' : ' paquetes') + ' de ' + paq; }
+function repartoDespiece_(dp, cantidad, totalLinea) {
+  const base = dp.v.reduce((a, x) => a + x.n * (dp.m === 'igual' ? 1 : x.p), 0), out = {};
+  dp.v.forEach(x => { const piezas = r3_(cantidad * x.n), parte = base > 0 ? totalLinea * x.n * (dp.m === 'igual' ? 1 : x.p) / base : 0;
+    out[x.id] = { cant: piezas, costo: piezas > 0 ? r4_(parte / piezas) : 0 }; });
+  return out;
+}
+
+function compat_(x) {
+  const o = typeof x === 'object' && x ? x : parseJ_(String(x || ''), null);
+  if (!o || typeof o !== 'object') return '';
+  const t = ['carro', 'moto', 'ambos'].indexOf(o.t) >= 0 ? o.t : 'ambos', vistos = {}, v = [];
+  (Array.isArray(o.v) ? o.v : []).forEach(f => {
+    if (!Array.isArray(f) || v.length >= COMPAT_MAX) return;
+    const marca = titulo_(txt_(f[0], 30)), modelo = txt_(f[1], 40);
+    if (!marca || !modelo) return;
+    let d = anioCompat_(f[2]), h = anioCompat_(f[3]);
+    if (isNaN(d) && isNaN(h)) { d = 0; h = 0; } else if (isNaN(d)) d = h; else if (isNaN(h)) h = d; // 0–0 = todos los años
+    if (d > h) { const z = d; d = h; h = z; }
+    const k = (marca + '|' + modelo + '|' + d + '|' + h).toLowerCase(); if (vistos[k]) return; vistos[k] = 1;
+    v.push([marca, modelo, d, h]);
+  });
+  return JSON.stringify({ t: t, v: v });
+}
+// Excel: «Toyota Corolla 2009-2013; Honda XR150L 2015» → [[Toyota, Corolla, 2009, 2013], [Honda, XR150L, 2015, 2015]]
+function compatTexto_(s) {
+  return String(s || '').split(/;|\n/).map(x => x.trim()).filter(Boolean).map(x => {
+    const m = /^(.+?)\s+(\d{4})(?:\s*[-–]\s*(\d{4}))?$/.exec(x);
+    if (!m) throw new Error('«' + x.slice(0, 40) + '» debe llevar marca, modelo y año (ej. Toyota Corolla 2009-2013)');
+    const mm = m[1].trim(), m2 = MARCAS_2P.find(b => mm.toLowerCase().indexOf(b.toLowerCase() + ' ') === 0);
+    const marca = m2 || mm.split(' ')[0], modelo = mm.slice(marca.length).trim();
+    if (!modelo) throw new Error('a «' + x.slice(0, 40) + '» le falta el modelo (ej. Toyota Corolla 2009-2013)');
+    return [m2 || marca, modelo, Number(m[2]), Number(m[3] || m[2])];
+  });
+}
+
 /* ---- Órdenes de trabajo (taller, repuestos, servicios técnicos) ---- */
 function ordenes_(u, d) {
   req_(u, ['admin', 'cajero', 'bodega']);
@@ -1480,6 +1672,7 @@ function ordenes_(u, d) {
 function ordenGuardar_(u, d) {
   req_(u, ['admin', 'cajero', 'bodega']);
   const r = Object.assign({}, d.registro || {});
+  delete r.ventaId; delete r.usuarioId; delete r.creado; // los pone el servidor: desde fuera no se puede «soltar» la venta para reutilizar un anticipo
   const prev = r.id ? rows_('Ordenes').find(x => x.id === r.id) : null;
   if (r.id && !prev) throw new Error('La orden ya no existe');
   if (prev && ['entregado', 'cancelado'].indexOf(prev.estado) >= 0 && r.estado !== undefined && r.estado !== prev.estado && u.rol !== 'admin') throw new Error('Una orden ' + (prev.estado === 'entregado' ? 'entregada' : 'cancelada') + ' ya no se cambia');
@@ -1524,6 +1717,7 @@ function agenda_(u, d) {
 function agendaGuardar_(u, d) {
   req_(u, ['admin', 'cajero', 'bodega']);
   const r = Object.assign({}, d.registro || {});
+  delete r.ventaId; delete r.usuarioId; delete r.creado; // los pone el servidor: desde fuera no se puede «soltar» la venta para reutilizar un anticipo
   const prev = r.id ? rows_('Agenda').find(x => x.id === r.id) : null;
   if (r.id && !prev) throw new Error('El registro ya no existe');
   if (r.tipo !== undefined) r.tipo = r.tipo === 'encargo' ? 'encargo' : 'cita';
@@ -1975,6 +2169,12 @@ function salidoDe_(v) { return movDe_(v.id, 'venta', (idMs_(v.id) || 0) - 60000)
 function cerrarLigados_(d, venta) {
   if (d.ordenId) { const o = rows_('Ordenes').find(x => x.id === d.ordenId); if (o && o.estado !== 'entregado') upsert_('Ordenes', { id: o.id, estado: 'entregado', ventaId: venta.id, actualizado: ahora_() }); }
   if (d.agendaId) { const a = rows_('Agenda').find(x => x.id === d.agendaId); if (a && a.estado === 'pendiente') upsert_('Agenda', { id: a.id, estado: 'atendido', ventaId: venta.id, actualizado: ahora_() }); }
+  // Pedido en línea con cita (carwash): al cobrar el pedido su cita queda atendida, y al cobrar la cita su pedido queda entregado
+  // (antes quedaba el otro abierto y el mismo servicio se podía cobrar dos veces)
+  if (d.pedidoId) { const pe = rows_('Pedidos').find(x => x.id === d.pedidoId), a = pe && pe.citaId ? rows_('Agenda').find(x => x.id === pe.citaId) : null;
+    if (a && a.estado === 'pendiente') upsert_('Agenda', { id: a.id, estado: 'atendido', ventaId: venta.id, actualizado: ahora_() }); }
+  if (d.agendaId && !d.pedidoId) { const pe = rows_('Pedidos').find(x => x.citaId === d.agendaId && !x.ventaId && ['nuevo', 'confirmado', 'listo'].indexOf(x.estado) >= 0);
+    if (pe) upsert_('Pedidos', { id: pe.id, estado: 'entregado', ventaId: venta.id, actualizado: ahora_() }); }
   if (d.cotizacionId && modOn_('cotizaciones')) { const q = rows_('Cotizaciones').find(x => x.id === d.cotizacionId); if (q) { cotCerrarPagos_(q, venta); } }
   if (d.consultaId) { // si la venta anterior de la consulta se anuló, queda ligada a la nueva
     const c = rows_('Consultas').find(x => x.id === d.consultaId);
@@ -2161,11 +2361,14 @@ function mesaAgregar_(u, c, d) {
 function mesaCobrada_(cta, d, venta) {
   const c = cuentaMesa_(cta);
   c.ventaIds.push(venta.id);
-  if (d.cuentaParte) {
+  // Siempre se descuenta lo que de verdad se cobró (por línea). Así, lo que el mesero agregó mientras el cajero tenía abierta
+  // la pantalla de cobro NO se pierde: queda en la mesa, que sigue abierta, para cobrarlo después.
+  const conMk = (d.items || []).some(i => i && i.mk);
+  if (d.cuentaParte || conMk) {
     const pag = {}; (d.items || []).forEach(i => { if (i && i.mk) pag[i.mk] = (pag[i.mk] || 0) + (Number(i.cantidad) || 0); });
     c.items.forEach(i => { if (pag[i.k]) { i.cantidad = r3_(Math.max(0, i.cantidad - pag[i.k])); i.env = Math.min(Number(i.env) || 0, i.cantidad); } });
   }
-  const queda = d.cuentaParte ? c.items.filter(i => i.cantidad > 0.0004) : [];
+  const queda = d.cuentaParte || conMk ? c.items.filter(i => i.cantidad > 0.0004) : [];
   const llevar = c.tipo === 'llevar' || c.tipo === 'domicilio';
   guardarCuentaMesa_(c, queda, queda.length ? { ventaIds: c.ventaIds.join(',') } : llevar ? { ventaIds: c.ventaIds.join(','), estado: 'cerrada', cerrada: ahora_() } : { ventaIds: c.ventaIds.join(','), estado: 'pagada' });
   // Lo que ya estaba listo en cocina se da por entregado al cobrar todo; los pedidos en línea de esta cuenta quedan entregados
@@ -2175,6 +2378,7 @@ function mesaCobrada_(cta, d, venta) {
     const peds = [...new Set(ks.map(k => k.pedidoId).concat([c.pedidoId]).filter(Boolean))];
     rows_('Pedidos').filter(p => peds.indexOf(p.id) >= 0 && ['confirmado', 'listo', 'nuevo'].indexOf(p.estado) >= 0).forEach(p => upsert_('Pedidos', { id: p.id, estado: 'entregado', ventaId: p.ventaId || venta.id, actualizado: ahora_() }));
   }
+  return !d.cuentaParte && queda.length ? r2_(queda.reduce((t, i) => t + i.cantidad * i.precio, 0)) : 0; // quedó algo que se agregó mientras se cobraba
 }
 // Pantalla de Cocina: lo que está por preparar y lo que se terminó hace poco
 function cocina_(u, d) {
@@ -2303,10 +2507,16 @@ function susPlan_(d, items, clienteId) {
     const veces = Math.max(1, Math.min(10, Math.round(it.cantidad) || 1)), total = entregas.reduce((t, x) => t + x.n, 0) * veces;
     const prevR = sd.renuevaId ? rows_('Suscripciones').find(x => x.id === sd.renuevaId) : null;
     const renuevaId = prevR && entregas.some(e => norm_(e.plataforma) === norm_(prevR.plataforma)) ? prevR.id : ''; // solo se renueva una de la misma plataforma
+    // Combo (varias plataformas en una venta): al renovar se renuevan TODAS las de esa venta, cada una con la de su plataforma.
+    // Antes solo se renovaba una y la otra quedaba «activa» (vencida después) y su perfil contaba como ocupado por otro.
+    const hermanas = renuevaId ? rows_('Suscripciones').filter(x => x.id === prevR.id || (prevR.ventaId && x.ventaId === prevR.ventaId && x.productoId === prevR.productoId && x.estado !== 'cancelada' && x.estado !== 'renovada')) : [];
+    const esHermana = id => hermanas.some(x => x.id === id), usadas = {};
     let k = 0;
     entregas.forEach(e => {
       for (let i = 0; i < e.n * veces; i++) {
-        const a = asig[k++] || {};
+        let a = asig[k++] || {};
+        const her = hermanas.find(x => !usadas[x.id] && norm_(x.plataforma) === norm_(e.plataforma)); if (her) usadas[her.id] = 1;
+        if (her && !a.cuentaId && her.cuentaId && cu[her.cuentaId]) a = Object.assign({}, a, { cuentaId: her.cuentaId, perfil: her.perfil, pin: a.pin || her.pin }); // sigue con su misma cuenta y perfil
         const venceA = /^\d{4}-\d{2}-\d{2}$/.test(String(a.vence || '')) ? String(a.vence) : vence;
         if (venceA < h) throw new Error('La fecha de vencimiento de ' + e.plataforma + ' ya pasó');
         const c = a.cuentaId ? cu[a.cuentaId] : null;
@@ -2315,12 +2525,12 @@ function susPlan_(d, items, clienteId) {
         const perfil = c ? (e.entrega === 'cuenta' ? 0 : Math.max(1, Math.min(Number(c.perfiles) || 1, parseInt(a.perfil, 10) || 1))) : '';
         if (c) {
           const ocC = oc[c.id] || {}, ya = ocC[String(perfil)];
-          if (ya && ya.id !== renuevaId) throw new Error((perfil ? 'El perfil ' + perfil + ' de ' : 'La cuenta ') + c.nombre + ' ya está ocupado por ' + (ya.cliente || 'otro cliente'));
-          if (perfil !== 0 && ocC['0'] && ocC['0'].id !== renuevaId) throw new Error('La cuenta ' + c.nombre + ' se vendió completa a ' + (ocC['0'].cliente || 'otro cliente'));
-          if (perfil === 0 && Object.keys(ocC).some(p => p !== '0' && ocC[p].id !== renuevaId)) throw new Error('La cuenta ' + c.nombre + ' tiene perfiles vendidos por separado');
+          if (ya && ya.id !== renuevaId && !esHermana(ya.id)) throw new Error((perfil ? 'El perfil ' + perfil + ' de ' : 'La cuenta ') + c.nombre + ' ya está ocupado por ' + (ya.cliente || 'otro cliente'));
+          if (perfil !== 0 && ocC['0'] && ocC['0'].id !== renuevaId && !esHermana(ocC['0'].id)) throw new Error('La cuenta ' + c.nombre + ' se vendió completa a ' + (ocC['0'].cliente || 'otro cliente'));
+          if (perfil === 0 && Object.keys(ocC).some(p => p !== '0' && ocC[p].id !== renuevaId && !esHermana(ocC[p].id))) throw new Error('La cuenta ' + c.nombre + ' tiene perfiles vendidos por separado');
           (oc[c.id] = ocC)[String(perfil)] = { id: '_', cliente: cli ? cli.nombre : '' };
         }
-        plan.push({ it: it, e: e, c: c, perfil: perfil, pin: a.pin, venceA: venceA, meses: meses, total: total, cliente: cli, nombre: sd.cliente, renuevaId: renuevaId });
+        plan.push({ it: it, e: e, c: c, perfil: perfil, pin: a.pin, venceA: venceA, meses: meses, total: total, cliente: cli, nombre: sd.cliente, renuevaId: her ? her.id : renuevaId });
       }
     });
   });
@@ -2430,6 +2640,7 @@ function rutaPanel_(a, d) {
     case 'panelPago':              return panelPago_(d);
     case 'panelCuotas':            return panelCuotas_(d);
     case 'panelNota':              return panelNota_(d);
+    case 'panelPrecio':            return panelPrecio_(d);
     case 'panelContrato':          return panelContrato_(d);
     case 'panelPlantillas':        return plantillas_();
     case 'panelPlantillasGuardar': return plantillasGuardar_(d);
@@ -2443,6 +2654,9 @@ function rutaPanel_(a, d) {
     case 'panelTasa':              return { tasa: tasaDolar_(d && d.forzar) };
     case 'panelLlego':             return panelLlego_(d);
     case 'panelVisitas':           return panelVisitas_(d);
+    case 'panelSolicitudes':       return panelSolicitudes_();
+    case 'panelCatrachas':         return panelCatrachas_(d);
+    case 'panelSolicitudEstado':   return panelSolicitudEstado_(d);
     case 'panelVendedores':        return panelVendedores_();
     case 'panelVendedorGuardar':   return panelVendedorGuardar_(d);
     case 'panelVendedorQuitar':    return panelVendedorQuitar_(d);
@@ -2457,7 +2671,7 @@ const PLANTILLAS_DEF = {
   inactivo: 'Hola {dueno}, vi que no has vuelto a entrar a Gestión de Negocio VM. ¿Te trabó algo? Te ayudo por acá.',
   vencida: 'Hola {dueno}, tu prueba de Gestión de Negocio VM ya terminó, pero tus datos de {negocio} siguen guardados. Cuando querás, activamos tu licencia y seguís donde lo dejaste.',
   activada: '¡Listo {dueno}! Tu licencia de Gestión de Negocio VM para {negocio} ya está activa. Gracias por confiar 🙌 Cualquier duda, me escribís.',
-  bienvenida: '¡Hola {dueno}! 👋 Bienvenido a *Gestión de Negocio VM* 🎉\n\nGracias por confiar en nosotros para llevar el control de *{negocio}*. Desde hoy tenés en un solo lugar tus ventas, inventario, clientes, compras, gastos, caja y reportes, desde el teléfono o la computadora.\n\n🔗 Tu enlace de acceso:\nhttps://josevic504-bot.github.io/negocio/\nEntrá con tu número de WhatsApp y tu PIN. Guardalo en favoritos o instalalo en tu teléfono.\n\nPara empezar te recomiendo:\n1️⃣ Cargá tus productos con su costo y precio.\n2️⃣ Registrá tus ventas del día.\n3️⃣ Al cerrar, revisá tu caja y tus reportes.\n\nTe dejo la imagen con todo lo que incluye. Si tenés cualquier duda, escribime por aquí o desde *Ayuda* dentro de la app; con gusto te acompaño.\n\n_Molina Soluciones Digitales_'
+  bienvenida: '¡Hola {dueno}! 👋 Bienvenido a *Gestión de Negocio VM* 🎉\n\nGracias por confiar en nosotros para llevar el control de *{negocio}*. Desde hoy tenés en un solo lugar tus ventas, inventario, clientes, compras, gastos, caja y reportes, desde el teléfono o la computadora.\n\n🔗 Tu enlace de acceso:\nhttps://app.molinasoluciones.com/\nEntrá con tu número de WhatsApp y tu PIN. Guardalo en favoritos o instalalo en tu teléfono.\n\nPara empezar te recomiendo:\n1️⃣ Cargá tus productos con su costo y precio.\n2️⃣ Registrá tus ventas del día.\n3️⃣ Al cerrar, revisá tu caja y tus reportes.\n\nTe dejo la imagen con todo lo que incluye. Si tenés cualquier duda, escribime por aquí o desde *Ayuda* dentro de la app; con gusto te acompaño.\n\n_Molina Soluciones Digitales_'
 };
 // Texto del contrato de licencia. Se edita desde Panel › Mensajes; los {campos} se rellenan al crear cada contrato.
 const CONTRATO_DEF = `Entre MOLINA SOLUCIONES DIGITALES, representada por José Vicdonio Molina Izaguirre, en adelante «el Licenciante», y {dueno}, en representación del negocio {negocio}{rtn}{direccion}, con WhatsApp {whatsapp}, en adelante «el Cliente», se celebra el presente contrato bajo las siguientes cláusulas:
@@ -2494,6 +2708,8 @@ function plantillasGuardar_(d) {
   if (d.plantillas && d.plantillas.contrato !== undefined) { const c = textoLargo_(d.plantillas.contrato, 9000); if (c && c !== CONTRATO_DEF) ps.setProperty('PANEL_CONTRATO', c); else ps.deleteProperty('PANEL_CONTRATO'); }
   return plantillas_();
 }
+// Días de calendario (hora de Honduras) desde una fecha «aaaa-mm-dd hh:mm»: ayer a las 16:30 es 1 aunque no hayan pasado 24 horas
+function diasCal_(f) { const d = String(f || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return 9999; return Math.max(0, Math.round((Date.parse(hoy_() + 'T00:00:00Z') - Date.parse(d + 'T00:00:00Z')) / 86400000)); }
 function diasDesde_(f) { const ms = msDeLocal_(String(f || '').replace(' ', 'T')); return ms ? (Date.now() - ms) / 86400000 : 9999; }
 // Ficha resumida de un negocio para el panel
 function panelFicha_(l, segs) {
@@ -2501,9 +2717,9 @@ function panelFicha_(l, segs) {
   const hecho = tipo => mis.filter(x => x.tipo === tipo).map(x => x.fecha).sort().pop() || '';
   const est = esColab_(l) ? 'colaborador' : lic.estado === 'completa' ? 'activa' : lic.estado, dia = diaPrueba_(l), sin = diasDesde_(l.ultimaConexion);
   const o = { id: l.id, negocio: l.negocio, giro: l.giro, dueno: l.dueno, whatsapp: l.whatsapp, registro: l.registro, vencePrueba: l.vencePrueba, estado: est, diasRestantes: lic.diasRestantes || 0, dia: dia,
-    usuarios: Number(l.usuarios) || 1, ultimaConexion: l.ultimaConexion, sinEntrar: Math.floor(sin), plus: ['sí', 'si'].indexOf(String(l.plus).toLowerCase()) >= 0, contab: ['sí', 'si'].indexOf(String(l.contab).toLowerCase()) >= 0, notas: l.notas || '', contactar: '',
-    ultimaVenta: l.ultimaVenta || '', sinVender: Math.floor(diasDesde_(l.ultimaVenta)), ventas7: diasDesde_(l.ultimaVenta) >= 7 ? 0 : Number(l.ventas7) || 0, // ventas7 se anota cuando el negocio usa la app: si su última venta ya tiene 7 días o más, esta semana no vendió
-    version: l.version || '', etiqueta: l.etiqueta || '',
+    usuarios: Number(l.usuarios) || 1, ultimaConexion: l.ultimaConexion, sinEntrar: diasCal_(l.ultimaConexion), plus: ['sí', 'si'].indexOf(String(l.plus).toLowerCase()) >= 0, contab: ['sí', 'si'].indexOf(String(l.contab).toLowerCase()) >= 0, notas: l.notas || '', contactar: '',
+    ultimaVenta: l.ultimaVenta || '', sinVender: diasCal_(l.ultimaVenta), ventas7: diasDesde_(l.ultimaVenta) >= 7 ? 0 : Number(l.ventas7) || 0, // ventas7 se anota cuando el negocio usa la app: si su última venta ya tiene 7 días o más, esta semana no vendió
+    version: l.version || '', etiqueta: l.etiqueta || '', enlace: l.enlace || '', precio: Number(l.precio) || 0,
     giros: String(l.giros || '').split(',').map(x => x.trim()).filter(x => x && own_(GIROS, x)), persona: l.persona || '', cobro: cobroDe_(l), colab: esColab_(l) };
   if (o.colab) { o.plus = true; o.contab = true; }
   o.salud = saludDe_(o, l.nProductos, l.nClientes); o.respaldo = l.respaldo || '';
@@ -2552,13 +2768,26 @@ function panelResumen_() {
   lics.sort((a, b) => a.ultimaConexion < b.ultimaConexion ? 1 : -1);
   const mes = hoy_().slice(0, 7), todosPagos = mRows_('PagosLic'), pagos = todosPagos.filter(p => String(p.fecha).slice(0, 7) === mes);
   // Conversión: de las pruebas que ya terminaron (o se activaron antes de terminar), cuántas compraron
-  const terminadas = lics.filter(x => x.estado === 'activa' || x.estado === 'vencida' || x.estado === 'bloqueada'), compraron = lics.filter(x => x.estado === 'activa');
+  // Los eliminados por inactividad (prueba vencida y más de 30 días sin entrar) siguen contando como pruebas que terminaron sin comprar
+  const inactivas = mRows_('Licencias').filter(l => dup.indexOf(l) < 0 && esEliminada_(l) && /\|inactividad$/.test(String(l.eliminadoEl || '')));
+  const terminadas = lics.filter(x => x.estado === 'activa' || x.estado === 'vencida' || x.estado === 'bloqueada').concat(inactivas), pagoLicDe = {}, compraron = (todosPagos.forEach(p => { if (Number(p.monto) > 0) pagoLicDe[p.negocioId] = 1; }), lics.filter(x => x.estado === 'activa' || (x.estado === 'bloqueada' && pagoLicDe[x.id]))); // quien pagó y está en pausa también compró
   const porMes = {};
-  lics.forEach(x => { const m = String(x.registro).slice(0, 7); if (!/^\d{4}-\d{2}$/.test(m)) return; const o = porMes[m] = porMes[m] || { mes: m, registros: 0, activos: 0 }; o.registros++; if (x.estado === 'activa') o.activos++; });
-  // Activados sin pago anotado (licencia o Plus)
-  const pagoDe = {}; todosPagos.forEach(p => { (pagoDe[p.negocioId] = pagoDe[p.negocioId] || {})[String(p.concepto).toLowerCase().indexOf('plus') >= 0 ? 'plus' : 'lic'] = true; });
-  const sinPago = [];
-  lics.forEach(x => { const p = pagoDe[x.id] || {}; if (x.estado === 'activa' && !p.lic) sinPago.push({ id: x.id, negocio: x.negocio, dueno: x.dueno, que: 'Licencia' }); if (x.plus && x.estado !== 'prueba' && !p.plus) sinPago.push({ id: x.id, negocio: x.negocio, dueno: x.dueno, que: 'Plus' }); });
+  lics.concat(inactivas).forEach(x => { const m = String(x.registro).slice(0, 7); if (!/^\d{4}-\d{2}$/.test(m)) return; const o = porMes[m] = porMes[m] || { mes: m, registros: 0, activos: 0 }; o.registros++; if (x.estado === 'activa') o.activos++; });
+  // Activados sin pago anotado: sin ningún abono y sin pagos programados (si ya abonó o tiene plan de pagos, va a «porCobrar»)
+  const abonadoDe = {}; todosPagos.forEach(p => { if (Number(p.monto) > 0) abonadoDe[p.negocioId] = r2_((abonadoDe[p.negocioId] || 0) + Number(p.monto)); });
+  const licPorId = {}; vivas.forEach(l => { licPorId[l.id] = l; });
+  const sinPago = [], porCobrar = [], hoyP = hoy_();
+  lics.forEach(x => {
+    const activo = x.estado === 'activa' || (x.plus && x.estado !== 'prueba');
+    if (!activo && x.estado !== 'bloqueada') return;
+    const abonado = abonadoDe[x.id] || 0, pend = parseJ_((licPorId[x.id] || {}).cobro, []), cu = Array.isArray(pend) ? pend : [];
+    if (!abonado && !cu.length) { if (activo) sinPago.push({ id: x.id, negocio: x.negocio, dueno: x.dueno, que: x.estado === 'activa' ? (x.plus ? 'Licencia y Plus' : 'Licencia') : 'Plus' }); return; }
+    // Con precio acordado, lo que falta es el precio menos lo abonado; sin él, la suma de los pagos programados
+    const precio = x.precio || 0, falta = precio > 0 ? r2_(Math.max(0, precio - abonado)) : r2_(cu.reduce((a, c) => a + (Number(c.m) || 0), 0));
+    if (precio > 0 ? !(falta > 0) : !cu.length) return; // ya pagó todo
+    porCobrar.push({ id: x.id, negocio: x.negocio, abonado: abonado, falta: falta, precio: precio, cuotas: cu.length, prox: cu.length ? cu[0].f : '', monto: cu.length ? Number(cu[0].m) || 0 : falta, atrasado: !!cu.length && cu[0].f < hoyP });
+  });
+  porCobrar.sort((a, b) => (b.atrasado - a.atrasado) || (a.prox < b.prox ? -1 : 1));
   const sop = mRows_('Soporte');
   // Soporte sin responder, dentro de la tarjeta de cada cliente
   const sopDe = {};
@@ -2576,9 +2805,10 @@ function panelResumen_() {
       ingresosMes: ingresosMes, pagosMes: pagos.length, gastosMes: gastosMes, gastosMesN: gastos.filter(g => fecha10_(g.fecha).slice(0, 7) === mes).length, resultadoMes: r2_(ingresosMes - gastosMes),
       invertidoPub: rc.invertido, recuperadoPub: rc.recuperado, registrosSemana: lics.filter(x => diasDesde_(x.registro) <= 7).length,
       terminadas: terminadas.length, compraron: compraron.length, conversion: terminadas.length ? Math.round(compraron.length * 100 / terminadas.length) : 0, ingresosTotal: r2_(todosPagos.reduce((a, p) => a + (Number(p.monto) || 0), 0)), sinVender7: lics.filter(x => x.estado !== 'vencida' && x.estado !== 'bloqueada' && x.sinVender >= 7).length },
-    porMes: Object.keys(porMes).sort().slice(-6).map(k => porMes[k]), sinPago: sinPago, etiquetas: ETIQUETAS_LIC, appVer: VERSION, colaboradores: colabs.length,
+    porMes: Object.keys(porMes).sort().slice(-6).map(k => porMes[k]), sinPago: sinPago, porCobrar: porCobrar, etiquetas: ETIQUETAS_LIC, appVer: VERSION, colaboradores: colabs.length,
     visitas: visitasMini_(), vendedores: vendedores_().map(v => ({ codigo: v.codigo, nombre: v.nombre })),
-    eliminadas: mRows_('Licencias').filter(l => esEliminada_(l) && l.eliminadoEl && l.purgado !== 'si').map(l => { const p = String(l.eliminadoEl).split('|'); return { id: l.id, negocio: l.negocio, dueno: l.dueno, giro: l.giro, whatsapp: l.whatsapp, estado: 'eliminada', fecha: p[0], antes: p[1] || '', motivo: p[2] || '', borraEl: addDiasIso_(p[0], 30), ultimaConexion: l.ultimaConexion, plus: false, giros: [], cobro: null }; }),
+    // Las cuentas eliminadas quedan para siempre en el Panel: a los 30 días se borran sus datos (purgado), pero no el registro de que existió
+    eliminadas: mRows_('Licencias').filter(l => esEliminada_(l) && l.eliminadoEl).map(l => { const p = String(l.eliminadoEl).split('|'); return { id: l.id, negocio: l.negocio, dueno: l.dueno, giro: l.giro, whatsapp: l.whatsapp, estado: 'eliminada', fecha: p[0], antes: p[1] || '', motivo: p[2] || '', inactivo: p[3] === 'inactividad', borraEl: addDiasIso_(p[0], 30), purgado: l.purgado === 'si', registro: l.registro, origen: l.origen || '', ultimaConexion: l.ultimaConexion, plus: false, giros: [], cobro: null }; }),
     avisosCli: segs.filter(x => x.tipo === 'cliente' && diasDesde_(x.fecha) <= 7).sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 10).map(x => { const l = vivas.concat(mRows_('Licencias').filter(esEliminada_)).find(k => k.id === x.negocioId) || {}; return { id: x.negocioId, negocio: l.negocio || '', fecha: x.fecha, nota: x.nota }; }),
     contactar: lics.filter(x => x.contactar).sort((a, b) => orden[a.contactar] - orden[b.contactar]),
     negocios: lics.concat(colabs), duplicados: dup.map(l => ({ id: l.id, negocio: l.negocio, dueno: l.dueno, whatsapp: l.whatsapp, registro: l.registro, estado: l.estado, limpiada: String(l.estado).toLowerCase() === 'duplicada' })),
@@ -2670,7 +2900,7 @@ function panelImportar_(d) {
   if (!filas.length) throw new Error('La hoja no tiene productos');
   const prods = rows_('Productos'), porCod = {}, porNom = {};
   prods.forEach(p => { if (p.codigo) porCod[String(p.codigo).toLowerCase()] = p; porNom[String(p.nombre).trim().toLowerCase()] = p; });
-  const n_ = x => { const v = Number(String(x === undefined || x === null ? '' : x).replace(/[^\d.\-]/g, '')); return isFinite(v) ? v : NaN; };
+  const n_ = numImp_, catDef = txt_(d.catDefecto, 40);
   const vacio = x => x === undefined || x === null || String(x).trim() === '';
   const res = { nuevos: 0, actualizados: 0, errores: [], lista: [] }, plan = [], vistos = {};
   filas.forEach((f, i) => {
@@ -2678,21 +2908,30 @@ function panelImportar_(d) {
     try {
       if (!nombre) throw new Error('falta el nombre');
       const clave = nombre.toLowerCase(); if (vistos[clave]) throw new Error('está repetido (fila ' + vistos[clave] + ')'); vistos[clave] = fila;
-      const categoria = txt_(f.categoria, 40); if (!categoria) throw new Error('falta la categoría');
-      const precio = n_(f.precio); if (!(precio > 0)) throw new Error('falta el precio');
-      const costo = vacio(f.costo) ? null : n_(f.costo); if (costo !== null && !(costo >= 0)) throw new Error('el costo no es válido');
-      const exist = vacio(f.existencia) ? null : n_(f.existencia); if (exist !== null && !(exist >= 0)) throw new Error('la existencia no es válida');
+      const categoria = txt_(f.categoria, 40) || catDef; if (!categoria) throw new Error('falta la categoría');
+      if (vacio(f.precio)) throw new Error('falta el precio');
+      const precio = n_(f.precio, true); if (isNaN(precio)) throw new Error('el precio «' + String(f.precio).slice(0, 20) + '» no se entiende'); if (!(precio > 0)) throw new Error('el precio debe ser mayor que cero');
+      const costo = vacio(f.costo) ? null : n_(f.costo); if (costo !== null && !(costo >= 0)) throw new Error('el costo «' + String(f.costo).slice(0, 20) + '» no se entiende');
+      const exist = vacio(f.existencia) ? null : n_(f.existencia); if (exist !== null && !(exist >= 0)) throw new Error('la existencia «' + String(f.existencia).slice(0, 20) + '» no se entiende');
       const codigo = txt_(f.codigo, 40);
       const opciones = opciones_([[f.op1, f.val1], [f.op2, f.val2], [f.op3, f.val3]].filter(x => !vacio(x[0]) && !vacio(x[1])).map(x => txt_(x[0], 30) + ': ' + String(x[1])).join('|'));
       const ex = (codigo && porCod[codigo.toLowerCase()]) || porNom[clave] || null;
       const reg = { nombre: nombre, categoria: categoria, precio: r2_(precio), tienda: !/^no$/i.test(String(f.tienda || '').trim()) };
+      if (!txt_(f.categoria, 40)) reg._catDef = 1;
+      if (ex && vacio(f.tienda)) delete reg.tienda; // columna vacía en un producto que ya existe: se respeta si el dueño lo tenía oculto de la tienda
       if (ex) reg.id = ex.id;
       if (codigo) reg.codigo = codigo;
       if (costo !== null) reg.costo = r4_(costo);
       if (opciones) reg.opciones = opciones;
       ['sub', 'lema', 'descripcion'].forEach(k => { if (!vacio(f[k])) reg[k] = txt_(f[k], k === 'descripcion' ? 300 : 90); });
+      // Repuestos: nº de parte, código alterno, marca, «Es para» (carro / moto / ambos) y «Le queda a» (Toyota Corolla 2009-2013; …)
+      ['parte', 'alterno', 'marcaRep'].forEach(k => { if (!vacio(f[k])) reg[k] = txt_(f[k], 40); });
+      if (!vacio(f.espara) || !vacio(f.lequeda)) {
+        const ep = String(f.espara || ''), tipoV = /amb/i.test(ep) ? 'ambos' : /moto/i.test(ep) ? 'moto' : /carro|auto|veh/i.test(ep) ? 'carro' : 'ambos';
+        reg.compat = compat_({ t: tipoV, v: vacio(f.lequeda) ? [] : compatTexto_(f.lequeda) });
+      }
       if (!vacio(f.puntos)) reg.puntos = String(f.puntos).split(/\||\n/).map(x => txt_(x, 80)).filter(Boolean).slice(0, 6).join('|');
-      if (!vacio(f.precioEsp)) { reg.precioEsp = r2_(n_(f.precioEsp) || 0); reg.minEsp = Math.floor(n_(f.minEsp) || 0); if (reg.precioEsp > 0 && reg.minEsp < 2) throw new Error('falta desde cuántas piezas vale el precio especial'); if (reg.precioEsp >= reg.precio) throw new Error('el precio especial debe ser menor que el normal'); }
+      if (!vacio(f.precioEsp)) { reg.precioEsp = r2_(n_(f.precioEsp, true) || 0); reg.minEsp = Math.floor(n_(f.minEsp) || 0); if (reg.precioEsp > 0 && reg.minEsp < 2) throw new Error('falta desde cuántas piezas vale el precio especial'); if (reg.precioEsp >= reg.precio) throw new Error('el precio especial debe ser menor que el normal'); }
       // Precio y existencia por opción: «50 ml = 450; 100 ml = 650» · con dos opciones «M / Negro = 3»
       const base = { nombre: nombre, opciones: opciones || (ex ? ex.opciones : '') }, por = {};
       [['preciosOp', 'p'], ['existOp', 's']].forEach(([col, campo]) => {
@@ -2713,15 +2952,15 @@ function panelImportar_(d) {
   res.nuevos = plan.filter(x => !x.ex).length; res.actualizados = plan.length - res.nuevos;
   res.lista = plan.slice(0, 400).map(x => { const r = x.reg, V = r.variantes, ops = opsDe_(r.opciones ? r : (x.ex || {}));
     let ex = x.exist; if (V) ex = Object.keys(V).reduce((a, k) => a + Number(V[k].s || 0), 0);
-    return { fila: x.fila, nombre: r.nombre, categoria: r.categoria, precio: r.precio, existencia: ex, nuevo: !x.ex,
-      det: [ops.map(o => o.v.length + ' ' + o.n.toLowerCase()).join(' · '), r.precioEsp ? 'esp. ' + r.precioEsp + ' desde ' + r.minEsp : '', V && Object.keys(V).some(k => V[k].p > 0) ? 'precio por opción' : ''].filter(Boolean).join(' · ') }; });
+    return { fila: x.fila, nombre: r.nombre, categoria: r.categoria, catDef: !!r._catDef, precio: r.precio, existencia: ex, nuevo: !x.ex,
+      det: [ops.map(o => o.v.length + ' ' + o.n.toLowerCase()).join(' · '), r.compat && JSON.parse(r.compat).v.length ? (n => n + (n === 1 ? ' vehículo' : ' vehículos'))(JSON.parse(r.compat).v.length) : '', r.parte ? 'nº ' + r.parte : '', r.precioEsp ? 'esp. ' + r.precioEsp + ' desde ' + r.minEsp : '', V && Object.keys(V).some(k => V[k].p > 0) ? 'precio por opción' : ''].filter(Boolean).join(' · ') }; });
   if (d.revisar) return res;
   const adm = rows_('Usuarios').find(x => x.rol === 'admin' && x.activo && !x.sucursal) || rows_('Usuarios').find(x => x.rol === 'admin' && x.activo) || rows_('Usuarios').find(x => x.rol === 'admin');
   if (!adm) throw new Error('El negocio no tiene administrador');
   let hechos = 0;
   plan.forEach(x => {
     try {
-      const reg = Object.assign({}, x.reg); if (reg.variantes) reg.variantes = JSON.stringify(reg.variantes);
+      const reg = Object.assign({}, x.reg); if (reg.variantes) reg.variantes = JSON.stringify(reg.variantes); delete reg._catDef;
       if (!x.ex && x.exist !== null) reg.stock = x.exist;
       const g = guardar_(adm, { entidad: 'Productos', registro: reg });
       if (x.ex && x.exist !== null && !varsDe_(g) && g.tipo === 'producto' && Math.abs(Number(g.stock) - x.exist) > 0.0005) ajusteStock_(adm, { id: g.id, modo: 'conteo', cantidad: x.exist, motivo: 'Carga desde Excel' });
@@ -2729,12 +2968,28 @@ function panelImportar_(d) {
     } catch (e) { res.errores.push({ fila: x.fila, nombre: x.reg.nombre, error: e.message }); }
   });
   res.cargados = hechos;
+  if (hechos) try { mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Carga desde Excel · ' + hechos + ' producto' + (hechos === 1 ? '' : 's') + ' (' + res.nuevos + ' nuevos, ' + res.actualizados + ' actualizados)' + (res.errores.length ? ' · ' + res.errores.length + ' con error' : '') }); } catch (e) {}
   return res;
+}
+/* Números que vienen del Excel del cliente: «L 1,200.50», «1.200,50», «1,200», «12,5». Si un texto no se entiende devuelve NaN.
+   En precios (estricto), «1.200» con un solo punto y tres cifras puede ser mil doscientos o uno punto dos: se rechaza para no guardar un precio equivocado.
+   En costos y existencias el punto es decimal (12.125), como se escribe en Honduras. */
+function numImp_(x, estricto) {
+  if (typeof x === 'number') return isFinite(x) ? x : NaN;
+  let s = String(x === undefined || x === null ? '' : x).trim().replace(/[^\d.,\-]/g, '');
+  if (!/\d/.test(s)) return NaN;
+  const neg = s.charAt(0) === '-'; s = s.replace(/-/g, '');
+  const uP = s.lastIndexOf('.'), uC = s.lastIndexOf(',');
+  if (uP >= 0 && uC >= 0) { const dec = uP > uC ? '.' : ','; s = s.split(dec === '.' ? ',' : '.').join(''); if (dec === ',') s = s.replace(',', '.'); }
+  else if (uC >= 0) s = /^\d{1,3}(,\d{3})+$/.test(s) ? s.split(',').join('') : s.split(',').length === 2 ? s.replace(',', '.') : 'x';
+  else if (uP >= 0 && s.split('.').length > 2) s = /^\d{1,3}(\.\d{3})+$/.test(s) ? s.split('.').join('') : 'x';
+  else if (estricto && /^[1-9]\d{0,2}\.\d{3}$/.test(s)) throw new Error('«' + String(x).trim().slice(0, 20) + '» puede ser mil o uno con decimales: escríbelo sin punto (1200) o con dos decimales (1.20)');
+  const v = Number(s); return isFinite(v) ? (neg ? -v : v) : NaN;
 }
 function licDe_(id) { const l = mRows_('Licencias').find(x => x.id === id); if (!l) throw new Error('Ese negocio no existe'); return l; }
 function panelNegocio_(d) {
   const l = licDe_(d.id), f = panelFicha_(l, mRows_('Seguimiento'));
-  if (esEliminada_(l) && l.eliminadoEl) { const p = String(l.eliminadoEl).split('|'); f.estado = 'eliminada'; f.eliminada = { fecha: p[0], antes: p[1] || '', motivo: p[2] || '', borraEl: addDiasIso_(p[0], 30), purgado: l.purgado === 'si' }; }
+  if (esEliminada_(l) && l.eliminadoEl) { const p = String(l.eliminadoEl).split('|'); f.estado = 'eliminada'; f.eliminada = { fecha: p[0], antes: p[1] || '', motivo: p[2] || '', inactivo: p[3] === 'inactividad', borraEl: addDiasIso_(p[0], 30), purgado: l.purgado === 'si' }; }
   const camps = campanas_(), og = origenesLic_([l])[l.id] || {}, c = campanaDe_(l, camps, og.canal);
   f.origen = og;
   f.llego = c ? { id: c.id, nombre: c.plataforma + ' · «' + c.nombre + '»', desde: c.desde, hasta: c.hasta, auto: !l.llegoPor } : { id: '', nombre: '', directo: l.llegoPor === 'directo' };
@@ -2868,7 +3123,7 @@ function panelAccion_(d) {
       const sa = masterSheet_('Accesos'), ha = SCHEMA_M.Accesos;
       mRows_('Accesos').filter(a => a.negocioId === l.id && a._fila && String(a.whatsapp).indexOf('x') === 0).forEach(a => sa.getRange(a._fila, ha.indexOf('whatsapp') + 1).setValue(String(a.whatsapp).slice(1)));
       delete MEMO._m_Accesos;
-      upd.estado = antes === 'Eliminada' ? 'Prueba' : antes; upd.eliminadoEl = ''; nota = 'Cuenta recuperada (el cliente la había eliminado)'; break;
+      upd.estado = antes === 'Eliminada' ? 'Prueba' : antes; upd.eliminadoEl = ''; nota = /\|inactividad$/.test(String(l.eliminadoEl)) ? 'Cuenta recuperada (se había eliminado por inactividad)' : 'Cuenta recuperada (el cliente la había eliminado)'; break;
     }
     case 'colaborador': upd.estado = 'Colaborador'; upd.cobro = ''; nota = 'Marcado como colaborador · todo activo sin cobro' + (d.nota ? ' · ' + txt_(d.nota, 120) : ''); break;
     case 'quitarColab': upd.estado = (msDeLocal_(String(l.vencePrueba).slice(0, 10) + 'T23:59') || 0) > Date.now() ? 'Prueba' : 'Vencida'; nota = 'Ya no es colaborador'; break;
@@ -2876,7 +3131,9 @@ function panelAccion_(d) {
     case 'quitarPlus': upd.plus = ''; nota = 'Plus desactivado'; break;
     case 'contab':     upd.contab = 'Sí'; nota = 'Contabilidad activada'; pago('Contabilidad'); break;
     case 'quitarContab': upd.contab = ''; nota = 'Contabilidad desactivada'; break;
-    case 'extender': { const dias = Math.max(1, Math.min(90, Number(d.dias) || 7)); const base = Math.max(Date.now(), msDeLocal_(String(l.vencePrueba).slice(0, 10) + 'T00:00') || 0);
+    case 'extender': { { const eA = String(l.estado || '').trim().toLowerCase(), eP = String(estadoAntesPausa_(l) || '').trim().toLowerCase();
+        if (eA === 'activa' || eA === 'colaborador' || (eA === 'bloqueada' && (eP === 'activa' || eP === 'colaborador'))) throw new Error('Este cliente ya tiene licencia: no se le pone prueba. Si está en pausa, usa «Reanudar».'); }
+      const dias = Math.max(1, Math.min(90, Number(d.dias) || 7)); const base = Math.max(Date.now(), msDeLocal_(String(l.vencePrueba).slice(0, 10) + 'T00:00') || 0);
       upd.vencePrueba = Utilities.formatDate(new Date(base + dias * 86400000), TZ, 'yyyy-MM-dd'); upd.estado = 'Prueba'; nota = 'Prueba extendida ' + dias + ' días'; break; }
     case 'pausar': { // se anota cómo estaba para devolverlo igual al reanudar
       const e0 = String(l.estado || '').trim().toLowerCase();
@@ -2981,6 +3238,15 @@ function panelCuotas_(d) {
     } else throw new Error('Acción no válida');
   }
   cobroResumen_(l.id);
+  return panelNegocio_({ id: l.id });
+}
+// Precio acordado con el cliente (a veces se le baja al costo del programa). 0 = sin definir. Con él, el Panel calcula cuánto le falta.
+function panelPrecio_(d) {
+  const l = licDe_(d.id), antes = Number(l.precio) || 0, p = r2_(Number(d.precio) || 0);
+  if (p < 0) throw new Error('El precio no puede ser negativo');
+  mSet_('Licencias', l, { precio: p > 0 ? String(p) : '' });
+  mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: (p > 0 ? 'Precio acordado: ' + money_(p, { moneda: 'L' }) + (antes ? ' (antes ' + money_(antes, { moneda: 'L' }) + ')' : '') : 'Precio acordado quitado') + (d.nota ? ' · ' + txt_(d.nota, 120) : '') });
+  try { CacheService.getScriptCache().remove('L_' + l.id); } catch (e) {}
   return panelNegocio_({ id: l.id });
 }
 function panelNota_(d) { const l = licDe_(d.id); mSet_('Licencias', l, { notas: txt_(d.notas, 500) }); return panelNegocio_({ id: l.id }); }
@@ -3232,6 +3498,14 @@ function guardar_(u, d) {
       if (t && !/^https:\/\/[^\s"'<>]+$/i.test(/^https?:\/\//i.test(t) ? t.replace(/^http:/i, 'https:') : 'https://' + t)) throw new Error('El enlace de pago debe ser una dirección web (https://…)');
       reg.tiendaEnlacePago = !t ? '' : (/^https?:\/\//i.test(t) ? t.replace(/^http:/i, 'https:') : 'https://' + t).slice(0, 400); }
     if (reg.tiendaTigo !== undefined) reg.tiendaTigo = txt_(reg.tiendaTigo, 120);
+    // Tiendas Catrachas (directorio público): ciudad y frase corta
+    if (reg.dirOn !== undefined) reg.dirOn = reg.dirOn === 'si' ? 'si' : 'no';
+    if (reg.dirCiudad !== undefined) reg.dirCiudad = txt_(reg.dirCiudad, 40);
+    // Montos de la configuración: se guardan como número aunque se escriban «1,500» o «L 500» (antes la Caja los contaba como 0)
+    ['fondoCaja'].forEach(k => { if (reg[k] !== undefined) { const n = Number(String(reg[k]).replace(/[^0-9.\-]/g, '')); reg[k] = String(isFinite(n) && n > 0 ? r2_(n) : 0); } });
+    if (reg.dirFrase !== undefined) reg.dirFrase = txt_(reg.dirFrase, 80);
+    // Con Tiendas Catrachas encendido no se puede guardar esa sección sin ciudad (los negocios viejos sin ciudad siguen saliendo como «Honduras» hasta que la escriban)
+    if (reg.dirCiudad !== undefined && (reg.dirCiudad.match(/[a-záéíóúüñ]/gi) || []).length < 3 && (reg.dirOn !== undefined ? reg.dirOn : config_().dirOn) === 'si') throw new Error('Escribe la ciudad de tu negocio: con ella te encuentran en Tiendas Catrachas.');
     if (reg.tiendaPagos !== undefined) reg.tiendaPagos = reg.tiendaPagos.split(',').filter(x => ['Efectivo', 'Transferencia', 'Tarjeta', 'Tigo Money'].indexOf(x) >= 0).join(',') || 'Efectivo';
     if (reg.tiendaMapa) { const t = reg.tiendaMapa.trim(); if (/^[a-z][a-z0-9+.-]*:/i.test(t) && !/^https?:\/\//i.test(t)) throw new Error('El enlace de Google Maps debe ser una dirección web (https://…)'); reg.tiendaMapa = /^https?:\/\//i.test(t) ? t : 'https://' + t; }
     if (reg.nombre !== undefined && !txt_(reg.nombre)) throw new Error('Escribe el nombre del negocio');
@@ -3295,6 +3569,16 @@ function guardar_(u, d) {
     // Vitaminas: cuántos días rinde una unidad (para avisar la recompra). Los lotes solo cambian con loteAgregar/loteBaja y el inventario
     if (r.rinde !== undefined) r.rinde = Math.max(0, Math.min(3650, parseInt(r.rinde, 10) || 0));
     delete r.lotes;
+    // Repuestos: nº de parte, código alterno, marca del repuesto y a qué vehículos le queda
+    ['parte', 'alterno', 'marcaRep'].forEach(k => { if (r[k] !== undefined) r[k] = txt_(r[k], 40); });
+    if (r.compat !== undefined) r.compat = compat_(r.compat);
+    // Restaurante: el producto que se compra entero se despieza (pollo → pechugas, piernas…) y el plato descuenta sus piezas
+    if (r.despiece !== undefined) r.despiece = despieceLimpio_(r.despiece, r.id);
+    if (r.receta !== undefined) r.receta = recetaLimpia_(r.receta, r.id);
+    if (r.paquete !== undefined) r.paquete = Math.max(0, Math.min(100000, parseInt(r.paquete, 10) || 0)); // se compra por paquete: cuántas unidades trae normalmente
+    if (r.recetaExtra !== undefined) { r.recetaExtra = r2_(Number(r.recetaExtra) || 0); if (r.recetaExtra < 0) throw new Error('Los montos no pueden ser negativos'); }
+    { const rc = r.receta !== undefined ? r.receta : prev ? prev.receta : '', ex = r.recetaExtra !== undefined ? r.recetaExtra : prev ? Number(prev.recetaExtra) || 0 : 0;
+      if (rc || (r.recetaExtra !== undefined && ex > 0)) r.costo = costoReceta_({ receta: rc, recetaExtra: ex }); }
     // Catálogo: subcategoría, frase destacada, beneficios y precio especial desde N piezas
     if (r.sub !== undefined) r.sub = txt_(r.sub, 40);
     if (r.lema !== undefined) r.lema = txt_(r.lema, 90);
@@ -3329,6 +3613,7 @@ function guardar_(u, d) {
     if (r.categoria) { const ex = rows_('Productos').find(p => p.categoria.toLowerCase() === r.categoria.toLowerCase()); if (ex) r.categoria = ex.categoria; }
     if (prev && prev.foto && r.foto !== undefined && r.foto !== prev.foto) borrarFoto_(prev.foto);
     const g = upsert_('Productos', r);
+    if (prev && r.costo !== undefined && Math.abs((Number(prev.costo) || 0) - r.costo) > 0.00005) refrescarRecetas_([g.id]); // los platos que llevan esta pieza toman su costo nuevo
     // Las existencias por opción se dejan como las escribió, y el total del producto queda igual a la suma (con su movimiento de inventario)
     if (varQuiere && g.tipo === 'producto') {
       const V = varsDe_(g) || {}, mov = {}; let suma = 0, dv = 0;
@@ -3396,9 +3681,10 @@ function cargarEjemplos_(u, d) {
     if (existentes.indexOf(x[0].toLowerCase()) >= 0) return;
     const p = upsert_('Productos', { codigo: codEj(), nombre: x[0], categoria: x[1], icono: x[2], precio: x[3], costo: x[4],
       tipo: x[5] > 0 ? 'producto' : 'servicio', unidad: 'unidad', stock: 0, stockMin: x[5] > 0 ? Math.max(1, Math.round(x[5] / 5)) : 0,
-      tasaIsv: '', foto: '', descripcion: '', opciones: x[6] || '', tienda: true, activo: true, creado: ahora_(), plataforma: x[7] && x[7].plataforma || '', entrega: x[7] && x[7].entrega || '', incluye: x[7] && x[7].incluye || '', giro: gid === cfg.giro ? '' : gid,
+      tasaIsv: '', foto: '', descripcion: x[7] && x[7].descripcion || '', opciones: x[6] || '', tienda: true, activo: true, creado: ahora_(), plataforma: x[7] && x[7].plataforma || '', entrega: x[7] && x[7].entrega || '', incluye: x[7] && x[7].incluye || '', giro: gid === cfg.giro ? '' : gid,
       sub: x[7] && x[7].sub || '', lema: x[7] && x[7].lema || '', puntos: x[7] && x[7].puntos || '', precioEsp: x[7] && x[7].precioEsp || 0, minEsp: x[7] && x[7].minEsp || 0,
-      variantes: x[7] && x[7].vars ? JSON.stringify(x[7].vars) : '', rinde: x[7] && x[7].rinde || 0, lotes: '' });
+      variantes: x[7] && x[7].vars ? JSON.stringify(x[7].vars) : '', rinde: x[7] && x[7].rinde || 0, lotes: '',
+      parte: x[7] && x[7].parte || '', alterno: '', marcaRep: x[7] && x[7].marcaRep || '', compat: x[7] && x[7].compat ? compat_(x[7].compat) : '' });
     if (p.tipo === 'producto' && x[5] > 0) {
       if (x[7] && x[7].vm) LOTE_ENT[p.id] = { l: 'EJ-' + String(i + 1).padStart(3, '0'), v: mesesSumar_(hoy_(), x[7].vm) };
       moverStock_({ [p.id]: x[5] }, 'inicial', '', u, 'Existencia inicial (ejemplo)');
@@ -3417,6 +3703,7 @@ function carpetaFotos_() {
 }
 
 function subirFoto_(u, d) {
+  noVer_(); // en modo soporte (solo ver) no se suben archivos al negocio
   const art = d.tipo === 'articulo';
   req_(u, art ? ['admin','cajero'] : ['admin','bodega']);
   if (art && girosActivos_().indexOf('compras') < 0) throw new Error('Esta opción es del giro Compras en línea');
@@ -3573,7 +3860,7 @@ function moverStock_(cambios, tipo, refId, u, nota, fecha, costos) {
       costo: r4_(costos && costos[id] !== undefined ? costos[id] : p.costo) }); // costo unitario del momento
   });
   Object.keys(cur).forEach(id => { const upd = { id: id, stock: cur[id] }; if (vars[id]) upd.variantes = JSON.stringify(vars[id]);
-    const lt = lotesMover_(pm[id], cur[id], ks.filter(k => k.split(SEPV)[0] === id).reduce((a, k) => r3_(a + (Number(cambios[k]) || 0)), 0));
+    const lt = lotesMover_(pm[id], cur[id], ks.filter(k => k.split(SEPV)[0] === id).reduce((a, k) => r3_(a + (Number(cambios[k]) || 0)), 0), tipo);
     if (lt) { upd.lotes = lt.lotes; upd.caduca = lt.caduca; }
     upsert_('Productos', upd); });
   Object.keys(LOTE_ENT).forEach(k => { delete LOTE_ENT[k]; }); Object.keys(LOTE_SIN).forEach(k => { delete LOTE_SIN[k]; });
@@ -3586,11 +3873,12 @@ function moverStock_(cambios, tipo, refId, u, nota, fecha, costos) {
 const LOTE_ENT = {}, LOTE_SIN = {};
 function lotesDe_(p) { const a = parseJ_(p && p.lotes, null); return Array.isArray(a) ? a.filter(x => x && Number(x.n) > 0).map(x => ({ l: String(x.l || ''), v: String(x.v || ''), n: r3_(Number(x.n) || 0) })) : null; }
 function lotesOrden_(a) { return a.sort((x, y) => (x.v || '9999') < (y.v || '9999') ? -1 : (x.v || '9999') > (y.v || '9999') ? 1 : 0); }
-function lotesMover_(p, stockNuevo, neto) {
+function lotesMover_(p, stockNuevo, neto, tipo) {
   const ent = LOTE_ENT[p.id], prev = lotesDe_(p);
   if (!ent && !prev) return null;
   let a = lotesOrden_((prev || []).slice());
   if (ent && neto > 0) { const ex = a.find(x => x.l === ent.l && x.v === ent.v); if (ex) ex.n = r3_(ex.n + neto); else a.push({ l: ent.l, v: ent.v, n: neto }); a = lotesOrden_(a); }
+  else if (!ent && neto > 0 && tipo === 'anulación' && a.length) a[0].n = r3_(a[0].n + neto); // lo que vuelve al anular o editar una venta regresa al lote que vence primero (antes quedaba «sin lote»)
   else if (neto < 0 && !LOTE_SIN[p.id]) { let q = -neto; for (const x of a) { if (q <= 0) break; const t = Math.min(x.n, q); x.n = r3_(x.n - t); q = r3_(q - t); } }
   // Los lotes nunca suman más que la existencia: lo que sobra sale de los que vencen antes
   let exceso = r3_(a.reduce((s, x) => s + x.n, 0) - Math.max(0, Number(stockNuevo) || 0));
@@ -3751,6 +4039,54 @@ function kardex_(u, d) {
     .map(m => { m.usuario = us[m.usuarioId] ? us[m.usuarioId].nombre : ''; return m; });
 }
 
+/* ---- Conteo físico de inventario (1.9.93): se cuentan varios productos y se ajusta de una vez lo que no cuadra ----
+   d.lineas: [{ id, v: opción ('' si el producto no tiene), c: lo contado, m: motivo }]. Lo que no se contó no se toca.
+   Cada diferencia queda en el historial del producto como «ajuste» con refId = id del conteo (y entra a la contabilidad como cualquier ajuste).
+   El resumen de los últimos 20 conteos se guarda en Config.sysConteos (no lo puede cambiar el cliente: no está en CONFIG_EDITABLE). */
+const MOT_CONTEO = ['Dañado', 'Pérdida', 'Vencido', 'Error de registro', 'Otro'];
+function conteoAplicar_(u, d) {
+  req_(u, ['admin','bodega']);
+  const L = Array.isArray(d.lineas) ? d.lineas.slice(0, 3000) : [];
+  if (!L.length) throw new Error('No contaste ningún producto');
+  const pm = porId_(rows_('Productos')), actA = girosActivos_(), fijaA = tiendaAsignada_(u, actA);
+  const id = 'CT' + Date.now().toString(36).toUpperCase(), vistos = {}, porMot = {}, costos = {};
+  const R = { cuadran: 0, faltanU: 0, faltanL: 0, sobranU: 0, sobranL: 0, dif: 0 };
+  L.forEach(x => {
+    const p = pm[x && x.id];
+    if (!p || p.tipo !== 'producto') throw new Error('Un producto del conteo ya no existe o no lleva existencias. Cierra el conteo y vuelve a abrirlo.');
+    if (fijaA && giroDeProd_(p, actA) !== fijaA) throw new Error('«' + p.nombre + '» es de otra tienda');
+    const V = varsDe_(p), vk = V ? varKey_(p, x.v) : '';
+    if (V && !vk) throw new Error('Falta la opción de «' + p.nombre + '» (talla, tono…)');
+    const k = p.id + (vk ? SEPV + vk : '');
+    if (vistos[k]) return; vistos[k] = 1;
+    if (!esNum_(x.c)) throw new Error('Revisa lo contado de «' + p.nombre + '»');
+    const c = r3_(x.c); if (!(c >= 0)) throw new Error('Lo contado de «' + p.nombre + '» no es válido');
+    const base = vk ? Number(V[vk] && V[vk].s) || 0 : Number(p.stock) || 0, delta = r3_(c - base);
+    if (!delta) { R.cuadran++; return; }
+    const val = r2_(Math.abs(delta) * (Number(p.costo) || 0)), mot = MOT_CONTEO.indexOf(x.m) >= 0 ? x.m : '';
+    if (delta < 0) { R.faltanU = r3_(R.faltanU - delta); R.faltanL = r2_(R.faltanL + val); } else { R.sobranU = r3_(R.sobranU + delta); R.sobranL = r2_(R.sobranL + val); }
+    R.dif++; costos[p.id] = p.costo;
+    (porMot[mot] = porMot[mot] || {})[k] = delta;
+  });
+  // Un movimiento por motivo (el kardex dice por qué); moverStock_ vuelve a leer las existencias en cada llamada
+  Object.keys(porMot).forEach(m => moverStock_(porMot[m], 'ajuste', id, u, 'Conteo físico' + (m ? ' · ' + m : ''), undefined, costos));
+  let hist = parseJ_(config_().sysConteos, []); if (!Array.isArray(hist)) hist = [];
+  const res = Object.assign({ id: id, fecha: ahora_(), quien: txt_(d.quien, 40) || u.nombre, por: u.nombre, alcance: txt_(d.alcance, 60) || 'Todo el inventario',
+    ciego: d.ciego === true, contados: Object.keys(vistos).length, sinContar: Math.max(0, Math.floor(Number(d.sinContar) || 0)), tienda: fijaA || '' }, R);
+  hist = [res].concat(hist).slice(0, 20);
+  guardarConfig_({ sysConteos: JSON.stringify(hist) });
+  return { conteo: res, conteos: hist, productos: rows_('Productos') };
+}
+function conteos_(u) { req_(u, ['admin','bodega']); const h = parseJ_(config_().sysConteos, []); return Array.isArray(h) ? h : []; }
+// Las diferencias de un conteo ya aplicado (para verlo de nuevo desde el historial)
+function conteoDetalle_(u, d) {
+  req_(u, ['admin','bodega']);
+  const id = txt_(d.id, 30); if (!/^CT[0-9A-Z]+$/.test(id)) throw new Error('Conteo no válido');
+  const pm = porId_(rows_('Productos'));
+  return rows_('Inventario').filter(m => m.refId === id).map(m => { const p = pm[m.productoId] || {}, c = Number(m.cantidad) || 0;
+    return { nombre: p.nombre || 'Producto borrado', variante: m.variante || '', cantidad: c, valor: r2_(Math.abs(c) * (Number(m.costo) || 0)), motivo: String(m.nota || '').replace(/^Conteo físico( · )?/, ''), stock: m.stock }; });
+}
+
 /* ===================== VENTAS ===================== */
 
 function tasaLinea_(p, cfg) {
@@ -3767,9 +4103,12 @@ function venta_(u, d, interno) {
   // ed: datos de la venta que se está corrigiendo (editarVenta_). Lo devuelto por la original cuenta como existencia.
   const ed = interno.ed || null, dev = ed ? ed.devuelto : {}, devTot = totPorId_(dev);
   const clave = ed ? '' : txt_(d.clave, 60), kc = clave ? 'VK_' + (NEG ? NEG.id : '') + '_' + clave : '';
+  // Venta hecha sin señal (modo sin internet): llega cuando vuelve la conexión, a veces días después
+  const off = !ed && d.offline && typeof d.offline === 'object' ? d.offline : null;
   if (kc) {
     let vid = null; try { vid = CacheService.getScriptCache().get(kc); } catch (e) {}
-    const ya = vid ? rows_('Ventas').find(x => x.id === vid) : null;
+    // La caché dura horas; una venta sin señal puede reenviarse días después: su clave también queda guardada en la venta
+    const ya = (vid ? rows_('Ventas').find(x => x.id === vid) : null) || (off ? rows_('Ventas').find(x => x.clave === clave) : null);
     if (ya) return { venta: ya, detalle: rows_('VentaDetalle').filter(x => x.ventaId === ya.id), productos: rows_('Productos'), repetida: true,
       saldoCliente: ya.clienteId ? (saldosClientes_()[ya.clienteId] || 0) : 0, sar: cfg.sarActivo === 'si' ? estadoSAR_() : null };
   }
@@ -3777,7 +4116,7 @@ function venta_(u, d, interno) {
   const preciosPedido = Object.create(null), costosPedido = Object.create(null);
   // Venta ligada a una cita/encargo: vale el precio acordado en la cita (lo puso quien la agendó)
   const agLig = d.agendaId ? rows_('Agenda').find(x => x.id === d.agendaId && x.estado === 'pendiente') : null;
-  const precioLigado = p => !!agLig && (!agLig.productoId || agLig.productoId === p.id); // solo la línea de la cita
+  const precioLigado = p => !!agLig && !!agLig.productoId && agLig.productoId === p.id; // solo la línea de la cita, y solo al precio acordado en ella
   if (d.pedidoId) {
     const pe = rows_('Pedidos').find(x => x.id === d.pedidoId);
     if (!pe) throw new Error('El pedido en línea ya no existe');
@@ -3789,7 +4128,7 @@ function venta_(u, d, interno) {
     const rb = reciboDe_(pe);
     if (rb && !rb.liberado) {
       if (!rb.llego && !ed) throw new Error('El pedido ' + pe.numero + ' todavía viene en camino: toca «Ya llegó» cuando lo tengas para entregarlo');
-      parseJ_(pe.items, []).forEach((x, k) => { if (esCompraLinea_(x) && rb.costos[k] !== null && rb.costos[k] !== undefined) costosPedido[txt_(x.nombre, 80)] = Number(rb.costos[k]) || 0; });
+      parseJ_(pe.items, []).forEach((x, k) => { if (esCompraLinea_(x) && rb.costos[k] !== null && rb.costos[k] !== undefined) (costosPedido[txt_(x.nombre, 80)] = costosPedido[txt_(x.nombre, 80)] || []).push(Number(rb.costos[k]) || 0); }); // una cola por nombre: dos artículos con el mismo nombre conservan cada uno su costo
     }
   }
   // Cuenta de una mesa (restaurante): debe seguir abierta; la venta queda a nombre del mesero que atendió la mesa
@@ -3802,7 +4141,9 @@ function venta_(u, d, interno) {
     d.sus.forEach(sd => { if (sd.vence && sd.vence < h0) throw new Error('Una fecha de vencimiento ya pasó'); (Array.isArray(sd.asig) ? sd.asig : []).forEach(a => { if (a.vence && a.vence < h0) throw new Error('La fecha de vencimiento de ' + (a.plataforma || 'una plataforma') + ' ya pasó'); }); });
   }
   const sumaP = {}; d.items.forEach(i => { if (i && i.productoId) sumaP[i.productoId] = (sumaP[i.productoId] || 0) + (Number(i.cantidad) || 0); });
-  const items = d.items.map(i => {
+  // Suscripciones por varios meses: la línea vale precio × meses (también cuando cobra un cajero)
+  const mesesIdx = {}; if (Array.isArray(d.sus)) d.sus.forEach(sd => { const m = parseInt(sd && sd.meses, 10); if (sd && m >= 2 && m <= 24) mesesIdx[Number(sd.idx)] = m; });
+  const items = d.items.map((i, ix) => {
     if (!i || typeof i !== 'object') throw new Error('Un artículo del ticket no es válido');
     const p = i.productoId ? pm[i.productoId] : null;
     if (i.productoId && !p) throw new Error('Un producto del ticket ya no existe');
@@ -3814,23 +4155,26 @@ function venta_(u, d, interno) {
     if (p && varsDe_(p) && !vk && p.tipo === 'producto') throw new Error('Elige ' + opsDe_(p).map(o => o.n.toLowerCase()).join(' y ') + ' de «' + p.nombre + '»');
     if (!(i.precio === undefined || i.precio === '' || i.precio === null) && !esNum_(i.precio)) throw new Error('Precio no válido');
     let precio = (i.precio === undefined || i.precio === '' || i.precio === null) ? (p ? precioVar_(p, vk) : 0) : r2_(i.precio);
-    if (p && u.rol !== 'admin' && !precioLigado(p)) { // solo el administrador cambia precios (en un pedido en línea vale el precio del pedido)
+    if (p && u.rol !== 'admin' && precioLigado(p)) { const acordado = r2_(Number(agLig.monto) || 0), pvL = precioVar_(p, vk); if (Math.abs(precio - acordado) > 0.004 && Math.abs(precio - pvL) > 0.004) precio = acordado > 0 ? acordado : pvL; }
+    else if (p && u.rol !== 'admin') { // solo el administrador cambia precios (en un pedido en línea vale el precio del pedido)
       const delPedido = preciosPedido[p.id];
       const esp = tienePrecioVar_(p, vk) ? 0 : precioCant_(p, sumaP[p.id]), pv = precioVar_(p, vk);
-      if (Math.abs(precio - pv) > 0.004 && !(delPedido !== undefined && Math.abs(precio - delPedido) < 0.005) && !(esp && Math.abs(precio - esp) < 0.005)) precio = delPedido !== undefined ? delPedido : pv;
+      const porMeses = mesesIdx[ix] && susDeProducto_(p).length ? r2_(pv * mesesIdx[ix]) : 0;
+      if (Math.abs(precio - pv) > 0.004 && !(delPedido !== undefined && Math.abs(precio - delPedido) < 0.005) && !(esp && Math.abs(precio - esp) < 0.005) && !(porMeses && Math.abs(precio - porMeses) < 0.005)) precio = delPedido !== undefined ? delPedido : porMeses || pv;
     }
     if (precio < 0) throw new Error('Precio no válido');
     const desc = p ? p.nombre + (i.variante ? ' · ' + txt_(i.variante, 60) : '') : txt_(i.descripcion, 80);
     if (!desc) throw new Error('Escribe la descripción del artículo');
     if (!p && !(i.costo === undefined || i.costo === '' || i.costo === null) && !(Number(i.costo) >= 0)) throw new Error('El costo de «' + desc + '» no es válido');
-    const costoP = p ? (ed && ed.costos && ed.costos[p.id] !== undefined ? ed.costos[p.id] : p.costo) : 0; // al editar, lo ya vendido conserva su costo
-    return { p: p, vk: vk, productoId: p ? p.id : '', descripcion: vk && i.variante === undefined && p ? p.nombre + ' · ' + vk.split(', ').map(x => x.split(': ')[1]).join(' · ') : desc, cantidad: cant, precio: precio, costo: p ? costoP : costosPedido[desc] !== undefined ? r4_(costosPedido[desc]) : r4_(Math.max(0, Number(i.costo) || 0)), serie: txt_(i.serie, 60), garantia: p && p.garantia ? Number(p.garantia) : (parseInt(i.garantia, 10) || 0) };
+    const costoP = p ? (ed && ed.costos && ed.costos[p.id] !== undefined ? ed.costos[p.id] : tieneReceta_(p) ? costoReceta_(p, pm) : p.costo) : 0; // al editar, lo ya vendido conserva su costo; un plato cuesta lo que valen hoy sus piezas
+    return { p: p, vk: vk, productoId: p ? p.id : '', descripcion: vk && i.variante === undefined && p ? p.nombre + ' · ' + vk.split(', ').map(x => x.split(': ')[1]).join(' · ') : desc, cantidad: cant, precio: precio, costo: p ? costoP : costosPedido[desc] !== undefined ? r4_(costosPedido[desc].length > 1 ? costosPedido[desc].shift() : costosPedido[desc][0]) : r4_(Math.max(0, Number(i.costo) || 0)), serie: txt_(i.serie, 60), garantia: p && p.garantia ? Number(p.garantia) : (parseInt(i.garantia, 10) || 0) };
   });
   if (!items.length) throw new Error('El ticket está vacío');
   // Existencias
   const pedido = {}, pedidoK = {};
   items.forEach(i => { if (i.p && i.p.tipo === 'producto') { pedido[i.productoId] = r3_((pedido[i.productoId] || 0) + i.cantidad); const k = i.productoId + (i.vk ? SEPV + i.vk : ''); pedidoK[k] = r3_((pedidoK[k] || 0) + i.cantidad); } });
-  if (cfg.venderSinStock !== 'si') {
+  // Sin señal no se frena: la venta ya se hizo en el mostrador (la existencia puede quedar en negativo y se avisa)
+  if (cfg.venderSinStock !== 'si' && !off) {
     Object.keys(pedido).forEach(id => { const p = pm[id], hay = r3_(p.stock + (ed && !ed.listo ? devTot[id] || 0 : 0)); if (hay < pedido[id]) throw new Error('No hay suficiente «' + p.nombre + '» (quedan ' + hay + ')'); });
     Object.keys(pedidoK).forEach(k => { const [id, vk] = k.split(SEPV); if (!vk) return; const p = pm[id], V = varsDe_(p), x = V && V[vk]; if (!x) return;
       const hay = r3_((Number(x.s) || 0) + (ed && !ed.listo ? dev[k] || 0 : 0)); if (hay < pedidoK[k]) throw new Error('No hay suficiente «' + p.nombre + ' (' + vk + ')» (quedan ' + hay + ')'); });
@@ -3868,6 +4212,8 @@ function venta_(u, d, interno) {
   const costo = r2_(items.reduce((a, i) => a + i.cantidad * (i.costo || 0), 0));
   let recibido = 0, cambio = 0, saldo = 0;
   const clienteId = d.clienteId && rows_('Clientes').some(c => c.id === d.clienteId) ? d.clienteId : '';
+  // Venta pagada a alguien que no está guardado como cliente: solo se anota su nombre (al crédito se exige cliente registrado, más abajo)
+  const clienteNombre = clienteId ? '' : txt_(d.clienteNombre, 60);
   // Anticipo ya pagado (orden de trabajo, cita o encargo): se descuenta de lo que falta por pagar, no del total de la venta
   const antTot = anticipoDe_(d.ordenId || d.agendaId || d.pedidoId || d.cotizacionId);
   if (antTot > total + 0.004) throw new Error('El anticipo ya pagado (' + money_(antTot, cfg) + ') es mayor que el total (' + money_(total, cfg) + '). Revisa el total: si vas a devolver la diferencia, regístrala como gasto «Devolución de anticipo».');
@@ -3880,7 +4226,7 @@ function venta_(u, d, interno) {
     const cli = rows_('Clientes').find(c => c.id === clienteId);
     // Al corregir una venta, su saldo anterior deja de contar y los abonos que ya tenía se descuentan
     const debe = (saldosClientes_()[clienteId] || 0) - (ed && !ed.listo && ed.cliente === clienteId ? ed.saldoAnt : 0), nuevoSaldo = saldo - (ed ? ed.pagado : 0);
-    if (!(ed && ed.listo) && cli.limite > 0 && nuevoSaldo > 0.004 && debe + nuevoSaldo > cli.limite + 0.004) throw new Error('Supera el límite de crédito de ' + cli.nombre + ' (' + money_(cli.limite, cfg) + '). Ya debe ' + money_(debe, cfg) + '.');
+    if (!off && !(ed && ed.listo) && cli.limite > 0 && nuevoSaldo > 0.004 && debe + nuevoSaldo > cli.limite + 0.004) throw new Error('Supera el límite de crédito de ' + cli.nombre + ' (' + money_(cli.limite, cfg) + '). Ya debe ' + money_(debe, cfg) + '.');
   } else if (metodo === 'Efectivo') {
     recibido = d.recibido === undefined || d.recibido === '' || d.recibido === null ? porPagar : r2_(d.recibido);
     if (recibido + 0.004 < porPagar) throw new Error('El efectivo recibido es menor que lo que falta por pagar');
@@ -3906,15 +4252,15 @@ function venta_(u, d, interno) {
       razon: cfg.sarRazon || cfg.nombre, rtnE: cfg.sarRtn, dir: cfg.sarDireccion, nombre: txt_(fd.nombre || (cli && cli.nombre) || '', 100) || 'Consumidor Final', rtn: rtnC,
       oce: exo ? txt_(fd.oce, 40) : '', cre: exo ? txt_(fd.cre, 40) : '', sag: exo ? txt_(fd.sag, 40) : '', letras: letras_(total) }, F));
   }
-  const fecha = ahora_();
+  const fecha = ahora_(), fOff = off && !factura ? fechaOff_(off.fecha) : ''; // con factura SAR: la fecha del envío (no se emite atrasada)
   const venta = {
     // Una venta corregida conserva su número interno, su fecha y quién la vendió. Si lleva factura SAR nueva (o su mes ya
     // se cerró en Contabilidad), queda con la fecha de hoy: una factura no se emite con fecha atrasada.
-    id: newId_('Ventas'), numero: ed ? ed.numero : siguiente_('V'), fecha: ed && !factura && !mesCerrado_(ed.fecha) ? ed.fecha : fecha, clienteId: clienteId, usuarioId: ed ? ed.usuarioId : u.id,
+    id: newId_('Ventas'), numero: ed ? ed.numero : siguiente_('V'), fecha: ed && !factura && !mesCerrado_(ed.fecha) ? ed.fecha : fOff || fecha, clienteId: clienteId, clienteNombre: clienteNombre, usuarioId: ed ? ed.usuarioId : u.id,
     subtotal: subtotal, descuento: descuento, isv: isv, total: total, costo: costo, metodo: metodo,
     recibido: recibido, cambio: cambio, saldo: saldo, pedidoId: d.pedidoId || '', cotizacionId: txt_(d.cotizacionId, 24), anulada: false, nota: txt_(d.nota, 200),
     factura: factura, fiscal: fiscal, servicio: ['mesa', 'llevar', 'domicilio'].indexOf(d.servicio) >= 0 && (d.servicio !== 'mesa' || d.mesa || d.cocina) ? d.servicio : '', mesa: txt_(d.mesa, 20), cocina: txt_(d.cocina, 200), anticipo: anticipo,
-    mesero: ed ? ed.mesero || '' : cta ? cta.meseroId || '' : ''
+    mesero: ed ? ed.mesero || '' : cta ? cta.meseroId || '' : '', clave: clave
   };
   if (cta) { const ll = cta.tipo === 'llevar' || cta.tipo === 'domicilio'; venta.servicio = ll ? cta.tipo : 'mesa'; venta.mesa = ll ? '' : txt_(cta.mesa, 20); }
   // Sección (giro) de cada línea: queda guardada para que los reportes por sección no cambien si después mueves el producto
@@ -3930,14 +4276,32 @@ function venta_(u, d, interno) {
   appendRows_('VentaDetalle', detalle);
   const cambios = {};
   Object.keys(pedidoK).forEach(k => { cambios[k] = -pedidoK[k]; });
-  moverStock_(cambios, 'venta', venta.id, u, ed ? 'Edición ' + venta.numero : venta.numero, fecha);
+  // Platos con receta: salen sus piezas (no frenan la venta: si faltan, la existencia queda en negativo y se ve en el inventario)
+  items.forEach(i => { const rc = i.p ? recetaDe_(i.p) : null; if (rc) rc.forEach(x => { if (pm[x.id] && pm[x.id].tipo === 'producto') cambios[x.id] = r3_((cambios[x.id] || 0) - i.cantidad * x.n); }); });
+  moverStock_(cambios, 'venta', venta.id, u, ed ? 'Edición ' + venta.numero : venta.numero + (off ? ' (sin señal)' : ''), fecha);
   if (d.pedidoId) upsert_('Pedidos', { id: d.pedidoId, estado: 'entregado', ventaId: venta.id, actualizado: ahora_() });
   const nuevasSus = susRegistrar_(u, planSus, venta);
   cerrarLigados_(d, venta);
-  if (cta) mesaCobrada_(cta, d, venta);
+  const mesaQueda = cta ? mesaCobrada_(cta, d, venta) : 0;
   if (kc) { try { CacheService.getScriptCache().put(kc, venta.id, 21600); } catch (e) {} } // la venta quedó completa: un reintento la devuelve
   if (MULTI_NEGOCIO && NEG && !ed) { try { mSet_('Licencias', NEG.lic, usoLic_(1)); } catch (e) {} }
-  return { venta: venta, detalle: detalle, productos: rows_('Productos'), saldoCliente: clienteId ? (saldosClientes_()[clienteId] || 0) : 0, sar: sar ? estadoSAR_() : null, accesos: nuevasSus.length ? susAccesos_(nuevasSus) : [] };
+  const prodsF = rows_('Productos'), movidos = Object.keys(cambios).map(k => k.split(SEPV)[0]);
+  // Sin señal: lo que quedó en negativo (otro teléfono también lo vendió sin señal) → «Se vendió de más»
+  const demas = off ? prodsF.filter(p => p.tipo === 'producto' && Number(p.stock) < 0 && movidos.indexOf(p.id) >= 0).map(p => ({ id: p.id, nombre: p.nombre, stock: p.stock })) : [];
+  return { venta: venta, detalle: detalle, productos: prodsF, saldoCliente: clienteId ? (saldosClientes_()[clienteId] || 0) : 0, sar: sar ? estadoSAR_() : null, accesos: nuevasSus.length ? susAccesos_(nuevasSus) : [], mesaQueda: mesaQueda, demas: demas };
+}
+
+// Venta hecha sin señal: conserva la hora en que se hizo si es creíble (no futura, de los últimos 8 días,
+// después del último cierre de caja y con su mes sin cerrar en Contabilidad). Si no, queda con la hora del envío.
+function fechaOff_(f) {
+  f = String(f || '').slice(0, 16);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(f)) return '';
+  const now = ahora_();
+  if (f > now || f.slice(0, 10) < fechaMas_(now, -8)) return '';
+  if (mesCerrado_(f)) return '';
+  const uc = rows_('Cierres').reduce((a, c) => String(c.hasta || '') > a ? String(c.hasta) : a, '');
+  if (uc && f <= uc.slice(0, 16)) return '';
+  return f;
 }
 
 // ¿El mes de esta fecha ya se cerró en Contabilidad? (si el módulo está activo)
@@ -4027,7 +4391,7 @@ function editarVenta_(u, d) {
   const ed = { de: v.id, devuelto: devuelto, costos: costos, saldoAnt: v.saldo, pagado: pagado, cliente: v.clienteId, fecha: v.fecha, numero: v.numero, usuarioId: v.usuarioId, mesero: v.mesero || '', listo: false, tienda: v.sucursal || '' };
   // Datos fiscales de la factura anterior (si el cliente no cambió, se conservan)
   const fzA = parseJ_(v.fiscal, null), fd = d.fiscal || (fzA && d.clienteId === v.clienteId ? { rtn: fzA.rtn, nombre: fzA.nombre, exonerado: !!(fzA.oce || fzA.cre || fzA.sag), oce: fzA.oce, cre: fzA.cre, sag: fzA.sag } : undefined);
-  const nd = { items: d.items, clienteId: d.clienteId, metodo: d.metodo, descuento: d.descuento, recibido: d.recibido, nota: d.nota === undefined ? v.nota : d.nota, pedidoId: v.pedidoId,
+  const nd = { items: d.items, clienteId: d.clienteId, clienteNombre: d.clienteNombre === undefined ? v.clienteNombre : d.clienteNombre, metodo: d.metodo, descuento: d.descuento, recibido: d.recibido, nota: d.nota === undefined ? v.nota : d.nota, pedidoId: v.pedidoId,
     fiscal: fd, servicio: v.servicio, mesa: v.mesa, cocina: v.cocina };
   // 1) Validar todo (existencias, límite de crédito, abonos) sin escribir nada
   const pre = venta_(u, nd, { ed: ed, soloValidar: true });
@@ -4046,12 +4410,31 @@ function editarVenta_(u, d) {
   abonos.forEach(a => { upsert_('Abonos', { id: a.id, aplicado: JSON.stringify(parseJ_(a.aplicado, []).map(x => x.id === v.id ? Object.assign({}, x, { id: nv.id, numero: nv.numero }) : x)) }); });
   const edicion = { antes: { total: v.total, metodo: v.metodo, cliente: v.clienteId, factura: v.factura, items: det.map(i => ({ d: i.descripcion, c: i.cantidad, p: i.precio })) }, motivo: motivo, por: u.nombre, fecha: ahora_(), veces: (parseJ_(v.edicion, {}).veces || 0) + 1 };
   upsert_('Ventas', { id: nv.id, saldo: r2_(Math.max(0, nv.saldo - pagado)), corrige: v.id, edicion: JSON.stringify(edicion) });
+  // Lo que estaba ligado a la venta original (consulta, orden de trabajo, cita) pasa a la versión corregida:
+  // así no vuelve a salir «por cobrar» ni queda apuntando a una venta anulada
+  ['Consultas', 'Ordenes', 'Agenda'].forEach(t => { try { rows_(t).filter(x => x.ventaId === v.id).forEach(x => upsert_(t, t === 'Consultas' ? { id: x.id, ventaId: nv.id, total: nv.total, actualizado: ahora_() } : { id: x.id, ventaId: nv.id, actualizado: ahora_() })); } catch (e) {} });
   // Suscripciones (streaming): siguen con la venta si su producto sigue en ella; si se quitó, se cancelan
   const sigue = new Set(r.detalle.map(x => x.productoId).filter(Boolean));
   subs.forEach(x => { if (x.estado !== 'cancelada' && x.estado !== 'renovada' && sigue.has(x.productoId)) upsert_('Suscripciones', { id: x.id, ventaId: nv.id }); });
   susDeshacer_(subs.filter(x => !sigue.has(x.productoId)), 'Se quitó al editar la venta ' + v.numero);
   const vf = rows_('Ventas').find(x => x.id === nv.id);
   return { venta: vf, detalle: r.detalle, anterior: v.id, productos: rows_('Productos'), saldoCliente: vf.clienteId ? (saldosClientes_()[vf.clienteId] || 0) : 0, sar: r.sar };
+}
+
+/* Un solo registro por toque: si la respuesta se perdió por mala señal y el usuario vuelve a tocar, se devuelve lo que ya se
+ * guardó en vez de registrarlo otra vez (igual que las ventas). La app manda d.clave; sin clave todo sigue como antes. */
+function unaVez_(pref, d, fn) {
+  const clave = txt_(d && d.clave, 60), kc = clave && NEG ? 'VK_' + NEG.id + '_' + pref + '_' + clave : '';
+  if (!kc) return fn();
+  let ya = null; try { ya = CacheService.getScriptCache().get(kc); } catch (e) {}
+  if (ya) {
+    const r = parseJ_(ya, null);
+    if (r && typeof r === 'object') { if (r.__prod) { delete r.__prod; r.productos = rows_('Productos'); } r.repetida = true; return r; }
+    throw new Error('Esto ya se había registrado hace un momento: no se guardó dos veces. Cierra y revisa.');
+  }
+  const r = fn();
+  try { const c = Object.assign({}, r); if (c.productos) { delete c.productos; c.__prod = 1; } const j = JSON.stringify(c); CacheService.getScriptCache().put(kc, j.length < 60000 ? j : '1', 21600); } catch (e) {}
+  return r;
 }
 
 /* ===================== CUENTAS POR COBRAR (abonos) ===================== */
@@ -4143,7 +4526,8 @@ function compra_(u, d) {
     const cant = r3_(i.cantidad), costo = r4_(i.costo);
     const vk = !p._nuevo && varsDe_(p) ? varKey_(p, i.variante) : '';
     if (!p._nuevo && varsDe_(p) && !vk) throw new Error('Elige ' + opsDe_(p).map(o => o.n.toLowerCase()).join(' y ') + ' de «' + p.nombre + '» en la compra');
-    return { p: p, vk: vk, cantidad: cant, costo: costo, precio: precio, margen: margen };
+    const paq = parseInt(i.paquete, 10) > 1 ? Math.min(100000, parseInt(i.paquete, 10)) : 0; // compra por paquete: la app ya manda la cantidad en unidades y el costo por unidad
+    return { p: p, vk: vk, cantidad: cant, costo: costo, precio: precio, margen: margen, paquete: paq };
   });
   if (!items.length) throw new Error('Agrega al menos un producto');
   const prov = d.proveedorId ? rows_('Proveedores').find(x => x.id === d.proveedorId) : null;
@@ -4152,6 +4536,9 @@ function compra_(u, d) {
   const total = r2_(items.reduce((a, i) => a + r2_(i.cantidad * i.costo), 0));
   const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(d.fecha || '')) && d.fecha <= hoy_() ? (d.fecha === hoy_() ? ahora_() : d.fecha + 'T12:00') : ahora_();
   if (mesCerrado_(fecha)) throw new Error('Ese mes ya está cerrado en Contabilidad: registra la compra con fecha del mes abierto.');
+  // Compra para un evento o proyecto: no entra al inventario, cada línea queda como gasto del proyecto
+  const pj = d.proyectoId ? proyectoValido_(d.proyectoId, true) : null;
+  if (pj && items.some(i => i.p._nuevo)) throw new Error('En una compra para un evento usa productos que ya existen (o anótalo como gasto del evento)');
   // Ya validado todo: se crean los productos nuevos (sin existencias; las suma la compra)
   const cats = {};
   prods.forEach(p => { if (p.categoria) cats[String(p.categoria).toLowerCase()] = p.categoria; });
@@ -4166,28 +4553,45 @@ function compra_(u, d) {
   });
   const c = {
     id: newId_('Compras'), numero: siguiente_('C'), fecha: fecha, proveedorId: prov ? prov.id : '', factura: txt_(d.factura, 40),
-    total: total, saldo: metodo === 'Crédito' ? total : 0, metodo: metodo, usuarioId: u.id, anulada: false, nota: txt_(d.nota, 200)
+    total: total, saldo: metodo === 'Crédito' ? total : 0, metodo: metodo, usuarioId: u.id, anulada: false, nota: txt_(d.nota, 200), proyectoId: pj ? pj.id : ''
   };
   if (girosActivos_().length > 1) c.sucursal = tiendaReq_(u, d) || girosActivos_()[0];
   appendRows_('Compras', [c]);
-  appendRows_('CompraDetalle', items.map((i, k) => ({ id: newId_('CompraDetalle') + k, compraId: c.id, productoId: i.p.id, descripcion: i.p.nombre + (i.vk ? ' (' + i.vk + ')' : ''),
+  items.forEach(i => { if (i.paquete && !pj && Number(i.p.paquete) !== i.paquete) upsert_('Productos', { id: i.p.id, paquete: i.paquete }); }); // la próxima compra ya sugiere ese tamaño
+  appendRows_('CompraDetalle', items.map((i, k) => ({ id: newId_('CompraDetalle') + k, compraId: c.id, productoId: i.p.id, descripcion: i.p.nombre + (i.vk ? ' (' + i.vk + ')' : '') + (i.paquete ? ' · ' + fmtPaq_(i.cantidad, i.paquete) : ''),
     cantidad: i.cantidad, costo: i.costo, total: r2_(i.cantidad * i.costo),
     precioAnt: i.precio !== null && i.precio > 0 && Math.abs(i.precio - (i.p.precio || 0)) > 0.004 ? (nuevos.indexOf(i.p.id) >= 0 ? 0 : i.p.precio) : '',
     precio: i.precio !== null && i.precio > 0 && Math.abs(i.precio - (i.p.precio || 0)) > 0.004 ? i.precio : '' })));
+  if (pj) {
+    appendRows_('ProyectoGastos', items.map((i, k) => ({ id: newId_('ProyectoGastos') + k, proyectoId: pj.id, dia: fecha.slice(0, 10), categoria: 'Compras del evento',
+      descripcion: txt_(i.p.nombre + (i.vk ? ' (' + i.vk + ')' : '') + (prov ? ' · ' + prov.nombre : ''), 120), cantidad: i.cantidad, costoUnit: i.costo, monto: r2_(i.cantidad * i.costo),
+      productoId: '', caja: false, usuarioId: u.id, anulado: false, creado: ahora_(), compraId: c.id, sucursal: c.sucursal || '' })));
+    tocarProyecto_(pj.id);
+    return { compra: c, productos: rows_('Productos'), proveedores: proveedoresConSaldo_(), nuevos: nuevos };
+  }
   // Costo promedio ponderado y nuevo precio de venta (si se indicó)
   const agr = {};
   items.forEach(i => { const x = agr[i.p.id] || (agr[i.p.id] = { p: i.p, cant: 0, valor: 0, precio: null, margen: null }); x.cant += i.cantidad; x.valor += i.cantidad * i.costo; if (i.precio !== null) x.precio = i.precio; if (i.margen !== null) x.margen = i.margen; });
-  const cambios = {};
+  const cambios = {}, pmA = porId_(rows_('Productos')), piezas = {}, costosMov = {};
+  // Lo que se compra entero y tiene despiece: entran sus piezas (con su parte del costo), no el producto entero
+  items.forEach(i => { const dp = despieceDe_(i.p); if (!dp || i.vk) return; i.despiezado = true;
+    const rp = repartoDespiece_(dp, i.cantidad, i.cantidad * i.costo);
+    Object.keys(rp).forEach(id => { if (!pmA[id]) return; const x = piezas[id] || (piezas[id] = { cant: 0, valor: 0 }); x.cant = r3_(x.cant + rp[id].cant); x.valor += rp[id].cant * rp[id].costo; }); });
   Object.keys(agr).forEach(id => {
-    const x = agr[id], st = Math.max(0, x.p.stock);
-    const nuevoCosto = st + x.cant > 0 ? r4_((st * x.p.costo + x.valor) / (st + x.cant)) : x.p.costo;
+    const x = agr[id], st = Math.max(0, x.p.stock), entero = items.some(i => i.p.id === id && i.despiezado);
+    const nuevoCosto = entero ? r4_(x.valor / x.cant) : st + x.cant > 0 ? r4_((st * x.p.costo + x.valor) / (st + x.cant)) : x.p.costo; // el entero guarda su último costo de compra
     const upd = { id: id, costo: nuevoCosto };
     if (x.precio !== null && x.precio > 0) upd.precio = x.precio;
     if (x.margen !== null) upd.margen = x.margen;
     upsert_('Productos', upd);
   });
-  items.forEach(i => { const k = i.p.id + (i.vk ? SEPV + i.vk : ''); cambios[k] = r3_((cambios[k] || 0) + i.cantidad); });
-  moverStock_(cambios, 'compra', c.id, u, c.numero + (c.factura ? ' · Fact. ' + c.factura : ''), fecha);
+  Object.keys(piezas).forEach(id => { const p = pmA[id], x = piezas[id], st = Math.max(0, Number(p.stock) || 0), c0 = Number(p.costo) || 0;
+    const nc = st + x.cant > 0 ? r4_((st * c0 + x.valor) / (st + x.cant)) : c0;
+    upsert_('Productos', { id: id, costo: nc }); costosMov[id] = r4_(x.valor / x.cant);
+    cambios[id] = r3_((cambios[id] || 0) + x.cant); });
+  items.forEach(i => { if (i.despiezado) return; const k = i.p.id + (i.vk ? SEPV + i.vk : ''); cambios[k] = r3_((cambios[k] || 0) + i.cantidad); });
+  moverStock_(cambios, 'compra', c.id, u, c.numero + (c.factura ? ' · Fact. ' + c.factura : ''), fecha, costosMov);
+  if (Object.keys(piezas).length || Object.keys(agr).length) refrescarRecetas_(Object.keys(piezas).concat(Object.keys(agr)));
   return { compra: c, productos: rows_('Productos'), proveedores: proveedoresConSaldo_(), nuevos: nuevos };
 }
 
@@ -4218,6 +4622,12 @@ function anularCompra_(u, d) {
   const pedF = rows_('Pedidos').filter(x => { const r = reciboDe_(x); return r && r.compraId === c.id; });
   const usado = pedF.find(x => x.ventaId || reciboDe_(x).liberado);
   if (usado) throw new Error('El pedido ' + usado.numero + ' de esta factura ya se ' + (reciboDe_(usado).liberado ? 'liberó' : 'entregó') + ': la compra ya no se puede anular.');
+  if (c.proyectoId) { // compra para un evento: no movió inventario; se anulan sus gastos en el evento
+    rows_('ProyectoGastos').filter(g => g.compraId === c.id && !g.anulado).forEach(g => upsert_('ProyectoGastos', { id: g.id, anulado: true, anulacion: marca_() }));
+    if (rows_('Proyectos').some(x => x.id === c.proyectoId)) tocarProyecto_(c.proyectoId);
+    upsert_('Compras', { id: c.id, anulada: true, saldo: 0, anulacion: marca_(), nota: (c.nota ? c.nota + ' · ' : '') + 'Anulada por ' + u.nombre + ' ' + ahora_().replace('T', ' ') });
+    return { productos: rows_('Productos'), proveedores: proveedoresConSaldo_() };
+  }
   const det = rows_('CompraDetalle').filter(x => x.compraId === c.id), pm = porId_(rows_('Productos')), cambios = {}, agr = {};
   det.forEach(i => {
     const x = agr[i.productoId] || (agr[i.productoId] = { cant: 0, valor: 0, precioAnt: null, precio: null });
@@ -4226,6 +4636,9 @@ function anularCompra_(u, d) {
   });
   // Se devuelve lo que entró con la compra (por producto y opción); las compras viejas, por su detalle
   const entro = movDe_(c.id, 'compra', (idMs_(c.id) || 0) - 60000);
+  // Piezas de un despiece: entraron con su propio costo (está en el movimiento); se quitan de su costo promedio
+  rowsDesde_('Inventario', (idMs_(c.id) || 0) - 60000).forEach(m => { if (m.refId !== c.id || m.tipo !== 'compra' || det.some(i => i.productoId === m.productoId)) return;
+    const x = agr[m.productoId] || (agr[m.productoId] = { cant: 0, valor: 0, precioAnt: null, precio: null }); x.cant += Number(m.cantidad) || 0; x.valor += (Number(m.cantidad) || 0) * (Number(m.costo) || 0); });
   if (Object.keys(entro).length) Object.keys(entro).forEach(k => { cambios[k] = entro[k]; });
   else det.forEach(i => { cambios[i.productoId] = r3_((cambios[i.productoId] || 0) - i.cantidad); });
   const tot = totPorId_(cambios);
@@ -4239,6 +4652,7 @@ function anularCompra_(u, d) {
     if (Object.keys(upd).length > 1) upsert_('Productos', upd);
   });
   moverStock_(cambios, 'anulación', c.id, u, 'Anulación ' + c.numero);
+  refrescarRecetas_(Object.keys(agr));
   const gIds = {};
   pedF.forEach(x => { const r = reciboDe_(x); if (r.gastoId) gIds[r.gastoId] = 1; upsert_('Pedidos', { id: x.id, recibo: '', estado: ['listo', 'confirmado'].indexOf(x.estado) >= 0 ? 'confirmado' : x.estado, actualizado: ahora_(), nota: ((x.nota ? x.nota + ' · ' : '') + 'Factura anulada (' + c.numero + ')').slice(-1000) }); });
   rows_('Gastos').filter(g => gIds[g.id] && !g.anulado).forEach(g => upsert_('Gastos', { id: g.id, anulado: true, anulacion: marca_(), nota: (g.nota ? g.nota + ' · ' : '') + 'Anulado con la compra ' + c.numero }));
@@ -4731,6 +5145,66 @@ function pedidoManual_(u, d) {
   return p;
 }
 
+/* Pedido anotado en el negocio con productos del catálogo (1.9.87): lo que el cliente pide por WhatsApp, llamada o en persona
+ * se registra desde Pedidos, sin entrar a la tienda en línea (con o sin Plus). Mismos precios y existencias que la tienda (opciones y precio por
+ * cantidad incluidos); entra ya «Confirmado» y sigue el mismo camino (Listo → Entregar y cobrar). Lo que pagó entra como anticipo. */
+function pedidoNegocio_(u, d) {
+  req_(u, ['admin', 'cajero']);
+  if (modOn_('mesas')) throw new Error('En un restaurante los pedidos se toman desde Mesas');
+  const cfg = config_();
+  let cli = d.clienteId ? rows_('Clientes').find(x => x.id === d.clienteId) : null;
+  if (d.clienteId && !cli) throw new Error('El cliente ya no existe');
+  const nombre = cli ? txt_(cli.nombre, 60) : txt_(d.nombre, 60), tel = String(cli ? cli.telefono : d.telefono || '').replace(/\D/g, '');
+  if (nombre.length < 3) throw new Error('Escribe el nombre del cliente');
+  if (tel.length < 8) throw new Error('Escribe el WhatsApp del cliente (8 números)');
+  const canal = ['WhatsApp', 'En persona', 'Llamada'].indexOf(d.canal) >= 0 ? d.canal : 'WhatsApp';
+  const entrega = d.entrega === 'domicilio' ? 'domicilio' : 'recoger', direccion = entrega === 'domicilio' ? txt_(d.direccion, 200) : '';
+  if (entrega === 'domicilio' && direccion.length < 5) throw new Error('Escribe la dirección de entrega');
+  const lista = Array.isArray(d.items) ? d.items : [];
+  if (!lista.length) throw new Error('Agrega al menos un producto');
+  if (lista.length > 40) throw new Error('Son demasiados productos para un pedido');
+  const pm = porId_(rows_('Productos')), act = girosActivos_(), fija = tiendaAsignada_(u, act);
+  const sin = cfg.tiendaSinStock === 'si' || cfg.venderSinStock === 'si';
+  const items = [], suma = {}, sumaV = {};
+  lista.forEach(i => {
+    const p = i && typeof i === 'object' ? pm[i.id] : null, cant = Math.floor(Number(i && i.cantidad) || 0);
+    if (!p || !p.activo) throw new Error('Uno de los productos ya no está disponible. Quítalo y vuelve a guardarlo.');
+    if (fija && giroDeProd_(p, act) !== fija) throw new Error('«' + p.nombre + '» es de otra tienda');
+    if (cant < 1 || cant > 999) throw new Error('Cantidad no válida en «' + p.nombre + '»');
+    suma[p.id] = (suma[p.id] || 0) + cant;
+    if (p.tipo === 'producto' && !sin && p.stock < suma[p.id]) throw new Error(p.stock > 0 ? 'Solo quedan ' + Math.floor(p.stock) + ' de «' + p.nombre + '»' : '«' + p.nombre + '» está agotado');
+    const V = varsDe_(p), vk = V ? varKey_(p, txt_(i.opcion, 160)) : '', op = vk || txt_(i.opcion, 160);
+    if (V && !vk) throw new Error('Elige ' + opsDe_(p).map(o => o.n.toLowerCase()).join(' y ') + ' de «' + p.nombre + '»');
+    if (vk) { const kk = p.id + SEPV + vk; sumaV[kk] = (sumaV[kk] || 0) + cant; const hay = Math.floor(Number(V[vk] && V[vk].s) || 0);
+      if (p.tipo === 'producto' && !sin && hay < sumaV[kk]) throw new Error(hay > 0 ? 'Solo quedan ' + hay + ' de «' + p.nombre + ' (' + vk + ')»' : '«' + p.nombre + ' (' + vk + ')» está agotado'); }
+    const nom = op ? txt_(p.nombre + ' (' + op + ')', 240) : p.nombre, pu = precioVar_(p, vk);
+    const ya = items.find(x => x.productoId === p.id && x.nombre === nom);
+    if (ya) { ya.cantidad += cant; ya.total = r2_(ya.cantidad * ya.precio); }
+    else items.push({ productoId: p.id, nombre: nom, cantidad: cant, precio: pu, total: r2_(cant * pu), _propio: tienePrecioVar_(p, vk) });
+  });
+  // Precio especial por cantidad, igual que en la tienda
+  items.forEach(i => { const p = pm[i.productoId], pe = !i._propio ? precioCant_(p, suma[p.id]) : 0; if (pe && pe !== i.precio) { i.normal = i.precio; i.precio = pe; i.total = r2_(i.cantidad * pe); } delete i._propio; });
+  const subtotal = r2_(items.reduce((a, i) => a + i.total, 0));
+  const conEnvio = !(d.envio === undefined || d.envio === '' || d.envio === null);
+  if (conEnvio && (!esNum_(d.envio) || Number(d.envio) < 0)) throw new Error('El envío no es válido');
+  const envio = entrega === 'domicilio' ? r2_(conEnvio ? d.envio : Number(cfg.tiendaEnvio) || 0) : 0, total = r2_(subtotal + envio);
+  const pagado = esNum_(d.pagado) ? r2_(d.pagado) : 0;
+  if (pagado < 0 || pagado > total + 0.004) throw new Error('Lo que pagó no puede ser mayor que el total (' + money_(total, cfg) + ')');
+  if (!cli) {
+    const t8 = tel.slice(-8);
+    cli = rows_('Clientes').find(x => tel8_(x.telefono) && tel8_(x.telefono) === t8);
+    if (!cli) cli = upsert_('Clientes', { nombre: nombre, telefono: tel.length === 8 || (tel.length === 11 && tel.indexOf('504') === 0) ? t8.slice(0, 4) + '-' + t8.slice(4) : '+' + tel,
+      direccion: direccion, notas: 'Registrado al anotar un pedido en el negocio', activo: true, limite: 0, creado: ahora_() });
+  }
+  const metodo = ['Efectivo', 'Tarjeta', 'Transferencia'].indexOf(d.metodo) >= 0 ? d.metodo : 'Efectivo';
+  const p = upsert_('Pedidos', { comprobante: '', pagoEstado: '', numero: siguiente_('P'), fecha: ahora_(), nombre: nombre, telefono: tel, clienteId: cli.id, entrega: entrega, direccion: direccion,
+    pago: metodo, items: JSON.stringify(items), subtotal: subtotal, envio: envio, total: total, estado: 'confirmado', ventaId: '', anticipo: 0, presupuesto: 0, cotiza: '', cita: '', hora: '', vehiculo: '', placa: '', citaId: '',
+    origen: canal, chatId: '', recibo: '', actualizado: ahora_(), nota: txt_((d.nota ? txt_(d.nota, 200) + ' · ' : '') + 'Registrado en el negocio por ' + String(u.nombre || '').split(' ')[0] + ' · pidió por ' + canal, 400) });
+  if (pagado > 0) anticipoRegistrar_(u, pagado, cli.id, 'Anticipo pedido ' + p.numero, p.id, metodo, d);
+  p.items = items; p.recibo = null; p.anticipoPagado = pagado;
+  return p;
+}
+
 // Una vez al día: recordatorio en el chat de la tienda a quien tiene un apartado que vence mañana
 function recordarApartados_() {
   const cfg = config_(); if (cfg.sysApartados === hoy_()) return 0;
@@ -4860,7 +5334,7 @@ function editarPedido_(u, d) {
   const pct = Math.max(0, Math.min(100, Number(cfg.comprasAnticipo) || 0));
   const anticipo = Math.ceil(items.filter(i => i.tipo === 'compra').reduce((a, i) => a + i.total, 0) * pct / 100);
   const motivo = txt_(d.motivo, 80);
-  const nota = ((p.nota ? p.nota + ' · ' : '') + 'Editado ' + ahora_().replace('T', ' ').slice(5, 16) + ' por ' + String(u.nombre || '').split(' ')[0] + (motivo ? ' (' + motivo + ')' : '') + ': ' + lineas.map(x => x.slice(2)).join('; ')).slice(0, 1000);
+  const nota = ((p.nota ? p.nota + ' · ' : '') + 'Editado ' + ahora_().replace('T', ' ').slice(5, 16) + ' por ' + String(u.nombre || '').split(' ')[0] + (motivo ? ' (' + motivo + ')' : '') + ': ' + lineas.map(x => x.slice(2)).join('; ')).slice(-1000);
   const pagadoP = anticipoDe_(p.id);
   if (pagadoP > r2_(subtotal + (Number(p.envio) || 0)) + 0.004) throw new Error('El cliente ya pagó ' + money_(pagadoP, cfg) + ' de anticipo: el nuevo total no puede ser menor.');
   const g = upsert_('Pedidos', { id: p.id, items: JSON.stringify(items), subtotal: subtotal, total: r2_(subtotal + (Number(p.envio) || 0)), anticipo: anticipo, nota: nota, actualizado: ahora_() });
@@ -4952,7 +5426,7 @@ function ventasDelDia_(dia, tienda) {
   v.forEach(x => { x.detalle = []; ids[x.id] = x; });
   rowsDesde_('VentaDetalle', vent).forEach(x => { if (ids[x.ventaId]) ids[x.ventaId].detalle.push({ descripcion: x.descripcion, cantidad: x.cantidad, total: x.total, productoId: x.productoId }); });
   return desc_(v, 'fecha').map(x => ({ id: x.id, numero: x.numero, factura: x.factura, fecha: x.fecha, total: x.total, metodo: x.metodo, saldo: x.saldo, anulada: x.anulada,
-    cliente: x.clienteId && cm[x.clienteId] ? cm[x.clienteId].nombre : 'Consumidor final', usuario: us[x.usuarioId] ? us[x.usuarioId].nombre : '',
+    cliente: x.clienteId && cm[x.clienteId] ? cm[x.clienteId].nombre : x.clienteNombre || 'Consumidor final', usuario: us[x.usuarioId] ? us[x.usuarioId].nombre : '',
     pedido: x.pedidoId && pm[x.pedidoId] ? pm[x.pedidoId].numero : (x.pedidoId ? 'en línea' : ''), detalle: x.detalle }));
 }
 
@@ -5016,7 +5490,7 @@ function inicio_(u, d) {
     out.spark = spark;
     const cm = porId_(rows_('Clientes'));
     out.ultimas = desc_(rowsDesde_('Ventas', vent).filter(v => !v.corregida && deT(v, 'Ventas') && (u.rol === 'admin' || v.usuarioId === u.id)), 'fecha').slice(0, 5)
-      .map(v => ({ id: v.id, numero: v.numero, fecha: v.fecha, total: v.total, metodo: v.metodo, anulada: v.anulada, cliente: v.clienteId && cm[v.clienteId] ? cm[v.clienteId].nombre : 'Consumidor final' }));
+      .map(v => ({ id: v.id, numero: v.numero, fecha: v.fecha, total: v.total, metodo: v.metodo, anulada: v.anulada, cliente: v.clienteId && cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || 'Consumidor final' }));
     const pmI = t ? porId_(rows_('Productos')) : null, pedT = p => !t || girosPedido_(p, pmI, act).indexOf(t) >= 0;
     const ped = rows_('Pedidos').filter(p => p.estado === 'nuevo' && pedT(p));
     out.pedidos = { nuevos: ped.length, total: r2_(ped.reduce((a, p) => a + p.total, 0)), activos: rows_('Pedidos').filter(p => ['confirmado','listo'].indexOf(p.estado) >= 0 && pedT(p)).length };
@@ -5072,6 +5546,7 @@ function pasos_() {
   return {
     negocio: !!String(cfg.logo || '').trim(),
     producto: rows_('Productos').some(p => p.activo && !/^EJ\d/.test(String(p.codigo || ''))), // los de ejemplo llevan código EJ001…
+    ver: cfg.sysPasoVer === 'si' || pedT, // abrió su tienda para verla como sus clientes
     venta: rows_('Ventas').some(v => !v.anulada),
     cliente: rows_('Clientes').some(c => c.activo),
     compartir: cfg.sysPasoCompartir === 'si' || pedT,
@@ -5081,7 +5556,7 @@ function pasos_() {
   };
 }
 // Los pasos se guardan en Licencias para el Panel (lista de clientes y embudo de cada publicidad): claves hechas separadas por coma
-const PASOS_K = ['negocio', 'producto', 'venta', 'cliente', 'compartir', 'pedido', 'caja', 'cuenta'];
+const PASOS_K = ['negocio', 'producto', 'ver', 'venta', 'cliente', 'compartir', 'pedido', 'caja', 'cuenta'];
 function pasosGuardar_(l, p) {
   if (!l || !l.id || !p) return;
   const v = PASOS_K.filter(k => p[k]).join(',') || 'ninguno';
@@ -5111,7 +5586,7 @@ function recordatorioPrueba_(l) {
 }
 function pasoMarca_(u, d) {
   req_(u, ['admin']);
-  const k = { compartir: 'sysPasoCompartir', cuenta: 'sysPasoCuenta' }[String(d && d.k || '')];
+  const k = { compartir: 'sysPasoCompartir', cuenta: 'sysPasoCuenta', ver: 'sysPasoVer' }[String(d && d.k || '')];
   if (!k) throw new Error('Paso no válido');
   if (config_()[k] !== 'si') guardarConfig_({ [k]: 'si' });
   return true;
@@ -5201,7 +5676,7 @@ function reporte_(u, d) {
   // Cobros, compras y pagos: con una sección elegida, solo los registrados en esa tienda
   const deG = x => !giro || tiendaDoc_(x, activos) === giro, enR = f => f >= r.desde && f <= r.hasta;
   rows_('Abonos').forEach(a => { if (!a.anulado && enR(a.fecha) && deG(a)) k.cobros += a.monto; });
-  rows_('Compras').forEach(c => { if (!c.anulada && enR(c.fecha) && deG(c)) k.compras += c.total; });
+  rows_('Compras').forEach(c => { if (!c.anulada && !c.proyectoId && enR(c.fecha) && deG(c)) k.compras += c.total; }); // las compras de un evento van a su evento
   rows_('Pagos').forEach(p => { if (!p.anulado && enR(p.fecha) && deG(p)) k.pagos += p.monto; });
   const anul = rows_('Ventas').filter(v => v.anulada && !v.corregida && enR(v.fecha)); // las editadas no cuentan como anuladas
   k.anuladas = giro ? (() => { const tv = tiendasVentas_(anul, null, activos); return anul.filter(v => tv[v.id] === giro).length; })() : anul.length;
@@ -5220,6 +5695,9 @@ function reporte_(u, d) {
     meseros: Object.keys(porMesero).map(x => { const o = porMesero[x]; o.ventas = r2_(o.ventas); return o; }).sort((a, b) => b.ventas - a.ventas),
     porHora: porHora, giro: giro
   };
+  // Restaurante: de lo comprado, cuánto salió en los platos y cuánto queda en piezas para mañana
+  const ins = insumos_(vs, pm);
+  if (ins) { ins.compras = k.compras; res.insumos = ins; }
   if ((activos.length > 1 && lista.length > 1) || giro) { // con un solo giro activo no hay secciones (aunque haya ventas de un giro de antes)
     res.gastosGenerales = r2_(general);
     res.secciones = lista.filter(g => secs[g].activa || secs[g].n || secs[g].propios).map(g => {
@@ -5314,8 +5792,23 @@ function diario_(u, d) {
   ventas.forEach(v => { det[v.id] = []; });
   rows_('VentaDetalle').forEach(x => { if (det[x.ventaId]) det[x.ventaId].push(x.descripcion + (x.cantidad !== 1 ? ' ×' + x.cantidad : '')); });
   const mov = ventas.map(v => ({ id: v.id, fecha: v.fecha, tipo: 'venta', numero: v.numero, concepto: (det[v.id].join(', ') || 'Venta') + (v.corregida ? ' (antes de editarla)' : v.corrige ? ' (editada)' : ''), categoria: 'Venta',
-    tercero: v.clienteId && cm[v.clienteId] ? cm[v.clienteId].nombre : 'Consumidor final', metodo: v.metodo, usuario: us[v.usuarioId] ? us[v.usuarioId].nombre : '',
+    tercero: v.clienteId && cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || 'Consumidor final', metodo: v.metodo, usuario: us[v.usuarioId] ? us[v.usuarioId].nombre : '',
     monto: v.total, cobrado: v.metodo === 'Crédito' ? v.recibido : r2_(v.total - (Number(v.anticipo) || 0)), anulado: v.anulada })); // el anticipo ya entró antes como cobro
+  // Ventas editadas: lo que se cobró AL EDITARLA (p. ej. estaba al crédito y se cambió a pagada días después) cuenta el día
+  // en que entró el dinero, no el día de la venta. Antes ese cobro salía con la fecha vieja y no sumaba a lo recibido de hoy.
+  const vTodas = rows_('Ventas'), vPorId = porId_(vTodas), cobV = x => x.metodo === 'Crédito' ? (Number(x.recibido) || 0) : r2_(x.total - (Number(x.anticipo) || 0));
+  vTodas.filter(v => v.corrige && !v.anulada && !v.corregida).forEach(v => {
+    const cadena = [v]; let x = v, tope = 0; while (x.corrige && vPorId[x.corrige] && tope++ < 30) { x = vPorId[x.corrige]; cadena.unshift(x); }
+    const partes = [{ f: v.fecha, m: cobV(cadena[0]) }];
+    for (let k = 1; k < cadena.length; k++) {
+      let dif = r2_(cobV(cadena[k]) - cobV(cadena[k - 1])); const fe = String(parseJ_(cadena[k].edicion, {}).fecha || v.fecha);
+      if (dif > 0.004) partes.push({ f: fe, m: dif });
+      else for (let j = partes.length - 1; j >= 0 && dif < -0.004; j--) { const q = Math.min(partes[j].m, -dif); partes[j].m = r2_(partes[j].m - q); dif = r2_(dif + q); }
+    }
+    const fila = mov.find(m => m.id === v.id); if (fila) fila.cobrado = partes[0].m;
+    partes.slice(1).forEach((q, k) => { if (q.m > 0.004 && q.f.slice(0, 7) === mes) mov.push({ id: v.id + '-ed' + k, fecha: q.f, tipo: 'cobro', numero: v.numero, concepto: 'Cobro al editar la venta ' + v.numero, categoria: 'Cobro', deVenta: true,
+      tercero: v.clienteId && cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || 'Consumidor final', metodo: v.metodo === 'Crédito' ? 'Efectivo' : v.metodo, usuario: parseJ_(v.edicion, {}).por || '', monto: q.m, cobrado: q.m, anulado: false }); });
+  });
   rows_('Abonos').filter(a => a.fecha.slice(0, 7) === mes).forEach(a => mov.push({ id: a.id, fecha: a.fecha, tipo: 'cobro', numero: '', concepto: 'Abono a cuenta', categoria: 'Cobro',
     tercero: cm[a.clienteId] ? cm[a.clienteId].nombre : 'Cliente', metodo: a.metodo, usuario: us[a.usuarioId] ? us[a.usuarioId].nombre : '', monto: a.monto, cobrado: a.monto, anulado: a.anulado }));
   rows_('Gastos').filter(g => g.fechaGasto.slice(0, 7) === mes).forEach(g => mov.push({ id: g.id,
@@ -5580,7 +6073,7 @@ function proyecto_(u, d) {
   const prods = rows_('ProyectoProductos').filter(x => x.proyectoId === p.id);
   p.r = calcProyecto_(p, gastos, prods, config_());
   p.gastos = desc_(gastos.map(g => { g._k = g.dia + g.creado; g.usuario = us[g.usuarioId] ? us[g.usuarioId].nombre : ''; return g; }), '_k');
-  if (p.cotizacionId && modOn_('cotizaciones')) { const q = rows_('Cotizaciones').find(x => x.id === p.cotizacionId); if (q) { cotLlena_(q); p.cot = { id: q.id, numero: q.numero, total: q.total, cobrado: q.cobrado, saldo: q.saldo, pagos: q.pagos, contratoEl: q.contratoEl, contratoPor: q.contratoPor, actaEl: q.actaEl, actaPor: q.actaPor, telefono: q.telefono, clienteId: q.clienteId }; } }
+  if (p.cotizacionId && modOn_('cotizaciones')) { const q = rows_('Cotizaciones').find(x => x.id === p.cotizacionId); if (q) { cotLlena_(q); p.cot = { id: q.id, numero: q.numero, total: q.total, cobrado: q.cobrado, saldo: q.saldo, pagos: q.pagos, contratoEl: q.contratoEl, contratoPor: q.contratoPor, actaEl: q.actaEl, actaPor: q.actaPor, telefono: q.telefono, clienteId: q.clienteId, subtotal: q.subtotal, descuento: q.descuento, isv: r2_((Number(q.total) || 0) - ((Number(q.subtotal) || 0) - (Number(q.descuento) || 0))) }; } }
   return p;
 }
 
@@ -5656,6 +6149,7 @@ function gastoProyecto_(u, d) {
   if (r.id && !prev) throw new Error('El gasto ya no existe');
   if (prev && prev.anulado) throw new Error('No se puede modificar un gasto anulado');
   if (prev && prev.productoId) throw new Error('El material tomado del inventario no se puede modificar. Anúlalo y regístralo de nuevo.');
+  if (prev && prev.compraId) throw new Error('Este gasto viene de una compra. Para cambiarlo, anula la compra y regístrala de nuevo.');
   if (prev && u.rol !== 'admin' && prev.usuarioId !== u.id) throw new Error('Solo el administrador o quien lo registró puede modificarlo');
   let cat = txt_(r.categoria, 40) || 'Otros';
   const ci = CAT_PROY.find(c => c.toLowerCase() === cat.toLowerCase()); if (ci) cat = ci;
@@ -5705,6 +6199,7 @@ function anularGastoProyecto_(u, d) {
   if (!g) throw new Error('El gasto no existe');
   if (g.anulado) throw new Error('El gasto ya está anulado');
   if (u.rol !== 'admin' && g.usuarioId !== u.id) throw new Error('Solo el administrador o quien lo registró puede anularlo');
+  if (g.compraId) { const cg = rows_('Compras').find(x => x.id === g.compraId); if (cg && !cg.anulada) throw new Error('Este gasto viene de la compra ' + cg.numero + '. Para quitarlo, anula esa compra en Compras.'); }
   const p = proyectoValido_(g.proyectoId);
   upsert_('ProyectoGastos', { id: g.id, anulado: true, anulacion: marca_() });
   let prods = null;
@@ -5822,8 +6317,8 @@ function tiendaInfo_(d) {
   const todosG = girosActivos_(cfg), activos = girosLinea_(cfg), catOn = activos.some(g => modEnGiro_('catalogo', g, cfg));
   // Tienda por secciones (un bloque por categoría): Beauty & Moda (catálogo), Recargas y Streaming de fábrica, o cualquier giro con el módulo encendido
   const secGiros = activos.filter(g => g === 'catalogo' || modEnGiro_('secciones', g, cfg)), secOn = secGiros.length > 0;
-  return {
-    negocio: { nombre: cfg.nombre, gid: own_(GIROS, cfg.giro) ? cfg.giro : 'otro', giro: (own_(GIROS, cfg.giro) ? GIROS[cfg.giro] : GIROS.otro).n, eslogan: cfg.eslogan, logo: cfg.logo, tema: cfg.tema, telefono: cfg.telefono, direccion: cfg.direccion,
+  const R = {
+    negocio: { nid: MULTI_NEGOCIO && NEG ? NEG.id : '', nombre: cfg.nombre, gid: own_(GIROS, cfg.giro) ? cfg.giro : 'otro', giro: (own_(GIROS, cfg.giro) ? GIROS[cfg.giro] : GIROS.otro).n, eslogan: cfg.eslogan, logo: cfg.logo, tema: cfg.tema, telefono: cfg.telefono, direccion: cfg.direccion,
       moneda: cfg.moneda, mensaje: cfg.tiendaMensaje, horario: cfg.tiendaHorario, entrega: cfg.tiendaEntrega, envio: Number(cfg.tiendaEnvio) || 0,
       mesas: modOn_('mesas') ? zonasMesa_(cfg).reduce((a, z) => a + z.n, 0) : 0, tiempo: modOn_('mesas') ? Math.max(0, parseInt(cfg.tiempoPrep, 10) || 0) : 0,
       // Restaurante: zonas y qué mesas están ocupadas (solo los números), para que el cliente toque la suya
@@ -5846,12 +6341,18 @@ function tiendaInfo_(d) {
       if (String(p.creado).slice(0, 10) >= nuevoDesde) o.nuevo = true;
       if (p.tipo === 'servicio') o.serv = 1;
       if (Number(p.rinde) > 0) o.rinde = Number(p.rinde);
+      if (p.parte) o.parte = p.parte; if (p.alterno) o.alterno = p.alterno; if (p.marcaRep) o.marcaRep = p.marcaRep;
+      if (p.compat) { const cp = parseJ_(p.compat, null); if (cp && Array.isArray(cp.v)) o.compat = cp; }
       if (p.caduca && activos.indexOf('vitaminas') >= 0 && p.caduca >= hoy_()) o.vence = String(p.caduca).slice(0, 7);
       if (p.tipo === 'producto') { o.agotado = !sin && p.stock <= 0; if (ver) o.stock = Math.max(0, p.stock); else if (!sin) o.max = Math.max(0, Math.floor(p.stock)); }
       return o;
     }).sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nombre.localeCompare(b.nombre)),
     hoy: hoy_()
   };
+  // Tiendas Catrachas (directorio público): el negocio lo encendió, tiene Plus (pagado o incluido en la prueba gratis) y ya creó productos propios (o les puso foto a los de ejemplo)
+  R.negocio.dir = cfg.dirOn === 'si' && plus_() && rows_('Productos').some(p => p.activo && p.tienda && (!/^EJ\d/.test(String(p.codigo || '')) || p.foto))
+    ? { ciudad: cfg.dirCiudad || '', frase: cfg.dirFrase || '' } : null;
+  return R;
 }
 
 // Antes de esperar el candado: el negocio existe, la tienda está abierta y no hay una avalancha de pedidos
@@ -5970,6 +6471,7 @@ function eliminarPedido_(u, d) {
   if (p.comprobante) borrarFoto_(p.comprobante);
   (parseJ_(p.cotiza, {}).fotos || []).forEach(borrarFoto_);
   parseJ_(p.items, []).forEach(i => { if (i.foto) borrarFoto_(i.foto); (i.fotos || []).forEach(borrarFoto_); });
+  if (p.citaId) { const ac = rows_('Agenda').find(x => x.id === p.citaId); if (ac && ac.estado === 'pendiente') upsert_('Agenda', { id: ac.id, estado: 'cancelado', actualizado: ahora_() }); } // su cita deja de ocupar el cupo
   deleteRow_('Pedidos', p.id);
   return { id: p.id, eliminado: true };
 }
@@ -6165,11 +6667,11 @@ function pedir_(d) {
     upsert_('Clientes', { id: cli.id, direccion: direccion });
   }
   // Carwash: el cliente aparta día y hora y dice qué vehículo trae
-  const conCita = girosActivos_(cfg).indexOf('carwash') >= 0;
+  const conCita = girosLinea_(cfg).indexOf('carwash') >= 0; // solo si el carwash se muestra en la tienda en línea (igual que la pantalla del comprador)
   const cita = conCita && /^\d{4}-\d{2}-\d{2}$/.test(String(d.cita || '')) ? String(d.cita) : '';
   if (conCita && !cita) throw new Error('Elige el día en que traes tu vehículo');
   if (cita && (cita < hoy_() || cita > diasAtras_(-60))) throw new Error('Elige un día entre hoy y los próximos 60 días');
-  const hora = cita && /^\d{2}:\d{2}$/.test(String(d.hora || '')) ? String(d.hora) : '';
+  const hora = cita && /^([01]\d|2[0-3]):[0-5]\d$/.test(String(d.hora || '')) ? String(d.hora) : '';
   if (cita && !hora) throw new Error('Elige la hora a la que traes tu vehículo');
   const vehiculo = cita ? txt_(d.vehiculo, 80) : '', placa = cita ? txt_(d.placa, 20) : '';
   if (cita && vehiculo.length < 2) throw new Error('Escribe qué vehículo traes');
@@ -6433,7 +6935,7 @@ function instalarNegocio_(op) {
     const actual = sh.getRange(1, 1, 1, h.length).getValues()[0];
     if (h.some((k, i) => actual[i] !== k)) sh.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold').setBackground('#d10f6f').setFontColor('#ffffff');
   });
-  if (rows_('Config').length === 0) guardarConfig_(op.nombre ? { nombre: op.nombre, giro: op.giro || 'otro', telefono: op.telefono || '', tienda: 'si' } : {});
+  if (rows_('Config').length === 0) guardarConfig_(op.nombre ? { nombre: op.nombre, giro: op.giro || 'otro', telefono: op.telefono || '', tienda: 'si', dirOn: 'si', dirCiudad: op.ciudad || '', sinOrdenes: op.sinOrdenes ? 'si' : '' } : {}); // los negocios nuevos empiezan con Tiendas Catrachas encendido (aparecen desde la prueba gratis, al crear productos propios)
   if (rows_('Usuarios').length === 0) {
     const salt = Utilities.getUuid(), a = op.admin || { usuario: 'admin', nombre: 'Administrador', pin: 'admin123' };
     upsert_('Usuarios', { usuario: a.usuario, nombre: a.nombre, rol: 'admin', color: '#d10f6f',
@@ -6735,7 +7237,7 @@ function girosLinea_(cfg) {
 // ¿La función k está encendida en la tienda g? La de su tipo de negocio siempre; las demás según «Funciones por tienda»
 function modEnGiro_(k, g, cfg) {
   cfg = cfg || config_();
-  if ((MODULOS_GIRO[g] || []).indexOf(k) >= 0) return true;
+  if (modFijo_(k, g, cfg)) return true;
   const mt = girosActivos_(cfg).length > 1 ? parseJ_(cfg.modTiendas, {}) || {} : {};
   return Array.isArray(mt[k]) ? mt[k].indexOf(g) >= 0 : cfg[k] === 'si';
 }
@@ -6937,7 +7439,7 @@ function asientosDerivados_(desde, hasta) {
     L.push(lin_(m.ventas, 0, neto, 'Venta ' + v.numero));
     if (v.isv > 0) L.push(lin_(m.isvPagar, 0, v.isv, 'ISV 15 %'));
     if (cfg.inventario === 'perpetuo' && v.costo > 0) { L.push(lin_(m.costoVentas, v.costo, 0, 'Costo de lo vendido')); L.push(lin_(m.inventario, 0, v.costo, 'Salida de inventario')); }
-    emite(v.id, v.fecha, 'venta', 'Venta ' + v.numero + (v.factura ? ' · Fact. ' + v.factura : ''), v.id, L, v.anulada, cm[v.clienteId] ? cm[v.clienteId].nombre : 'Consumidor final', fa);
+    emite(v.id, v.fecha, 'venta', 'Venta ' + v.numero + (v.factura ? ' · Fact. ' + v.factura : ''), v.id, L, v.anulada, cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || 'Consumidor final', fa);
   });
 
   rows_('Abonos').forEach(a => {
@@ -7334,9 +7836,10 @@ function probarCambioDolar() {
  */
 const VISITA_DIAS = 180; // las visitas más viejas se borran solas
 function slug_(x, n) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-]/g, '').slice(0, n || 30); }
-function visita_(d) {
+function visita_(d, ip) {
   if (!MULTI_NEGOCIO) return false;
   const pagina = slug_(d.p, 30); if (!pagina) return false;
+  if (esCli_(pagina)) return false; // las entradas de clientes solo las anota el servidor al iniciar sesión
   // Tienda en línea de un cliente: la página es «t-» + el código del negocio (debe existir). Lleva sus propios frenos.
   const esT = pagina.indexOf('t-') === 0, pre = esT ? 'VT' : 'VI';
   if (esT && !negocioPorId_(pagina.slice(2).toUpperCase())) return false;
@@ -7344,6 +7847,9 @@ function visita_(d) {
   if (vid.length < 6) vid = ''; // el contador de la página siempre manda uno de 8 o más
   const c = CacheService.getScriptCache(), k = 'VI_' + vid + '_' + pagina;
   if (vid && c.get(k)) return true;
+  // Freno por conexión: una sola conexión no puede inflar las visitas de una tienda (ni gastar el cupo de las demás)
+  const kIp = ip ? 'VIP_' + ip + '_' + Utilities.formatDate(new Date(), TZ, 'yyyyMMddHH') : '', nIp = kIp ? Number(c.get(kIp) || 0) : 0;
+  if (kIp && nIp >= 40) return false; // máximo 40 visitas nuevas por hora desde la misma conexión
   const ahoraV = new Date(), min = pre + 'M_' + Utilities.formatDate(ahoraV, TZ, 'HHmm'), n = Number(c.get(min) || 0);
   if (n >= 150) return false; // freno contra abusos: máximo 150 visitas por minuto
   const dia = pre + 'D_' + Utilities.formatDate(ahoraV, TZ, 'yyyyMMdd'), nd = Number(c.get(dia) || 0);
@@ -7354,18 +7860,133 @@ function visita_(d) {
   if (esT && nt >= 1500) return false; // y cada tienda, máximo 1,500 por día
   c.put(min, String(n + 1), 120); c.put(dia, String(nd + 1), 90000); if (!vid) c.put(sinV, String(ns + 1), 120); if (esT) c.put(diaT, String(nt + 1), 90000);
   if (vid) c.put(k, '1', 1800);
+  if (kIp) c.put(kIp, String(nIp + 1), 3700);
   mAppend_('Visitas', { id: mId_('VI'), fecha: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'), pagina: pagina, origen: slug_(d.o, 20) || 'directo',
     disp: d.d === 'pc' ? 'pc' : 'cel', vid: vid, ref: String(d.r || '').toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 60) });
   return true;
 }
+/* ---- Tiendas Catrachas: solicitudes de negocios con tienda propia que quieren aparecer (L 150 al mes) ----
+ * La manda el formulario público del sitio: { action:'solicitudDir', data:{ negocio, nombre, whatsapp, tipo, ciudad, enlace, nota } }.
+ * Solo se guarda para que Vic la vea en el Panel y los contacte; no publica nada. */
+function solicitudDir_(d, ip) {
+  if (!MULTI_NEGOCIO) throw new Error('No disponible');
+  d = d || {};
+  const reg = { negocio: txt_(d.negocio, 80), nombre: txt_(d.nombre, 60), whatsapp: String(d.whatsapp || '').replace(/[^0-9+ -]/g, '').trim().slice(0, 20), tipo: txt_(d.tipo, 50), ciudad: txt_(d.ciudad, 40), enlace: txt_(d.enlace, 200), nota: txt_(d.nota, 300) };
+  const tel = reg.whatsapp.replace(/\D/g, '');
+  if (reg.negocio.length < 2 || reg.nombre.length < 2 || reg.ciudad.length < 2 || reg.enlace.length < 3) throw new Error('Completa los datos para enviar tu solicitud');
+  if (tel.length < 8) throw new Error('Escribe tu número de WhatsApp completo');
+  const c = CacheService.getScriptCache(), hoyK = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd');
+  const kd = 'SOD_' + hoyK, nd = Number(c.get(kd) || 0);
+  const kip = ip ? 'SOI_' + ip + '_' + hoyK : '', nip = kip ? Number(c.get(kip) || 0) : 0;
+  if (kip && nip >= 5) throw new Error('Ya recibimos tus solicitudes de hoy. Si necesitas algo más, escríbenos por WhatsApp.'); // una sola conexión no puede agotar el cupo del día
+  if (nd >= 60) throw new Error('Hoy recibimos muchas solicitudes. Inténtalo mañana o escríbenos por WhatsApp.'); // freno contra abusos
+  const kt = 'SOT_' + tel.slice(-8) + '_' + hoyK;
+  if (c.get(kt)) return true; // el mismo número ya la mandó hoy: no se duplica
+  c.put(kd, String(nd + 1), 90000); c.put(kt, '1', 90000); if (kip) c.put(kip, String(nip + 1), 90000);
+  mAppend_('Solicitudes', Object.assign(reg, { id: mId_('SO'), fecha: ahora_().replace('T', ' '), estado: 'nueva', creado: ahora_() }));
+  return true;
+}
+/* ---- Tiendas Catrachas: análisis para el Panel (visitas al sitio, clics a las tiendas, búsquedas y solicitudes) ----
+ * El sitio manda sus visitas con páginas «tc-…»: tc-inicio, tc-dir, tc-giro-…, tc-gc-…, tc-ciudad-…, tc-t-<código> (ficha),
+ * tc-p-<código> (página de un producto de esa tienda), tc-ir-<código> (clic para entrar a una tienda), tc-b-<lo que buscaron>, tc-aparecer, tc-negocio, tc-prog-…, tc-guia-…,
+ * tc-plant (lista de plantillas), tc-plant-N (página de la plantilla N), tc-bajar-N (descarga de la plantilla N) y tc-bajar-N-wa (toque a «Comprar la contraseña» de la de pago).
+ * Las descargas y los toques no son visitas: se cuentan aparte, en el bloque de plantillas. */
+// Plantillas de Excel del sitio, en el mismo orden que el arreglo PLANTILLAS de generar.mjs (repositorio sitio): la N es la posición
+const PLANTILLAS_TC = ['Inventario', 'Cierre de caja diario', 'Arqueo de caja', 'Ventas al crédito', 'Calculadora de precio de venta', 'Control de gastos del mes', 'Pedidos por encargo y apartados', 'Plantilla completa para tu negocio'];
+// Número de la plantilla de una descarga. Las primeras descargas (22/11/2026) se guardaron con el nombre cortado («tc-bajar-plantilla-completa-pa»)
+function plantillaTC_(r) {
+  if (/^\d+$/.test(r)) return Number(r);
+  if (!r) return 0;
+  const i = PLANTILLAS_TC.findIndex(n => slug_(n.replace(/\s+/g, '-'), 60).indexOf(r) === 0);
+  return i + 1;
+}
+function panelCatrachas_(d) {
+  const dias = [7, 30, 90].indexOf(Number(d && d.dias)) >= 0 ? Number(d.dias) : 30, desde = diaMenos_(dias - 1), antes = diaMenos_(2 * dias - 1);
+  let todas = []; try { todas = visitasFilas_(60000, 'tc'); } catch (e) {}
+  const f = todas.filter(x => x.fecha.slice(0, 10) >= desde), prev = todas.filter(x => { const k = x.fecha.slice(0, 10); return k >= antes && k < desde; });
+  const tipo = p => p.indexOf('tc-ir-') === 0 ? 'ir' : p.indexOf('tc-b-') === 0 ? 'buscar' : p.indexOf('tc-bajar-') === 0 ? 'bajar' : 'vista';
+  const unicos = l => { const u = {}; l.forEach(x => { u[x.vid || x.fecha + x.pagina] = 1; }); return Object.keys(u).length; };
+  const vistas = f.filter(x => tipo(x.pagina) === 'vista'), clics = f.filter(x => tipo(x.pagina) === 'ir'), busq = f.filter(x => tipo(x.pagina) === 'buscar');
+  const seccion = p => p === 'catrachas' || p === 'tc-inicio' ? 'Inicio' : p === 'tc-dir' ? 'Directorio' : /^tc-(giro|gc|ciudad)-/.test(p) ? 'Tipo de negocio y ciudad' : p.indexOf('tc-t-') === 0 ? 'Fichas de tienda' : p.indexOf('tc-p-') === 0 ? 'Páginas de producto'
+    : p === 'tc-aparecer' ? '«Aparece aquí»' : p === 'tc-negocio' || p.indexOf('tc-prog') === 0 ? 'Para tu negocio' : p.indexOf('tc-guia') === 0 ? 'Guías' : p.indexOf('tc-plant') === 0 ? 'Plantillas' : 'Otras';
+  const contar = (l, fn) => { const o = {}; l.forEach(x => { const k = fn(x) || 'directo'; o[k] = (o[k] || 0) + 1; }); return Object.keys(o).map(k => ({ k: k, n: o[k] })).sort((a, b) => b.n - a.n); };
+  // Tiendas: cuántas veces vieron su ficha y cuántas veces tocaron para entrar
+  const nombres = {}; mRows_('Licencias').forEach(l => { nombres[String(l.id).toLowerCase()] = l.negocio; });
+  const T = {}; const tt = id => (T[id] = T[id] || { id: id.toUpperCase(), negocio: nombres[id] || id.toUpperCase(), vistas: 0, clics: 0 });
+  vistas.forEach(x => { if (x.pagina.indexOf('tc-t-') === 0) tt(x.pagina.slice(5)).vistas++; });
+  clics.forEach(x => { tt(x.pagina.slice(6)).clics++; });
+  const barras = [];
+  if (dias <= 30) { for (let i = dias - 1; i >= 0; i--) { const k = diaMenos_(i); barras.push({ k: k, n: vistas.filter(x => x.fecha.slice(0, 10) === k).length }); } }
+  else { for (let w = 12; w >= 0; w--) { const a = diaMenos_(w * 7 + 6), b = diaMenos_(w * 7); if (b >= desde) barras.push({ k: a < desde ? desde : a, n: vistas.filter(x => { const k = x.fecha.slice(0, 10); return k >= a && k <= b; }).length, semana: true }); } }
+  const sol = mRows_('Solicitudes'), solP = sol.filter(s => String(s.fecha).slice(0, 10) >= desde), est = e => sol.filter(s => s.estado === e).length;
+  const personas = unicos(vistas), queEntran = unicos(clics);
+  // Plantillas de Excel: vistas de cada página, descargas y toques para comprar la contraseña
+  const bajadas = f.filter(x => tipo(x.pagina) === 'bajar'), verPl = vistas.filter(x => seccion(x.pagina) === 'Plantillas');
+  const PL = PLANTILLAS_TC.map((n, i) => ({ n: i + 1, nombre: n, vistas: 0, bajadas: 0, wa: 0 }));
+  const pl = n => PL[n - 1] || (PL[n - 1] = { n: n, nombre: 'Plantilla ' + n, vistas: 0, bajadas: 0, wa: 0 });
+  verPl.forEach(x => { const m = /^tc-plant-(\d+)$/.exec(x.pagina); if (m) pl(Number(m[1])).vistas++; });
+  const desc = [], toques = [];
+  bajadas.forEach(x => { const r = x.pagina.slice(9), wa = /-wa$/.test(r), n = plantillaTC_(wa ? r.slice(0, -3) : r); if (!n) return; if (wa) { pl(n).wa++; toques.push(x); } else { pl(n).bajadas++; desc.push(x); } });
+  const personasPl = unicos(verPl), personasBajan = unicos(desc);
+  const plantillas = { vistas: verPl.length, personas: personasPl, bajadas: desc.length, personasBajan: personasBajan, wa: toques.length,
+    tasa: personasPl ? Math.min(100, Math.round(personasBajan * 100 / personasPl)) : 0,
+    lista: PL.filter(Boolean).sort((a, b) => b.bajadas - a.bajadas || b.vistas - a.vistas || a.n - b.n) };
+  return { dias: dias, desde: desde, visitas: vistas.length, personas: personas, anterior: prev.filter(x => tipo(x.pagina) === 'vista').length,
+    clics: clics.length, personasClic: queEntran, tasa: personas ? Math.round(queEntran * 100 / personas) : 0,
+    cel: vistas.length ? Math.round(vistas.filter(x => x.disp !== 'pc').length * 100 / vistas.length) : 0,
+    barras: barras, secciones: contar(vistas, x => seccion(x.pagina)), origen: contar(vistas, x => x.origen).slice(0, 8),
+    tiendas: Object.keys(T).map(k => T[k]).sort((a, b) => (b.vistas + b.clics) - (a.vistas + a.clics)).slice(0, 20),
+    busquedas: contar(busq, x => x.pagina.slice(5).replace(/-/g, ' ')).slice(0, 15), nBusquedas: busq.length,
+    duenos: { aparecer: vistas.filter(x => x.pagina === 'tc-aparecer').length, negocio: vistas.filter(x => seccion(x.pagina) === 'Para tu negocio').length, guias: vistas.filter(x => seccion(x.pagina) === 'Guías').length,
+      solicitudes: solP.length, total: sol.length, nuevas: est('nueva'), contactadas: est('contactada'), aprobadas: est('aprobada'), descartadas: est('descartada') },
+    busc: buscadoresResumen_(desde), precio: 150, plantillas: plantillas };
+}
+/* ---- Tiendas Catrachas: cómo nos encuentran en Google y Bing (veces que salió el sitio, clics y lugar en la lista, por búsqueda) ----
+ * Los buscadores no le dicen al sitio qué escribió la persona: ese dato solo lo dan Search Console y Bing Webmaster.
+ * Los totales salen de las filas sin búsqueda (son los reales: los buscadores esconden las búsquedas muy raras). */
+function buscadoresResumen_(desde) {
+  let filas = []; try { filas = mRows_('Buscadores'); } catch (e) { return null; }
+  const P = PropertiesService.getScriptProperties(); let est = {}; try { est = JSON.parse(P.getProperty('BUSCADORES_ESTADO') || '{}') || {}; } catch (e) {}
+  const n = v => Number(v) || 0, r1 = v => Math.round(v * 10) / 10, out = { cuando: est.cuando || '', motores: {}, consultas: [] }, Q = {};
+  ['google', 'bing'].forEach(m => {
+    const e = est[m] || {}, tot = { imp: 0, clics: 0, pos: 0, dias: 0, hasta: '', ok: e.ok !== false && !!est.cuando, error: e.ok === false ? String(e.error || '') : '' }; let peso = 0, pp = 0;
+    filas.forEach(f => {
+      if (f.motor !== m) return;
+      if (!f.consulta && f.fecha > tot.hasta && (n(f.impresiones) || n(f.clics))) tot.hasta = f.fecha; // último día con datos, aunque quede fuera del período
+      if (f.fecha < desde) return;
+      const imp = n(f.impresiones), cl = n(f.clics), pos = n(f.posicion);
+      if (!f.consulta) { tot.imp += imp; tot.clics += cl; tot.dias++; if (pos && imp) { pp += pos * imp; peso += imp; } return; }
+      if (/\b(site|inurl|intitle):/i.test(f.consulta)) return; // búsquedas de programas automáticos, no de personas
+      const q = Q[m + '|' + f.consulta] = Q[m + '|' + f.consulta] || { q: f.consulta, m: m, imp: 0, clics: 0, pp: 0, peso: 0 };
+      q.imp += imp; q.clics += cl; if (pos && imp) { q.pp += pos * imp; q.peso += imp; }
+    });
+    // Bing no da el lugar promedio del día: se saca de sus búsquedas
+    if (!peso) Object.keys(Q).forEach(k => { if (Q[k].m === m) { pp += Q[k].pp; peso += Q[k].peso; } });
+    tot.pos = peso ? r1(pp / peso) : 0; out.motores[m] = tot;
+  });
+  out.consultas = Object.keys(Q).map(k => Q[k]).sort((a, b) => b.clics - a.clics || b.imp - a.imp).slice(0, 80)
+    .map(q => ({ q: q.q, m: q.m, imp: q.imp, clics: q.clics, pos: q.peso ? r1(q.pp / q.peso) : 0 }));
+  return out;
+}
+function panelSolicitudes_() { return mRows_('Solicitudes').slice().reverse().slice(0, 100); }
+function panelSolicitudEstado_(d) {
+  const s = mRows_('Solicitudes').find(x => x.id === (d && d.id)); if (!s) throw new Error('Esa solicitud ya no existe');
+  mSet_('Solicitudes', s, { estado: ['nueva', 'contactada', 'aprobada', 'descartada'].indexOf(d.estado) >= 0 ? d.estado : 'nueva' });
+  return panelSolicitudes_();
+}
 // Lee solo las columnas fecha, página, origen, disp, vid y ref de las últimas filas (rápido aunque la hoja crezca)
+// Con «tiendas» = 'cli', las entradas de clientes a su programa (página «c-…»), que nunca se mezclan con lo demás.
 // Sin «tiendas» devuelve las visitas a las páginas de Molina; con «tiendas» = true, solo las de las tiendas en línea de los clientes (página «t-…»)
 function visitasFilas_(maxFilas, tiendas) {
   const s = masterSheet_('Visitas'), n = s.getLastRow(); if (n < 2) return [];
   const h = SCHEMA_M.Visitas, cuantas = Math.min(n - 1, maxFilas || 60000), ini = n - cuantas + 1;
   return s.getRange(ini, 2, cuantas, 6).getValues().map(r => ({ fecha: r[0] instanceof Date ? Utilities.formatDate(r[0], TZ, 'yyyy-MM-dd HH:mm') : String(r[0]), pagina: String(r[1]), origen: String(r[2]), disp: String(r[3]), vid: String(r[4]), ref: String(r[5] || '') }))
-    .filter(x => /^\d{4}-\d{2}-\d{2}/.test(x.fecha) && (x.pagina.indexOf('t-') === 0) === !!tiendas);
+    .filter(x => /^\d{4}-\d{2}-\d{2}/.test(x.fecha) && (tiendas === 'paso' ? esPaso_(x.pagina) : !esPaso_(x.pagina)) && (tiendas === 'paso' ? true : tiendas === 'cli' ? esCli_(x.pagina) : !esCli_(x.pagina) && (tiendas === 'tc' ? esTC_(x.pagina) : !esTC_(x.pagina) && (x.pagina.indexOf('t-') === 0) === !!tiendas)));
 }
+// Páginas del sitio de Tiendas Catrachas (molinasoluciones.com): se miden aparte, en su propio análisis del Panel
+function esTC_(p) { return p === 'catrachas' || String(p).indexOf('tc-') === 0; }
+// Pasos del registro («r-form», «r-escribe», «r-enviar», «r-demo»): no son visitas; se leen aparte con visitasFilas_(n, 'paso')
+function esPaso_(p) { return String(p).indexOf('r-') === 0; }
 function diaMenos_(n) { return Utilities.formatDate(new Date(Date.now() - n * 86400000), TZ, 'yyyy-MM-dd'); }
 // Para la tarjeta del resumen: hoy y últimos 7 días
 function visitasMini_() {
@@ -7400,7 +8021,8 @@ function panelVisitasDia_(dia) {
   return { dia: dia, hoy: hoy, total: f.length, unicos: u, anterior: prev.length, registros: regs, conversion: u ? Math.round(regs * 1000 / u) / 10 : 0,
     cel: f.length ? Math.round(cel * 100 / f.length) : 0, barras: barras, origen: contar(f, 'origen'), paginas: contar(f, 'pagina'),
     lista: f.slice(-300).reverse().map(x => ({ h: x.fecha.slice(11, 16), p: x.pagina, o: x.origen || 'directo', d: x.disp, r: x.ref })), mas: Math.max(0, f.length - 300),
-    min: diaMenos_(VISITA_DIAS - 1) };
+    min: diaMenos_(VISITA_DIAS - 1),
+    clientes: ingresosClientes_(dia, dia).slice(-300).reverse().map(x => ({ h: x.f.slice(11, 16), id: x.id, n: x.n, q: x.q, rol: x.rol, d: x.d })) };
 }
 function panelVisitas_(d) {
   try { lock_(() => borrarVisitasViejas_()); } catch (e) {} // borra con candado (la pantalla de visitas ya no lo toma)
@@ -7431,7 +8053,8 @@ function panelVisitas_(d) {
   const cel = f.filter(x => x.disp !== 'pc').length;
   return { dias: dias, desde: desde, hasta: hasta, rango: !!rango, hoy: hoy, total: f.length, unicos: unicos(f), hoyN: f.filter(x => x.fecha.slice(0, 10) === hoy).length, anterior: prev.length,
     registros: regs, conversion: unicos(f) ? Math.round(regs * 1000 / unicos(f)) / 10 : 0, cel: f.length ? Math.round(cel * 100 / f.length) : 0,
-    barras: barras, origen: contar(f, 'origen'), paginas: contar(f, 'pagina'), porHora: porHora, min: minimo, tiendas: visitasTiendas_(desde, hasta) };
+    barras: barras, origen: contar(f, 'origen'), paginas: contar(f, 'pagina'), porHora: porHora, min: minimo, tiendas: visitasTiendas_(desde, hasta),
+    clientes: (() => { const o = {}; ingresosClientes_(desde, hasta).forEach(x => { const k = x.id || x.n, y = o[k] = o[k] || { id: x.id, n: x.n, veces: 0, ult: '' }; y.veces++; if (x.f > y.ult) y.ult = x.f; }); return Object.keys(o).map(k => o[k]).sort((a, b) => a.ult < b.ult ? 1 : -1); })() };
 }
 /* ----- Visitas a la tienda en línea de cada cliente -----
  * La tienda (…/?tienda=CÓDIGO) manda la visita con página «t-código». El negocio las ve en «Mi tienda en línea» y Vic en el Panel. */
