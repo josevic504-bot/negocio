@@ -388,6 +388,8 @@ function rutaUsuario_(a, u, d, req) {
     case 'precios':         return lock_(() => precios_(u, d));
     case 'activarPlus':     return lock_(() => activarPlus_(u, d));
     case 'venta':           return lock_(() => venta_(u, d));
+    case 'importarProductos': return lock_(() => importarProductos_(u, d));
+    case 'importarDeshacer': return lock_(() => importarDeshacer_(u, d));
     case 'mesas':           return mesas_(u, d);
     case 'mesaAccion':      return lock_(() => mesaAccion_(u, d));
     case 'cocina':          return cocina_(u, d);
@@ -2896,6 +2898,54 @@ function panelImportar_(d) {
   const l = licDe_(d.negocio);
   if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
   setNegocio_(l);
+  const res = importarFilas_(d, () => {
+    const adm = rows_('Usuarios').find(x => x.rol === 'admin' && x.activo && !x.sucursal) || rows_('Usuarios').find(x => x.rol === 'admin' && x.activo) || rows_('Usuarios').find(x => x.rol === 'admin');
+    if (!adm) throw new Error('El negocio no tiene administrador');
+    return adm;
+  });
+  const hechos = res.cargados || 0;
+  if (hechos) try { mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Carga desde Excel · ' + hechos + ' producto' + (hechos === 1 ? '' : 's') + ' (' + res.nuevos + ' nuevos, ' + res.actualizados + ' actualizados)' + (res.errores.length ? ' · ' + res.errores.length + ' con error' : '') }); } catch (e) {}
+  delete res.deshacer; delete res.productos; // desde el Panel se deshace con el respaldo
+  return res;
+}
+// El dueño carga sus productos desde Excel (Productos › Cargar desde Excel): su plantilla, su lista o el Excel de Treinta
+function importarProductos_(u, d) {
+  req_(u, ['admin']);
+  const res = importarFilas_(d, () => u);
+  if (res.cargados && MULTI_NEGOCIO && NEG) try { mAppend_('Seguimiento', { id: mId_('S'), negocioId: NEG.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'El negocio cargó ' + res.cargados + ' producto' + (res.cargados === 1 ? '' : 's') + ' desde Excel (' + res.nuevos + ' nuevos, ' + res.actualizados + ' actualizados)' }); } catch (e) {}
+  return res;
+}
+// Campos de un producto que la carga puede cambiar: se guardan antes para poder deshacerla
+const CAMPOS_IMP = ['nombre', 'categoria', 'precio', 'costo', 'codigo', 'opciones', 'sub', 'lema', 'descripcion', 'parte', 'alterno', 'marcaRep', 'compat', 'puntos', 'precioEsp', 'minEsp', 'variantes', 'tienda', 'activo'];
+// Deshacer una carga del dueño: lo nuevo se borra (o se desactiva si ya tuvo movimientos) y lo actualizado vuelve a como estaba
+function importarDeshacer_(u, d) {
+  req_(u, ['admin']);
+  const lista = Array.isArray(d.lista) ? d.lista.slice(0, 1000) : [];
+  if (!lista.length) throw new Error('No hay nada que deshacer');
+  const pm = porId_(rows_('Productos')), res = { borrados: 0, desactivados: 0, restaurados: 0, errores: 0 };
+  lista.forEach(x => {
+    const p = x && x.id ? pm[x.id] : null; if (!p) return;
+    try {
+      if (x.nuevo) {
+        const usado = rows_('VentaDetalle').some(y => y.productoId === p.id) || rows_('CompraDetalle').some(y => y.productoId === p.id)
+          || rows_('ProyectoGastos').some(y => y.productoId === p.id) || rows_('ProyectoProductos').some(y => y.productoId === p.id)
+          || rows_('Pedidos').some(y => ['nuevo', 'confirmado', 'listo'].indexOf(y.estado) >= 0 && String(y.items).indexOf(p.id) >= 0);
+        if (usado) { upsert_('Productos', { id: p.id, activo: false }); res.desactivados++; return; }
+        rows_('Inventario').filter(y => y.productoId === p.id).forEach(y => deleteRow_('Inventario', y.id));
+        if (p.foto) borrarFoto_(p.foto);
+        deleteRow_('Productos', p.id); res.borrados++; return;
+      }
+      const reg = { id: p.id }; CAMPOS_IMP.forEach(k => { if (x.antes && x.antes[k] !== undefined) reg[k] = x.antes[k]; });
+      const g = guardar_(u, { entidad: 'Productos', registro: reg });
+      const st = x.antes ? Number(x.antes.stock) : NaN;
+      if (isFinite(st) && !varsDe_(g) && g.tipo === 'producto' && Math.abs(Number(g.stock) - st) > 0.0005) ajusteStock_(u, { id: g.id, modo: 'conteo', cantidad: st, motivo: 'Deshacer carga desde Excel' });
+      res.restaurados++;
+    } catch (e) { res.errores++; }
+  });
+  res.productos = rows_('Productos');
+  return res;
+}
+function importarFilas_(d, quien) {
   const filas = Array.isArray(d.filas) ? d.filas.slice(0, 1000) : [];
   if (!filas.length) throw new Error('La hoja no tiene productos');
   const prods = rows_('Productos'), porCod = {}, porNom = {};
@@ -2920,6 +2970,7 @@ function panelImportar_(d) {
       if (!txt_(f.categoria, 40)) reg._catDef = 1;
       if (ex && vacio(f.tienda)) delete reg.tienda; // columna vacía en un producto que ya existe: se respeta si el dueño lo tenía oculto de la tienda
       if (ex) reg.id = ex.id;
+      if (ex && ex.activo === false) reg.activo = true; // si lo vuelve a cargar es porque lo quiere vender otra vez
       if (codigo) reg.codigo = codigo;
       if (costo !== null) reg.costo = r4_(costo);
       if (opciones) reg.opciones = opciones;
@@ -2955,20 +3006,21 @@ function panelImportar_(d) {
     return { fila: x.fila, nombre: r.nombre, categoria: r.categoria, catDef: !!r._catDef, precio: r.precio, existencia: ex, nuevo: !x.ex,
       det: [ops.map(o => o.v.length + ' ' + o.n.toLowerCase()).join(' · '), r.compat && JSON.parse(r.compat).v.length ? (n => n + (n === 1 ? ' vehículo' : ' vehículos'))(JSON.parse(r.compat).v.length) : '', r.parte ? 'nº ' + r.parte : '', r.precioEsp ? 'esp. ' + r.precioEsp + ' desde ' + r.minEsp : '', V && Object.keys(V).some(k => V[k].p > 0) ? 'precio por opción' : ''].filter(Boolean).join(' · ') }; });
   if (d.revisar) return res;
-  const adm = rows_('Usuarios').find(x => x.rol === 'admin' && x.activo && !x.sucursal) || rows_('Usuarios').find(x => x.rol === 'admin' && x.activo) || rows_('Usuarios').find(x => x.rol === 'admin');
-  if (!adm) throw new Error('El negocio no tiene administrador');
-  let hechos = 0;
+  const adm = quien();
+  let hechos = 0; res.deshacer = [];
   plan.forEach(x => {
     try {
       const reg = Object.assign({}, x.reg); if (reg.variantes) reg.variantes = JSON.stringify(reg.variantes); delete reg._catDef;
       if (!x.ex && x.exist !== null) reg.stock = x.exist;
+      const antes = x.ex ? CAMPOS_IMP.concat(['stock']).reduce((o, k) => { o[k] = x.ex[k] === undefined ? '' : x.ex[k]; return o; }, {}) : null;
       const g = guardar_(adm, { entidad: 'Productos', registro: reg });
       if (x.ex && x.exist !== null && !varsDe_(g) && g.tipo === 'producto' && Math.abs(Number(g.stock) - x.exist) > 0.0005) ajusteStock_(adm, { id: g.id, modo: 'conteo', cantidad: x.exist, motivo: 'Carga desde Excel' });
+      res.deshacer.push(antes ? { id: g.id, antes: antes } : { id: g.id, nuevo: 1 });
       hechos++;
     } catch (e) { res.errores.push({ fila: x.fila, nombre: x.reg.nombre, error: e.message }); }
   });
   res.cargados = hechos;
-  if (hechos) try { mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Carga desde Excel · ' + hechos + ' producto' + (hechos === 1 ? '' : 's') + ' (' + res.nuevos + ' nuevos, ' + res.actualizados + ' actualizados)' + (res.errores.length ? ' · ' + res.errores.length + ' con error' : '') }); } catch (e) {}
+  res.productos = rows_('Productos');
   return res;
 }
 /* Números que vienen del Excel del cliente: «L 1,200.50», «1.200,50», «1,200», «12,5». Si un texto no se entiende devuelve NaN.
