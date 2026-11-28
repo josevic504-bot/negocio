@@ -352,6 +352,22 @@ body.noscroll{overflow:hidden}
 .banner{display:flex;align-items:center;gap:10px;max-width:1100px;margin:12px auto 0;width:calc(100% - 24px);background:linear-gradient(120deg,var(--pri2),var(--card));border:1px solid var(--line);border-radius:16px;padding:9px 10px 9px 14px;font-size:14px;color:var(--ink)}
 .banner span{flex:1}.banner .ic{color:var(--pri)}
 #banner:empty{display:none}
+/* Sin internet: barra de estado, lista de la cola y pantalla del tope de 7 días */
+.red-b{display:flex;align-items:flex-start;gap:9px;width:calc(100% - 24px);max-width:1100px;margin:10px auto 0;padding:9px 13px;border-radius:14px;border:1px solid #f0d27a;background:#fff4d6;color:#6b4c00;font:500 13px/1.35 var(--font);text-align:left;cursor:pointer}
+.red-b i{flex:none;width:9px;height:9px;border-radius:50%;background:#e0a100;margin-top:5px}
+.red-b.on{background:#e3f6ea;border-color:#9fd8b2;color:#17633a;cursor:default}.red-b.on i{background:#1f9d55}
+.red-b.bad{background:#fdecef;border-color:#f3b4c0;color:#8c1d33}.red-b.bad i{background:#d7263d}
+.red-b .rb-e{color:#b3122d}
+.dark .red-b{background:#3a2f12;border-color:#6b5520;color:#f5d98a}.dark .red-b.on{background:#12321f;border-color:#2a6b45;color:#9fe0b8}.dark .red-b.bad{background:#3a1219;border-color:#6b2a35;color:#f3b4c0}.dark .red-b .rb-e{color:#ff8a9a}
+.rb-err{display:flex;gap:4px;align-items:center;color:var(--bad)!important;margin-top:3px}
+.prov-av{margin:10px 0 2px;text-align:left}
+#red-slot:empty{display:none}#red-slot .red-b{width:100%;margin:0 0 12px}
+#red-slot:not(:empty){margin-top:-52px;position:relative;z-index:4}#red-slot:not(:empty)~.today,#red-slot:not(:empty)~.anuncio-b{margin-top:0}#red-slot .red-b{box-shadow:0 6px 18px rgba(0,0,0,.08)}
+@media(min-width:900px){#red-slot:not(:empty){margin-top:0}}
+.neg-av{width:100%;text-align:left;font:inherit;cursor:pointer}.neg-av small{display:block;color:var(--mut)}
+#tope-red{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+.tope-in{max-width:380px;text-align:center}.tope-in h2{margin:0 0 8px;font-family:var(--serif)}.tope-in p{color:var(--mut);margin:0 0 14px}
+.tope-i{width:74px;height:74px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;background:#fff4d6;color:#a87400}
 .credit{margin-bottom:8px}
 .hg1{max-width:560px;margin:0 auto}
 @media(min-width:900px){.hg1{max-width:none}}
@@ -1611,6 +1627,7 @@ const ICP = {
   tv: "<g class=\"o\"><g transform=\"scale(.025) translate(0 960)\" fill=\"currentColor\" stroke=\"none\"><path d=\"M140-200q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H630v50q0 12.75-8.62 21.37Q612.75-120 600-120H360q-12.75 0-21.37-8.63Q330-137.25 330-150v-50H140Zm0-60h680v-520H140v520Zm0 0v-520 520Z\"/></g></g><g class=\"f\"><g transform=\"scale(.025) translate(0 960)\" fill=\"currentColor\" stroke=\"none\"><path d=\"M140-200q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H630v50q0 13-8.5 21.5T600-120H360q-13 0-21.5-8.5T330-150v-50H140Z\"/></g></g>",
   wrench: "<g class=\"o\"><g transform=\"scale(.025) translate(0 960)\" fill=\"currentColor\" stroke=\"none\"><path d=\"M354-370q-97.08 0-165.04-67.67Q121-505.33 121-602q0-20 3-37.5t11-36.5q3-8 9-12t12.81-6q6.81-2 14 0t13.19 8l113 113 92-86-118-118q-6.15-5.93-8.08-12.96Q261-797 263-804q2-7 6-12.25t12-8.75q19-8 36-11.5t36.85-3.5q99.23 0 168.69 69.42Q592-701.17 592-602q0 24-5 47t-13 46l221 221q27 26 26.5 63.5T793-161q-26 24-61.5 23.5T670-164L447-388q-23 8-46 13t-47 5Zm0-60q25 0 53-8t49-24l257 257q8 8 20 8t20-8q8-8 8-20t-8-20L500-498q16-21 24-49.5t8-54.5q0-75-55.5-127T350-782l102 104q9 9 8.5 21.5T451-635L318-510q-9.27 8-21.64 8-12.36 0-20.36-8l-98-97q3 77 54.67 127T354-430Zm117-58Z\"/></g></g><g class=\"f\"><g transform=\"scale(.025) translate(0 960)\" fill=\"currentColor\" stroke=\"none\"><path d=\"M354-370q-97 0-165-67.5T121-602q0-20 3-37.5t11-36.5q3-8 9-12t13-6q7-2 14 0t13 8l113 113 92-86-118-118q-6-6-8-13t0-14q2-7 6-12.5t12-8.5q19-8 36-11.5t37-3.5q99 0 168.5 69.5T592-602q0 24-5 47t-13 46l221 221q27 26 26.5 63.5T793-161q-26 24-61.5 23.5T670-164L447-388q-23 8-46 13t-47 5Z\"/></g></g>",
   gift: "<g class=\"o\"><g transform=\"scale(.025) translate(0 960)\" fill=\"currentColor\" stroke=\"none\"><path d=\"M140-277v97h680v-97H140Zm0-443h125q-5-9-8-22.5t-3-24.5q0-47 33-80t79-33q31 0 57 15.5t41 39.5l16 26 17-26q16-25 41-40t54-15q48 0 81 32.5t33 80.5q0 11-2.5 22t-7.5 25h124q24 0 42 18t18 42v480q0 24-18 42t-42 18H140q-24 0-42-18t-18-42v-480q0-24 18-42t42-18Zm0 336h680v-276H571l83 115q8 10 5.5 22T647-503q-10 8-22 6t-20-13L480-683 355-510q-8 11-19.5 13t-22.5-6q-10-8-12.5-20t5.5-22l83-115H140v276Zm264.5-345.5Q420-745 420-767t-15.5-37.5Q389-820 367-820t-37.5 15.5Q314-789 314-767t15.5 37.5Q345-714 367-714t37.5-15.5ZM592-714q23 0 38.5-15.5T646-767q0-22-15.5-37.5T592-820q-21 0-36.5 15.5T540-767q0 22 15.5 37.5T592-714Z\"/></g></g><g class=\"f\"><g transform=\"scale(.025) translate(0 960)\" fill=\"currentColor\" stroke=\"none\"><path d=\"M140-277v97h680v-97H140Zm0-443h125q-5-9-8-22.5t-3-24.5q0-47 33-80t79-33q31 0 57 15.5t41 39.5l16 26 17-26q16-25 41-40t54-15q48 0 81 32.5t33 80.5q0 11-2.5 22t-7.5 25h124q24 0 42 18t18 42v480q0 24-18 42t-42 18H140q-24 0-42-18t-18-42v-480q0-24 18-42t42-18Zm0 336h680v-276H571l83 115q8 10 5.5 22T647-503q-10 8-22 6t-20-13L480-683 355-510q-8 11-19.5 13t-22.5-6q-10-8-12.5-20t5.5-22l83-115H140v276Zm264.5-345.5Q420-745 420-767t-15.5-37.5Q389-820 367-820t-37.5 15.5Q314-789 314-767t15.5 37.5Q345-714 367-714t37.5-15.5ZM592-714q23 0 38.5-15.5T646-767q0-22-15.5-37.5T592-820q-21 0-36.5 15.5T540-767q0 22 15.5 37.5T592-714Z\"/></g></g>",
+  wifi: "<path d=\"M2.5 8.8a14.5 14.5 0 0 1 19 0M5.8 12.2a9.6 9.6 0 0 1 12.4 0M9.1 15.6a4.8 4.8 0 0 1 5.8 0\"/><circle cx=\"12\" cy=\"19.2\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M3.5 3.5l17 17\"/>",
   alert: "<g class=\"o\"><g transform=\"scale(.025) translate(0 960)\" fill=\"currentColor\" stroke=\"none\"><path d=\"M92-120q-9 0-15.5-4T66-135q-4-7-4.5-14.5T66-165l388-670q5-8 11.5-11.5T480-850q8 0 14.5 3.5T506-835l388 670q5 8 4.5 15.5T894-135q-4 7-10.5 11t-15.5 4H92Zm52-60h672L480-760 144-180Zm361.5-65.5Q514-254 514-267t-8.5-21.5Q497-297 484-297t-21.5 8.5Q454-280 454-267t8.5 21.5Q471-237 484-237t21.5-8.5Zm0-111Q514-365 514-378v-164q0-13-8.5-21.5T484-572q-13 0-21.5 8.5T454-542v164q0 13 8.5 21.5T484-348q13 0 21.5-8.5ZM480-470Z\"/></g></g><g class=\"f\"><g transform=\"scale(.025) translate(0 960)\" fill=\"currentColor\" stroke=\"none\"><path d=\"M92-120q-9 0-15.5-4T66-135q-4-7-4.5-14.5T66-165l388-670q5-8 11.5-11.5T480-850q8 0 14.5 3.5T506-835l388 670q5 8 4.5 15.5T894-135q-4 7-10.5 11t-15.5 4H92Zm413.5-125.5Q514-254 514-267t-8.5-21.5Q497-297 484-297t-21.5 8.5Q454-280 454-267t8.5 21.5Q471-237 484-237t21.5-8.5Zm0-111Q514-365 514-378v-164q0-13-8.5-21.5T484-572q-13 0-21.5 8.5T454-542v164q0 13 8.5 21.5T484-348q13 0 21.5-8.5Z\"/></g></g>",
   inbox: "<g class=\"o\"><g transform=\"scale(.025) translate(0 960)\" fill=\"currentColor\" stroke=\"none\"><path d=\"M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-136H634q-26 40-67.5 61.5T480-233q-45 0-86.5-21.5T326-316H180v136Zm300.02-113q34.98 0 64.48-17.5Q574-328 591-359q7-10 18.5-13.5T633-376h147v-404H180v404h147q12 0 23.5 3.5T369-359q17 31 46.52 48.5 29.51 17.5 64.5 17.5ZM180-180h600-600Z\"/></g></g><g class=\"f\"><g transform=\"scale(.025) translate(0 960)\" fill=\"currentColor\" stroke=\"none\"><path d=\"M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm300-173q35 0 64-18t47-48q6-11 18-14t24-3h147v-404H180v404h147q12 0 24 3t18 14q18 30 47 48t64 18Z\"/></g></g>",
   percent: "<g class=\"o\"><g transform=\"scale(.025) translate(0 960)\" fill=\"currentColor\" stroke=\"none\"><path d=\"M289.9-540q-53.9 0-91.9-38.1-38-38.1-38-92t38.1-91.9q38.1-38 92-38t91.9 38.1q38 38.1 38 92T381.9-578q-38.1 38-92 38Zm-.02-60q29.12 0 49.62-20.38 20.5-20.38 20.5-49.5t-20.38-49.62q-20.38-20.5-49.5-20.5t-49.62 20.38q-20.5 20.38-20.5 49.5t20.38 49.62q20.38 20.5 49.5 20.5ZM669.9-160q-53.9 0-91.9-38.1-38-38.1-38-92t38.1-91.9q38.1-38 92-38t91.9 38.1q38 38.1 38 92T761.9-198q-38.1 38-92 38Zm49.6-80.38q20.5-20.38 20.5-49.5t-20.38-49.62q-20.38-20.5-49.5-20.5t-49.62 20.38q-20.5 20.38-20.5 49.5t20.38 49.62q20.38 20.5 49.5 20.5t49.62-20.38ZM172-202q0-12 9-21l556-556q9-9 21-9t21 9q9 9 9 21t-9 21L223-181q-9 9-21 9t-21-9q-9-9-9-21Z\"/></g></g><g class=\"f\"><g transform=\"scale(.025) translate(0 960)\" fill=\"currentColor\" stroke=\"none\"><path d=\"M289.9-540q-53.9 0-91.9-38.1-38-38.1-38-92t38.1-91.9q38.1-38 92-38t91.9 38.1q38 38.1 38 92T381.9-578q-38.1 38-92 38Zm-.02-60q29.12 0 49.62-20.38 20.5-20.38 20.5-49.5t-20.38-49.62q-20.38-20.5-49.5-20.5t-49.62 20.38q-20.5 20.38-20.5 49.5t20.38 49.62q20.38 20.5 49.5 20.5ZM669.9-160q-53.9 0-91.9-38.1-38-38.1-38-92t38.1-91.9q38.1-38 92-38t91.9 38.1q38 38.1 38 92T761.9-198q-38.1 38-92 38Zm49.6-80.38q20.5-20.38 20.5-49.5t-20.38-49.62q-20.38-20.5-49.5-20.5t-49.62 20.38q-20.5 20.38-20.5 49.5t20.38 49.62q20.38 20.5 49.5 20.5t49.62-20.38ZM172-202q0-12 9-21l556-556q9-9 21-9t21 9q9 9 9 21t-9 21L223-181q-9 9-21 9t-21-9q-9-9-9-21Z\"/></g></g>",
@@ -2027,15 +2044,153 @@ async function api(action, data, silent) {
   if (!silent) loader(true);
   try {
     let r;
+    // Con señal débil una petición puede quedarse colgada: vender y abrir no esperan más de unos segundos (la venta va a la cola sin duplicarse)
+    const lim = ESPERA_MAX[action], ctl = lim && window.AbortController ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), lim) : 0;
     try {
-      r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: S.token, panel: S.enPanel ? P.tok : undefined, dev: DEV_ID, data: data || {} }), redirect: 'follow' });
-    } catch (e) { throw new Error('Sin conexión con el servidor. Revisa tu internet.'); }
+      r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: S.token, panel: S.enPanel ? P.tok : undefined, dev: DEV_ID, data: data || {} }), redirect: 'follow', signal: ctl ? ctl.signal : undefined });
+    } catch (e) { if (!S.enPanel) marcarRed(false); throw sinRedErr('Sin conexión con el servidor. Revisa tu internet.'); }
+    finally { if (tm) clearTimeout(tm); }
     let j;
-    try { j = await r.json(); } catch (e) { throw new Error('El servidor no respondió bien. Antes de repetir lo que estabas haciendo, revisa si ya quedó guardado; si sigue fallando, intenta de nuevo en un minuto.'); }
+    try { j = await r.json(); } catch (e) { if (!S.enPanel) marcarRed(false); throw sinRedErr('El servidor no respondió bien. Antes de repetir lo que estabas haciendo, revisa si ya quedó guardado; si sigue fallando, intenta de nuevo en un minuto.'); }
+    if (!S.enPanel) marcarRed(true);
     if (!j.ok) return manejarError(j.error);
     return j.data;
   } finally { if (!silent) loader(false); }
 }
+/* ===================== SIN INTERNET ===================== */
+// Sin señal la app sigue: abre con la copia del teléfono, vende (las ventas esperan en una cola) y busca en el inventario.
+// Al volver la señal las ventas se envían solas y el servidor las revisa como siempre. Sin señal no se frena por existencia
+// (decisión de Vic, opción A): si otro teléfono vendió lo mismo, la existencia queda en negativo y se avisa «Se vendió de más».
+const TOPE_SIN_RED = 7 * 864e5; // decisión de Vic: hasta 7 días sin conectarse
+const ESPERA_MAX = { venta: 15000, bootstrap: 15000, inicio: 12000 };
+const offOn = () => !DEMO.on && !SOPORTE;
+const sinRedErr = m => { const e = new Error(m); e.sinRed = true; return e; };
+const colaKey = () => 'colaV_' + (S.negocioId || 'x');
+const colaV = () => { const l = LS.json(colaKey(), []); return Array.isArray(l) ? l : []; };
+function colaGuardar(l) { if (l.length) LS.set(colaKey(), JSON.stringify(l)); else LS.del(colaKey()); pintarBarraRed(); }
+const ultOk = () => Number(LS.get('ultOk', 0)) || 0;
+let enviandoCola = false;
+function marcarRed(ok) {
+  const antes = !!S.sinRed; S.sinRed = !ok;
+  if (ok) LS.set('ultOk', String(Date.now()));
+  if (antes === S.sinRed) return;
+  if (ok) { S.redVuelta = Date.now(); setTimeout(pintarBarraRed, 4300); setTimeout(colaEnviar, 300); quitarTope(); }
+  pintarBarraRed();
+}
+function pintarBarraRed() { if (S.user && !$('#app').hidden) { try { pintarBanner(); const sl = $('#red-slot'); if (sl) sl.innerHTML = barraRedHTML(); } catch (e) {} } } // en Inicio la barra va dentro de la pantalla (arriba de las ventas de hoy)
+function horaCopia() { const t = Number(LS.get('copiaT', 0)); if (!t) return ''; const iso = toLocal(new Date(t)); return (iso.slice(0, 10) === hoy() ? 'hoy ' : fFechaC(iso) + ' ') + fHora(iso); }
+function barraRedHTML() {
+  if (!offOn() || !S.user) return '';
+  const l = colaV(), n = l.filter(x => x.estado !== 'error').length, e = l.length - n, nv = k => k === 1 ? '1 venta' : k + ' ventas', c = horaCopia();
+  if (S.sinRed) return `<button class="red-b off" data-a="verCola"><i></i><span><b>Sin conexión.</b> Trabajando con la copia del teléfono${c ? ' (de ' + esc(c) + ')' : ''}.${n ? ` <b>${nv(n)} por enviar.</b>` : ''}${e ? ` <b class="rb-e">${nv(e)} con problema.</b>` : ''}</span></button>`;
+  if (n || e) return `<button class="red-b ${e && !n ? 'bad' : 'off'}" data-a="verCola"><i></i><span>${n ? (enviandoCola ? `<b>Enviando ${nv(n)}…</b>` : `<b>${nv(n)} por enviar.</b> Se envían solas.`) : ''}${e ? ` <b class="rb-e">${nv(e)} con problema:</b> toca para revisar.` : ''}</span></button>`;
+  if (S.redVuelta && Date.now() - S.redVuelta < 4000) return `<div class="red-b on"><i></i><span><b>Conectado.</b> Copia del teléfono actualizada.</span></div>`;
+  return '';
+}
+// ¿Este cobro se puede guardar sin señal? Solo ventas sencillas: lo ligado a pedidos, mesas, órdenes, citas, cotizaciones o suscripciones necesita al servidor
+const cobroSimple = () => !(S.ticket.pedidoId || S.ticket.cuentaId || S.ticket.ordenId || S.ticket.agendaId || S.ticket.consultaId || S.ticket.cotizacionId || S.ticket.servicio || S.ticket.mesa) && !(susOn() && susDatosVenta().length);
+// Guarda la venta en el teléfono con número provisional (P-001…), baja la existencia de la copia y suma al saldo del cliente al crédito
+function ventaSinRed(datos, t) {
+  const yaEsta = colaV().find(x => x.clave === datos.clave);
+  if (yaEsta) return yaEsta;
+  if (Date.now() - (ultOk() || Date.now()) > TOPE_SIN_RED) throw new Error('Llevas más de 7 días sin conexión. Conéctate a internet un momento para seguir vendiendo.');
+  const total = t.total, met = datos.metodo;
+  let recibido = total, cambio = 0, saldo = 0;
+  if (met === 'Efectivo') { recibido = datos.recibido === undefined ? total : r2(datos.recibido); if (recibido + 0.004 < total) throw new Error('El efectivo recibido es menor que el total'); cambio = r2(recibido - total); }
+  else if (met === 'Crédito') { recibido = r2(Math.min(Math.max(0, num(datos.recibido)), total)); saldo = r2(total - recibido); }
+  const kN = 'provN_' + (S.negocioId || 'x'), n = (Number(LS.get(kN, 0)) || 0) + 1; LS.set(kN, String(n));
+  const v = { id: 'off-' + datos.clave, numero: 'P-' + String(n).padStart(3, '0'), fecha: toLocal(new Date()), clienteId: datos.clienteId || '', clienteNombre: datos.clienteNombre || '', usuarioId: S.user.id,
+    subtotal: t.subtotal, descuento: t.descuento, isv: t.isv, total, metodo: met, recibido, cambio, saldo, anticipo: 0, factura: '', nota: datos.nota || '', prov: true };
+  const det = datos.items.map((i, k) => { const p = i.productoId ? byId(S.productos, i.productoId) : null; return { id: v.id + '-' + k, productoId: i.productoId || '', descripcion: p ? p.nombre + (i.variante ? ' · ' + i.variante : '') : i.descripcion, cantidad: i.cantidad, precio: i.precio, total: r2(i.cantidad * i.precio), serie: i.serie || '', garantia: p && p.garantia ? Number(p.garantia) : '' }; });
+  if (S.tienda && TIENDA_ACC.has('venta') && datos.tienda === undefined) datos.tienda = S.tienda; // la tienda en la que se vendió, aunque al enviar ya esté en otra
+  const it = { clave: datos.clave, datos, v, det, creado: Date.now(), estado: 'espera' };
+  colaGuardar(colaV().concat([it]));
+  ajustarPorCola([it]);
+  guardarCache();
+  return it;
+}
+// La copia del servidor no trae lo que todavía espera en la cola: se descuenta encima (existencia y saldo del cliente)
+function ajustarPorCola(l) {
+  (l || colaV()).forEach(it => {
+    (it.datos.items || []).forEach(i => { const p = i.productoId ? byId(S.productos, i.productoId) : null; if (p && p.tipo === 'producto') p.stock = Math.round((num(p.stock) - num(i.cantidad)) * 1000) / 1000; });
+    if (it.v.saldo > 0 && it.v.clienteId) { const c = byId(S.clientes, it.v.clienteId); if (c) c.saldo = r2(num(c.saldo) + it.v.saldo); }
+  });
+}
+// Ventas de hoy que esperan en la cola (se suman a «Ventas de hoy» de Inicio)
+function colaHoy() { const h = hoy(), mias = !puede('admin'); return colaV().filter(x => String(x.v.fecha).slice(0, 10) === h && (!mias || x.v.usuarioId === S.user.id)).reduce((a, x) => ({ total: r2(a.total + x.v.total), n: a.n + 1 }), { total: 0, n: 0 }); }
+// Envía la cola en orden. Error de red → se detiene y lo intenta luego. Otro error → esa venta queda «con problema» y siguen las demás.
+async function colaEnviar(manual) {
+  if (!offOn() || enviandoCola || !S.token || !S.user || S.vencidaVista) return;
+  const pend = colaV().filter(x => x.estado !== 'error' || manual);
+  if (!pend.length) return;
+  enviandoCola = true; pintarBarraRed();
+  const hechas = [], demas = {};
+  try {
+    for (const it of pend) {
+      let r;
+      try { r = await api('venta', Object.assign({}, it.datos, { offline: { fecha: it.v.fecha, prov: it.v.numero } }), true); }
+      catch (e) {
+        if (e.sinRed || !S.token || S.vencidaVista) break; // sin señal, sesión vencida o programa en pausa: la cola se conserva
+        const l = colaV(), x = l.find(y => y.clave === it.clave); if (x) { x.estado = 'error'; x.error = e.message || String(e); colaGuardar(l); }
+        continue;
+      }
+      colaGuardar(colaV().filter(y => y.clave !== it.clave));
+      hechas.push({ p: it.v.numero, n: r.venta.factura || r.venta.numero, dif: Math.abs(r.venta.total - it.v.total) > 0.004 ? r.venta.total : null });
+      (r.demas || []).forEach(p => { demas[p.id] = p; });
+    }
+  } finally { enviandoCola = false; }
+  if (hechas.length) {
+    try { await recargar(true); } catch (e) {}
+    S.inicio = null; S.ventasL = null; S.cuentasL = null; S.cajaD = null;
+    const dif = hechas.filter(x => x.dif !== null);
+    toast((hechas.length === 1 ? 'Se envió la venta ' : 'Se enviaron ' + hechas.length + ' ventas: ') + hechas.slice(0, 3).map(x => x.p + ' → ' + x.n).join(', ') + (hechas.length > 3 ? '…' : ''), 'ok', 6000);
+    if (dif.length) toast('Ojo: ' + dif.map(x => x.n + ' quedó en ' + money(x.dif)).join(', ') + ' (el precio había cambiado en el servidor)', '', 9000);
+    const dm = Object.values(demas);
+    if (dm.length) avisoDemas(dm);
+    if (!PILA.length && ['inicio', 'vender', 'productos'].includes(S.vista)) render();
+  }
+  pintarBarraRed();
+}
+function avisoDemas(dm) {
+  hoja({ titulo: 'Se vendió de más', cls: 'chica', html: `<div class="aviso bad">${ic('alert', 20)}<div><b>Otro teléfono también vendió sin señal.</b><small>La venta quedó registrada; revisa la existencia de:</small></div></div>
+    <div class="list">${dm.map(p => `<div class="li"><div class="tx"><b>${esc(p.nombre)}</b></div><div class="am"><span class="badge b-bad">Existencia ${cant(p.stock)}</span></div></div>`).join('')}</div>` }).botones([{ t: 'Revisar inventario', cls: 'pri', fn: () => { cerrarHojas(); ir('productos', { filtro: 'agotados' }); } }]);
+}
+// Lista de lo que espera en la cola: reintentar ahora o (solo el administrador) descartar una venta con problema
+function verColaHoja() {
+  const h = hoja({ titulo: 'Ventas por enviar', html: '' });
+  const pinta = () => {
+    const l = colaV();
+    if (!l.length) { h.b.innerHTML = `<div class="empty">${S.sinRed ? 'No hay ventas esperando. Cuando vuelva la señal, la copia del teléfono se actualiza sola.' : 'Todo enviado.'}</div>`; h.botones([]); return; }
+    h.b.innerHTML = `<p class="sm mut" style="margin-top:0">${S.sinRed ? 'Se envían solas cuando vuelva la señal. No cierres sesión.' : 'Se están enviando al servidor.'}</p><div class="list">${l.map(x => `<div class="li"><div class="tx"><b>${esc(x.v.numero)} · ${money(x.v.total)}</b><small>${esc(fFechaC(x.v.fecha))} ${fHora(x.v.fecha)} · ${esc(x.v.metodo)}${x.v.clienteId && byId(S.clientes, x.v.clienteId) ? ' · ' + esc(byId(S.clientes, x.v.clienteId).nombre) : ''}</small>${x.estado === 'error' ? `<small class="rb-err">${ic('alert', 14)} ${esc(x.error || 'No se pudo registrar')}</small>` : ''}</div><div class="am">${x.estado === 'error' && puede('admin') ? `<button class="btn sm bad" data-a="colaDescartar" data-c="${esc(x.clave)}">Descartar</button>` : `<span class="badge ${x.estado === 'error' ? 'b-bad' : 'b-warn'}">${x.estado === 'error' ? 'Con problema' : 'En espera'}</span>`}</div></div>`).join('')}</div>`;
+    h.botones([{ t: `${ic('refresh', 18)} Enviar ahora`, cls: 'pri', fn: async () => { await colaEnviar(true); pinta(); if (S.sinRed) toast('Todavía no hay conexión. Se enviarán solas cuando vuelva la señal.', 'error'); } }]);
+  };
+  S.hCola = h; h.onClose = () => { S.hCola = null; };
+  pinta();
+  ACC.colaDescartar = async el => {
+    const x = colaV().find(y => y.clave === el.dataset.c); if (!x) return pinta();
+    if (!(await confirmar(`¿Descartar la venta ${esc(x.v.numero)} de ${money(x.v.total)}? No se registrará y su existencia vuelve a la copia.`, { si: 'Descartar', peligro: 1 }))) return;
+    colaGuardar(colaV().filter(y => y.clave !== x.clave));
+    (x.datos.items || []).forEach(i => { const p = i.productoId ? byId(S.productos, i.productoId) : null; if (p && p.tipo === 'producto') p.stock = Math.round((num(p.stock) + num(i.cantidad)) * 1000) / 1000; });
+    if (x.v.saldo > 0 && x.v.clienteId) { const c = byId(S.clientes, x.v.clienteId); if (c) c.saldo = r2(num(c.saldo) - x.v.saldo); }
+    guardarCache(); toast('Venta descartada'); pinta();
+  };
+}
+// Más de 7 días sin conectarse: hay que conectarse una vez (para que nadie use el modo sin internet para evitar la pausa por pago)
+function mostrarTope() {
+  if ($('#tope-red')) return;
+  const d = document.createElement('div'); d.id = 'tope-red';
+  d.innerHTML = `<div class="tope-in"><div class="tope-i">${ic('wifi', 34)}</div><h2>Conéctate a internet</h2><p>Llevas más de 7 días trabajando sin conexión. Conéctate un momento para enviar tus ventas y actualizar la copia del teléfono; después puedes seguir.</p>${colaV().length ? `<p class="sm"><b>${colaV().length === 1 ? '1 venta' : colaV().length + ' ventas'} por enviar</b> siguen guardadas en el teléfono.</p>` : ''}<button class="btn pri big" data-a="topeProbar">${ic('refresh', 18)} Ya me conecté</button></div>`;
+  document.body.appendChild(d);
+}
+function quitarTope() { const d = $('#tope-red'); if (d) d.remove(); }
+async function topeProbar() { try { await recargar(); quitarTope(); render(); colaEnviar(); } catch (e) { toast('Todavía no hay conexión', 'error'); } }
+window.addEventListener('online', () => { if (S.user && offOn()) recargar(true).then(() => { if (S.vista === 'inicio' && !PILA.length) render(); }).catch(() => {}); });
+window.addEventListener('offline', () => { if (S.user && offOn()) marcarRed(false); });
+setInterval(() => {
+  if (!S.user || !offOn() || document.hidden) return;
+  if (colaV().some(x => x.estado !== 'error')) colaEnviar();
+  else if (S.sinRed) recargar(true).then(() => { if (S.vista === 'inicio' && !PILA.length) render(); }).catch(() => {}); // ¿ya volvió la señal?
+}, 30000);
 function manejarError(m) {
   m = String(m || 'Error');
   if (m.indexOf('PRUEBA_VENCIDA|') === 0) { let info = {}; try { info = JSON.parse(m.slice(15)); } catch (e) {} if (!S.enTienda && !S.sinPausa) mostrarVencida(info); throw new Error(info.tipo === 'pago' ? 'El programa está en pausa por un pago pendiente' : info.tipo === 'bloqueada' ? 'El acceso está pausado' : 'Tu período de prueba terminó'); }
@@ -2344,7 +2499,7 @@ function pintarBanner() {
   if (S.version && cmpVer(S.version, API_MIN) < 0 && puede('admin')) {
     h += `<div class="banner aviso-srv">${ic('alert', 18)}<span>El servidor todavía tiene la versión <b>${esc(S.version)}</b>. Algunas funciones nuevas no van a responder hasta que se actualice.</span><a class="btn sm acc" href="${waLink(CONTACTO_WA, 'Hola, mi sistema Gestión de Negocio VM (' + (S.config.nombre || '') + ') dice que el servidor tiene la versión ' + S.version + ' y la app la ' + APP_VER + '.')}" target="_blank" rel="noopener">Avisar</a></div>`;
   }
-  $('#banner').innerHTML = h;
+  $('#banner').innerHTML = (S.vista === 'inicio' ? '' : barraRedHTML()) + h;
 }
 // En Inicio, debajo de las ventas de hoy: el pago pendiente con Vic
 // Mensaje de Molina Soluciones Digitales (se envía desde el Panel); se quita con «Entendido»
@@ -2480,11 +2635,17 @@ ACC.mas = () => {
   return h;
 };
 ACC.soporteSalir = () => { LS.del('token_soporte'); try { window.close(); } catch (e) {} setTimeout(() => { location.href = './?panel'; }, 200); };
-ACC.logout = async () => { if (await confirmar('¿Cerrar sesión en este equipo?', { si: 'Cerrar sesión' })) salir(); };
+ACC.verCola = verColaHoja; ACC.topeProbar = topeProbar; // sin internet: lista de la cola y «Ya me conecté»
+ACC.logout = async () => {
+  const n = offOn() ? colaV().length : 0;
+  if (n) return hoja({ titulo: 'Ventas sin enviar', cls: 'chica', html: `<div class="aviso warn">${ic('alert', 20)}<div><b>${n === 1 ? 'Hay 1 venta guardada' : 'Hay ' + n + ' ventas guardadas'} en este teléfono sin enviar.</b><small>Si cierras sesión se perderían. Espera a tener señal para que se envíen solas.</small></div></div>` }).botones([{ t: 'Ver ventas por enviar', cls: 'pri', fn: () => { cerrarHojas(); verColaHoja(); } }]);
+  if (await confirmar('¿Cerrar sesión en este equipo?', { si: 'Cerrar sesión' })) salir();
+};
 
 /* ===================== SESIÓN ===================== */
 async function arrancar() {
   let cache = LS.json(cacheKey(), null);
+  if (!ultOk()) LS.set('ultOk', String(Date.now())); // teléfonos que ya tenían la app: el tope de 7 días cuenta desde hoy
   if (cache && cache.usuario) { aplicarDatos(cache); S.cobroVM = null; S.contratoVM = null; mostrarApp(); } else cache = null; // el pago pendiente se toma del dato fresco
   try {
     const tReq = S.tienda || '';
@@ -2493,11 +2654,13 @@ async function arrancar() {
     aplicarDatos(d); S.limpiezaFresca = true;
     // D7: el Inicio que trae el arranque solo sirve si es de la tienda en la que se quedó (pudo elegir otra mientras cargaba)
     if ((S.tienda || '') === tReq || tiendaFija()) { S.inicio = ini; if (ini) S.inicioT = Date.now(); } else S.inicio = null;
-    try { LS.set(cacheKey(), JSON.stringify(d)); } catch (e) {}
+    try { LS.set(cacheKey(), JSON.stringify(d)); LS.set('copiaT', String(Date.now())); } catch (e) {}
+    if (colaV().length) { ajustarPorCola(); guardarCache(); setTimeout(colaEnviar, 1500); }
     if (!cache) mostrarApp(); else { if (S.vista && !puedeVer(S.vista)) ir('inicio'); else render(); avisoCobroLuego(); avisoContratoLuego(); avisoLimpiezaLuego(); } // si cambió el usuario o su permiso, no se queda en una pantalla que ya no le toca
   } catch (e) {
     if (!cache || !S.token) throw e;
-    toast('Sin conexión: mostrando los últimos datos guardados', 'error');
+    if (!e.sinRed) toast('Sin conexión: mostrando los últimos datos guardados', 'error'); // sin señal lo dice la barra de arriba
+    if (offOn() && Date.now() - ultOk() > TOPE_SIN_RED) mostrarTope();
   }
 }
 function aplicarDatos(d) {
@@ -2538,7 +2701,8 @@ function guardarCache() {
 async function recargar(silent) {
   const d = await api('bootstrap', { app: APP_VER }, silent);
   aplicarDatos(d);
-  try { LS.set(cacheKey(), JSON.stringify(d)); } catch (e) {}
+  try { LS.set(cacheKey(), JSON.stringify(d)); LS.set('copiaT', String(Date.now())); } catch (e) {}
+  if (colaV().length) { ajustarPorCola(); guardarCache(); }
 }
 function mostrarSplash() {
   const sp = $('#splash'); if (!sp) return;
@@ -5610,7 +5774,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   demoCta();
   // Contador de visitas (Panel Molina): cuenta a quien abre el enlace; no a los clientes con sesión
   if (S.token && !DEMO.on) mvMarca('mv_cliente'); else (window.mvq = window.mvq || []).push(DEMO.on ? 'demo' : 'negocio');
-  if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || (location.hostname === 'localhost' && LS.get('swPrueba', '') === '1'))) { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.tipo === 'ir' && S.user && VISTAS[e.data.vista]) { cerrarHojas(); ir(e.data.vista); } });
   if (S.token) {
     if (!LS.json(cacheKey(), null)) mostrarSplash();
@@ -5630,21 +5794,43 @@ function sparkSVG(vals) {
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--h2)" stop-opacity=".35"/><stop offset="1" stop-color="var(--h2)" stop-opacity="0"/></linearGradient></defs>
     <path d="${d} L${last[0]} ${h} L2 ${h}Z" fill="url(#sg)"/><path d="${d}" fill="none" stroke="var(--h2)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="var(--h2)"/></svg>`;
 }
+// Opción A del modo sin internet: si dos teléfonos vendieron lo mismo sin señal, la existencia queda en negativo y el dueño lo ve aquí
+function avisoNegativos() {
+  const l = (S.productos || []).filter(p => p.activo !== false && p.tipo === 'producto' && num(p.stock) < 0);
+  if (!l.length) return '';
+  return `<button class="aviso bad neg-av" data-a="ir" data-v="productos" data-p='{"filtro":"agotados"}'>${ic('alert', 20)}<div><b>Se vendió de más</b><small>${l.length === 1 ? 'Un producto quedó' : l.length + ' productos quedaron'} con existencia en negativo: ${esc(l.slice(0, 3).map(p => p.nombre + ' (' + cant(p.stock) + ')').join(', '))}${l.length > 3 ? '…' : ''}. Revisa el inventario.</small></div></button>`;
+}
 const tile = (cls, icn, l, v, s, act, extra) => `<button class="tile ${cls}" data-a="${act[0]}" ${act[1] ? `data-v="${act[1]}"` : ''} ${act[2] ? `data-p='${esc(JSON.stringify(act[2]))}'` : ''}>${extra || ''}<span class="ta">${ic('arrow', 18)}</span>${ICI[icn] ? `<div class="ti ci-img">${icImg(ICI[icn])}</div>` : `<div class="ti">${ic(icn, 22)}</div>`}<div><div class="tl">${l}</div><div class="tv">${v}</div><div class="ts">${s}</div></div></button>`;
 const qa = (act, icn, t, c1, c2, attrs) => `<button data-a="${act}" ${attrs || ''}>${(ICI_QA[icn] || ICI[icn]) ? `<i class="ci-img">${icImg(ICI_QA[icn] || ICI[icn])}</i>` : `<i style="--q1:${c1};--q2:${c2}">${ic(icn)}</i>`}${t}</button>`;
 
+// Inicio guardado en el teléfono: sin señal se muestra el último (si es de otro día, sin los números de hoy)
+const iniKey = () => 'ini_' + (S.negocioId || 'x') + '_' + (S.tienda || '');
+function iniGuardado() {
+  const g = LS.json(iniKey(), null); if (!g || !g.d || !g.d.hoy) return null;
+  if (g.f === hoy()) return g.d;
+  const d = JSON.parse(JSON.stringify(g.d)); d.hoy = Object.assign({}, d.hoy, { ventas: 0, n: 0, ganancia: 0 }); return d;
+}
 R.inicio = () => {
   const d = S.inicio, m = $('#main');
   if (!d || Date.now() - (S.inicioT || 0) > 20000) {
     const t0 = S.tienda || ''; // si mientras tanto se eligió otra tienda, esta respuesta ya no sirve
-    api('inicio', {}, !!d).then(x => { if ((S.tienda || '') !== t0) return; S.inicio = x; S.inicioT = Date.now(); if (S.vista === 'inicio' && (!PILA.length || $('#main .today.sk'))) R.inicio(); if (S.vista === 'inicio' && !PILA.length) pasosEmergente(); }).catch(e => { if (!d && (S.tienda || '') === t0) err(e); });
+    const sinRed = e => {
+      if (!(e && e.sinRed && offOn())) return false;
+      const g = iniGuardado();
+      if (g) { S.inicio = g; S.inicioT = Date.now(); if (S.vista === 'inicio' && (!PILA.length || $('#main .today.sk'))) R.inicio(); return true; }
+      // Sin Inicio guardado todavía: lo esencial para seguir vendiendo
+      if (S.vista === 'inicio') m.innerHTML = `<div class="hg1"><div id="red-slot">${barraRedHTML()}</div><div class="empty-big">${ic('wifi', 40)}<h3>Sin conexión</h3><p>Los números de hoy se ven cuando vuelva la señal. Mientras tanto puedes vender y revisar tu inventario.</p>${puede('admin', 'cajero') ? `<button class="btn pri" data-a="ir" data-v="vender">${ic('cart', 18)} Vender</button> ` : ''}<button class="btn" data-a="ir" data-v="productos">${ic('box', 18)} Inventario</button></div></div>`;
+      return true;
+    };
+    api('inicio', {}, !!d).then(x => { if ((S.tienda || '') !== t0) return; S.inicio = x; S.inicioT = Date.now(); try { LS.set(iniKey(), JSON.stringify({ f: hoy(), d: x })); } catch (e) {} if (S.vista === 'inicio' && (!PILA.length || $('#main .today.sk'))) R.inicio(); if (S.vista === 'inicio' && !PILA.length) pasosEmergente(); }).catch(e => { if (!d && (S.tienda || '') === t0 && !sinRed(e)) err(e); });
     if (!d) { m.innerHTML = `<div class="today sk"><div class="skl" style="width:40%"></div><div class="skl big"></div><div class="skl" style="width:60%"></div></div>`; return; }
   }
   const rol = S.user.rol, hoyTxt = cap(fFechaL(hoy()));
   let today = '', tiles = '', listas = '';
   if (rol === 'admin' || rol === 'cajero') {
-    today = `<div class="today"><div class="today-h"><div><small>${rol === 'admin' ? 'Ventas de hoy' : 'Mis ventas de hoy'} · ${esc(hoyTxt)}</small><div class="big n">${money(d.hoy.ventas)}</div>
-      <div class="sub">${d.hoy.n === 1 ? '1 venta' : d.hoy.n + ' ventas'}</div></div>${sparkSVG(d.spark || [0, 0])}</div>
+    const pend = offOn() ? colaHoy() : { total: 0, n: 0 }, nHoy = d.hoy.n + pend.n; // lo vendido sin señal que todavía no se envía también es de hoy
+    today = `<div class="today"><div class="today-h"><div><small>${rol === 'admin' ? 'Ventas de hoy' : 'Mis ventas de hoy'} · ${esc(hoyTxt)}</small><div class="big n">${money(d.hoy.ventas + pend.total)}</div>
+      <div class="sub">${nHoy === 1 ? '1 venta' : nHoy + ' ventas'}${pend.n ? ` · ${pend.n} por enviar` : ''}</div></div>${sparkSVG(d.spark || [0, 0])}</div>
       <div class="tstats">${rol === 'admin' ? `<button data-a="ir" data-v="reportes"><small>Ganancia hoy</small><b class="n ${d.hoy.ganancia < 0 ? 'neg' : 'ok'}">${money(d.hoy.ganancia)}</b></button>` : ''}<button data-a="ir" data-v="caja"><small>Caja ahora</small><b class="n">${money(d.caja)}</b></button>${rol === 'admin' ? `<button data-a="ir" data-v="reportes"><small>Ganancia mes</small><b class="n ${d.mes.ganancia < 0 ? 'neg' : 'ok'}">${money(d.mes.ganancia)}</b></button>` : `<button data-a="ir" data-v="pedidos"><small>Pedidos</small><b class="n">${S.plus ? (d.pedidos.nuevos ? d.pedidos.nuevos + ' nuevos' : 'Al día') : '—'}</b></button>`}</div>
       <div class="qa">${modOn('mascotas') ? qa('ir', 'cart', 'Vender', 'var(--h1)', 'var(--h2)', 'data-v="vender"') + qa('vetConsultaRapida', 'steth', 'Consulta', '#00915a', '#2fd58b') + (modOn('agenda') ? qa('nuevaAgenda', 'cal', 'Cita', '#1b4fd8', '#3d9bff', 'data-t="cita"') : qa('cobrarCliente', 'coin', 'Cobrar', '#1b4fd8', '#3d9bff')) + qa('nuevoGasto', 'receipt', 'Gasto', '#f25c05', '#ffa83a')
         : `${modOn('mesas') ? qa('ir', 'mesa', 'Mesas', 'var(--h1)', 'var(--h2)', 'data-v="mesas"') : qa('ir', 'cart', 'Vender', 'var(--h1)', 'var(--h2)', 'data-v="vender"')}${qa('nuevoGasto', 'receipt', 'Gasto', '#f25c05', '#ffa83a')}
@@ -5711,7 +5897,7 @@ R.inicio = () => {
   const vacio = rol === 'admin' && !S.productos.length ? `<div class="aviso info">${ic('box', 20)}<div><b>Empieza agregando tus productos.</b><small>Puedes cargar productos de ejemplo de tu tipo de negocio y editarlos.</small></div><button class="btn sm pri" data-a="ir" data-v="productos">Productos</button></div>` : '';
   const ofAvisos = puede('admin', 'cajero') && 'Notification' in window && Notification.permission !== 'denied' && !avisosOn() && LS.get('avisosOferta', '') !== 'no' && !DEMO.on ? `<div class="aviso info">${ic('bell', 20)}<div><b>Recibe avisos en este teléfono.</b><small>Pedidos nuevos, mensajes, vencimientos y un resumen cada mañana, aunque la app esté cerrada.</small></div><div class="row"><button class="btn sm pri" data-a="avisosActivar">Activar</button><button class="btn sm ghost icon" data-a="avisosCerrar" aria-label="Cerrar">${ic('x', 16)}</button></div></div>` : '';
   const avSus = d.sus && susOn() && (d.sus.vencidas || d.sus.hoy || d.sus.semana) ? `<div class="aviso avi-sus">${ic('tv', 20)}<div><b>${d.sus.semana + d.sus.hoy ? `${d.sus.dias === 7 ? 'Vencen esta semana' : 'Vencen en ' + d.sus.dias + ' días'}: ${d.sus.semana + d.sus.hoy} ${d.sus.semana + d.sus.hoy === 1 ? 'suscripción' : 'suscripciones'} · ${money(d.sus.montoSemana)}` : `${d.sus.vencidas} ${d.sus.vencidas === 1 ? 'suscripción vencida' : 'suscripciones vencidas'} · ${money(d.sus.montoVencidas)}`}</b><small>${d.sus.vencidas && (d.sus.semana + d.sus.hoy) ? d.sus.vencidas + ' ya vencidas. ' : ''}Recuérdales por WhatsApp y renueva con un toque.</small></div><button class="btn sm pri" data-a="ir" data-v="vencimientos">Ver</button></div>` : '';
-  m.innerHTML = `<div class="hg"><div>${anuncioHTML()}${today}${rol === 'admin' ? pasosCard(d) : ''}${bannerCobro()}${bannerContrato()}${rol === 'admin' ? cuentaBtn() : ''}${bannerPrueba()}${avisoSAR()}</div><div class="tiles">${tiles}</div></div><div class="hg1">${tarjetaPrueba(d)}${ofAvisos}${avSus}${avisoVacunas(d)}${avisoPagosCot(d)}${vacio}${aviso}${listas}</div>`;
+  m.innerHTML = `<div class="hg"><div><div id="red-slot">${barraRedHTML()}</div>${anuncioHTML()}${today}${rol === 'admin' ? avisoNegativos() : ''}${rol === 'admin' ? pasosCard(d) : ''}${bannerCobro()}${bannerContrato()}${rol === 'admin' ? cuentaBtn() : ''}${bannerPrueba()}${avisoSAR()}</div><div class="tiles">${tiles}</div></div><div class="hg1">${tarjetaPrueba(d)}${ofAvisos}${avSus}${avisoVacunas(d)}${avisoPagosCot(d)}${vacio}${aviso}${listas}</div>`;
   if (rol === 'admin') setTimeout(() => finPruebaModal(d), 600);
 };
 function avisoPagosCot(d) {
@@ -6244,10 +6430,24 @@ function abrirCobro() {
     const otra = JSON.stringify([datos.clienteId, datos.metodo, datos.fiscal || '']);
     if (S.ticket.enviado && S.ticket.enviado.f === firma && S.ticket.enviado.o !== otra && !(await confirmar('Este cobro ya se intentó una vez con otra forma de pago o cliente y no se supo si quedó registrado. ¿Lo mandas otra vez? Revisa en Ventas antes de cobrar dos veces.', { si: 'Mandar otra vez', peligro: 1 }))) return;
     datos.clave = S.ticket.clave + '-' + firma; S.ticket.enviado = { f: firma, o: otra }; guardarTicket();
-    const r = await api('venta', datos);
+    // Sin señal: la venta se guarda en el teléfono y se envía sola después (la clave evita que se registre dos veces)
+    const guardarSinRed = () => {
+      const it = ventaSinRed(datos, t);
+      try { navigator.vibrate && navigator.vibrate([35, 50, 70]); } catch (e) {}
+      S.ticket = { items: [], clienteId: '', pedidoId: '', descuento: 0 }; guardarTicket();
+      h.onClose = null; h.cerrar(); S.hCobro = null;
+      if (S.hFact) { const f = S.hFact; f.onClose = null; S.hFact = null; f.cerrar(); }
+      if (S.vista === 'vender') R.vender();
+      pintarBarraRed();
+      ventaLista(it.v, it.det, []);
+    };
+    if (offOn() && cobroSimple() && (S.sinRed || navigator.onLine === false)) return guardarSinRed();
+    let r;
+    try { r = await api('venta', datos); }
+    catch (e) { if (e && e.sinRed && offOn() && cobroSimple()) return guardarSinRed(); throw e; }
     try { navigator.vibrate && navigator.vibrate([35, 50, 70]); } catch (e) {}
     if (r.sar) S.sar = r.sar;
-    S.productos = r.productos;
+    S.productos = r.productos; if (colaV().length) ajustarPorCola();
     if (S.ticket.clienteId) { const c = byId(S.clientes, S.ticket.clienteId); if (c) c.saldo = r.saldoCliente; }
     S.ticket = { items: [], clienteId: '', pedidoId: '', descuento: 0 }; guardarTicket();
     if (deMesa) { if (S.ticketPrev) { S.ticket = S.ticketPrev; S.ticketPrev = null; guardarTicket(); } if (S.hMesa) S.hMesa.cerrar(); if (modOn('mesas')) R.mesas(true); }
@@ -6306,7 +6506,7 @@ ACC.nuevoClienteRapido = () => formCliente(null, c => { S.ticket.clienteId = c.i
 
 function ventaLista(v, det, accesos) {
   const cli = v.clienteId ? byId(S.clientes, v.clienteId) : null;
-  const h = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic('check', 40)}</i><h2>${v.factura ? '¡Factura emitida!' : '¡Venta registrada!'}</h2><p class="mut">${v.factura ? 'Factura ' + esc(v.factura) : esc(v.numero)} · ${esc(v.metodo)}${cli ? ' · ' + esc(cli.nombre) : ''}</p>
+  const h = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic('check', 40)}</i><h2>${v.factura ? '¡Factura emitida!' : v.prov ? '¡Venta guardada!' : '¡Venta registrada!'}</h2>${v.prov ? `<div class="aviso warn sm prov-av">${ic('wifi', 18)}<div><b>Sin conexión: quedó guardada en este teléfono.</b><small>Se enviará sola al volver la señal y ahí recibe su número definitivo${sarOn() ? ' y su factura' : ''}.</small></div></div>` : ''}<p class="mut">${v.factura ? 'Factura ' + esc(v.factura) : esc(v.numero)} · ${esc(v.metodo)}${cli ? ' · ' + esc(cli.nombre) : ''}</p>
     <div class="ok-tot n">${money(v.total)}</div>${v.anticipo > 0 ? `<div class="cambio"><span>Anticipo ya pagado · cobrado hoy</span><b class="n">${money(v.anticipo)} · ${money(v.total - v.anticipo)}</b></div>` : ''}${v.metodo === 'Efectivo' && v.cambio > 0 ? `<div class="cambio"><span>Cambio</span><b class="n">${money(v.cambio)}</b></div>` : ''}${v.metodo === 'Crédito' ? `<div class="cambio warn"><span>Queda debiendo</span><b class="n">${money(v.saldo)}</b></div>` : ''}</div>
     ${accesosHTML(accesos)}
     <div class="acciones"><button class="btn" data-a="recVenta">${ic('image', 18)} ${v.factura ? 'Factura' : 'Comprobante'}</button><button class="btn" data-a="impVenta">${ic('print', 18)} Imprimir</button>${modOn('comanda') && v.servicio ? `<button class="btn" data-a="comanda">${ic('receipt', 18)} Comanda</button>` : ''}${cli && cli.telefono ? `<a class="btn wa" href="${waLink(cli.telefono, textoVenta(v, det) + textoAccesos(accesos))}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>` });
@@ -13002,7 +13202,7 @@ function imprimirTicket(v, det) {
     <div class="ps">${L('Comprobante', esc(v.numero))}${L('Fecha', esc(fFechaC(v.fecha)) + ' ' + fHora(v.fecha))}${L('Cliente', esc(cli ? cli.nombre : v.clienteNombre || 'Consumidor final'))}${L('Atendió', esc(nomUsuario(v.usuarioId)))}</div>
     <div class="ps">${det.map(i => `<div>${esc(i.descripcion)}</div>${i.serie ? `<div>&nbsp;&nbsp;Serie ${esc(i.serie)}</div>` : ''}${i.garantia ? `<div>&nbsp;&nbsp;Garantía hasta ${fFechaC(garantiaHasta(v.fecha, i.garantia))}</div>` : ''}${L('&nbsp;&nbsp;' + cant(i.cantidad) + ' × ' + money(i.precio), money(i.total))}`).join('')}</div>${v.servicio ? `<div class="ps">${L('Servicio', v.servicio === 'mesa' ? 'Mesa ' + esc(v.mesa || '') : v.servicio === 'llevar' ? 'Para llevar' : 'Domicilio')}</div>` : ''}
     <div class="ps">${L('Subtotal', money(v.subtotal))}${v.descuento ? L('Descuento', '−' + money(v.descuento)) : ''}${L('ISV', money(v.isv))}<div class="pl pt"><span>TOTAL</span><span>${money(v.total)}</span></div>${num(v.anticipo) > 0 ? L('Anticipo ya pagado', '−' + money(v.anticipo)) + L('Pagado hoy', money(v.total - v.anticipo)) : ''}${L('Pago', esc(v.metodo))}${v.metodo === 'Efectivo' ? L('Recibido', money(v.recibido)) + L('Cambio', money(v.cambio)) : ''}${v.metodo === 'Crédito' ? L('Anticipo', money(v.recibido)) + L('Saldo', money(v.saldo)) : ''}</div>
-    <div class="pc"><div>${esc(c.mensajeRecibo || '¡Gracias por su compra!')}</div><small>Este comprobante no sustituye la factura fiscal</small></div></div>`;
+    <div class="pc"><div>${esc(c.mensajeRecibo || '¡Gracias por su compra!')}</div><small>${v.prov ? 'Comprobante provisional (sin conexión). ' : ''}Este comprobante no sustituye la factura fiscal</small></div></div>`;
   if (window.AndroidApp && AndroidApp.imprimir) { AndroidApp.imprimir(); return; }
   setTimeout(() => window.print(), 80);
 }

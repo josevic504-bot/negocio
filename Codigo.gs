@@ -81,7 +81,7 @@ const SCHEMA = {
   Suscripciones:  ['id','ventaId','clienteId','cliente','telefono','productoId','producto','plataforma','cuentaId','perfil','pin','inicio','vence','meses','precio','estado','nota','creado','renueva'],
   Clientes:       ['id','nombre','telefono','rtn','direccion','correo','limite','notas','activo','creado','equipo'],
   Proveedores:    ['id','nombre','telefono','contacto','rtn','direccion','notas','activo','creado'],
-  Ventas:         ['id','numero','fecha','clienteId','usuarioId','subtotal','descuento','isv','total','costo','metodo','recibido','cambio','saldo','pedidoId','anulada','nota','factura','fiscal','anulacion','servicio','mesa','cocina','anticipo','corrige','corregida','edicion','sucursal','cotizacionId','mesero','clienteNombre'],
+  Ventas:         ['id','numero','fecha','clienteId','usuarioId','subtotal','descuento','isv','total','costo','metodo','recibido','cambio','saldo','pedidoId','anulada','nota','factura','fiscal','anulacion','servicio','mesa','cocina','anticipo','corrige','corregida','edicion','sucursal','cotizacionId','mesero','clienteNombre','clave'],
   VentaDetalle:   ['id','ventaId','productoId','descripcion','cantidad','precio','costo','total','serie','garantia','giro'],
   Ordenes:        ['id','numero','clienteId','cliente','telefono','equipo','placa','falla','diagnostico','estado','promesa','anticipo','presupuesto','ventaId','nota','lavador','usuarioId','creado','actualizado'],
   Agenda:         ['id','tipo','clienteId','cliente','telefono','dia','hora','detalle','productoId','monto','anticipo','atiende','estado','ventaId','nota','usuarioId','creado','actualizado','mascotaId','mascota'],
@@ -4103,9 +4103,12 @@ function venta_(u, d, interno) {
   // ed: datos de la venta que se está corrigiendo (editarVenta_). Lo devuelto por la original cuenta como existencia.
   const ed = interno.ed || null, dev = ed ? ed.devuelto : {}, devTot = totPorId_(dev);
   const clave = ed ? '' : txt_(d.clave, 60), kc = clave ? 'VK_' + (NEG ? NEG.id : '') + '_' + clave : '';
+  // Venta hecha sin señal (modo sin internet): llega cuando vuelve la conexión, a veces días después
+  const off = !ed && d.offline && typeof d.offline === 'object' ? d.offline : null;
   if (kc) {
     let vid = null; try { vid = CacheService.getScriptCache().get(kc); } catch (e) {}
-    const ya = vid ? rows_('Ventas').find(x => x.id === vid) : null;
+    // La caché dura horas; una venta sin señal puede reenviarse días después: su clave también queda guardada en la venta
+    const ya = (vid ? rows_('Ventas').find(x => x.id === vid) : null) || (off ? rows_('Ventas').find(x => x.clave === clave) : null);
     if (ya) return { venta: ya, detalle: rows_('VentaDetalle').filter(x => x.ventaId === ya.id), productos: rows_('Productos'), repetida: true,
       saldoCliente: ya.clienteId ? (saldosClientes_()[ya.clienteId] || 0) : 0, sar: cfg.sarActivo === 'si' ? estadoSAR_() : null };
   }
@@ -4170,7 +4173,8 @@ function venta_(u, d, interno) {
   // Existencias
   const pedido = {}, pedidoK = {};
   items.forEach(i => { if (i.p && i.p.tipo === 'producto') { pedido[i.productoId] = r3_((pedido[i.productoId] || 0) + i.cantidad); const k = i.productoId + (i.vk ? SEPV + i.vk : ''); pedidoK[k] = r3_((pedidoK[k] || 0) + i.cantidad); } });
-  if (cfg.venderSinStock !== 'si') {
+  // Sin señal no se frena: la venta ya se hizo en el mostrador (la existencia puede quedar en negativo y se avisa)
+  if (cfg.venderSinStock !== 'si' && !off) {
     Object.keys(pedido).forEach(id => { const p = pm[id], hay = r3_(p.stock + (ed && !ed.listo ? devTot[id] || 0 : 0)); if (hay < pedido[id]) throw new Error('No hay suficiente «' + p.nombre + '» (quedan ' + hay + ')'); });
     Object.keys(pedidoK).forEach(k => { const [id, vk] = k.split(SEPV); if (!vk) return; const p = pm[id], V = varsDe_(p), x = V && V[vk]; if (!x) return;
       const hay = r3_((Number(x.s) || 0) + (ed && !ed.listo ? dev[k] || 0 : 0)); if (hay < pedidoK[k]) throw new Error('No hay suficiente «' + p.nombre + ' (' + vk + ')» (quedan ' + hay + ')'); });
@@ -4222,7 +4226,7 @@ function venta_(u, d, interno) {
     const cli = rows_('Clientes').find(c => c.id === clienteId);
     // Al corregir una venta, su saldo anterior deja de contar y los abonos que ya tenía se descuentan
     const debe = (saldosClientes_()[clienteId] || 0) - (ed && !ed.listo && ed.cliente === clienteId ? ed.saldoAnt : 0), nuevoSaldo = saldo - (ed ? ed.pagado : 0);
-    if (!(ed && ed.listo) && cli.limite > 0 && nuevoSaldo > 0.004 && debe + nuevoSaldo > cli.limite + 0.004) throw new Error('Supera el límite de crédito de ' + cli.nombre + ' (' + money_(cli.limite, cfg) + '). Ya debe ' + money_(debe, cfg) + '.');
+    if (!off && !(ed && ed.listo) && cli.limite > 0 && nuevoSaldo > 0.004 && debe + nuevoSaldo > cli.limite + 0.004) throw new Error('Supera el límite de crédito de ' + cli.nombre + ' (' + money_(cli.limite, cfg) + '). Ya debe ' + money_(debe, cfg) + '.');
   } else if (metodo === 'Efectivo') {
     recibido = d.recibido === undefined || d.recibido === '' || d.recibido === null ? porPagar : r2_(d.recibido);
     if (recibido + 0.004 < porPagar) throw new Error('El efectivo recibido es menor que lo que falta por pagar');
@@ -4248,15 +4252,15 @@ function venta_(u, d, interno) {
       razon: cfg.sarRazon || cfg.nombre, rtnE: cfg.sarRtn, dir: cfg.sarDireccion, nombre: txt_(fd.nombre || (cli && cli.nombre) || '', 100) || 'Consumidor Final', rtn: rtnC,
       oce: exo ? txt_(fd.oce, 40) : '', cre: exo ? txt_(fd.cre, 40) : '', sag: exo ? txt_(fd.sag, 40) : '', letras: letras_(total) }, F));
   }
-  const fecha = ahora_();
+  const fecha = ahora_(), fOff = off && !factura ? fechaOff_(off.fecha) : ''; // con factura SAR: la fecha del envío (no se emite atrasada)
   const venta = {
     // Una venta corregida conserva su número interno, su fecha y quién la vendió. Si lleva factura SAR nueva (o su mes ya
     // se cerró en Contabilidad), queda con la fecha de hoy: una factura no se emite con fecha atrasada.
-    id: newId_('Ventas'), numero: ed ? ed.numero : siguiente_('V'), fecha: ed && !factura && !mesCerrado_(ed.fecha) ? ed.fecha : fecha, clienteId: clienteId, clienteNombre: clienteNombre, usuarioId: ed ? ed.usuarioId : u.id,
+    id: newId_('Ventas'), numero: ed ? ed.numero : siguiente_('V'), fecha: ed && !factura && !mesCerrado_(ed.fecha) ? ed.fecha : fOff || fecha, clienteId: clienteId, clienteNombre: clienteNombre, usuarioId: ed ? ed.usuarioId : u.id,
     subtotal: subtotal, descuento: descuento, isv: isv, total: total, costo: costo, metodo: metodo,
     recibido: recibido, cambio: cambio, saldo: saldo, pedidoId: d.pedidoId || '', cotizacionId: txt_(d.cotizacionId, 24), anulada: false, nota: txt_(d.nota, 200),
     factura: factura, fiscal: fiscal, servicio: ['mesa', 'llevar', 'domicilio'].indexOf(d.servicio) >= 0 && (d.servicio !== 'mesa' || d.mesa || d.cocina) ? d.servicio : '', mesa: txt_(d.mesa, 20), cocina: txt_(d.cocina, 200), anticipo: anticipo,
-    mesero: ed ? ed.mesero || '' : cta ? cta.meseroId || '' : ''
+    mesero: ed ? ed.mesero || '' : cta ? cta.meseroId || '' : '', clave: clave
   };
   if (cta) { const ll = cta.tipo === 'llevar' || cta.tipo === 'domicilio'; venta.servicio = ll ? cta.tipo : 'mesa'; venta.mesa = ll ? '' : txt_(cta.mesa, 20); }
   // Sección (giro) de cada línea: queda guardada para que los reportes por sección no cambien si después mueves el producto
@@ -4274,14 +4278,30 @@ function venta_(u, d, interno) {
   Object.keys(pedidoK).forEach(k => { cambios[k] = -pedidoK[k]; });
   // Platos con receta: salen sus piezas (no frenan la venta: si faltan, la existencia queda en negativo y se ve en el inventario)
   items.forEach(i => { const rc = i.p ? recetaDe_(i.p) : null; if (rc) rc.forEach(x => { if (pm[x.id] && pm[x.id].tipo === 'producto') cambios[x.id] = r3_((cambios[x.id] || 0) - i.cantidad * x.n); }); });
-  moverStock_(cambios, 'venta', venta.id, u, ed ? 'Edición ' + venta.numero : venta.numero, fecha);
+  moverStock_(cambios, 'venta', venta.id, u, ed ? 'Edición ' + venta.numero : venta.numero + (off ? ' (sin señal)' : ''), fecha);
   if (d.pedidoId) upsert_('Pedidos', { id: d.pedidoId, estado: 'entregado', ventaId: venta.id, actualizado: ahora_() });
   const nuevasSus = susRegistrar_(u, planSus, venta);
   cerrarLigados_(d, venta);
   const mesaQueda = cta ? mesaCobrada_(cta, d, venta) : 0;
   if (kc) { try { CacheService.getScriptCache().put(kc, venta.id, 21600); } catch (e) {} } // la venta quedó completa: un reintento la devuelve
   if (MULTI_NEGOCIO && NEG && !ed) { try { mSet_('Licencias', NEG.lic, usoLic_(1)); } catch (e) {} }
-  return { venta: venta, detalle: detalle, productos: rows_('Productos'), saldoCliente: clienteId ? (saldosClientes_()[clienteId] || 0) : 0, sar: sar ? estadoSAR_() : null, accesos: nuevasSus.length ? susAccesos_(nuevasSus) : [], mesaQueda: mesaQueda };
+  const prodsF = rows_('Productos'), movidos = Object.keys(cambios).map(k => k.split(SEPV)[0]);
+  // Sin señal: lo que quedó en negativo (otro teléfono también lo vendió sin señal) → «Se vendió de más»
+  const demas = off ? prodsF.filter(p => p.tipo === 'producto' && Number(p.stock) < 0 && movidos.indexOf(p.id) >= 0).map(p => ({ id: p.id, nombre: p.nombre, stock: p.stock })) : [];
+  return { venta: venta, detalle: detalle, productos: prodsF, saldoCliente: clienteId ? (saldosClientes_()[clienteId] || 0) : 0, sar: sar ? estadoSAR_() : null, accesos: nuevasSus.length ? susAccesos_(nuevasSus) : [], mesaQueda: mesaQueda, demas: demas };
+}
+
+// Venta hecha sin señal: conserva la hora en que se hizo si es creíble (no futura, de los últimos 8 días,
+// después del último cierre de caja y con su mes sin cerrar en Contabilidad). Si no, queda con la hora del envío.
+function fechaOff_(f) {
+  f = String(f || '').slice(0, 16);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(f)) return '';
+  const now = ahora_();
+  if (f > now || f.slice(0, 10) < fechaMas_(now, -8)) return '';
+  if (mesCerrado_(f)) return '';
+  const uc = rows_('Cierres').reduce((a, c) => String(c.hasta || '') > a ? String(c.hasta) : a, '');
+  if (uc && f <= uc.slice(0, 16)) return '';
+  return f;
 }
 
 // ¿El mes de esta fecha ya se cerró en Contabilidad? (si el módulo está activo)
