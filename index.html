@@ -364,6 +364,8 @@ body.noscroll{overflow:hidden}
 #red-slot:empty{display:none}#red-slot .red-b{width:100%;margin:0 0 12px}
 #red-slot:not(:empty){margin-top:-52px;position:relative;z-index:4}#red-slot:not(:empty)~.today,#red-slot:not(:empty)~.anuncio-b{margin-top:0}#red-slot .red-b{box-shadow:0 6px 18px rgba(0,0,0,.08)}
 @media(min-width:900px){#red-slot:not(:empty){margin-top:0}}
+.imp-btn{width:100%;justify-content:center;border:2px solid var(--pri);color:var(--pri);background:var(--card);font-weight:700;margin-top:2px}.imp-hint{font-size:12px;color:var(--mut);text-align:center;margin:5px 0 12px}
+.imp-30{display:flex;gap:10px;align-items:flex-start}.t30{flex:none;font-style:normal;font-weight:800;font-size:12px;background:#1d6fe0;color:#fff;border-radius:8px;padding:3px 7px;line-height:1.2}
 .neg-av{width:100%;text-align:left;font:inherit;cursor:pointer}.neg-av small{display:block;color:var(--mut)}
 #tope-red{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
 .tope-in{max-width:380px;text-align:center}.tope-in h2{margin:0 0 8px;font-family:var(--serif)}.tope-in p{color:var(--mut);margin:0 0 14px}
@@ -4954,7 +4956,7 @@ const ALIAS_IMP = { numero_de_parte: 'parte', no_de_parte: 'parte', n_de_parte: 
   p_venta: 'precio', pventa: 'precio', precio_venta: 'precio', precio_de_venta: 'precio', precio_detalle: 'precio', detalle: 'precio', pvp: 'precio', precio_publico: 'precio', precio_al_publico: 'precio', precio_unitario: 'precio', venta: 'precio', precio_l: 'precio',
   p_costo: 'costo', pcosto: 'costo', costo_unitario: 'costo', precio_compra: 'costo', precio_de_compra: 'costo', compra: 'costo',
   stock: 'existencia', existencias: 'existencia', cantidad: 'existencia', cant: 'existencia', inventario: 'existencia', unidades: 'existencia', disponible: 'existencia', disponibles: 'existencia', inv: 'existencia',
-  codigo_de_barras: 'codigo', cod: 'codigo', sku: 'codigo', barcode: 'codigo', referencia: 'codigo', ref: 'codigo', codigo_interno: 'codigo',
+  codigo_de_barras: 'codigo', codigo_del_producto: 'codigo', notas: 'descripcion', nota: 'descripcion', cod: 'codigo', sku: 'codigo', barcode: 'codigo', referencia: 'codigo', ref: 'codigo', codigo_interno: 'codigo',
   especial: 'precioEsp', precio_mayoreo: 'precioEsp', mayoreo: 'precioEsp', precio_por_mayor: 'precioEsp', minimo: 'minEsp', desde: 'minEsp', subcategoria: 'sub', subgrupo: 'sub',
   tallas: 'val1', talla: 'val1', tonos: 'val1', tono: 'val1', colores: 'val1', color: 'val1', presentaciones: 'val1', presentacion: 'val1', sabores: 'val1', sabor: 'val1' };
 // Nombre de la opción cuando la columna del cliente se llama «Tallas», «Tonos»…
@@ -5029,7 +5031,8 @@ async function leerLibroImportar(file) {
     const titulos = hi >= 0 ? rows[hi].map(c => String(c).trim()) : [];
     const nums = [], filas = hi < 0 ? [] : rows.slice(hi + 1).filter((r, i) => { const si = r.some(c => String(c).trim() !== ''); if (si) nums.push(hi + i + 2); return si; }); // nums: número de fila en Excel
     const usados = new Set(), auto = titulos.map(t => { const k = autoColImp(t); if (!k || usados.has(k)) return ''; usados.add(k); return k; });
-    return { nombre, hi, titulos, filas, nums, auto, rec: auto.filter(Boolean).length };
+    const zt = titulos.map(zImp), treinta = zt.includes('precio_unitario') && zt.includes('costo_inventario') && zt.includes('precio_inventario'); // Excel que descarga la app Treinta
+    return { nombre, hi, titulos, filas, nums, auto, rec: auto.filter(Boolean).length, treinta };
   }).filter(x => x.titulos.length && x.filas.length);
   if (!hojas.length) throw new Error('No encontré productos en el archivo. Revisa que la primera fila tenga los títulos (Nombre, Categoría, Precio…).');
   return hojas;
@@ -5046,12 +5049,14 @@ function filasImportar(hoja, mapa) {
   return { filas: out, ejemplos };
 }
 const impDesKey = id => 'impDeshacer_' + id;
-function panelImportar(id, n) {
+// propio: el dueño carga sus productos desde Productos (sin Panel); se deshace con la lista que devuelve el servidor
+function panelImportar(id, n, propio) {
   const nombre = n.negocio;
   let libro = null, hs = 0, mapa = [], archivo = '';
-  const h = hoja({ titulo: 'Cargar productos', ancho: 1, html: `<p class="sm mut" style="margin:0 0 10px">A <b>${esc(nombre)}</b>${n.giro ? ' · giro ' + esc(n.giro) : ''}. Los productos que ya tiene (mismo código o nombre) se actualizan.</p>
+  const h = hoja({ titulo: 'Cargar productos', ancho: 1, html: `<p class="sm mut" style="margin:0 0 10px">${propio ? 'Los productos que ya tienes (mismo código o nombre) se actualizan; los demás se crean.' : `A <b>${esc(nombre)}</b>${n.giro ? ' · giro ' + esc(n.giro) : ''}. Los productos que ya tiene (mismo código o nombre) se actualizan.`}</p>
     <div id="imp-des"></div>
-    <div class="panel" style="margin-bottom:10px"><b>1. Plantilla</b><p class="xs mut" style="margin:4px 0 8px">Con ejemplos de su giro, un comentario en cada columna que explica qué va y una hoja de instrucciones paso a paso.</p><button class="btn" data-x="plantilla">${ic('down', 16)} Descargar plantilla Excel</button></div>
+    ${propio ? `<div class="panel imp-30" style="margin-bottom:10px"><i class="t30">30</i><div><b>¿Vienes de Treinta?</b><p class="xs mut" style="margin:3px 0 0">Descarga tu inventario en Excel desde Treinta y súbelo aquí tal cual. No tienes que cambiar nada.</p></div></div>` : ''}
+    <div class="panel" style="margin-bottom:10px"><b>${propio ? '1. ¿No tienes lista? Usa la plantilla' : '1. Plantilla'}</b><p class="xs mut" style="margin:4px 0 8px">${propio ? 'Con ejemplos de tu tipo de negocio y una explicación en cada columna.' : 'Con ejemplos de su giro, un comentario en cada columna que explica qué va y una hoja de instrucciones paso a paso.'}</p><button class="btn" data-x="plantilla">${ic('down', 16)} Descargar plantilla Excel</button></div>
     <div class="panel" style="margin-bottom:10px" id="imp-arch"></div>
     <div class="panel" id="imp-map" hidden></div>` });
   const pintaDes = () => {
@@ -5061,8 +5066,8 @@ function panelImportar(id, n) {
   pintaDes();
   const pintaArch = () => {
     const H = libro && libro[hs];
-    $('#imp-arch', h.el).innerHTML = !libro ? `<b>2. Archivo del cliente</b><p class="xs mut" style="margin:4px 0 8px">La plantilla llena o la lista que te mandó el cliente: se reconocen sus propios títulos.</p><label class="btn pri">${ic('doc', 16)} Elegir archivo Excel<input type="file" accept=".xlsx,.xls,.csv" class="imp-f" hidden></label>`
-      : `<div class="row sp"><b>2. Archivo del cliente</b><label style="color:var(--pri);font-size:13px;cursor:pointer">Cambiar<input type="file" accept=".xlsx,.xls,.csv" class="imp-f" hidden></label></div>
+    $('#imp-arch', h.el).innerHTML = !libro ? `<b>${propio ? '2. Sube tu archivo' : '2. Archivo del cliente'}</b><p class="xs mut" style="margin:4px 0 8px">${propio ? 'Excel (.xlsx, .xls) o CSV: la plantilla llena, tu propia lista o el Excel de Treinta. Se reconocen tus propios títulos.' : 'La plantilla llena o la lista que te mandó el cliente: se reconocen sus propios títulos.'}</p><label class="btn pri">${ic('doc', 16)} Elegir archivo Excel<input type="file" accept=".xlsx,.xls,.csv" class="imp-f" hidden></label>`
+      : `<div class="row sp"><b>${propio ? '2. Tu archivo' : '2. Archivo del cliente'}</b><label style="color:var(--pri);font-size:13px;cursor:pointer">Cambiar<input type="file" accept=".xlsx,.xls,.csv" class="imp-f" hidden></label></div>
       <div class="li" style="padding:8px 0 0"><div class="av t-verde">${ic('doc', 18)}</div><div class="tx"><b>${esc(archivo)}</b><small>${libro.length} hoja${libro.length === 1 ? '' : 's'} con datos · ${H.filas.length} fila${H.filas.length === 1 ? '' : 's'} en «${esc(H.nombre)}»</small></div></div>
       ${libro.length > 1 ? `<span class="op-l" style="margin-top:8px">¿Qué hoja tiene los productos?</span><div class="chips" style="flex-wrap:wrap">${libro.map((x, i) => `<button type="button" class="chip ${i === hs ? 'on' : ''}" data-hoja="${i}">${esc(x.nombre)}</button>`).join('')}</div>` : ''}`;
   };
@@ -5071,7 +5076,7 @@ function panelImportar(id, n) {
     const opt = k => `<option value="">No cargar</option>${COLS_IMP.map(([c, t]) => `<option value="${c}" ${c === k ? 'selected' : ''}>${esc(t.replace(' *', ''))}</option>`).join('')}`;
     const ej = j => { const v = H.filas.map(r => r[j]).find(x => String(x).trim() !== ''); return v === undefined ? '' : String(v).slice(0, 24); };
     $('#imp-map', h.el).hidden = false;
-    $('#imp-map', h.el).innerHTML = `<b>3. Relaciona las columnas</b><p class="xs mut" style="margin:4px 0 6px">Reconocí ${rec} de ${H.titulos.filter(Boolean).length}. Cambia las que no estén bien; «No cargar» la deja fuera.</p>
+    $('#imp-map', h.el).innerHTML = `${H.treinta ? `<div class="aviso info sm imp-30" style="margin:0 0 10px"><i class="t30">30</i><div><b>Formato de Treinta reconocido.</b> Se saltan el encabezado del negocio y las columnas de totales.</div></div>` : ''}<b>3. Relaciona las columnas</b><p class="xs mut" style="margin:4px 0 6px">Reconocí ${rec} de ${H.titulos.filter(Boolean).length}. Cambia las que no estén bien; «No cargar» la deja fuera.</p>
       ${H.titulos.map((t, j) => !t && !ej(j) ? '' : `<div class="imp-col"><div class="de"><b>${esc(t || 'Columna ' + (j + 1))}</b><small>${esc(ej(j)) || '—'}</small></div><span class="fl">${ic('right', 14)}</span>
         <select data-col="${j}" class="${mapa[j] ? 'ok' : 'no'}">${opt(mapa[j])}</select></div>`).join('')}
       <label class="fld" style="margin-top:10px"><span>Categoría para los que no traen${cat ? '' : ' (el archivo no tiene categoría)'}</span><input id="imp-cat" maxlength="40" value="${esc(h.catDef !== undefined ? h.catDef : 'Varios')}" placeholder="Ej. Varios"></label>`;
@@ -5090,7 +5095,7 @@ function panelImportar(id, n) {
     const c = e.target.closest('[data-hoja]'); if (c) { hs = Number(c.dataset.hoja); mapa = libro[hs].auto.slice(); pintaArch(); pintaMapa(); return; }
     const x = e.target.closest('[data-x]'); if (!x) return;
     if (x.dataset.x === 'plantilla') { plantillaImportar(n.giroId, n.giro).catch(err); return; }
-    if (x.dataset.x === 'deshacer') { if (await deshacerImportar(id, nombre)) pintaDes(); }
+    if (x.dataset.x === 'deshacer') { if (await (propio ? deshacerImportarPropio(id) : deshacerImportar(id, nombre))) pintaDes(); }
   });
   pintaArch();
   async function revisar() {
@@ -5100,8 +5105,8 @@ function panelImportar(id, n) {
     if (!mapa.includes('categoria') && !catDef) throw new Error('Elige qué columna es la «Categoría» o escribe una categoría para todos');
     const { filas, ejemplos } = filasImportar(H, mapa);
     if (!filas.length) throw new Error(ejemplos ? 'El archivo solo tiene las filas de ejemplo. Escribe los productos del cliente debajo.' : 'La hoja no tiene productos');
-    const rev = await api('panelImportar', { negocio: id, filas, revisar: true, catDefecto: catDef });
-    panelImportarRevision(id, n, filas, rev, { catDef, ejemplos, hoja: H, mapa, alCargar: () => { h.cerrar(); } });
+    const rev = await api(propio ? 'importarProductos' : 'panelImportar', propio ? { filas, revisar: true, catDefecto: catDef } : { negocio: id, filas, revisar: true, catDefecto: catDef });
+    panelImportarRevision(id, n, filas, rev, { catDef, ejemplos, hoja: H, mapa, propio, alCargar: () => { h.cerrar(); } });
   }
 }
 function panelImportarRevision(id, n, filas, r, o) {
@@ -5112,10 +5117,19 @@ function panelImportarRevision(id, n, filas, r, o) {
     ${r.errores.length ? `<div class="aviso warn sm" style="margin-top:10px">${ic('alert', 18)}<div>${r.errores.slice(0, 30).map(e => `Fila ${e.fila}${e.nombre ? ' · «' + esc(e.nombre) + '»' : ''}: ${esc(e.error)}`).join('<br>')}${r.errores.length > 30 ? '<br>…' : ''}<br><a data-x="errores" style="color:var(--pri);cursor:pointer">Descargar las filas con error en Excel</a> para corregirlas y volver a subirlas.</div></div>` : ''}
     ${porDef ? `<p class="xs mut" style="margin:10px 2px 0">${porDef} sin categoría van a quedar en «${esc(o.catDef)}».</p>` : ''}
     ${total ? `<div class="tbl-w" style="margin-top:10px"><table class="tbl"><tr><th>Producto</th><th>Categoría</th><th class="n">Precio</th><th class="n">Exist.</th></tr>${r.lista.map(x => `<tr><td><b>${esc(x.nombre)}</b>${x.nuevo ? '' : ' <span class="badge b-warn">actualiza</span>'}${x.det ? `<br><small class="mut">${esc(x.det)}</small>` : ''}</td><td>${esc(x.categoria)}${x.catDef ? '<br><small class="mut">sin categoría</small>' : ''}</td><td class="n">${money(x.precio)}</td><td class="n">${x.existencia === null ? '—' : cant(x.existencia)}</td></tr>`).join('')}</table></div>${total > r.lista.length ? `<p class="xs mut">…y ${total - r.lista.length} más</p>` : ''}
-    <div class="aviso info sm" style="margin-top:10px">${ic('save', 18)}<div>Antes de cargar se hace un respaldo de su información. Si algo sale mal, podrás <b>deshacer esta carga</b> durante 24 horas.</div></div>` : ''}` });
+    <div class="aviso info sm" style="margin-top:10px">${ic('save', 18)}<div>${o.propio ? 'Si algo sale mal, podrás <b>deshacer esta carga</b> durante 24 horas desde «Cargar productos desde Excel».' : 'Antes de cargar se hace un respaldo de su información. Si algo sale mal, podrás <b>deshacer esta carga</b> durante 24 horas.'}</div></div>` : ''}` });
   h.b.addEventListener('click', e => { if (e.target.closest('[data-x="errores"]')) erroresImportar(r.errores, filas, nombre).catch(err); });
   h.botones(total ? [{ t: `Cargar ${total} producto${total === 1 ? '' : 's'}`, cls: 'pri big', fn: async () => {
     if (r.errores.length && !(await confirmar(`${r.errores.length === 1 ? 'Una fila tiene' : r.errores.length + ' filas tienen'} error y no se van a cargar. ¿Cargar las demás?`, { si: 'Cargar las demás' }))) return;
+    if (o.propio) {
+      const f = await api('importarProductos', { filas, catDefecto: o.catDef });
+      if (f.cargados && f.deshacer && f.deshacer.length) LS.set(impDesKey(id), JSON.stringify({ t: Date.now(), n: f.cargados, lista: f.deshacer }));
+      if (f.productos) { S.productos = f.productos; guardarCache(); }
+      toast(f.cargados === 1 ? '1 producto cargado' : f.cargados + ' productos cargados', 'ok', 4000);
+      if (o.alCargar) o.alCargar();
+      if (S.vista === 'productos') R.productos();
+      return importarListoPropio(h, id, f, filas);
+    }
     let rb = null;
     try { rb = await api('panelRespaldoHacer', { id, forzar: true }, true); } catch (x) { rb = null; }
     if (!rb || !rb.id) { if (!(await confirmar('No se pudo hacer el respaldo antes de cargar. Si sigues, no vas a poder deshacer esta carga. ¿Cargar de todos modos?', { si: 'Cargar sin respaldo' }))) return; }
@@ -5147,6 +5161,36 @@ function panelImportarListo(h, id, n, f, filas, conResp) {
     } catch (z) { err(z); }
   };
   h.botones([{ t: 'Listo', cls: 'pri', fn: () => h.cerrar() }]);
+}
+// Carga del dueño terminada: resumen, errores y deshacer
+function importarListoPropio(h, id, f, filas) {
+  $('.sheet-h h3', h.el).textContent = 'Carga lista';
+  h.b.innerHTML = `<div style="text-align:center;padding:6px 0 4px"><div class="av t-verde" style="width:56px;height:56px;margin:0 auto 8px">${ic('check', 28)}</div><b style="font-size:19px">${f.cargados} producto${f.cargados === 1 ? '' : 's'} cargado${f.cargados === 1 ? '' : 's'}</b><p class="sm mut" style="margin:4px 0 0">Ya están en Productos y en Vender.</p></div>
+    <div class="kpis" style="margin-top:12px"><div class="kpi" style="--k:#00b56e"><small>Nuevos</small><b>${f.nuevos}</b></div><div class="kpi" style="--k:var(--warn)"><small>Actualizados</small><b>${f.actualizados}</b></div><div class="kpi" style="--k:var(--bad)"><small>No cargados</small><b>${f.errores.length}</b></div></div>
+    <div class="list" style="margin-top:10px">
+      ${f.errores.length ? `<div class="li ch" data-x="errores"><div class="av t-rojo">${ic('down', 18)}</div><div class="tx"><b>Descargar las filas con error</b><small>Con el motivo de cada una, para corregirlas y volver a subirlas</small></div>${ic('right', 16)}</div>` : ''}
+      ${f.deshacer && f.deshacer.length ? `<div class="li ch" data-x="deshacer"><div class="av t-rojo">${ic('undo', 18)}</div><div class="tx"><b>Deshacer esta carga</b><small>Disponible durante 24 horas</small></div>${ic('right', 16)}</div>` : ''}
+    </div>
+    <small class="hint" style="display:block;margin-top:10px">Ponles foto a tus productos para que tu tienda en línea se vea mejor.</small>`;
+  h.b.onclick = async e => {
+    const x = e.target.closest('[data-x]'); if (!x) return;
+    try {
+      if (x.dataset.x === 'errores') return erroresImportar(f.errores, filas, S.config.nombre || 'productos');
+      if (x.dataset.x === 'deshacer' && await deshacerImportarPropio(id)) h.cerrar();
+    } catch (z) { err(z); }
+  };
+  h.botones([{ t: 'Listo', cls: 'pri', fn: () => h.cerrar() }]);
+}
+async function deshacerImportarPropio(id) {
+  const u = LS.json(impDesKey(id), null);
+  if (!u || !u.lista || Date.now() - u.t > 86400000) { LS.del(impDesKey(id)); toast('Ya pasaron más de 24 horas: esa carga ya no se puede deshacer.', 'error', 6000); return false; }
+  if (!(await confirmar(`Se quitan los productos nuevos de esa carga y los que se actualizaron vuelven a como estaban (precio, costo y existencia). Los que ya vendiste se desactivan en vez de borrarse. ¿Deshacer la carga?`, { si: 'Deshacer la carga' }))) return false;
+  const r = await api('importarDeshacer', { lista: u.lista });
+  if (r.productos) { S.productos = r.productos; guardarCache(); }
+  LS.del(impDesKey(id));
+  toast('Listo: la carga se deshizo' + (r.desactivados ? ` (${r.desactivados} ya vendido${r.desactivados === 1 ? ' quedó desactivado' : 's quedaron desactivados'})` : ''), 'ok', 5000);
+  if (S.vista === 'productos') R.productos();
+  return true;
 }
 // Vuelve los productos a como estaban antes de la carga (con el respaldo que se hizo justo antes)
 async function deshacerImportar(id, nombre) {
@@ -7481,7 +7525,7 @@ R.productos = () => {
   const fil = [['', 'Todos'], ['bajos', 'Por agotarse'], ['agotados', 'Agotados']].concat(modOn('caducidad') ? [['caducan', 'Por caducar']] : []).concat([['tienda', 'En la tienda'], ['sinfoto', 'Sin foto'], ['inactivos', 'Inactivos']]).filter(x => (x[0] !== 'tienda' || S.plus) && (x[0] !== 'sinfoto' || sinFoto));
   const avFoto = sinFoto && puede('admin', 'bodega') && f.pfil !== 'sinfoto' && !S.f.avFotoOff ? `<div class="aviso info sm">${ic('cam', 20)}<div><b>${sinFoto === 1 ? '1 producto no tiene foto.' : sinFoto + ' productos no tienen foto.'}</b> <small style="display:inline">Con fotos reales tu tienda y Vender se ven mucho mejor.</small></div><button class="btn sm pri" data-a="pfil" data-k="sinfoto">Ver</button><button class="btn icon ghost sm" data-a="avFotoOff" aria-label="Cerrar">${ic('x', 16)}</button></div>` : '';
   $('#main').innerHTML = `${avFoto}${puede('admin', 'bodega') ? `<div class="kpis"><div class="kpi"><small>Productos activos</small><b>${act.length}</b></div><div class="kpi" style="--k:var(--warn)"><small>Por agotarse</small><b>${bajos.length}</b><i>${agot.length} agotados</i></div>${puede('admin', 'bodega') ? `<div class="kpi" style="--k:#00b56e"><small>Inventario al costo</small><b class="n">${money(valor)}</b></div>` : ''}</div>` : ''}
-    ${conteoBotonHTML(ctrl)}
+    ${conteoBotonHTML(ctrl)}${puede('admin') && !SOPORTE ? `<button class="btn imp-btn" data-a="importarExcel">${ic('doc', 18)} Cargar productos desde Excel</button><p class="imp-hint">Plantilla, tu propia lista o el Excel de Treinta</p>` : ''}
     <div class="srch" style="margin-bottom:10px">${ic('search', 18)}<input id="p-q" placeholder="Buscar por nombre, código o categoría…" value="${esc(f.pq || '')}"></div>
     <div class="chips">${fil.map(x => `<button class="chip ${(f.pfil || '') === x[0] ? 'on' : ''}" data-a="pfil" data-k="${x[0]}">${x[1]}</button>`).join('')}</div>
     <div class="chips" style="margin:6px 0 12px"><button class="chip ${!f.pcat ? 'on' : ''}" data-a="pcat" data-c="">Todas las categorías</button>${cats.map(c => `<button class="chip ${f.pcat === c ? 'on' : ''}" data-a="pcat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
@@ -7489,6 +7533,7 @@ R.productos = () => {
   $('#p-q').addEventListener('input', debounce(e => { S.f.pq = e.target.value; listaProductos(); }, 150));
   listaProductos();
 };
+ACC.importarExcel = () => panelImportar('neg_' + (S.negocioId || 'x'), { negocio: S.config.nombre || 'Mi negocio', giroId: S.config.giro, giro: giroNombre() }, true);
 function listaProductos() {
   const f = S.f, q = norm(f.pq || '');
   let l = S.productos.filter(p => enTiendaP(p) && (f.pfil === 'inactivos' ? !p.activo : p.activo));
