@@ -90,6 +90,11 @@ body.panel #bnav,body.panel #tnav{display:none!important}body.panel #main{paddin
 .pv-de{margin:6px 0 0 54px;font-size:12.5px;color:var(--pri);font-weight:600;display:flex;align-items:center;gap:5px}.pv-l{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--mut);display:flex;align-items:center;gap:5px}.pv-c{border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:8px;background:var(--card)}.pv-c small{display:block;color:var(--mut);font-size:12px;margin-top:3px}.pv-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.pv-h b{min-width:0}.pv-c .lnk{flex:none;background:none;border:0;color:var(--bad);font:600 12.5px var(--font);cursor:pointer;padding:0}
 .pn-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:9px}.pn-chips .chip{flex:0 0 auto}
 .pn-cta{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:18px;padding:14px 16px;background:linear-gradient(135deg,var(--h1),var(--h2));color:#fff;text-align:left;font:inherit;cursor:pointer;box-shadow:var(--sh);margin-top:4px}
+.sf-tag{display:inline-block;font-size:10px;font-weight:700;padding:1px 7px;border-radius:8px;margin-left:6px;vertical-align:1px;line-height:16px}.sf-act{background:var(--okb);color:var(--ok)}.sf-pru{background:var(--warnb);color:var(--warn)}.sf-sus{background:var(--badb);color:var(--bad)}.sf-demo{background:var(--infob);color:var(--info)}
+.sf-cod{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--pri);font-weight:600}.sf-sec{font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--mut);margin:16px 0 8px}
+.sf-f2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.sf-mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.sf-mini div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 10px}.sf-mini small{display:block;color:var(--mut);font-size:11px}.sf-mini b{font-size:16px}
+.sf-us{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.sf-us:first-child{border-top:0}.sf-us .tx{flex:1;min-width:0}.sf-us small{display:block;color:var(--mut);font-size:12px}
+.sf-msg{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;font:13px/1.5 ui-monospace,Consolas,monospace;margin:0;user-select:all}
 .pn-cta b{display:block;font-size:15px}.pn-cta small{display:block;opacity:.88;font-size:12px}
 .tc-pl{margin-top:20px}.tc-pl summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh)}.tc-pl summary::-webkit-details-marker{display:none}
 .tc-pl summary span{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}.tc-pl summary small{flex:1;text-align:right;font-size:13px;color:var(--pri);font-weight:600}.tc-pl summary .ic{color:var(--mut);transition:transform .2s}.tc-pl[open] summary .ic{transform:rotate(180deg)}.tc-pl[open] summary{margin-bottom:9px}
@@ -3257,9 +3262,9 @@ function panelLogin() {
   $('#main').innerHTML = `<div class="panel" style="max-width:420px;margin:30px auto"><h3 style="margin-bottom:6px">Súper administrador</h3><p class="sm mut" style="margin-bottom:12px">Administra todos los negocios de Gestión de Negocio VM: licencias, pruebas, pagos, seguimiento y soporte.</p>
     <form id="f-panel"><label class="fld"><span>Clave del panel</span>${pw('id="pn-clave" autocomplete="current-password" required')}</label><button class="btn pri big" type="submit">Entrar</button><div class="lg-err" id="pn-err"></div></form>
     <p class="credit" style="margin-top:16px">La clave se define en el Apps Script: Propiedades del script → PANEL_CLAVE</p></div>`;
-  $('#f-panel').addEventListener('submit', async e => { e.preventDefault(); try { const r = await api('panelLogin', { clave: $('#pn-clave').value }); P.tok = r.token; LS.set('panelTok', r.token); P.pl = r.plantillas || {}; await panelResumen(); } catch (x) { const el = $('#pn-err'); if (el) el.textContent = x.message; else err(x); } });
+  $('#f-panel').addEventListener('submit', async e => { e.preventDefault(); try { const r = await api('panelLogin', { clave: $('#pn-clave').value }); P.tok = r.token; LS.set('panelTok', r.token); sfEntrarConClave($('#pn-clave').value); P.pl = r.plantillas || {}; await panelResumen(); } catch (x) { const el = $('#pn-err'); if (el) el.textContent = x.message; else err(x); } });
 }
-ACC.panelSalir = async () => { try { await api('panelSalir', {}, true); } catch (e) {} panelLogin(); };
+ACC.panelSalir = async () => { try { await api('panelSalir', {}, true); } catch (e) {} sfSalir(); panelLogin(); };
 ACC.panelInicio = () => panelResumen();
 // Cuántos negocios tiene la persona y cuántos giros la tienda (para las tarjetas del panel)
 const grupoN = n => { const k = n.persona || n.id; return ((P.d && P.d.negocios) || []).filter(x => (x.persona || x.id) === k).length; };
@@ -3450,7 +3455,7 @@ ACC.panelMensajes = async () => {
   } }]);
 };
 /* ---- Panel por módulos: Dashboard (números y pendientes), Clientes (lista) y Marketing (visitas, publicidad, mensajes) ---- */
-const PN_TABS = [['dash', 'Dashboard'], ['cli', 'Clientes'], ['mkt', 'Marketing'], ['resp', 'Respaldos']];
+const PN_TABS = [['dash', 'Dashboard'], ['cli', 'Clientes'], ['mkt', 'Marketing'], ['resp', 'Respaldos'], ['sf', 'SarFact']];
 const diasDesdeF = f => { const t = Date.parse(String(f || '').slice(0, 10) + 'T00:00:00'); return isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : 999; };
 const pnInact7 = d => (d.eliminadas || []).filter(x => x.inactivo && !x.purgado && diasDesdeF(x.fecha) <= 7);
 const pnPendN = d => (d.comprobantes || []).length + (d.soporteSin || 0) + (d.sinPago || []).length + (d.porCobrar || []).filter(x => x.atrasado).length + (d.eliminadas || []).filter(x => !x.purgado && !x.inactivo).length + (pnInact7(d).length ? 1 : 0) + (d.avisosCli || []).filter(x => !/eliminó su cuenta/.test(x.nota)).length;
@@ -3469,10 +3474,10 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 13; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 14; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
-const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || Date.now() - pnTecleo < 15000;
+const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
 async function panelAuto() {
   if (P.auto && Date.now() - pnAutoDesde > 45000) P.auto = false; // una consulta que nunca respondió no deja trabada la actualización
   const vis = !!$('#vis-dia'); // pantalla de Visitas (varios días o un día): también se actualiza sola
@@ -3495,13 +3500,237 @@ function panelPinta() {
   const d = P.d; if (!d) return;
   panelCab('Panel Molina', false, true);
   const t = P.tab || 'dash';
-  $('#main').innerHTML = avisoServidor(d.appVer) + `<div class="pn">${t === 'cli' ? pnClientes(d) : t === 'mkt' ? pnMarketing(d) : t === 'resp' ? pnRespaldos() : pnDashboard(d)}</div>`;
+  $('#main').innerHTML = avisoServidor(d.appVer) + `<div class="pn">${t === 'cli' ? pnClientes(d) : t === 'mkt' ? pnMarketing(d) : t === 'resp' ? pnRespaldos() : t === 'sf' ? pnSarfact() : pnDashboard(d)}</div>`;
   if (t === 'cli') pnClientesListo(d);
+  if (t === 'sf') { if (SFM.d && SFM.tok) sfListaListo(); sfCargar(); }
   if (t === 'resp') pnRespLista();
   if (t === 'mkt') api('panelSolicitudes', {}, true).then(l => { const n = l.filter(s => s.estado === 'nueva').length, b = $('#pn-sol-n'); if (b) { b.textContent = n; b.hidden = !n; } }).catch(() => {});
   window.scrollTo(0, 0);
 }
 ACC.panelTab = el => { P.tab = el.dataset.k; LS.set('panelTab', P.tab); if (el.dataset.f !== undefined) P.f.est = el.dataset.f; panelPinta(); };
+/* ===================== PANEL · SARFACT-VM =====================
+   Administra las empresas de SarFact-VM (facturación) desde el Panel Molina.
+   SarFact vive en su propio servidor (Supabase «sarfact-vm», app en sarfact.molinasoluciones.com).
+   Usa la misma clave del Panel: SarFact la guarda con su propio cifrado y entrega un acceso aparte.
+   Al entrar al Panel con la clave, SarFact se abre solo; si no, la pestaña la pide una vez. */
+const SF_API = 'https://utzrkncfpsgsypcxatsk.supabase.co/functions/v1/api';
+const SF_APP = 'https://sarfact.molinasoluciones.com';
+const SFM = { tok: LS.get('sfMolinaTok', ''), d: null, f: '', q: '' };
+const SF_ROL = { admin: 'Administrador', auditor: 'Auditor', facturador2: 'Facturador 2', facturador: 'Facturador' };
+const SF_ROLC = { administrador: 'Administrador', auditor: 'Auditor', facturador2: 'Facturador 2', facturador: 'Facturador' };
+async function sfApi(accion, data) {
+  let j;
+  try {
+    const r = await fetch(SF_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ accion, mtok: SFM.tok, agente: 'Panel Molina' }, data || {})) });
+    j = await r.json();
+  } catch (e) { throw new Error('No se pudo contactar al servidor de SarFact. Revisa tu internet.'); }
+  if (!j.ok) {
+    if (j.codigo === 'MOLINA_SESION') { SFM.tok = ''; LS.del('sfMolinaTok'); }
+    const e = new Error(j.error || 'SarFact no respondió.'); e.codigo = j.codigo; throw e;
+  }
+  return j;
+}
+const sfGuardarTok = t => { SFM.tok = t; LS.set('sfMolinaTok', t); };
+// Al entrar al Panel con su clave también se abre SarFact (si la clave es la misma). Si falla, no estorba.
+function sfEntrarConClave(clave) { if (clave) sfApi('molinaLogin', { clave }).then(r => sfGuardarTok(r.token)).catch(() => {}); }
+function sfSalir() { const t = SFM.tok; SFM.tok = ''; SFM.d = null; LS.del('sfMolinaTok'); if (t) sfApi('molinaSalir', { mtok: t }).catch(() => {}); }
+
+const sfDiaHN = iso => { try { return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Tegucigalpa' }); } catch (e) { return ''; } };
+const sfDias = (a, b) => Math.round((Date.parse(b + 'T12:00:00') - Date.parse(a + 'T12:00:00')) / 86400000);
+function sfEst(e, hoyD) {
+  if (e.estado === 'suspendida') return ['sus', 'Suspendida', false];
+  if (e.vence && e.vence < hoyD) return ['sus', 'Vencida', false];
+  return e.estado === 'prueba' ? ['pru', 'Prueba', true] : ['act', 'Activa', true];
+}
+function sfEntro(iso, hoyD) {
+  if (!iso) return 'nunca entró';
+  const d = sfDias(sfDiaHN(iso), hoyD);
+  return d <= 0 ? 'entró hoy' : d === 1 ? 'entró ayer' : 'entró hace ' + d + ' días';
+}
+function sfVenceTxt(e, hoyD) {
+  if (e.estado === 'suspendida') return '<span style="color:var(--bad)">Sin acceso</span>';
+  if (!e.vence) return 'Sin vencimiento';
+  const d = sfDias(hoyD, e.vence);
+  if (d < 0) return `<span style="color:var(--bad)">Venció el ${esc(fCorta(e.vence))}</span>`;
+  if (d === 0) return '<span style="color:var(--bad)">Vence hoy</span>';
+  if (d <= 7) return `<span style="color:var(--warn)">Vence en ${d} día${d === 1 ? '' : 's'}</span>`;
+  return 'Vence ' + esc(fCorta(e.vence));
+}
+const sfPorVencer = (e, h) => { const s = sfEst(e, h); return s[2] && e.vence && sfDias(h, e.vence) <= 7; };
+const SF_FILTROS = [['', 'Todas', () => true], ['act', 'Activas', (e, h) => sfEst(e, h)[0] === 'act'], ['pru', 'Prueba', (e, h) => sfEst(e, h)[0] === 'pru'],
+  ['vence', 'Por vencer', sfPorVencer], ['sus', 'Sin acceso', (e, h) => sfEst(e, h)[0] === 'sus']];
+
+function pnSarfact() { return `<div id="sf-pn">${SFM.d ? sfListaHTML() : '<div class="empty">Cargando SarFact…</div>'}</div>`; }
+async function sfCargar() {
+  const box = () => (P.tab === 'sf' ? $('#sf-pn') : null);
+  if (!SFM.tok) {
+    let est;
+    try { est = await sfApi('molinaEstado'); } catch (e) { if (box()) box().innerHTML = sfErrorHTML(e); return; }
+    if (box()) { box().innerHTML = sfAccesoHTML(!est.activado); sfAccesoListo(!est.activado); }
+    return;
+  }
+  try {
+    SFM.d = await sfApi('molinaResumen');
+    if (box() && !PILA.length) { box().innerHTML = sfListaHTML(); sfListaListo(); }
+  } catch (e) { if (e.codigo === 'MOLINA_SESION') return sfCargar(); if (box()) box().innerHTML = sfErrorHTML(e); }
+}
+const sfErrorHTML = e => `<div class="empty-big">${ic('alert', 40)}<h3>No se pudo cargar SarFact</h3><p>${esc(e.message || 'Revisa tu internet.')}</p><button class="btn pri" data-a="sfRecargar">${ic('refresh', 18)} Intentar de nuevo</button></div>`;
+ACC.sfRecargar = () => { const b = $('#sf-pn'); if (b) b.innerHTML = '<div class="empty">Cargando SarFact…</div>'; sfCargar(); };
+
+function sfAccesoHTML(activar) {
+  return `<div class="panel" style="max-width:440px;margin:10px auto">
+    <h3 style="margin-bottom:6px">${ic('receipt', 20)} ${activar ? 'Conectar SarFact-VM' : 'Entrar a SarFact-VM'}</h3>
+    <p class="sm mut" style="margin-bottom:12px">${activar ? 'Escribe el código de activación y la clave del Panel. Es una sola vez: después SarFact se abre solo cuando entras al Panel.' : 'Escribe la clave del Panel para ver las empresas de SarFact en este equipo.'}</p>
+    <form id="f-sf">${activar ? '<label class="fld"><span>Código de activación</span><input id="sf-cod" autocomplete="off" spellcheck="false" required></label>' : ''}
+      <label class="fld"><span>Clave del Panel</span>${pw('id="sf-clave" autocomplete="current-password" required')}</label>
+      <button class="btn pri big" type="submit">${activar ? 'Conectar' : 'Entrar'}</button><div class="lg-err" id="sf-err"></div></form></div>`;
+}
+function sfAccesoListo(activar) {
+  const f = $('#f-sf'); if (!f) return;
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const b = $('button[type=submit]', f); b.disabled = true;
+    try {
+      const r = activar ? await sfApi('molinaActivar', { codigo: $('#sf-cod').value.trim(), clave: $('#sf-clave').value })
+        : await sfApi('molinaLogin', { clave: $('#sf-clave').value });
+      sfGuardarTok(r.token);
+      if (activar) toast('SarFact quedó conectado al Panel', 'ok');
+      ACC.sfRecargar();
+    } catch (x) { const el = $('#sf-err'); if (el) el.textContent = x.message; b.disabled = false; }
+  });
+}
+
+function sfListaHTML() {
+  const d = SFM.d, h = d.hoy, l = d.empresas;
+  const n = k => l.filter(e => SF_FILTROS.find(f => f[0] === k)[2](e, h)).length;
+  const fact = l.reduce((s, e) => s + (e.facturasMes || 0), 0);
+  return `<div class="pn-g2">
+      <div class="pn-k"><small>Empresas activas</small><b>${n('act')}</b><i>de ${l.length} registrada${l.length === 1 ? '' : 's'}</i></div>
+      <div class="pn-k"><small>En prueba</small><b>${n('pru')}</b><i>${n('vence') ? n('vence') + ' por vencer en 7 días' : 'ninguna por vencer'}</i></div>
+      <div class="pn-k"><small>Facturas este mes</small><b>${fact}</b><i>todas las empresas</i></div>
+      <div class="pn-k"><small>Sin acceso</small><b${n('sus') ? ' style="color:var(--bad)"' : ''}>${n('sus')}</b><i>suspendidas o vencidas</i></div></div>
+    <button class="pn-cta" data-a="sfAlta" style="margin-top:14px">${ic('plus', 22)}<div><b>Dar de alta una empresa</b><small>Crea el código, los 4 usuarios y sus claves, listos para enviar por WhatsApp</small></div></button>
+    <div class="srch" style="margin:14px 0 10px">${ic('search', 18)}<input id="sf-q" placeholder="Buscar empresa, código o contacto…" value="${esc(SFM.q)}"></div>
+    <div class="chips pn-chips">${SF_FILTROS.map(f => `<button class="chip ${SFM.f === f[0] ? 'on' : ''}" data-a="sfFiltro" data-k="${f[0]}">${f[1]} · ${n(f[0])}</button>`).join('')}</div>
+    <div class="list" id="sf-list"></div>
+    <div class="row sp" style="margin-top:12px"><small class="h">Las empresas entran en <a href="${SF_APP}" target="_blank" rel="noopener">sarfact.molinasoluciones.com</a></small><button class="btn sm ghost" data-a="sfRecargar">${ic('refresh', 15)} Actualizar</button></div>`;
+}
+function sfPintaLista() {
+  const el = $('#sf-list'); if (!el || !SFM.d) return;
+  const h = SFM.d.hoy, q = norm(SFM.q), filtro = SF_FILTROS.find(f => f[0] === SFM.f)[2];
+  const l = SFM.d.empresas.filter(e => filtro(e, h) && (!q || norm(e.nombre + ' ' + e.codigo + ' ' + e.contacto + ' ' + e.telefono).includes(q)));
+  el.innerHTML = l.map(e => {
+    const s = sfEst(e, h);
+    return `<div class="cc cc2" data-a="sfAbrir" data-c="${esc(e.codigo)}"><div class="cc-h"><div class="av ${colorDe(e.nombre)}">${esc(iniciales(e.nombre))}</div>
+      <div class="tx"><b>${esc(e.nombre)}<span class="sf-tag sf-${s[0]}">${s[1]}</span>${e.demo ? '<span class="sf-tag sf-demo">Demo</span>' : ''}</b>
+      <small><span class="sf-cod">${esc(e.codigo)}</span> · ${sfVenceTxt(e, h)} · ${e.facturasMes} factura${e.facturasMes === 1 ? '' : 's'} este mes · ${sfEntro(e.ultimoAcceso, h)}</small></div>${ic('right', 16)}</div></div>`;
+  }).join('') || '<div class="empty">Sin resultados</div>';
+}
+function sfListaListo() {
+  const q = $('#sf-q'); if (q) q.addEventListener('input', debounce(e => { SFM.q = e.target.value; sfPintaLista(); }, 150));
+  sfPintaLista();
+}
+ACC.sfFiltro = el => { SFM.f = el.dataset.k || ''; $$('#sf-pn .pn-chips .chip').forEach(c => c.classList.toggle('on', c === el)); sfPintaLista(); };
+
+// ----------------------------------------------------------------- ficha de una empresa
+ACC.sfAbrir = async el => {
+  const e = SFM.d && SFM.d.empresas.find(x => x.codigo === el.dataset.c); if (!e) return;
+  const hoyD = SFM.d.hoy;
+  let est = e.estado;
+  const h = hoja({
+    titulo: esc(e.nombre), html: `<div class="sf-cod" style="font-size:13px">${esc(e.codigo)}${e.demo ? ' · empresa demo' : ''}</div>
+      <div class="sf-sec">Licencia</div>
+      <div class="chips" id="sf-est">${[['prueba', 'Prueba'], ['activa', 'Activa'], ['suspendida', 'Suspendida']].map(x => `<button type="button" class="chip ${est === x[0] ? 'on' : ''}" data-x="est" data-k="${x[0]}">${x[1]}</button>`).join('')}</div>
+      <div class="sf-f2"><label class="fld"><span>Vence</span><input type="date" id="sf-vence" value="${esc(e.vence || '')}"></label><label class="fld"><span>Plan</span><input id="sf-plan" value="${esc(e.plan)}" placeholder="Ej.: Mensual L 450"></label></div>
+      <small class="hint" style="margin-top:-4px">Sin fecha = no vence. Al pasar la fecha, la empresa ya no puede entrar.</small>
+      <div class="sf-sec">Empresa y contacto</div>
+      <label class="fld"><span>Nombre</span><input id="sf-nom" value="${esc(e.nombre)}"></label>
+      <div class="sf-f2"><label class="fld"><span>Dueño o contacto</span><input id="sf-con" value="${esc(e.contacto)}"></label><label class="fld"><span>WhatsApp</span><input id="sf-tel" inputmode="tel" value="${esc(e.telefono)}"></label></div>
+      <label class="fld"><span>Notas</span><textarea id="sf-notas" rows="2">${esc(e.notas)}</textarea></label>
+      <div class="sf-sec">Uso</div>
+      <div class="sf-mini"><div><small>Facturas mes</small><b>${e.facturasMes}</b></div><div><small>Facturas total</small><b>${e.facturasTotal}</b></div><div><small>Próx. correlativo</small><b>#${e.correlativo}</b></div></div>
+      <div class="sf-sec">Usuarios</div><div id="sf-us"><div class="empty" style="padding:10px">Cargando…</div></div>`
+  });
+  const tel = () => $('#sf-tel', h.el).value.trim();
+  h.botones([
+    { t: `${ic('wa', 16)} WhatsApp`, cls: 'wa', fn: async () => { if (!tel()) { toast('Anota primero el WhatsApp del contacto', 'error'); return; } window.open(waLink(tel(), 'Hola' + ($('#sf-con', h.el).value.trim() ? ' ' + $('#sf-con', h.el).value.trim().split(' ')[0] : '') + ', le saluda Molina Soluciones Digitales sobre su sistema de facturación SarFact-VM.'), '_blank'); } },
+    { t: 'Guardar', cls: 'pri', fn: async () => {
+      await sfApi('molinaGuardar', { codigo: e.codigo, estado: est, vence: $('#sf-vence', h.el).value, plan: $('#sf-plan', h.el).value, nombre: $('#sf-nom', h.el).value,
+        contacto: $('#sf-con', h.el).value, telefono: tel(), notas: $('#sf-notas', h.el).value });
+      h.cerrar(); toast('Empresa actualizada', 'ok'); sfCargar();
+    } }
+  ]);
+  h.el.addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-x]'); if (!b) return;
+    if (b.dataset.x === 'est') {
+      est = b.dataset.k; $$('#sf-est .chip', h.el).forEach(c => c.classList.toggle('on', c === b));
+      const v = $('#sf-vence', h.el);
+      if (est === 'prueba' && !v.value) { const d = new Date(Date.parse(hoyD + 'T12:00:00') + 15 * 86400000); v.value = d.toISOString().slice(0, 10); }
+    }
+    if (b.dataset.x === 'clave') {
+      const u = b.dataset.u;
+      if (!(await confirmar(`¿Generar una clave nueva para <b>${esc(u)}</b> en ${esc(e.nombre)}? La clave actual deja de servir y se cierran sus sesiones abiertas.`, { si: 'Generar clave' }))) return;
+      try { const r = await sfApi('molinaNuevaClave', { codigo: e.codigo, usuario: u }); sfClavesHoja(e.nombre, e.codigo, { [u]: r.clave }, tel(), false); } catch (x) { err(x); }
+    }
+  });
+  try {
+    const r = await sfApi('molinaEmpresa', { codigo: e.codigo });
+    const box = $('#sf-us', h.el);
+    if (box) box.innerHTML = r.usuarios.map(u => `<div class="sf-us"><div class="tx"><b>${esc(u.usuario)}${u.activo ? '' : ' <span class="sf-tag sf-sus">Inactivo</span>'}${u.bloqueado ? ' <span class="sf-tag sf-pru">Bloqueado</span>' : ''}</b>
+      <small>${esc(SF_ROLC[u.rol] || u.rol)} · caja ${u.terminal} · ${sfEntro(u.ultimoAcceso, hoyD)}</small></div><button type="button" class="btn sm" data-x="clave" data-u="${esc(u.usuario)}">${ic('key', 14)} Nueva clave</button></div>`).join('');
+  } catch (x) { const box = $('#sf-us', h.el); if (box) box.innerHTML = `<div class="empty" style="padding:10px">${esc(x.message)}</div>`; }
+};
+
+// ----------------------------------------------------------------- alta de empresa
+const sfCodigoDe = s => norm(s).toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').trim().split(/\s+/).filter(w => !/^(DE|LA|EL|LOS|LAS|Y|S|R|L|SA|SRL)$/.test(w)).slice(0, 3).join('-').slice(0, 24);
+ACC.sfAlta = () => {
+  let est = 'prueba', codTocado = false;
+  const en15 = new Date(Date.parse(SFM.d.hoy + 'T12:00:00') + 15 * 86400000).toISOString().slice(0, 10);
+  const h = hoja({
+    titulo: 'Nueva empresa en SarFact', foco: '#sfa-nom', html: `
+      <label class="fld"><span>Nombre del negocio</span><input id="sfa-nom" placeholder="Ej.: Ferretería El Roble"></label>
+      <label class="fld"><span>Código de empresa</span><input id="sfa-cod" spellcheck="false" autocapitalize="characters" style="text-transform:uppercase;font-family:ui-monospace,Consolas,monospace" placeholder="FERRE-ROBLE"></label>
+      <small class="hint" style="margin-top:-4px">Con este código entra la empresa. Letras, números y guiones; no se puede cambiar después.</small>
+      <div class="sf-f2"><label class="fld"><span>Dueño o contacto</span><input id="sfa-con"></label><label class="fld"><span>WhatsApp</span><input id="sfa-tel" inputmode="tel"></label></div>
+      <div class="sf-sec">Licencia</div>
+      <div class="chips" id="sfa-est"><button type="button" class="chip on" data-x="est" data-k="prueba">Prueba</button><button type="button" class="chip" data-x="est" data-k="activa">Activa</button></div>
+      <div class="sf-f2"><label class="fld"><span>Vence</span><input type="date" id="sfa-vence" value="${en15}"></label><label class="fld"><span>Plan</span><input id="sfa-plan" value="Prueba 15 días"></label></div>`
+  });
+  const nom = $('#sfa-nom', h.el), cod = $('#sfa-cod', h.el);
+  nom.addEventListener('input', () => { if (!codTocado) cod.value = sfCodigoDe(nom.value); });
+  cod.addEventListener('input', () => { codTocado = true; cod.value = cod.value.toUpperCase().replace(/\s+/g, '-').replace(/[^A-Z0-9-]/g, ''); });
+  h.el.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-x="est"]'); if (!b) return;
+    est = b.dataset.k; $$('#sfa-est .chip', h.el).forEach(c => c.classList.toggle('on', c === b));
+    const plan = $('#sfa-plan', h.el), v = $('#sfa-vence', h.el);
+    if (est === 'activa' && plan.value === 'Prueba 15 días') { plan.value = ''; v.value = ''; }
+    if (est === 'prueba' && !v.value) { v.value = en15; if (!plan.value) plan.value = 'Prueba 15 días'; }
+  });
+  h.botones([{ t: 'Cancelar', fn: () => h.cerrar() }, { t: 'Crear empresa', cls: 'pri', fn: async () => {
+    const tel = $('#sfa-tel', h.el).value.trim();
+    const r = await sfApi('molinaAlta', { nombre: nom.value.trim(), codigo: cod.value.trim(), contacto: $('#sfa-con', h.el).value.trim(), telefono: tel,
+      estado: est, vence: $('#sfa-vence', h.el).value, plan: $('#sfa-plan', h.el).value.trim() });
+    h.cerrar(); sfClavesHoja(nom.value.trim(), r.codigo, r.claves, tel, true); sfCargar();
+  } }]);
+};
+
+// Claves recién creadas: se muestran una sola vez, listas para copiar o mandar por WhatsApp
+function sfClavesHoja(nombre, codigo, claves, tel, nueva) {
+  const lineas = Object.keys(claves).map(u => `${SF_ROL[u] || u} → usuario: ${u} · clave: ${claves[u]}`);
+  const msg = (nueva ? `¡Bienvenido a SarFact-VM, ${nombre}! 🧾\n\n` : `Nueva clave de SarFact-VM para ${nombre}:\n\n`) +
+    `Entra en: ${SF_APP}\nCódigo de empresa: ${codigo}\n\n${lineas.join('\n')}\n\n` +
+    (nueva ? 'Te recomendamos cambiar las claves al entrar (botón «Clave», junto a tu nombre).' : 'Cámbiala al entrar (botón «Clave», junto a tu nombre).');
+  const h = hoja({
+    titulo: nueva ? 'Empresa creada' : 'Clave nueva', fijo: true, html: `
+      <div class="aviso warn" style="margin-bottom:12px">${ic('alert', 18)}<div><b>Copia o envía estas claves ahora.</b><small>No se vuelven a mostrar. Si se pierden, genera una clave nueva desde la ficha de la empresa.</small></div></div>
+      <pre class="sf-msg">${esc(msg)}</pre>`
+  });
+  h.botones([
+    { t: `${ic('copy', 16)} Copiar`, fn: async () => { try { await navigator.clipboard.writeText(msg); toast('Mensaje copiado', 'ok'); } catch (e) { toast('No se pudo copiar: selecciona el texto y cópialo', 'error'); } } },
+    ...(tel ? [{ t: `${ic('wa', 16)} Enviar`, cls: 'wa', fn: async () => { window.open(waLink(tel, msg), '_blank'); } }] : []),
+    { t: 'Listo', cls: 'pri', fn: async () => h.cerrar() }
+  ]);
+}
 const pnMes = d => esc(fMes(d.hoy.slice(0, 7)).split(' ')[0]);
 const pnFila = (a, ico, fondo, t, s, n, extra) => `<button class="pn-it" data-a="${a}"${extra || ''}><span class="pn-ico" style="background:${fondo}">${ic(ico, 18)}</span><div><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${n ? `<span class="pn-n">${n}</span>` : ic('right', 16)}</button>`;
 const ESP_MAX = { db: 500 * 1048576, arch: 1073741824 }; // límites del plan gratis de Supabase
