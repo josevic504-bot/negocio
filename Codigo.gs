@@ -2903,8 +2903,10 @@ function panelImportar_(d) {
     if (!adm) throw new Error('El negocio no tiene administrador');
     return adm;
   });
-  const hechos = res.cargados || 0;
-  if (hechos) try { mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Carga desde Excel · ' + hechos + ' producto' + (hechos === 1 ? '' : 's') + ' (' + res.nuevos + ' nuevos, ' + res.actualizados + ' actualizados)' + (res.errores.length ? ' · ' + res.errores.length + ' con error' : '') }); } catch (e) {}
+  // Carga por partes: el historial se anota una sola vez, en la última parte, con el total (acum = lo de las partes anteriores)
+  const ac = d.sinProductos ? null : (d.acum || {}), hechos = ac ? (res.cargados || 0) + (Number(ac.cargados) || 0) : 0;
+  const nuevosT = res.nuevos + (ac ? Number(ac.nuevos) || 0 : 0), actT = res.actualizados + (ac ? Number(ac.actualizados) || 0 : 0);
+  if (hechos) try { mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Carga desde Excel · ' + hechos + ' producto' + (hechos === 1 ? '' : 's') + ' (' + nuevosT + ' nuevos, ' + actT + ' actualizados)' + (res.errores.length ? ' · ' + res.errores.length + ' con error' : '') }); } catch (e) {}
   delete res.deshacer; delete res.productos; // desde el Panel se deshace con el respaldo
   return res;
 }
@@ -2912,7 +2914,8 @@ function panelImportar_(d) {
 function importarProductos_(u, d) {
   req_(u, ['admin']);
   const res = importarFilas_(d, () => u);
-  if (res.cargados && MULTI_NEGOCIO && NEG) try { mAppend_('Seguimiento', { id: mId_('S'), negocioId: NEG.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'El negocio cargó ' + res.cargados + ' producto' + (res.cargados === 1 ? '' : 's') + ' desde Excel (' + res.nuevos + ' nuevos, ' + res.actualizados + ' actualizados)' }); } catch (e) {}
+  const ac = d.sinProductos ? null : (d.acum || {}), n = ac ? (res.cargados || 0) + (Number(ac.cargados) || 0) : 0; // por partes: se anota una vez, al final, con el total
+  if (n && MULTI_NEGOCIO && NEG) try { mAppend_('Seguimiento', { id: mId_('S'), negocioId: NEG.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'El negocio cargó ' + n + ' producto' + (n === 1 ? '' : 's') + ' desde Excel (' + (res.nuevos + (Number(ac.nuevos) || 0)) + ' nuevos, ' + (res.actualizados + (Number(ac.actualizados) || 0)) + ' actualizados)' }); } catch (e) {}
   return res;
 }
 // Campos de un producto que la carga puede cambiar: se guardan antes para poder deshacerla
@@ -3020,7 +3023,7 @@ function importarFilas_(d, quien) {
     } catch (e) { res.errores.push({ fila: x.fila, nombre: x.reg.nombre, error: e.message }); }
   });
   res.cargados = hechos;
-  res.productos = rows_('Productos');
+  if (!d.sinProductos) res.productos = rows_('Productos'); // en una carga por partes solo la última parte trae la lista
   return res;
 }
 /* Números que vienen del Excel del cliente: «L 1,200.50», «1.200,50», «1,200», «12,5». Si un texto no se entiende devuelve NaN.

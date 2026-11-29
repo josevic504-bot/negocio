@@ -2057,6 +2057,7 @@ async function api(action, data, silent) {
     let j;
     try { j = await r.json(); } catch (e) { if (!S.enPanel) marcarRed(false); throw sinRedErr('El servidor no respondió bien. Antes de repetir lo que estabas haciendo, revisa si ya quedó guardado; si sigue fallando, intenta de nuevo en un minuto.'); }
     if (!S.enPanel) marcarRed(true);
+    if (!j || typeof j.ok !== 'boolean') throw new Error('El servidor no pudo terminar a tiempo (la tarea era muy grande). Intenta de nuevo en un momento; si se repite, escríbenos.');
     if (!j.ok) return manejarError(j.error);
     return j.data;
   } finally { if (!silent) loader(false); }
@@ -5128,7 +5129,7 @@ function panelImportarRevision(id, n, filas, r, o) {
   h.botones(total ? [{ t: `Cargar ${total} producto${total === 1 ? '' : 's'}`, cls: 'pri big', fn: async () => {
     if (r.errores.length && !(await confirmar(`${r.errores.length === 1 ? 'Una fila tiene' : r.errores.length + ' filas tienen'} error y no se van a cargar. ¿Cargar las demás?`, { si: 'Cargar las demás' }))) return;
     if (o.propio) {
-      const f = await api('importarProductos', { filas, catDefecto: o.catDef });
+      const f = await cargarPorLotes('importarProductos', { catDefecto: o.catDef }, filas, r.errores, h);
       if (f.cargados && f.deshacer && f.deshacer.length) LS.set(impDesKey(id), JSON.stringify({ t: Date.now(), n: f.cargados, lista: f.deshacer }));
       if (f.productos) { S.productos = f.productos; guardarCache(); }
       toast(f.cargados === 1 ? '1 producto cargado' : f.cargados + ' productos cargados', 'ok', 4000);
@@ -5139,12 +5140,44 @@ function panelImportarRevision(id, n, filas, r, o) {
     let rb = null;
     try { rb = await api('panelRespaldoHacer', { id, forzar: true }, true); } catch (x) { rb = null; }
     if (!rb || !rb.id) { if (!(await confirmar('No se pudo hacer el respaldo antes de cargar. Si sigues, no vas a poder deshacer esta carga. ¿Cargar de todos modos?', { si: 'Cargar sin respaldo' }))) return; }
-    const f = await api('panelImportar', { negocio: id, filas, catDefecto: o.catDef });
+    const f = await cargarPorLotes('panelImportar', { negocio: id, catDefecto: o.catDef }, filas, r.errores, h);
     if (rb && rb.id && f.cargados) LS.set(impDesKey(id), JSON.stringify({ rid: rb.id, t: Date.now(), n: f.cargados }));
     toast(f.cargados + ' productos cargados a ' + nombre, 'ok', 4000);
     if (o.alCargar) o.alCargar();
     panelImportarListo(h, id, n, f, filas, !!(rb && rb.id));
   } }] : [{ t: 'Volver', cls: 'pri', fn: () => h.cerrar() }]);
+}
+// Cargas grandes en partes: el servidor tiene un límite de tiempo por petición y 500 productos de una vez lo pasaban.
+// Las filas que la revisión marcó con error (p. ej. repetidas) no se mandan, así un repetido nunca actualiza al primero.
+// Si una parte no alcanza a terminar (negocios con muchos productos), se reintenta la misma parte más pequeña:
+// el servidor no guarda nada de una petición que no terminó, así que no se repite nada.
+const LOTE_IMP = 25;
+async function cargarPorLotes(accion, base, filas, errores, h) {
+  const malas = new Set((errores || []).map(e => e.fila)), l = filas.filter(f => !malas.has(f._fila));
+  const tot = { cargados: 0, nuevos: 0, actualizados: 0, errores: (errores || []).slice(), deshacer: [], productos: null };
+  const btn = $('.sheet-f button', h.el), txt0 = btn ? btn.innerHTML : '';
+  let lote = LOTE_IMP;
+  for (let i = 0; i < l.length;) {
+    if (btn && l.length > lote) btn.innerHTML = `Cargando ${Math.min(i + lote, l.length)} de ${l.length}…`;
+    const ultimo = i + lote >= l.length;
+    let f;
+    try { f = await api(accion, Object.assign({}, base, { filas: l.slice(i, i + lote), sinProductos: !ultimo }, ultimo ? { acum: { cargados: tot.cargados, nuevos: tot.nuevos, actualizados: tot.actualizados } } : {}), true); }
+    catch (e) {
+      if (/no pudo terminar a tiempo/.test(e.message || '') && lote > 5) { lote = Math.ceil(lote / 2); continue; } // parte más pequeña
+      tot.parcial = { hechos: i, total: l.length, error: e.message || String(e) }; break;
+    }
+    i += lote;
+    tot.cargados += f.cargados || 0; tot.nuevos += f.nuevos || 0; tot.actualizados += f.actualizados || 0;
+    (f.errores || []).forEach(x => tot.errores.push(x)); (f.deshacer || []).forEach(x => tot.deshacer.push(x));
+    if (f.productos) tot.productos = f.productos;
+  }
+  if (btn) btn.innerHTML = txt0;
+  if (tot.parcial) {
+    if (!tot.cargados) throw new Error(tot.parcial.error);
+    toast(`Se cargaron ${tot.parcial.hechos} de ${tot.parcial.total}. Toca «Cargar productos» y sube el mismo archivo otra vez para terminar: los ya cargados se actualizan, no se repiten.`, 'error', 9000);
+    if (!tot.productos && accion === 'importarProductos') { try { await recargar(true); } catch (e) {} }
+  }
+  return tot;
 }
 function panelImportarListo(h, id, n, f, filas, conResp) {
   const nombre = n.negocio, ahora = new Date(), fin = new Date(ahora.getTime() + 86400000);
