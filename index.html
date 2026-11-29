@@ -5041,6 +5041,8 @@ async function leerLibroImportar(file) {
   if (!hojas.length) throw new Error('No encontré productos en el archivo. Revisa que la primera fila tenga los títulos (Nombre, Categoría, Precio…).');
   return hojas;
 }
+// ¿La hoja es la plantilla sin llenar? (todas sus filas empiezan con «Ejemplo:»)
+function soloEjemplos(H) { const j = H.auto.indexOf('nombre'); return j >= 0 && H.filas.length > 0 && H.filas.every(r => /^ejemplo\s*:/i.test(String(r[j] || '').trim())); }
 // Arma las filas para el servidor con la relación de columnas elegida
 function filasImportar(hoja, mapa) {
   let ejemplos = 0;
@@ -5072,7 +5074,7 @@ function panelImportar(id, n, propio) {
     const H = libro && libro[hs];
     $('#imp-arch', h.el).innerHTML = !libro ? `<b>${propio ? '2. Sube tu archivo' : '2. Archivo del cliente'}</b><p class="xs mut" style="margin:4px 0 8px">${propio ? 'Excel (.xlsx, .xls) o CSV: la plantilla llena, tu propia lista o el Excel de Treinta. Se reconocen tus propios títulos.' : 'La plantilla llena o la lista que te mandó el cliente: se reconocen sus propios títulos.'}</p><label class="btn pri">${ic('doc', 16)} Elegir archivo Excel<input type="file" accept=".xlsx,.xls,.csv" class="imp-f" hidden></label>`
       : `<div class="row sp"><b>${propio ? '2. Tu archivo' : '2. Archivo del cliente'}</b><label style="color:var(--pri);font-size:13px;cursor:pointer">Cambiar<input type="file" accept=".xlsx,.xls,.csv" class="imp-f" hidden></label></div>
-      <div class="li" style="padding:8px 0 0"><div class="av t-verde">${ic('doc', 18)}</div><div class="tx"><b>${esc(archivo)}</b><small>${libro.length} hoja${libro.length === 1 ? '' : 's'} con datos · ${H.filas.length} fila${H.filas.length === 1 ? '' : 's'} en «${esc(H.nombre)}»</small></div></div>
+      <div class="li" style="padding:8px 0 0"><div class="av t-verde">${ic('doc', 18)}</div><div class="tx"><b>${esc(archivo)}</b><small>${libro.length} hoja${libro.length === 1 ? '' : 's'} con datos · ${H.filas.length} fila${H.filas.length === 1 ? '' : 's'} en «${esc(H.nombre)}»</small></div></div>${soloEjemplos(H) ? `<div class="aviso warn sm" style="margin:10px 0 0">${ic('alert', 18)}<div><b>Esta es la plantilla sin llenar.</b><small>Solo trae las filas de ejemplo (las que empiezan con «Ejemplo:»), que no se cargan. Escribe ${propio ? 'tus productos' : 'los productos del cliente'} debajo de ellas, guarda el archivo y súbelo otra vez con «Cambiar».</small></div></div>` : ''}
       ${libro.length > 1 ? `<span class="op-l" style="margin-top:8px">¿Qué hoja tiene los productos?</span><div class="chips" style="flex-wrap:wrap">${libro.map((x, i) => `<button type="button" class="chip ${i === hs ? 'on' : ''}" data-hoja="${i}">${esc(x.nombre)}</button>`).join('')}</div>` : ''}`;
   };
   const pintaMapa = () => {
@@ -5108,7 +5110,7 @@ function panelImportar(id, n, propio) {
     if (!mapa.includes('precio')) throw new Error('Elige qué columna es el «Precio»');
     if (!mapa.includes('categoria') && !catDef) throw new Error('Elige qué columna es la «Categoría» o escribe una categoría para todos');
     const { filas, ejemplos } = filasImportar(H, mapa);
-    if (!filas.length) throw new Error(ejemplos ? 'El archivo solo tiene las filas de ejemplo. Escribe los productos del cliente debajo.' : 'La hoja no tiene productos');
+    if (!filas.length) throw new Error(ejemplos ? `El archivo solo tiene las filas de ejemplo. Escribe ${propio ? 'tus productos' : 'los productos del cliente'} debajo de ellas, guárdalo y súbelo otra vez.` : 'La hoja no tiene productos');
     const rev = await api(propio ? 'importarProductos' : 'panelImportar', propio ? { filas, revisar: true, catDefecto: catDef } : { negocio: id, filas, revisar: true, catDefecto: catDef });
     panelImportarRevision(id, n, filas, rev, { catDef, ejemplos, hoja: H, mapa, propio, alCargar: () => { h.cerrar(); } });
   }
