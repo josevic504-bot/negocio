@@ -429,7 +429,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .lg-hero{background:radial-gradient(130% 150% at 15% 0%,var(--h2) 0%,var(--h1) 75%);color:#fff;text-align:center;padding:42px 20px 96px;border-radius:0 0 40px 40px;position:relative;overflow:hidden}
 .lg-hero:before{content:"";position:absolute;width:300px;height:300px;border-radius:50%;right:-100px;top:-120px;background:radial-gradient(closest-side,rgba(255,255,255,.18),transparent)}
 .lg-hero:after{content:"";position:absolute;width:320px;height:320px;border-radius:50%;left:-130px;bottom:-210px;background:radial-gradient(closest-side,color-mix(in srgb,var(--a2) 50%,transparent),transparent)}
-.lg-hero>*{position:relative;z-index:1}.lg-hero.chico{padding:20px 20px 88px}.lg-hero.chico .mono{width:46px;height:46px}.lg-hero.chico .hero-name{font-size:27px}body:has(#login:not([hidden])) #demo-cta{display:none}#demo-cta{position:fixed;left:12px;right:12px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:8px;background:#221b2a;color:#fff;border-radius:16px;padding:8px 8px 8px 14px;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,.3)}#demo-cta span{flex:1;line-height:1.25}#demo-cta .btn{min-height:38px;padding:0 12px;font-size:13.5px;white-space:nowrap}#demo-cta .x{background:none;border:0;color:#fff;font-size:20px;padding:4px 8px;opacity:.8}@media(min-width:900px){#demo-cta{left:auto;right:20px;bottom:20px;max-width:420px}}.lg-hero .mono{width:72px;height:72px}
+.lg-hero>*{position:relative;z-index:1}.lg-hero.chico{padding:20px 20px 88px}.lg-hero.chico .mono{width:46px;height:46px}.lg-hero.chico .hero-name{font-size:27px}body:has(#login:not([hidden])) #demo-cta,body:has(#login:not([hidden])) #mu-bar{display:none}#mu-bar{position:fixed;left:12px;right:12px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:8px;background:#1d1b20;color:#fff;border-radius:16px;padding:7px 7px 7px 13px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.3)}#mu-bar span{flex:1;line-height:1.25}#mu-bar b{color:#ffd98a}#mu-bar .btn{min-height:36px;padding:0 11px;font-size:13px;white-space:nowrap}@media(min-width:900px){#mu-bar{left:auto;right:20px;bottom:20px;max-width:440px}}.mu-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}.mu-i{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border:1px solid var(--line);border-radius:14px;background:var(--card);font:600 11.5px/1.2 var(--font);color:var(--ink);cursor:pointer;text-align:center}.mu-i .gimg{width:44px;height:44px}.mu-i:disabled{opacity:.5}#demo-cta{position:fixed;left:12px;right:12px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:8px;background:#221b2a;color:#fff;border-radius:16px;padding:8px 8px 8px 14px;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,.3)}#demo-cta span{flex:1;line-height:1.25}#demo-cta .btn{min-height:38px;padding:0 12px;font-size:13.5px;white-space:nowrap}#demo-cta .x{background:none;border:0;color:#fff;font-size:20px;padding:4px 8px;opacity:.8}@media(min-width:900px){#demo-cta{left:auto;right:20px;bottom:20px;max-width:420px}}.lg-hero .mono{width:72px;height:72px}
 .lg-card{position:relative;z-index:2;background:var(--card);border:1px solid var(--line);border-radius:28px;box-shadow:0 18px 44px rgba(0,0,0,.14);padding:22px 20px 16px;margin:-70px auto 16px;width:min(460px,calc(100% - 24px))}
 .in-wrap{overflow:hidden;margin:-4px -20px 0;touch-action:pan-y}
 .in-track{display:flex;transition:transform .35s ease}
@@ -1796,7 +1796,7 @@ function demoShims(DEMO) {
 
 // Compila el código del servidor con los simuladores
 function demoCompilar(src, DEMO) {
-  const exp = ['MULTI_NEGOCIO', 'letras_', 'limpiarFotos_', 'route_', 'instalar', 'rows_', 'upsert_', 'hash_', 'ahora_', 'hoy_', 'sembrarEjemplo_', 'NEG_', 'negocioPorId_', 'setNegocio_', 'mRows_', 'cell_', 'idMs_', 'msDeLocal_'];
+  const exp = ['MULTI_NEGOCIO', 'letras_', 'limpiarFotos_', 'route_', 'instalar', 'rows_', 'upsert_', 'hash_', 'ahora_', 'hoy_', 'sembrarEjemplo_', 'MUESTRA_NEG', 'NEG_', 'negocioPorId_', 'setNegocio_', 'mRows_', 'cell_', 'idMs_', 'msDeLocal_'];
   return new Function('SpreadsheetApp', 'Utilities', 'CacheService', 'LockService', 'Logger', 'ContentService', 'PropertiesService', 'DriveApp',
     src + '\nfunction NEG_(){return NEG;}\nreturn {' + exp.map(n => n + ':' + n).join(',') + '};')(...demoShims(DEMO));
 }
@@ -2024,7 +2024,7 @@ const iluProd = p => { const n = norm(p.nombre), t = norm((p.categoria || '') + 
   // Primero por el nombre con los dibujos del giro, luego con la categoría, luego los dibujos generales y al final el del giro
   const x = gl.find(x => x[0].test(n)) || gl.find(x => x[0].test(t)) || gen.find(x => x[0].test(t)), d = x ? x[1] : ILU_DEF[g] || ILUS[ILUS.length - 1][1];
   return `<span class="ilu"><svg viewBox="0 0 48 48"><path d="${d}"/></svg></span>`; };
-const fotoSrc = f => !f ? '' : String(f).indexOf('data:') === 0 || String(f).indexOf('http') === 0 || String(f).indexOf('iconos/') === 0 ? f : 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f) + '&sz=w600';
+const fotoSrc = f => !f ? '' : String(f).indexOf('data:') === 0 || String(f).indexOf('http') === 0 || String(f).indexOf('iconos/') === 0 || String(f).indexOf('muestra/') === 0 ? f : 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f) + '&sz=w600';
 const fotoAncha = f => fotoSrc(f).replace('sz=w600', 'sz=w1400');
 function avatarProd(p, cls) {
   const src = fotoSrc(p.foto);
@@ -2846,6 +2846,8 @@ function pintarLogin() {
   // Llegó con «Verlo por dentro»: entra de una vez al negocio de ejemplo
   if (demo) { let dd = ''; try { dd = sessionStorage.getItem(LS_NS + 'demoDirecto') || ''; sessionStorage.removeItem(LS_NS + 'demoDirecto'); } catch (e) {} const b = dd && $('#login [data-a="demoEjemplo"]'); if (b) setTimeout(() => b.click(), 50); }
   const fl = $('#f-log'); if (fl) fl.onsubmit = ingresar;
+  if (fl && multi) muestraLoginBind(fl);
+  if (demo && muestraOn()) muestraGirosPintar();
   aplicarTema(LS.get('tema', TEMA_DEF));
 }
 const GIROS_LOCAL = [['tienda', 'Tienda / pulpería'], ['variedades', 'Tienda de variedades'], ['ferreteria', 'Ferretería'], ['comida', 'Restaurante / comida'], ['boutique', 'Boutique / ropa y calzado'],
@@ -2883,6 +2885,69 @@ function pintarIntro() {
 ACC.introSig = () => { S.introN = Math.min(INTRO.length - 1, (S.introN || 0) + 1); pintarIntro(); };
 // Pasos del registro (Panel Molina): se anotan como visitas «r-…» para saber dónde se va la gente que llega de un anuncio. No guardan nada personal.
 const pasoReg = p => { if (DEMO.on) return; try { (window.mvq = window.mvq || []).push('r-' + p); } catch (e) {} };
+/* ---- Cuenta de muestra (1.9.100): Vic escribe 0000-0000 y su clave de muestra, elige el giro y se arma en su teléfono
+ * un negocio de ejemplo con fotos y movimientos. El servidor solo revisa la clave: no se crea cuenta ni sale en el Panel. */
+const MUESTRA_WA = '00000000';
+const esMuestraWa = v => String(v || '').replace(/\D/g, '') === MUESTRA_WA;
+const muestraOn = () => { try { return sessionStorage.getItem(LS_NS + 'muestra') === '1'; } catch (e) { return false; } };
+const MUESTRA_GIROS = ['tienda', 'variedades', 'ferreteria', 'comida', 'boutique', 'farmacia', 'vitaminas', 'repuestos', 'carwash', 'tecnologia', 'belleza', 'catalogo', 'panaderia', 'servicios', 'streaming', 'compras', 'recargas', 'floristeria', 'manualidades', 'joyeria', 'veterinaria'];
+const MUESTRA_CORTO = { tienda: 'Pulpería', comida: 'Restaurante', boutique: 'Boutique', repuestos: 'Repuestos', carwash: 'Carwash', tecnologia: 'Celulares', belleza: 'Salón', catalogo: 'Catálogo', panaderia: 'Panadería', compras: 'Compras en línea', recargas: 'Recargas', manualidades: 'Manualidades' };
+const muestraNom = g => MUESTRA_CORTO[g] || ((GIROS_LOCAL.find(x => x.id === g) || { n: g }).n).split(' /')[0].split(' (')[0];
+function muestraLoginBind(fl) {
+  const u = $('#l-user', fl), pa = $('#l-pass', fl), lb = pa.closest('.fld').querySelector('span'), bt = $('button[type="submit"]', fl);
+  u.addEventListener('input', () => { const m = esMuestraWa(u.value);
+    lb.textContent = m ? 'Clave de muestra' : 'PIN'; pa.maxLength = m ? 30 : 6; pa.inputMode = m ? 'text' : 'numeric'; bt.textContent = m ? 'Entrar a la muestra' : 'Ingresar'; });
+}
+async function muestraEntrar(clave) {
+  try {
+    if (!clave) throw new Error('Escribe tu clave de muestra');
+    await api('muestraEntrar', { clave });
+    try { sessionStorage.setItem(LS_NS + 'muestra', '1'); sessionStorage.setItem(LS_NS + 'modoSes', 'demo'); } catch (e) {}
+    location.replace(location.pathname);
+  } catch (e) { const el = $('#l-err'); if (el) el.textContent = e.message; }
+}
+function muestraGirosPintar() {
+  const card = $('#login .lg-card'); if (!card) return;
+  card.innerHTML = `<h3 class="lg-t">¿Qué negocio quieres mostrar?</h3><p class="lg-p">Se arma en este teléfono un negocio de ejemplo con fotos, ventas y clientes. No llega al servidor ni sale en el Panel.</p>
+    <div class="mu-g">${MUESTRA_GIROS.map(g => `<button type="button" class="mu-i" data-a="muestraGiro" data-g="${g}">${giroImg(g)}<span>${esc(muestraNom(g))}</span></button>`).join('')}</div>
+    <button class="btn ghost big" data-a="muestraSalir">Salir de la muestra</button><div class="lg-err" id="l-err"></div>`;
+  const h = $('#login .hero-tag'); if (h) h.textContent = 'Cuenta de muestra';
+}
+ACC.muestraGiro = async el => {
+  const g = el.dataset.g; $$('.mu-i').forEach(b => { b.disabled = true; }); el.querySelector('span').textContent = 'Preparando…';
+  try {
+    ['demo_db', 'demo_cache', 'token_demo', 'cache_demo', 'ticket_demo', 'nombre_demo', 'logo_demo', 'eslogan_demo'].forEach(k => LS.del(k));
+    DEMO.route = null; DEMO.db = null; DEMO.cache = null; S.ticket = { items: [], clienteId: '', pedidoId: '', descuento: 0 };
+    await demoFuente(); demoBackend();
+    const B = DEMO.B, M = (B.MUESTRA_NEG || {})[g] || [muestraNom(g), 'Dueño de ejemplo'];
+    S.sinPausa = true;
+    let r;
+    try {
+      r = await api('registrar', { negocio: M[0], giro: g, ciudad: 'San Pedro Sula', nombre: M[1], whatsapp: '9876-0000', pin: '1234', taller: 'si' });
+      const lic = B.mRows_('Licencias').filter(l => l.whatsapp === '50498760000').pop();
+      B.setNegocio_(B.negocioPorId_(lic.id));
+      B.sembrarEjemplo_(r.usuario.id, g);
+      demoGuardar(); DEMO.route = null;
+    } finally { S.sinPausa = false; }
+    LS.set('muestraGiro', g);
+    await entrarCon(r);
+    muestraBarra();
+    toast(M[0] + ' listo para mostrar', 'ok', 3500);
+  } catch (e) { err(e); $$('.mu-i').forEach(b => { b.disabled = false; }); el.querySelector('span').textContent = muestraNom(g); }
+};
+function muestraBarra() {
+  const ya = $('#mu-bar'); if (!DEMO.on || !muestraOn()) { if (ya) ya.remove(); return; }
+  if (ya) ya.remove();
+  const d = document.createElement('div'); d.id = 'mu-bar';
+  d.innerHTML = `<span>👁 Modo muestra · <b>${esc(muestraNom(LS.get('muestraGiro', '')))}</b></span><button class="btn" data-a="muestraCambiar">Cambiar giro</button><button class="btn ghost" data-a="muestraSalir" style="color:#fff">Salir</button>`;
+  document.body.appendChild(d);
+}
+ACC.muestraCambiar = () => { salir(true); S.lmodo = 'demo'; pintarLogin(); };
+ACC.muestraSalir = () => {
+  ['demo_db', 'demo_cache', 'token_demo', 'cache_demo', 'ticket_demo', 'nombre_demo', 'logo_demo', 'eslogan_demo', 'muestraGiro'].forEach(k => LS.del(k));
+  try { sessionStorage.removeItem(LS_NS + 'muestra'); sessionStorage.removeItem(LS_NS + 'modoSes'); } catch (e) {}
+  LS.set('modo', 'real'); location.replace(location.pathname);
+};
 // «Verlo por dentro»: abre el negocio de ejemplo sin registrarse y deja a la mano el botón para crear la cuenta
 ACC.verDemo = () => { pasoReg('demo'); LS.set('demoVisita', '1'); try { sessionStorage.setItem(LS_NS + 'modoSes', 'demo'); sessionStorage.setItem(LS_NS + 'demoDirecto', '1'); } catch (e) {} location.replace(location.pathname); };
 ACC.demoCrear = () => { LS.del('demoVisita'); LS.del('demoAvisoVisto'); LS.set('volvioDemo', '1'); LS.set('introVisto', '1'); LS.set('modo', 'real'); try { sessionStorage.removeItem(LS_NS + 'modoSes'); } catch (e) {} location.replace(location.pathname); };
@@ -2916,6 +2981,7 @@ ACC.introVer = () => { S.lmodo = 'intro'; S.introN = 0; pintarLogin(); window.sc
 async function ingresar(ev) {
   ev.preventDefault();
   $('#l-err').textContent = '';
+  if (S.multi && esMuestraWa($('#l-user').value)) return muestraEntrar($('#l-pass').value.trim());
   try {
     const cred = S.multi ? { whatsapp: $('#l-user').value, pin: $('#l-pass').value.trim() } : { usuario: $('#l-user').value.trim(), clave: $('#l-pass').value };
     const pref = S.multi ? LS.get('negPref_' + String(cred.whatsapp).replace(/\D/g, '').slice(-8), '') : '';
@@ -4020,8 +4086,14 @@ function pnMarketing(d) {
       ${pnFila('panelDatosPago', 'bank', 'var(--pri2)', 'Tus datos para que te paguen', d.datosPagoLic ? esc(d.datosPagoLic) : '<span style="color:var(--warn)">Escríbelos: los clientes los ven al pagar</span>')}
       ${pnFila('panelEnlaces', 'link', 'var(--pri2)', 'Tus enlaces para compartir', (d.vendedores || []).length ? `Por canal y de ${d.vendedores.length} vendedor${d.vendedores.length === 1 ? '' : 'es'}` : 'Por canal y enlaces de vendedores')}
       ${pnFila('panelPlantillas', 'edit', 'var(--pri2)', 'Plantillas de WhatsApp', 'Mensajes listos para cada cliente')}
+      ${pnFila('panelMuestraClave', 'key', 'var(--pri2)', 'Clave de la cuenta de muestra', d.muestraClave ? 'Entras con 0000-0000 y tu clave para enseñar cada giro' : '<span style="color:var(--warn)">Créala para enseñar el programa por giro (usuario 0000-0000)</span>')}
     </div>`;
 }
+ACC.panelMuestraClave = () => {
+  const h = hoja({ titulo: 'Clave de la cuenta de muestra', cls: 'chica', html: `<p class="sm mut" style="margin-top:0">Para enseñar el programa: en la pantalla de ingreso escribe <b>0000-0000</b> y esta clave, y eliges el giro. El negocio de muestra se arma solo en tu teléfono y no sale aquí en el Panel.</p>
+    <label class="fld"><span>Clave nueva (4 a 30 caracteres)</span>${pw('id="pm-cl" maxlength="30" autocomplete="new-password"')}</label>` });
+  h.botones([{ t: 'Guardar', cls: 'pri', fn: async () => { await api('panelMuestraClave', { clave: $('#pm-cl', h.el).value.trim() }); h.cerrar(); toast('Clave de muestra guardada', 'ok'); if (P.d) P.d.muestraClave = true; panelPinta(); } }]);
+};
 ACC.panelFiltro = el => { P.f.est = el.dataset.k; panelPinta(); };
 ACC.panelFiltroEtq = el => { P.f.etq = el.dataset.k; panelPinta(); };
 // Una sola tarjeta por cliente: datos, estado y lo pendiente (mensajes de soporte y a quién escribirle hoy)
@@ -5863,7 +5935,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (q.has('panel')) { if (DEMO.on) { try { await demoFuente(); demoBackend(); } catch (e) { toast(e.message, 'error'); } } return iniciarPanel(); }
   demoCta();
   // Contador de visitas (Panel Molina): cuenta a quien abre el enlace; no a los clientes con sesión
-  if (S.token && !DEMO.on) mvMarca('mv_cliente'); else (window.mvq = window.mvq || []).push(DEMO.on ? 'demo' : 'negocio');
+  if (S.token && !DEMO.on) mvMarca('mv_cliente'); else if (!muestraOn()) (window.mvq = window.mvq || []).push(DEMO.on ? 'demo' : 'negocio'); // la cuenta de muestra de Vic no cuenta como visita
+  muestraBarra();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || (location.hostname === 'localhost' && LS.get('swPrueba', '') === '1'))) { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.tipo === 'ir' && S.user && VISTAS[e.data.vista]) { cerrarHojas(); ir(e.data.vista); } });
   if (S.token) {

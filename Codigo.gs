@@ -329,6 +329,8 @@ function route_(req) {
   if (a === 'info') return { multi: MULTI_NEGOCIO, version: VERSION };
   // Contador de visitas (público, sin usuario)
   if (a === 'visita') return visita_(d, ipDe_(req));
+  // Cuenta de muestra de Vic (0000-0000): solo se revisa la clave; el negocio de muestra vive en su teléfono
+  if (a === 'muestraEntrar') return muestraEntrar_(d, ipDe_(req));
   // Tiendas Catrachas: formulario público «Aparece aquí» (molinasoluciones.com/aparecer/)
   if (a === 'solicitudDir') return solicitudDir_(d, ipDe_(req));
   // Tienda en línea (página pública, sin usuario)
@@ -2748,6 +2750,23 @@ function cambiarGiro_(u, d) {
 /* ===================== PANEL MOLINA (súper admin) Y SOPORTE ===================== */
 /* El panel se abre en …/?panel con la clave guardada en Propiedades del script → PANEL_CLAVE.
  * Desde ahí se administran todos los negocios: licencias, Plus, prueba, pagos, seguimiento y el chat de soporte. */
+/* ---- Cuenta de muestra (1.9.100): Vic entra con 0000-0000 y su clave de muestra para enseñar el programa por giro.
+ * El servidor solo revisa la clave (con el mismo bloqueo por intentos que el Panel): no crea cuenta ni deja rastro en el Panel. */
+function muestraEntrar_(d, ip) {
+  const k = ip ? 'm' + ip : 'MUESTRA';
+  bloqueado_(k, 'Demasiados intentos.');
+  const clave = String(PropertiesService.getScriptProperties().getProperty('MUESTRA_CLAVE') || '');
+  if (!clave) throw new Error('Todavía no hay clave de muestra: créala en el Panel Molina › Marketing › Clave de la cuenta de muestra.');
+  if (String(d.clave || '') !== clave) { const seg = fallo_(k, 5); throw new Error('Clave de muestra incorrecta' + (seg ? '. Espera ' + bloqTexto_(seg) + '.' : '')); }
+  acierto_(k);
+  return { ok: true };
+}
+function panelMuestraClave_(d) {
+  const c = String(d.clave || '').trim();
+  if (c.length < 4 || c.length > 30) throw new Error('La clave de muestra debe tener de 4 a 30 caracteres');
+  PropertiesService.getScriptProperties().setProperty('MUESTRA_CLAVE', c);
+  return { ok: true };
+}
 function panelClave_() { return String(PropertiesService.getScriptProperties().getProperty('PANEL_CLAVE') || ''); }
 function panelLogin_(d, ip) {
   if (!MULTI_NEGOCIO) throw new Error('El panel solo funciona en modo multi-negocio');
@@ -2774,6 +2793,7 @@ function panelAuth_(req) {
 function rutaPanel_(a, d) {
   switch (a) {
     case 'panelResumen':           return panelResumen_();
+    case 'panelMuestraClave':      return panelMuestraClave_(d);
     case 'panelNegocio':           return panelNegocio_(d);
     case 'panelImportar':          return panelImportar_(d);
     case 'panelVerApp':            return panelVerApp_(d);
@@ -2960,7 +2980,7 @@ function panelResumen_() {
     avisosCli: segs.filter(x => x.tipo === 'cliente' && diasDesde_(x.fecha) <= 7).sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 10).map(x => { const l = vivas.concat(mRows_('Licencias').filter(esEliminada_)).find(k => k.id === x.negocioId) || {}; return { id: x.negocioId, negocio: l.negocio || '', fecha: x.fecha, nota: x.nota }; }),
     contactar: lics.filter(x => x.contactar).sort((a, b) => orden[a.contactar] - orden[b.contactar]),
     negocios: lics.concat(colabs), duplicados: dup.map(l => ({ id: l.id, negocio: l.negocio, dueno: l.dueno, whatsapp: l.whatsapp, registro: l.registro, estado: l.estado, limpiada: String(l.estado).toLowerCase() === 'duplicada' })),
-    comprobantes: panelComprobantes_(), datosPagoLic: PropertiesService.getScriptProperties().getProperty('DATOS_PAGO_LIC') || '', soporteSin: sop.filter(c => Number(c.sinLeerAdm) > 0).length, erroresAbiertos: sop.filter(c => c.motivo === 'error' && c.estado !== 'resuelto').length, plantillas: plantillas_(), hoy: hoy_() };
+    comprobantes: panelComprobantes_(), datosPagoLic: PropertiesService.getScriptProperties().getProperty('DATOS_PAGO_LIC') || '', muestraClave: !!PropertiesService.getScriptProperties().getProperty('MUESTRA_CLAVE'), soporteSin: sop.filter(c => Number(c.sinLeerAdm) > 0).length, erroresAbiertos: sop.filter(c => c.motivo === 'error' && c.estado !== 'resuelto').length, plantillas: plantillas_(), hoy: hoy_() };
 }
 /* ---- Panel: entrar a ver la app de un negocio (modo soporte, solo ver, 2 horas) ---- */
 function panelVerApp_(d) {
@@ -7156,7 +7176,8 @@ function instalarNegocio_(op) {
  * No se usa en tu servidor real: el modo prueba del navegador la llama para llenar
  * un negocio ficticio con historia (ventas, compras, gastos, pedidos…).
  */
-function sembrarEjemplo_(adminId) {
+function sembrarEjemplo_(adminId, giro) {
+  if (giro && giro !== 'variedades') return sembrarGiro_(adminId, giro); // cuenta de muestra: negocio de ejemplo del giro elegido
   let semilla = 20261011;
   const rnd = () => { semilla |= 0; semilla = semilla + 0x6D2B79F5 | 0; let t = Math.imul(semilla ^ semilla >>> 15, 1 | semilla); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const pick = a => a[Math.floor(rnd() * a.length)];
@@ -7188,7 +7209,7 @@ function sembrarEjemplo_(adminId) {
       ['Gorra deportiva','Ropa','🧢',220,110,12,'Color: Negro, Azul, Rojo'],['Bocina portátil','Tecnología','🔊',890,560,5],['Envoltura de regalo','Regalos','🎁',40,10,0]];
     GIROS.variedades.ej.concat(extra).forEach((x, i) => {
       upsert_('Productos', { codigo: '750' + String(1000 + i * 37), nombre: x[0], categoria: x[1], icono: x[2], precio: x[3], costo: x[4],
-        tipo: x[5] > 0 ? 'producto' : 'servicio', unidad: 'unidad', stock: 0, stockMin: x[5] > 0 ? Math.max(2, Math.round(x[5] / 4)) : 0, tasaIsv: '', foto: '',
+        tipo: x[5] > 0 ? 'producto' : 'servicio', unidad: 'unidad', stock: 0, stockMin: x[5] > 0 ? Math.max(2, Math.round(x[5] / 4)) : 0, tasaIsv: '', foto: FOTOS_MUESTRA[x[0]] || '',
         descripcion: '', opciones: x[6] || '', tienda: true, activo: true, creado: reloj.f });
     });
     const prods = rows_('Productos');
@@ -7339,6 +7360,133 @@ function sembrarEjemplo_(adminId) {
       ['Materiales', 'Peluches pequeños', 30, 60], ['Materiales', 'Flores artificiales', 1, 900], ['Alimentación', 'Café y pan para la tarde de armado', 1, 120]]);
     reloj.f = fechaHace(2, 15, 0);
     productoProyecto_(admin, { registro: { proyectoId: dm.id, nombre: 'Tarjeta con dedicatoria', cantidad: 30, unidad: 'unidad', peso: 0.15 } });
+  } finally { ahora_ = origAhora; RELOJ_ = null; }
+  return true;
+}
+
+/* ===================== CUENTA DE MUESTRA POR GIRO (1.9.100) =====================
+ * Negocio de ejemplo del giro elegido, armado en el teléfono de Vic (motor local): nombre propio, los 8 primeros productos
+ * de ejemplo del giro con foto, ventas de 45 días, clientes, compras, gastos, cierre de caja, pedidos en línea y un mensaje. */
+// Fotos de los productos de ejemplo (Unsplash, guardadas en el sitio): nombre del producto → archivo
+const FOTOS_MUESTRA = {"Arroz 1 lb":"muestra/arroz-1-lb.webp","Frijoles rojos 1 lb":"muestra/frijoles-rojos-1-lb.webp","Aceite 750 ml":"muestra/aceite-750-ml.webp","Refresco 2 L":"muestra/refresco-2-l.webp","Lavado y aspirado":"muestra/lavado-y-aspirado.webp","Lavado completo (motor incluido)":"muestra/lavado-completo-motor-incluido.webp","Pulido y encerado":"muestra/pulido-y-encerado.webp","Limpieza de tapicería":"muestra/limpieza-de-tapiceria.webp"};
+// giro → [negocio, dueño, eslogan, sobre nosotros]
+const MUESTRA_NEG = {
+  tienda: ['Pulpería La Bendición', 'Marta Cruz', 'Lo de todos los días, cerca de tu casa', 'Atendemos al barrio desde 2012 con precios justos.'],
+  variedades: ['Variedades Sofía', 'Sofía Hernández', 'Todo lo que buscas, en un solo lugar', 'Negocio familiar desde 2015.'],
+  ferreteria: ['Ferretería El Constructor', 'Roberto Aguilar', 'Todo para tu obra', 'Materiales y herramientas con asesoría.'],
+  comida: ['Comedor Doña Lupe', 'Lupe Ramírez', 'Sazón catracho de verdad', 'Comida casera hecha al momento.'],
+  boutique: ['Boutique Valentina', 'Valentina Mejía', 'Moda que te queda', 'Ropa y calzado de temporada.'],
+  farmacia: ['Farmacia San Rafael', 'Dr. Andrés Paz', 'Tu salud, cerca de ti', 'Medicamentos y cuidado personal.'],
+  vitaminas: ['Vida Natural HN', 'Karla Rivera', 'Energía para tu día', 'Suplementos originales con asesoría.'],
+  repuestos: ['Repuestos y Taller El Pistón', 'Mario Fúnez', 'La pieza que tu carro necesita', 'Repuestos para carro y moto con taller propio.'],
+  carwash: ['Lavado Express Centro', 'Marvin Reyes', 'Tu carro como nuevo', 'Lavado a mano, detallado y encerado.'],
+  tecnologia: ['Cel Center HN', 'Kevin Paz', 'Tecnología a tu alcance', 'Celulares, accesorios y reparaciones.'],
+  belleza: ['Salón Bella Luna', 'Luna Castillo', 'Tu mejor versión', 'Belleza, uñas y cuidado de piel.'],
+  catalogo: ['Glam by Andrea', 'Andrea Flores', 'Maquillaje y moda por catálogo', 'Pedidos por catálogo con entrega a domicilio.'],
+  panaderia: ['Panadería La Espiga', 'Don Julio Martínez', 'Pan fresco todos los días', 'Pan artesanal y repostería por encargo.'],
+  servicios: ['Servicios Técnicos Rivera', 'Jorge Rivera', 'Soluciones a domicilio', 'Instalaciones y mantenimiento.'],
+  streaming: ['Stream Total HN', 'Daniel Ortiz', 'Tus series favoritas', 'Perfiles y cuentas con renovación mensual.'],
+  compras: ['Compras USA Express', 'Gaby Pineda', 'Lo de afuera, sin complicaciones', 'Pedidos de Shein, Temu y Amazon.'],
+  recargas: ['Gamer Zone Recargas', 'Luis Mejía', 'Recargas al instante', 'Diamantes, UC y Robux en minutos.'],
+  floristeria: ['Floristería Jardín Encantado', 'Rosa Elena Paz', 'Flores para cada momento', 'Arreglos para toda ocasión.'],
+  manualidades: ['Detalles Mágicos', 'Fernanda López', 'Regalos hechos con amor', 'Detalles personalizados a mano.'],
+  joyeria: ['Joyería Esmeralda', 'Carlos Zelaya', 'Brilla en cada ocasión', 'Oro y plata con garantía.'],
+  veterinaria: ['Veterinaria Patitas Felices', 'Dra. Paola Núñez', 'Cuidamos a tu peludito', 'Consultas, vacunas, estética y hospedaje.']
+};
+function sembrarGiro_(adminId, giro) {
+  const g = GIROS[giro]; if (!g) throw new Error('Ese tipo de negocio no existe');
+  const M = MUESTRA_NEG[giro] || [g.n, 'Dueño de ejemplo', '', ''];
+  let semilla = 20261129;
+  const rnd = () => { semilla |= 0; semilla = semilla + 0x6D2B79F5 | 0; let t = Math.imul(semilla ^ semilla >>> 15, 1 | semilla); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const fechaHace = (dias, hh, mm) => Utilities.formatDate(new Date(Date.now() - dias * 86400000), TZ, 'yyyy-MM-dd') + 'T' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  const reloj = { f: null }, origAhora = ahora_;
+  ahora_ = () => reloj.f || origAhora();
+  RELOJ_ = reloj;
+  try {
+    const admin = rows_('Usuarios').find(x => x.id === adminId);
+    if (MULTI_NEGOCIO && NEG) { mSet_('Licencias', NEG.lic, { plus: 'Sí', estado: 'Activa' }); NEG.lic.plus = 'Sí'; NEG.lic.estado = 'Activa'; CacheService.getScriptCache().remove('L_' + NEG.id); }
+    else PropertiesService.getScriptProperties().setProperty('PLUS', 'activo');
+    guardarConfig_({ nombre: M[0], eslogan: M[2], direccion: 'Barrio Guamilito, 5 calle, San Pedro Sula', telefono: '9999-0000', tienda: 'si', tiendaEnvio: '50', tiendaMinimo: '0',
+      tiendaHorario: 'Lunes a sábado · 7:00 a. m. a 6:00 p. m.', tiendaMensaje: '¡Bienvenido a ' + M[0] + '! Haz tu pedido aquí y te atendemos de inmediato.',
+      tiendaDatosPago: 'BAC Credomatic · Cuenta 7300-1234-5 · a nombre de ' + M[1], fondoCaja: '500', tiendaSobre: M[3], tiendaAbre: '07:00', tiendaCierra: '18:00', tiendaDias: '1,2,3,4,5,6',
+      duenoNombre: M[1], duenoCargo: 'Propietario', duenoMensaje: 'Gracias por preferirnos. Escríbenos por aquí y con gusto te atendemos.', duenoDatos: 'Atención personal | San Pedro Sula' });
+    const wa = MULTI_NEGOCIO ? n => '504' + n : n => n;
+    guardarUsuario_(admin, { registro: { usuario: wa(MULTI_NEGOCIO ? '88881111' : 'carla'), nombre: 'Carla Mejía', rol: 'cajero', color: '#1f7cff', activo: true }, clave: MULTI_NEGOCIO ? '1111' : 'carla123' });
+    const cajera = rows_('Usuarios').find(x => x.rol === 'cajero');
+    // Productos: los 8 primeros de ejemplo del giro, con foto; el resto queda guardado pero no se muestra
+    reloj.f = fechaHace(60, 8, 0);
+    cargarEjemplos_(admin, { giro: giro });
+    const quedan = g.ej.slice(0, 8).map(x => x[0]), ini = {};
+    rows_('Productos').forEach(p => {
+      const f = FOTOS_MUESTRA[p.nombre], fuera = quedan.indexOf(p.nombre) < 0;
+      if (f || fuera) upsert_('Productos', Object.assign({ id: p.id }, f ? { foto: f } : {}, fuera ? { activo: false, tienda: false } : {}));
+      if (!fuera && p.tipo === 'producto') ini[p.id] = 30;
+    });
+    if (Object.keys(ini).length) moverStock_(ini, 'inicial', '', admin, 'Existencia inicial', reloj.f);
+    const C = [['Ana Martínez','9876-5432','Col. Jardines del Valle',3000],['Carlos Reyes','3345-1122','Res. Los Álamos',5000],['María José Paz','9512-7788','',0],
+      ['Luis Fernández','8890-2233','Col. Trejo',2000],['Gabriela Pineda','3178-4545','',0],['Jorge Castillo','9990-1010','Barrio Paz Barahona',4000]]
+      .map(c => upsert_('Clientes', { nombre: c[0], telefono: c[1], direccion: c[2], limite: c[3], rtn: '', correo: '', notas: '', activo: true, creado: fechaHace(55, 9, 0) }));
+    const prov = upsert_('Proveedores', { nombre: 'Distribuidora El Sol', telefono: '2550-1000', contacto: 'Mario López', rtn: '', direccion: 'San Pedro Sula', notas: '', activo: true, creado: fechaHace(58, 9, 0) });
+    const vendibles = () => rows_('Productos').filter(p => p.activo && (p.tipo !== 'producto' || p.stock > 2));
+    // Ventas de 45 días
+    const ya = Number(origAhora().slice(11, 13)) * 60 + Number(origAhora().slice(14, 16));
+    for (let dia = 45; dia >= 0; dia--) {
+      const n = dia === 0 ? 8 : 4 + Math.floor(rnd() * 6) + (dia % 7 === 1 ? 3 : 0), horas = [];
+      for (let j = 0; j < n; j++) horas.push((7 + Math.floor(rnd() * 10)) * 60 + Math.floor(rnd() * 60));
+      horas.sort((x, y) => x - y);
+      horas.forEach(hm => {
+        if (dia === 0 && hm > ya - 3) return;
+        reloj.f = fechaHace(dia, Math.floor(hm / 60), hm % 60);
+        const disp = vendibles(); if (!disp.length) return;
+        const items = [], usados = {};
+        for (let q = 0, k = 1 + Math.floor(rnd() * 2); q < k; q++) { const p = pick(disp); if (usados[p.id]) continue; usados[p.id] = 1;
+          const V = varsDe_(p), vk = V ? Object.keys(V)[Math.floor(rnd() * Object.keys(V).length)] : '';
+          items.push({ productoId: p.id, cantidad: p.precio < 120 ? 1 + Math.floor(rnd() * 3) : 1, variante: vk, descripcion: p.nombre + (vk ? ' · ' + vk : '') }); }
+        const r = rnd(), cli = rnd() < 0.5 ? pick(C) : null;
+        let metodo = r < 0.6 ? 'Efectivo' : r < 0.76 ? 'Tarjeta' : r < 0.92 ? 'Transferencia' : 'Crédito';
+        if (metodo === 'Crédito' && (!cli || !cli.limite)) metodo = 'Efectivo';
+        try { venta_(rnd() < 0.6 ? cajera : admin, { items: items, clienteId: cli ? cli.id : '', metodo: metodo, recibido: metodo === 'Crédito' ? 0 : '' }); } catch (e) { /* sin existencia o sin crédito: se omite */ }
+      });
+      if (dia % 10 === 3) { // compra de mercadería
+        const lista = rows_('Productos').filter(p => p.activo && p.tipo === 'producto' && !varsDe_(p)).sort((a, b) => a.stock - b.stock).slice(0, 3);
+        if (lista.length) { reloj.f = fechaHace(dia, 10, 15); try { compra_(admin, { proveedorId: prov.id, factura: '000-001-01-' + String(1200 + dia), metodo: 'Efectivo', items: lista.map(p => ({ productoId: p.id, cantidad: 12, costo: Number(p.costo) || r2_(p.precio * 0.6) })) }); } catch (e) {} }
+      }
+      if (dia % 9 === 4) { const deud = clientesConSaldo_().filter(c => c.saldo > 0); if (deud.length) { reloj.f = fechaHace(dia, 16, 20); const c = pick(deud); try { abono_(admin, { clienteId: c.id, monto: r2_(Math.min(c.saldo, 300)), metodo: 'Efectivo' }); } catch (e) {} } }
+    }
+    // Gastos fijos del mes
+    const inicio = fechaHace(45, 0, 0).slice(0, 10);
+    [0, 1].forEach(m => { const mes = Utilities.formatDate(new Date(Date.now() - m * 30 * 86400000), TZ, 'yyyy-MM');
+      [[mes + '-01', 'Alquiler', 'Alquiler del local', 5500, 'Transferencia'], [mes + '-05', 'Servicios', 'Energía eléctrica', 980, 'Efectivo'], [mes + '-06', 'Servicios', 'Internet', 890, 'Tarjeta'], [mes + '-15', 'Planilla', 'Pago quincenal', 4000, 'Transferencia']]
+        .forEach(x => { if (x[0] > hoy_() || x[0] < inicio) return; reloj.f = x[0] + 'T09:30'; guardarGasto_(admin, { registro: { fechaGasto: x[0], categoria: x[1], detalle: x[2], proveedor: '', monto: x[3], metodo: x[4], nota: '' } }); }); });
+    // Cierre de caja de ayer
+    reloj.f = fechaHace(1, 18, 5);
+    const desde = fechaHace(1, 7, 0), mk = msDeLocal_(reloj.f) + 59999, k = cajaCalc_({ desdeMs: msDeLocal_(desde), hastaMs: mk }), esp = r2_(500 + k.ventas + k.cobros - k.gastos - k.pagos - k.compras);
+    upsert_('Cierres', { desde: desde, hasta: reloj.f + ':59', usuarioId: cajera.id, fondo: 500, ventas: k.ventas, cobros: k.cobros, gastos: r2_(k.gastos + k.compras), pagos: k.pagos, esperado: esp, contado: esp, diferencia: 0, nota: 'Caja cuadrada', marca: String(mk) });
+    // Pedidos en línea y un mensaje desde la tienda
+    const act = rows_('Productos').filter(p => p.activo);
+    [[70, C[4], 'confirmado'], [12, C[0], 'nuevo']].forEach(([min, cli, est], z) => {
+      reloj.f = Utilities.formatDate(new Date(Date.now() - min * 60000), TZ, "yyyy-MM-dd'T'HH:mm");
+      const its = act.slice(z * 2, z * 2 + 2).map(p => ({ productoId: p.id, nombre: p.nombre, cantidad: 1, precio: p.precio, total: p.precio }));
+      const sub = r2_(its.reduce((a, i) => a + i.total, 0));
+      upsert_('Pedidos', { numero: siguiente_('P'), fecha: reloj.f, nombre: cli.nombre, telefono: '504' + cli.telefono.replace(/\D/g, ''), clienteId: cli.id, entrega: 'recoger', direccion: '', pago: 'Efectivo',
+        items: JSON.stringify(its), subtotal: sub, envio: 0, total: sub, estado: est, ventaId: '', nota: '', actualizado: reloj.f });
+    });
+    if (act[0]) { reloj.f = Utilities.formatDate(new Date(Date.now() - 25 * 60000), TZ, "yyyy-MM-dd'T'HH:mm");
+      const c = upsert_('Chats', { telefono: '504' + C[2].telefono.replace(/\D/g, ''), nombre: C[2].nombre, clienteId: C[2].id, clave: Utilities.getUuid().replace(/-/g, ''), productoId: act[0].id, producto: act[0].nombre, ultimo: reloj.f, ultimoTexto: '¿Lo tienen disponible hoy?', deCliente: true, sinLeer: 1, creado: reloj.f });
+      upsert_('Mensajes', { chatId: c.id, de: 'cliente', texto: 'Hola, buenas 👋 ¿' + act[0].nombre + ' lo tienen disponible hoy?', usuarioId: '', fecha: reloj.f }); }
+    // Carwash: vehículos en el Patio con sus servicios
+    if (giro === 'carwash' && modOn_('ordenes')) {
+      const sv = act.filter(p => p.tipo === 'servicio');
+      [[45, 'Carlos Mejía', 'Ford Explorer', 'HTR 7710', 'Camioneta', 'proceso', 'Marvin'], [15, 'Ana López', 'Toyota Yaris', 'PDA 1180', 'Sedán', 'recibido', 'Kevin']].forEach(x => {
+        reloj.f = Utilities.formatDate(new Date(Date.now() - x[0] * 60000), TZ, "yyyy-MM-dd'T'HH:mm");
+        const r = { cliente: x[1], equipo: x[2], placa: x[3], falla: '', lavador: x[6], estado: x[5] };
+        if (SCHEMA.Ordenes.indexOf('tipoVeh') >= 0) r.tipoVeh = x[4];
+        if (SCHEMA.Ordenes.indexOf('items') >= 0) r.items = sv.slice(0, 2).map(p => ({ productoId: p.id })); else { r.falla = sv[0] ? sv[0].nombre : 'Lavado'; r.presupuesto = sv[0] ? sv[0].precio : 250; }
+        if (!r.items) delete r.items; if (!r.falla) r.falla = sv.slice(0, 2).map(p => p.nombre).join(', ');
+        try { ordenGuardar_(admin, { registro: r }); } catch (e) {}
+      });
+    }
   } finally { ahora_ = origAhora; RELOJ_ = null; }
   return true;
 }
