@@ -128,7 +128,11 @@ ok('cerrar semana sin pago: no hay gasto y pasa −' + Math.abs(st.total), x.ok 
 sec('Recién registrado');
 const nuevo = (await A('lavadorGuardar', { registro: { nombre: 'Luis', dias: '1,2,3,4,5,6', entra: '07:00' } })).data;
 const sn = (await A('lavSemana', { lavadorId: nuevo.id })).data;
-ok('el lunes antes de registrarlo no cuenta como falta', sn.laborables === 1, sn);
+ok('registrado el martes: el lunes de esa semana sí cuenta como falta (2 días, 0 presentes)', sn.laborables === 2 && sn.presentes === 0 && !sn.bonos.find(b => b.k === 'asistencia').si, sn);
+ok('la semana anterior a su registro no cuenta', (await A('lavSemana', { lavadorId: nuevo.id, semana: '2026-11-23' })).data.laborables === 0);
+const tardeH = (await A('lavadorGuardar', { registro: { nombre: 'Mario', dias: '0,1,2,3,4,5,6', entra: '11:00' } })).data;
+const sm = (await A('lavSemana', { lavadorId: tardeH.id })).data;
+ok('hoy antes de su hora de entrada queda «pendiente», no falta (solo cuenta el lunes)', sm.laborables === 1 && sm.dias[1].pend === true, sm.dias);
 
 sec('Semana siguiente');
 FIJO = R.UTC(2026, 11, 7, 16, 0, 0); // lunes 7 dic
