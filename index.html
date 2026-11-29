@@ -61,12 +61,14 @@ body.panel #bnav,body.panel #tnav{display:none!important}body.panel #main{paddin
 .url-b{font:12px ui-monospace,Menlo,monospace;background:var(--pri2);border-radius:10px;padding:9px 11px;word-break:break-all}
 .zp{border:1.5px solid var(--bad);background:var(--badb);border-radius:16px;padding:13px 15px;margin-top:10px}.zp b{display:block;margin-bottom:3px}.zp small{display:block;color:var(--mut);line-height:1.5;margin-bottom:10px}.zp .btn{width:100%}.sheet-f .btn.bad{background:var(--bad);color:#fff;border-color:var(--bad)}.btn.bad.ghost{background:var(--card);color:var(--bad);border:1.5px solid var(--bad)}
 .pn-tabs{display:flex;max-width:1100px;margin:-4px auto 0;padding:0 8px}
-.pn-tabs button{flex:1;border:0;background:none;color:rgba(255,255,255,.72);font:600 13.5px var(--font);padding:9px 2px 12px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.pn-tabs button{flex:1 1 0;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:rgba(255,255,255,.72);font:600 11.5px var(--font);padding:7px 2px 9px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.pn-tabs button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .pn-tabs button.on{color:#fff;border-bottom-color:#fff}
-.pn-tabs i{display:inline-block;font-style:normal;background:#fff;color:var(--pri);font-size:10.5px;font-weight:700;border-radius:9px;padding:0 5px;margin-left:4px;line-height:17px;vertical-align:1px}
+.pn-tabs i{position:absolute;top:2px;left:calc(50% + 7px);font-style:normal;background:#fff;color:var(--pri);font-size:10px;font-weight:700;border-radius:9px;padding:0 5px;line-height:16px;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+@media(min-width:700px){.pn-tabs button{flex-direction:row;justify-content:center;gap:6px;font-size:13.5px;padding:9px 4px 12px}.pn-tabs i{position:static;margin-left:2px}}
 .pn{max-width:760px;margin:0 auto}
-.pn-h{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:20px 2px 9px}
-.pn-h a{color:var(--pri);text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;cursor:pointer}.pn-ord{display:inline-flex;align-items:center;gap:8px}.pn-dir{font:inherit;text-transform:none;letter-spacing:0;font-size:12px;font-weight:600;color:var(--pri);background:color-mix(in srgb,var(--pri) 10%,transparent);border:1px solid color-mix(in srgb,var(--pri) 35%,transparent);border-radius:20px;padding:3px 10px;cursor:pointer;white-space:nowrap}
+.pn-h{display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:20px 2px 9px}
+.pn-h a{color:var(--pri);text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;cursor:pointer}.pn-ord{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}#pn-cuenta{white-space:nowrap}.pn-chip{border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:12px!important;background:var(--card)}.pn-dir{font:inherit;text-transform:none;letter-spacing:0;font-size:12px;font-weight:600;color:var(--pri);background:color-mix(in srgb,var(--pri) 10%,transparent);border:1px solid color-mix(in srgb,var(--pri) 35%,transparent);border-radius:20px;padding:3px 10px;cursor:pointer;white-space:nowrap}
 .pn-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;background:linear-gradient(135deg,var(--h1),var(--h2));color:#fff;border-radius:20px;padding:16px;margin-top:4px;box-shadow:var(--sh)}
 .pn-hero small{display:block;opacity:.85;font-size:12.5px}.pn-hero b{display:block;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.pn-hero i{font-style:normal;font-size:12px;opacity:.85}
 .pn-hero-r{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:14px;padding:8px 12px;text-align:right;font:inherit;cursor:pointer}.pn-hero-r b{font-size:18px}
@@ -3621,13 +3623,14 @@ ACC.panelMensajes = async () => {
   } }]);
 };
 /* ---- Panel por módulos: Dashboard (números y pendientes), Clientes (lista) y Marketing (visitas, publicidad, mensajes) ---- */
-const PN_TABS = [['dash', 'Dashboard'], ['cli', 'Clientes'], ['mkt', 'Marketing'], ['resp', 'Respaldos'], ['sf', 'SarFact']];
+const PN_TABS = [['dash', 'Dashboard', 'chart'], ['cli', 'Clientes', 'users'], ['mkt', 'Marketing', 'trend'], ['resp', 'Respaldos', 'save'], ['sf', 'SarFact', 'receipt']];
 const diasDesdeF = f => { const t = Date.parse(String(f || '').slice(0, 10) + 'T00:00:00'); return isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : 999; };
 const pnInact7 = d => (d.eliminadas || []).filter(x => x.inactivo && !x.purgado && diasDesdeF(x.fecha) <= 7);
 const pnPendN = d => (d.comprobantes || []).length + (d.soporteSin || 0) + (d.sinPago || []).length + (d.porCobrar || []).filter(x => x.atrasado).length + (d.eliminadas || []).filter(x => !x.purgado && !x.inactivo).length + (pnInact7(d).length ? 1 : 0) + (d.avisosCli || []).filter(x => !/eliminó su cuenta/.test(x.nota)).length;
 function pnTabsHTML() {
   const t = P.tab || 'dash', n = P.d ? pnPendN(P.d) : 0;
-  return `<div class="pn-tabs" id="pn-tabs">${PN_TABS.map(([k, x]) => `<button class="${k === t ? 'on' : ''}" data-a="panelTab" data-k="${k}">${x}${k === 'dash' && n ? `<i>${n}</i>` : ''}</button>`).join('')}</div>`;
+  // Ícono arriba y nombre abajo: las 5 pestañas caben en el teléfono sin montarse (en computadora van en una línea)
+  return `<div class="pn-tabs" id="pn-tabs">${PN_TABS.map(([k, x, icn]) => `<button class="${k === t ? 'on' : ''}" data-a="panelTab" data-k="${k}">${ic(icn, 20)}<span>${x}</span>${k === 'dash' && n ? `<i>${n}</i>` : ''}</button>`).join('')}</div>`;
 }
 async function panelResumen() {
   P.tab = P.tab || LS.get('panelTab', 'dash');
@@ -3983,7 +3986,7 @@ function pnClientes(d) {
   return `<div class="srch" style="margin-bottom:10px">${ic('search', 18)}<input id="pn-q" placeholder="Buscar negocio, dueño o WhatsApp…" value="${esc(f.q || '')}"></div>
     <div class="chips pn-chips">${PN_FILTROS(d).map(x => `<button class="chip ${(f.est || '') === x[0] ? 'on' : ''}" data-a="panelFiltro" data-k="${x[0]}">${x[1]}${x[2] ? ' · ' + x[2] : ''}</button>`).join('')}</div>
     ${(d.etiquetas || []).length ? `<div class="chips pn-chips">${[['', 'Toda etiqueta']].concat(d.etiquetas.map(e => [e, e])).map(x => `<button class="chip ${(f.etq || '') === x[0] ? 'on' : ''}" data-a="panelFiltroEtq" data-k="${x[0]}">${x[1]}</button>`).join('')}</div>` : ''}
-    <div class="pn-h"><span id="pn-cuenta"></span><span style="display:flex;gap:14px">${(d.duplicados || []).length ? `<a data-a="panelDuplicados">Repetidos (${d.duplicados.length})</a>` : ''}<span class="pn-ord"><a data-a="panelOrden">Ordenar: ${(ORD_P[P.orden || ''] || ORD_P[''])[0]} ▾</a><button class="pn-dir" data-a="panelOrdenInv" aria-label="Voltear el orden">${P.inv ? '↑' : '↓'} ${(ORD_P[P.orden || ''] || ORD_P[''])[P.inv ? 2 : 1]}</button></span></span></div>
+    <div class="pn-h"><span id="pn-cuenta"></span><span style="display:flex;gap:14px">${(d.duplicados || []).length ? `<a data-a="panelDuplicados">Repetidos (${d.duplicados.length})</a>` : ''}<span class="pn-ord"><a class="pn-chip" data-a="panelOrden" aria-label="Cambiar el orden">${cap((ORD_P[P.orden || ''] || ORD_P[''])[0])} ▾</a><button class="pn-dir" data-a="panelOrdenInv" aria-label="Voltear el orden">${P.inv ? '↑' : '↓'} ${(ORD_P[P.orden || ''] || ORD_P[''])[P.inv ? 2 : 1]}</button></span></span></div>
     <div class="list" id="pn-list"></div>
     ${(d.duplicados || []).length && d.duplicados.some(x => !x.limpiada) ? `<div class="row sp" style="margin-top:14px"><small class="h">${d.duplicados.length} registro${d.duplicados.length > 1 ? 's' : ''} repetido${d.duplicados.length > 1 ? 's' : ''} sin acceso</small><button class="btn sm" data-a="panelLimpiarDup">Limpiar</button></div>` : ''}`;
 }
