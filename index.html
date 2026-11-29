@@ -297,6 +297,13 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 .ord-cw .crono{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600;font-size:12.5px;color:var(--mut)}
 .ord-cw .crono.tarde{color:var(--warn)}
 .pay.lleno{opacity:.45;text-decoration:line-through;cursor:not-allowed}
+.ord-cw{flex-wrap:wrap}.ord-cw .cw-cita{font-size:12px}
+.cw-adl .cw-h{display:flex;align-items:baseline;gap:10px;margin:12px 0 2px}.cw-adl .cw-h s{color:var(--mut);font-weight:600;font-size:16px}.cw-adl .cw-h b{font-size:28px;font-weight:800;letter-spacing:-.02em}.cw-adl .cw-h i{color:var(--pri);font-style:normal;font-weight:800}
+.cw-adl h4{font-size:17px;margin:10px 0 2px}.cw-adl .ord-cw{margin-top:10px}
+.cw-min .cw-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}.cw-min .cw-n{flex:1}.cw-min .cw-m{width:76px;text-align:right}.cw-min .cw-row span{color:var(--mut);font-size:13px}
+.ag-cw{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.cw-inv{background:linear-gradient(135deg,#0a8a52,#2fc27b);color:#fff;border-radius:16px;padding:14px;margin:4px 0 10px}.cw-inv small{display:block;font-weight:700;opacity:.95}.cw-inv .hh{margin:5px 0 3px;font-size:14px}.cw-inv .hh s{opacity:.75}.cw-inv .hh b{font-size:26px;font-weight:800;margin-left:6px}.cw-inv p{font-size:12.5px;opacity:.95;margin:0}
+.cw-inv-b{display:flex;gap:8px;margin:0 0 10px}.cw-inv-b .btn{flex:1}.cw-inv-b .btn.si{background:#0a8a52;color:#fff;border-color:#0a8a52}
 .ord-i{margin:10px 0;font-size:13.5px;color:var(--ink);background:var(--bg);border-radius:14px;padding:9px 12px}
 .ord-i div{display:flex;justify-content:space-between;padding:2px 0}
 .ord-f{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1804,7 +1811,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.96';
+const APP_VER = '1.9.97';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -9375,7 +9382,7 @@ R.tienda = () => {
   h += sec('letra', 'palette', 'Letra y modo de tu tienda', `<p class="xs mut">Toca un estilo para verlo. Los colores se cambian en Ajustes › Apariencia.</p>
     <div class="fuentes" id="td-fuentes">${Object.keys(FUENTES).map(k => { const f = FUENTES[k]; return `<button type="button" class="fuente ${k === fu ? 'on' : ''}" data-f="${k}"><span class="ft" style="font-family:${f.serif}">${esc(c.nombre || 'Mi negocio')}</span><span class="fn" style="font-family:${f.sans}">${f.n}</span><span class="fd" style="font-family:${f.sans}">${f.d}</span></button>`; }).join('')}</div>
     <div class="fld" style="margin-top:14px"><span>Fondo de la tienda</span><div class="modos" id="td-modos">${[['auto', 'auto', 'Como el teléfono del cliente'], ['claro', 'sun', 'Siempre claro'], ['oscuro', 'moon', 'Siempre oscuro']].map(([k, i, t]) => `<button type="button" class="pay ${(c.tiendaModo || 'auto') === k ? 'on' : ''}" data-m="${k}">${ic(i)}${t}</button>`).join('')}</div><small class="hint">El modo oscuro queda muy bien para marcas de ropa, tecnología o negocios nocturnos.</small></div>`);
-  h += sec('info', 'clock', 'Información que ven tus clientes', `${girosOn().includes('floristeria') ? `<label class="sw-row" style="margin-bottom:12px"><input type="checkbox" data-k="ramoPrecios" data-on="si" data-off="no" ${c.ramoPrecios !== 'no' ? 'checked' : ''}><span class="sw"></span><div><b>Mostrar precios en «Arma tu ramo»</b><small>Apagado, todas las flores salen como «Precio a cotizar» y tú le mandas el precio del ramo. En caja y en tu app siguen con su precio.</small></div></label>` : ''}${cwOrd() ? `<label class="fld"><span>¿Cuántos vehículos puedes atender a la misma hora?</span><input data-k="citaCupo" inputmode="numeric" value="${v('citaCupo') || 3}" placeholder="3"><small class="mut xs">Según cuántos lavadores tengas. Cuando una hora llega a ese número, en tu tienda sale «lleno» y tus clientes eligen otra.</small></label>` : ''}<div class="f3"><label class="fld"><span>Abres a las</span><input data-k="tiendaAbre" type="time" value="${v('tiendaAbre')}"></label><label class="fld"><span>Cierras a las</span><input data-k="tiendaCierra" type="time" value="${v('tiendaCierra')}"></label><label class="fld"><span>Días</span><select data-k="tiendaDias">${[['1,2,3,4,5,6', 'Lunes a sábado'], ['1,2,3,4,5', 'Lunes a viernes'], ['0,1,2,3,4,5,6', 'Todos los días'], ['1,2,3,4,5,6,0', 'Lunes a domingo'], ['2,3,4,5,6,0', 'Martes a domingo']].map(([val, t]) => `<option value="${val}" ${String(c.tiendaDias || '1,2,3,4,5,6') === val ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+  h += sec('info', 'clock', 'Información que ven tus clientes', `${girosOn().includes('floristeria') ? `<label class="sw-row" style="margin-bottom:12px"><input type="checkbox" data-k="ramoPrecios" data-on="si" data-off="no" ${c.ramoPrecios !== 'no' ? 'checked' : ''}><span class="sw"></span><div><b>Mostrar precios en «Arma tu ramo»</b><small>Apagado, todas las flores salen como «Precio a cotizar» y tú le mandas el precio del ramo. En caja y en tu app siguen con su precio.</small></div></label>` : ''}${cwOrd() ? `<label class="fld"><span>¿Cuántos vehículos puedes atender a la misma hora?</span><input data-k="citaCupo" inputmode="numeric" value="${v('citaCupo') || 3}" placeholder="3"><small class="mut xs">Según cuántos lavadores tengas. Cuando una hora llega a ese número, en tu tienda sale «lleno» y tus clientes eligen otra.</small></label>${cwAjustes(c)}` : ''}<div class="f3"><label class="fld"><span>Abres a las</span><input data-k="tiendaAbre" type="time" value="${v('tiendaAbre')}"></label><label class="fld"><span>Cierras a las</span><input data-k="tiendaCierra" type="time" value="${v('tiendaCierra')}"></label><label class="fld"><span>Días</span><select data-k="tiendaDias">${[['1,2,3,4,5,6', 'Lunes a sábado'], ['1,2,3,4,5', 'Lunes a viernes'], ['0,1,2,3,4,5,6', 'Todos los días'], ['1,2,3,4,5,6,0', 'Lunes a domingo'], ['2,3,4,5,6,0', 'Martes a domingo']].map(([val, t]) => `<option value="${val}" ${String(c.tiendaDias || '1,2,3,4,5,6') === val ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
     <small class="hint" style="margin:-6px 0 10px">Con las horas, tu tienda muestra «Abierto ahora» o «Cerrado» sola.</small>
     <label class="fld"><span>Horario (texto que se muestra)</span><input data-k="tiendaHorario" value="${v('tiendaHorario')}" placeholder="Lunes a sábado · 8 a. m. a 6 p. m."></label>
     <label class="fld"><span>Sobre nosotros (una o dos frases)</span><textarea data-k="tiendaSobre" rows="2" maxlength="300" placeholder="Negocio familiar desde 2015…">${v('tiendaSobre')}</textarea></label>
@@ -9407,6 +9414,7 @@ R.tienda = () => {
     <label class="fld"><span>Productos agotados</span>${sel('tiendaSinStock', [['no', 'No se pueden pedir'], ['si', 'Se pueden pedir igual']])}</label>
     <button class="btn pri" data-a="guardarAj" data-s="entregas">Guardar</button>`);
   m.innerHTML = h;
+  cwMinBind(m);
   tiendaVisitas().catch(() => {});
   const df = $('#aj-dfoto'); if (df) df.addEventListener('change', subirDuenoFoto);
   const cej = $('#aj-cej'); if (cej) { const calc = () => { const g = k => num(($(`#aj-compras [data-k="${k}"]`) || {}).value); const pr = Math.ceil(10 * g('comprasCambio') * (1 + g('comprasRecargo') / 100) + g('comprasEnvio')); cej.innerHTML = `${ic('calc', 18)}<div>Ejemplo: un artículo de <b>US$10.00</b> le sale al cliente en <b>${money(pr)}</b>${g('comprasAnticipo') ? ` y deja <b>${money(Math.ceil(pr * g('comprasAnticipo') / 100))}</b> de anticipo` : ''}.</div>`; }; $('#aj-compras').addEventListener('input', calc); calc(); }
@@ -10970,7 +10978,7 @@ R.ordenes = async () => {
 };
 function tarjetaOrden(o) {
   const e = estOrd(o.estado), OT = otx(), h = hoy(), atr = ['recibido', 'proceso'].includes(o.estado) && o.promesa && o.promesa < h;
-  const cw = OT.cw && ['recibido', 'proceso', 'listo'].includes(o.estado) ? `<div class="ord-cw">${o.placa ? `<span class="placa">${esc(o.placa)}</span>` : ''}<span class="mut sm">${esc(o.lavador ? 'Lavador: ' + o.lavador : 'Sin asignar')}</span><span class="crono ${enPatio(o) >= 60 ? 'tarde' : ''}">${patioTxt(o)}</span></div>` : '';
+  const cw = OT.cw && ['recibido', 'proceso', 'listo'].includes(o.estado) ? `<div class="ord-cw">${o.placa ? `<span class="placa">${esc(o.placa)}</span>` : ''}<span class="mut sm">${esc(o.lavador ? 'Lavador: ' + o.lavador : 'Sin asignar')}</span><span class="crono ${enPatio(o) >= 60 ? 'tarde' : ''}">${patioTxt(o)}</span>${o.cita ? `<span class="badge b-info cw-cita">📅 ${o.cita.adelanto === 'adentro' || o.cita.adelanto === 'acepto' ? 'Cita adelantada · era ' + fHoraC(o.cita.horaOrig) : 'Tiene cita ' + (o.cita.dia === hoy() ? 'hoy ' : fFechaC(o.cita.dia) + ' ') + fHoraC(o.cita.hora)}${o.cita.tipoVeh ? ' · ' + esc(o.cita.tipoVeh) : ''}${o.cita.dura ? ' · ' + esc(o.cita.dura) + ' min' : ''}</span>` : ''}</div>` : '';
   return `<div class="ord ${o.estado === 'listo' ? 'new' : ''}" data-a="verOrden" data-id="${o.id}"><div class="ord-h"><span class="oav ${colorDe(o.cliente)}">${esc(iniciales(o.cliente))}</span><div class="tx"><b>${esc(o.cliente)} · ${esc(o.equipo)}${o.placa && !OT.cw ? ' · ' + esc(o.placa) : ''}</b><small>${esc(o.numero)} · ${esc(o.falla || '').slice(0, 60)}${o.promesa ? ` · ${atr ? '<b style="color:var(--bad)">prometida ' + fFechaC(o.promesa) + '</b>' : 'entrega ' + fFechaC(o.promesa)}` : ''}</small></div><span class="badge ${e[1]}">${e[0]}</span></div>${cw}
     ${['recibido', 'proceso', 'listo'].includes(o.estado) ? `<div class="row" style="margin-top:10px">${o.estado === 'listo' && o.telefono ? `<a class="btn wa sm" href="${waLink(o.telefono, OT.msjListo(o))}" target="_blank" rel="noopener">${ic('wa', 16)} Avisar</a>` : ''}
       ${o.estado === 'recibido' ? `<button class="btn sm" data-a="ordEstado" data-id="${o.id}" data-e="proceso">${ic('refresh', 16)} ${OT.proceso}</button>` : o.estado === 'proceso' ? `<button class="btn sm" data-a="ordEstado" data-id="${o.id}" data-e="listo">${ic('check', 16)} Listo</button>` : ''}
@@ -10981,8 +10989,9 @@ ACC.nuevaOrden = () => formOrden(null);
 ACC.verOrden = el => { const o = (S.ordenesL || []).find(x => x.id === el.dataset.id); if (o) formOrden(o); };
 ACC.ordEstado = async el => {
   const o = (S.ordenesL || []).find(x => x.id === el.dataset.id); if (!o) return;
-  await api('ordenGuardar', { registro: { id: o.id, estado: el.dataset.e } });
+  const g = await api('ordenGuardar', { registro: { id: o.id, estado: el.dataset.e } });
   S.ordenesL = null; S.inicio = null; toast(el.dataset.e === 'listo' ? otx().tLista : otx().tProceso, 'ok'); cerrarHojas(); if (S.vista === 'ordenes') R.ordenes(); else if (S.vista === 'inicio') R.inicio();
+  if (g && g.siguiente) hojaAdelanto(g.siguiente);
 };
 ACC.ordCobrar = async el => {
   const o = (S.ordenesL || []).find(x => x.id === el.dataset.id); if (!o) return;
@@ -10998,6 +11007,7 @@ function formOrden(o) {
     ${!nuevo ? `<div class="kv"><div><small>Estado</small><span class="badge ${estOrd(o.estado)[1]}">${estOrd(o.estado)[0]}</span></div><div><small>Recibido</small>${esc(fFechaC(o.creado))} · ${fHora(o.creado)}</div><div><small>Atendió</small>${esc(nomUsuario(o.usuarioId))}</div>${o.ventaId ? `<div><small>Cobrada</small>Sí</div>` : ''}</div>` : ''}
     ${clienteCampo('or-cli', cli ? cli.nombre + (cli.telefono ? ' · ' + cli.telefono : '') : o.cliente)}
     ${!o.clienteId && nuevo ? '' : ''}<div class="f2"><label class="fld"><span>${OT.equipo} *</span><input id="or-eq" maxlength="80" value="${esc(o.equipo || (!OT.vet && cli && cli.equipo ? cli.equipo.split(' · ')[0] : ''))}" placeholder="${OT.equipoEj}" ${OT.vet ? 'list="dl-or-eq" autocomplete="off"' : ''}>${OT.vet ? '<datalist id="dl-or-eq"></datalist>' : ''}</label><label class="fld"><span>${OT.placa}</span><input id="or-pl" maxlength="80" value="${esc(o.placa || (!OT.vet && cli && cli.equipo && cli.equipo.includes(' · ') ? cli.equipo.split(' · ')[1] : ''))}" placeholder="${OT.placaEj}" ${OT.vet ? 'list="dl-or-pl" autocomplete="off"' : ''}>${OT.vet ? `<datalist id="dl-or-pl">${S.productos.filter(p => p.activo && p.tipo === 'servicio').map(p => `<option value="${esc(p.nombre)}">`).join('')}</datalist>` : ''}</label></div>
+    ${OT.cw && nuevo ? `<label class="fld"><span>¿Viene con cita?</span><select id="or-ci"><option value="">No / la reconoce el programa por placa o teléfono</option></select></label>` : ''}
     <label class="fld"><span>${OT.falla} *</span><textarea id="or-fa" rows="2" maxlength="400" placeholder="${OT.fallaEj}">${esc(o.falla || '')}</textarea></label>
     ${OT.cw ? `<label class="fld"><span>Lavador</span><input id="or-lv" maxlength="80" value="${esc(o.lavador || '')}" placeholder="Quién lo lava" list="dl-or-lv" autocomplete="off"><datalist id="dl-or-lv">${(S.usuarios || []).filter(x => x.activo).map(x => `<option value="${esc(x.nombre)}">`).join('')}</datalist></label>` : ''}
     ${!nuevo ? `<label class="fld"><span>${OT.dx}</span><textarea id="or-dg" rows="2" maxlength="400">${esc(o.diagnostico || '')}</textarea></label>` : ''}
@@ -11006,6 +11016,7 @@ function formOrden(o) {
     ${!nuevo ? `<div class="fld"><span>Estado</span><div class="pays">${['recibido', 'proceso', 'listo', 'entregado', 'cancelado'].map(k => `<button type="button" class="pay ${o.estado === k ? 'on' : ''}" data-e="${k}">${estOrd(k)[0]}</button>`).join('')}</div></div>` : ''}` });
   let estado = o.estado;
   if (OT.vet) vetEnlazarOrden(h);
+  if (OT.cw && nuevo) cwCitasPatio(h).catch(() => {});
   if (!nuevo) $$('[data-e]', h.el).forEach(b => b.addEventListener('click', () => { estado = b.dataset.e; $$('[data-e]', h.el).forEach(x => x.classList.toggle('on', x === b)); }));
   const bs = [];
   if (!nuevo && o.telefono && o.estado === 'listo') bs.push({ t: ic('wa', 18), cls: 'wa icon', fn: () => window.open(waLink(o.telefono, OT.msjListo(o)), '_blank') });
@@ -11019,9 +11030,11 @@ function formOrden(o) {
     if (!reg.equipo) throw new Error(OT.faltaEquipo);
     if (!reg.falla) throw new Error(OT.faltaFalla);
     if (!reg.id) delete reg.id;
+    if ($('#or-ci', h.el) && $('#or-ci', h.el).value) reg.citaId = $('#or-ci', h.el).value;
     const g = await api('ordenGuardar', { registro: reg });
     S.ordenesL = null; S.inicio = null; h.cerrar(); toast(nuevo ? OT.creada(g) : OT.guardada, 'ok');
     if (S.vista === 'ordenes') R.ordenes(); else if (S.vista === 'inicio') R.inicio();
+    if (g.siguiente) hojaAdelanto(g.siguiente);
     if (nuevo && g.telefono) { if (await confirmar(`¿Enviar al cliente el comprobante de recepción por WhatsApp?`, { si: 'Enviar' })) window.open(waLink(g.telefono, OT.msjRecibo(g)), '_blank'); }
   } });
   h.botones(bs);
@@ -11045,19 +11058,87 @@ async function pintarAgenda(tipo) {
   const pend = del.filter(a => a.estado === 'pendiente');
   m.innerHTML = `<div class="kpis"><div class="kpi"><small>${diaTxt(dia)}</small><b>${pend.length}</b><i>${pend.length === 1 ? C.uno + ' pendiente' : C.uno + 's pendientes'}${del.length - pend.length ? ' · ' + (del.length - pend.length) + ' cerrados' : ''}</i></div><div class="kpi" style="--k:${atras.length ? 'var(--bad)' : '#00b56e'}"><small>Sin cerrar de días anteriores</small><b>${atras.length}</b><i>${atras.length ? 'revísalos' : 'todo al día'}</i></div></div>
     <div class="row" style="margin-bottom:10px"><button class="btn pri" data-a="nuevaAgenda" data-t="${tipo}">${ic('plus', 18)} ${C.nuevo}</button><div class="seg"><button class="${dia === h ? 'on' : ''}" data-a="agDia" data-t="${tipo}" data-d="${h}">Hoy</button><button class="${dia === mesesSumarDia(1) ? 'on' : ''}" data-a="agDia" data-t="${tipo}" data-d="${mesesSumarDia(1)}">Mañana</button></div><input type="date" id="ag-dia" value="${dia}" style="width:auto"></div>
-    ${del.length ? `<div class="list">${del.map(a => filaAgenda(a, C)).join('')}</div>` : `<div class="empty-big">${ic(C.ico, 40)}<h3>Nada para ${diaTxt(dia).toLowerCase()}</h3><p>${tipo === 'encargo' ? 'Los encargos con entrega este día aparecen aquí.' : 'Las citas de este día aparecen aquí, ordenadas por hora.'}</p></div>`}
+    ${del.length ? `<div class="list">${del.map(a => filaAgenda(a, C, false, cwEstimar(tipo, dia, del))).join('')}</div>` : `<div class="empty-big">${ic(C.ico, 40)}<h3>Nada para ${diaTxt(dia).toLowerCase()}</h3><p>${tipo === 'encargo' ? 'Los encargos con entrega este día aparecen aquí.' : 'Las citas de este día aparecen aquí, ordenadas por hora.'}</p></div>`}
     ${atras.length && dia === h ? `<div class="sec-t"><h3>Pendientes de días anteriores</h3></div><div class="list">${atras.map(a => filaAgenda(a, C, true)).join('')}</div>` : ''}`;
   $('#ag-dia', m).addEventListener('change', e => { S.f[key + 'd'] = e.target.value; pintarAgenda(tipo); });
 }
-function filaAgenda(a, C, conDia) {
+function filaAgenda(a, C, conDia, est) {
   const cerrado = a.estado !== 'pendiente';
-  return `<div class="li ${cerrado ? 'anul' : ''}" data-a="verAgenda" data-id="${a.id}" data-t="${a.tipo}"><div class="av ${cerrado ? 't-mut' : colorDe(a.cliente)}" style="${cerrado ? 'background:var(--line);color:var(--mut)' : ''}">${a.hora ? horaAv(a.hora) : esc(iniciales(a.cliente))}</div><div class="tx"><b>${esc(a.mascota ? a.mascota + ' · ' + a.cliente : a.cliente)}</b><small>${conDia ? esc(fFechaC(a.dia)) + ' · ' : ''}${esc(a.detalle)}${a.atiende ? ' · ' + esc(a.atiende) : ''}${a.anticipo ? ' · anticipo ' + money(a.anticipo) : ''}</small></div><div class="am">${cerrado ? `<span class="badge b-mut">${a.estado === 'cancelado' ? 'Cancelado' : C.listo}</span>` : a.monto ? `<b class="n">${money(a.monto)}</b>` : ''}</div></div>`;
+  const cw = a.tipo === 'cita' && cwOrd() ? [a.adelanto === 'invitado' ? `<span class="badge b-warn">Invitado a las ${fHoraC(a.horaNueva)}</span>` : a.adelanto === 'acepto' ? `<span class="badge b-ok">✓ Adelantó · era ${fHoraC(a.horaOrig)}</span>` : a.adelanto === 'adentro' ? `<span class="badge b-ok">✓ Entró antes · era ${fHoraC(a.horaOrig)}</span>` : a.adelanto === 'rechazo' ? '<span class="badge b-mut">Mantuvo su hora</span>' : '',
+    !cerrado && est && est[a.id] ? `<span class="badge">Podría pasar desde ${fHoraC(est[a.id])}</span>` : ''].join('') : '';
+  return `<div class="li ${cerrado ? 'anul' : ''}" data-a="verAgenda" data-id="${a.id}" data-t="${a.tipo}"><div class="av ${cerrado ? 't-mut' : colorDe(a.cliente)}" style="${cerrado ? 'background:var(--line);color:var(--mut)' : ''}">${a.hora ? horaAv(a.hora) : esc(iniciales(a.cliente))}</div><div class="tx"><b>${esc(a.mascota ? a.mascota + ' · ' + a.cliente : a.cliente)}</b><small>${conDia ? esc(fFechaC(a.dia)) + ' · ' : ''}${a.tipoVeh && cwOrd() ? esc(a.tipoVeh) + (a.dura ? ' · ' + esc(a.dura) + ' min' : '') + ' · ' : ''}${esc(a.detalle)}${a.atiende ? ' · ' + esc(a.atiende) : ''}${a.anticipo ? ' · anticipo ' + money(a.anticipo) : ''}</small>${cw ? `<div class="ag-cw">${cw}</div>` : ''}</div><div class="am">${cerrado ? `<span class="badge b-mut">${a.estado === 'cancelado' ? 'Cancelado' : C.listo}</span>` : a.monto ? `<b class="n">${money(a.monto)}</b>` : ''}</div></div>`;
 }
 R.agenda = () => pintarAgenda('cita');
 R.encargos = () => pintarAgenda('encargo');
 ACC.agDia = el => { S.f['ag_' + el.dataset.t + 'd'] = el.dataset.d; pintarAgenda(el.dataset.t); };
 ACC.nuevaAgenda = el => formAgenda(null, el.dataset.t || 'cita');
 ACC.verAgenda = el => { const k = 'ag_' + el.dataset.t, a = (S[k] || []).concat(S[k + 'x'] || []).find(x => x.id === el.dataset.id); if (a) formAgenda(a, a.tipo); };
+/* ---- Carwash: adelantar citas cuando se libera un espacio (1.9.97) ----
+ * Al marcar un vehículo «Listo» en el Patio, el servidor devuelve la siguiente cita de hoy que se puede adelantar:
+ * si su carro ya está en el Patio entra directo; si no, se le invita a pasar a una hora exacta (por el chat de la tienda o por WhatsApp). */
+const cwTipos = () => String((S.config && S.config.citaMin) || '').split(';').map(x => x.split('=')).map(x => ({ n: String(x[0] || '').trim(), m: Math.round(Number(x[1])) })).filter(x => x.n && x.m > 0);
+const hmMas = (h, min) => { const t = Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5)) + min; return String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+function cwRefrescar() { S.ordenesL = null; S.ag_cita = null; S.inicio = null; if (S.vista === 'ordenes') R.ordenes(); else if (S.vista === 'agenda') R.agenda(); else if (S.vista === 'inicio') R.inicio(); }
+// Agenda de hoy: después de una cita adelantada, la que sigue podría pasar cuando termine (su hora + sus minutos)
+function cwEstimar(tipo, dia, l) {
+  const est = {}; if (tipo !== 'cita' || !cwOrd() || dia !== hoy()) return est;
+  const ps = l.filter(a => a.estado === 'pendiente' && a.hora).sort((a, b) => a.hora < b.hora ? -1 : 1);
+  ps.forEach((y, i) => { const x = ps[i - 1]; if (!x || y.adelanto || !['acepto', 'adentro'].includes(x.adelanto)) return; // la que va justo antes se adelantó
+    const fin = hmMas(x.hora, Number(x.dura) || 30); if (fin < y.hora) est[y.id] = fin; });
+  return est;
+}
+function hojaAdelanto(s, manual) {
+  const dentro = !!s.ordenId, ahora = toLocal(new Date()).slice(11, 16), llegar = Math.max(0, parseInt(S.config.citaLlegar, 10) >= 0 ? parseInt(S.config.citaLlegar, 10) : 10);
+  const que = String(s.detalle || '').split(' · ')[0].replace(/ \([^()]*\)$/, '').slice(0, 70), nom = String(s.cliente || '').split(' ')[0];
+  const h = hoja({ titulo: manual ? 'Pasar antes' : 'Se liberó un espacio', html: `<div class="cw-adl">
+    <h4>${manual ? 'Cita de' : 'Siguiente cita:'} ${esc(s.cliente)}</h4>
+    <p class="sm mut" style="margin:0">${s.tipoVeh ? esc(s.tipoVeh) + ' · ' : ''}${esc(que)} · ${esc(s.dura)} min</p>
+    ${dentro ? `<div class="ord-cw">${s.placa ? `<span class="placa">${esc(s.placa)}</span>` : ''}<span class="badge b-ok">✓ Ya está en el Patio</span></div>` : ''}
+    <div class="cw-h"><s>${fHoraC(s.hora)}</s><i>→</i><b>${dentro ? 'Ahora' : fHoraC(s.horaNueva)}</b></div>
+    ${dentro ? '' : `<p class="sm mut" style="margin:0">Ahora ${fHoraC(ahora)} + ${llegar} min para que llegue</p>`}
+    <p class="sm mut" style="margin:12px 0 0">${dentro ? 'No se le envía invitación: ya está aquí. Su cita queda adelantada y su vehículo pasa a lavado.' : s.chat ? `La invitación le llega al chat de tu tienda y la ve en «Tus pedidos». Si no puede, conserva su hora (${fHoraC(s.hora)})` : `Esta cita no vino de la tienda en línea: avísale por WhatsApp y, cuando responda, anótalo en la Agenda. Si no puede, conserva su hora.`}</p></div>` });
+  const msjWa = () => `Hola ${nom} 👋 En ${S.config.nombre || 'el carwash'} se liberó un espacio: puedes traer tu vehículo a las ${fHoraC(s.horaNueva)} en vez de las ${fHoraC(s.hora)}. ¿Te viene bien? Si no puedes, tu hora sigue apartada.`;
+  const bs = [{ t: 'Ahora no', fn: () => h.cerrar() }];
+  if (dentro) bs.push({ t: `${ic('refresh', 16)} Pasarlo a lavado ahora`, cls: 'pri', fn: async () => { await api('citaAdelantar', { id: s.id, modo: 'adentro' }); h.cerrar(); toast((s.placa || s.cliente) + ' pasó a lavado', 'ok'); cwRefrescar(); } });
+  else {
+    if (s.telefono) bs.push({ t: `${ic('wa', 16)} WhatsApp`, cls: 'wa', fn: async () => { await api('citaAdelantar', { id: s.id, modo: 'invitar', canal: 'wa', hora: s.horaNueva }); h.cerrar(); window.open(waLink(s.telefono, msjWa()), '_blank'); toast('Cuando responda, anótalo en la Agenda', 'ok', 3500); cwRefrescar(); } });
+    if (s.chat) bs.push({ t: `${ic('send', 16)} Invitar a pasar antes`, cls: 'pri', fn: async () => { const r = await api('citaAdelantar', { id: s.id, modo: 'invitar', canal: 'chat', hora: s.horaNueva }); h.cerrar();
+      if (r.enviado) toast('Invitación enviada a ' + nom, 'ok'); else if (s.telefono) { window.open(waLink(s.telefono, msjWa()), '_blank'); toast('No se pudo usar el chat: te abrimos WhatsApp', 'ok', 3500); } cwRefrescar(); } });
+    if (!s.telefono && !s.chat) bs.push({ t: 'Ya le avisé', cls: 'pri', fn: async () => { await api('citaAdelantar', { id: s.id, modo: 'invitar', canal: 'wa', hora: s.horaNueva }); h.cerrar(); toast('Cuando responda, anótalo en la Agenda', 'ok', 3500); cwRefrescar(); } });
+  }
+  h.botones(bs);
+}
+// «Recibir vehículo»: las citas de hoy que todavía no tienen vehículo en el Patio
+async function cwCitasPatio(h) {
+  const sel = $('#or-ci', h.el); if (!sel) return;
+  const l = await api('agenda', { tipo: 'cita' }, true), ya = new Set((S.ordenesL || []).filter(o => o.citaId && o.estado !== 'cancelado').map(o => o.citaId));
+  const hoyL = l.filter(a => a.dia === hoy() && a.estado === 'pendiente' && !a.ventaId && !ya.has(a.id));
+  if (!hoyL.length) { sel.closest('.fld').hidden = true; return; }
+  sel.insertAdjacentHTML('beforeend', hoyL.map(a => `<option value="${esc(a.id)}">${esc(fHoraC(a.hora))} · ${esc(a.cliente)}${a.tipoVeh ? ' · ' + esc(a.tipoVeh) : ''}${a.placa ? ' · ' + esc(a.placa) : ''}</option>`).join(''));
+  sel.addEventListener('change', () => { const a = hoyL.find(x => x.id === sel.value); if (!a) return;
+    const cli = $('#or-cli', h.el), pl = $('#or-pl', h.el), fa = $('#or-fa', h.el), eq = $('#or-eq', h.el);
+    if (cli && !cli.value.trim()) cli.value = a.cliente + (a.telefono ? ' · ' + a.telefono : '');
+    if (eq && !eq.value.trim()) eq.value = String(a.detalle || '').split(' · ')[1] || a.tipoVeh || ''; // la cita de la tienda trae «servicio · vehículo · placa»
+    if (pl && !pl.value.trim() && a.placa) pl.value = a.placa;
+    if (fa && !fa.value.trim()) fa.value = String(a.detalle || '').split(' · ')[0]; });
+}
+// Ajustes: minutos por tipo de vehículo, invitar a pasar antes y tiempo para que llegue
+function cwAjustes(c) {
+  const fila = x => `<div class="cw-row"><input class="cw-n" maxlength="40" value="${esc(x.n)}" placeholder="Tipo (ej. Camioneta)"><input class="cw-m" inputmode="numeric" value="${x.m || ''}" placeholder="30"><span>min</span><button type="button" class="btn icon ghost sm" data-cwdel="1" aria-label="Quitar">${ic('x', 16)}</button></div>`;
+  return `<div class="fld cw-min" id="cw-min"><span>Minutos por tipo de vehículo</span><small class="mut xs" style="display:block;margin:-2px 0 8px">Cuánto dura un lavado según el vehículo. Escribe el tipo igual que en la opción «Tamaño» de tus servicios. Si no coincide, la cita dura 30 min.</small>
+    <div class="cw-rows">${(cwTipos().length ? cwTipos() : [{ n: '', m: '' }]).map(fila).join('')}</div>
+    <button type="button" class="btn ghost sm" data-cwadd="1">${ic('plus', 16)} Agregar tipo</button><input type="hidden" data-k="citaMin" value="${esc(c.citaMin || '')}"></div>
+    <label class="sw-row"><input type="checkbox" data-k="citaAdelanta" data-on="si" data-off="no" ${c.citaAdelanta !== 'no' ? 'checked' : ''}><span class="sw"></span><div><b>Invitar a pasar antes</b><small>Al marcar un vehículo «Listo» en el Patio, te ofrece adelantar la siguiente cita de hoy. Si el cliente no responde, conserva su hora.</small></div></label>
+    <label class="fld"><span>Tiempo para que llegue (minutos)</span><input data-k="citaLlegar" inputmode="numeric" value="${esc(c.citaLlegar || '10')}" placeholder="10"><small class="mut xs">Se suma a la hora en que se libera el espacio. Ejemplo: se libera a las 10:40 y le das 10 min → lo invitas para las 10:50.</small></label>`;
+}
+function cwMinBind(root) {
+  const box = $('#cw-min', root); if (!box) return;
+  const fila = '<div class="cw-row"><input class="cw-n" maxlength="40" placeholder="Tipo (ej. Camioneta)"><input class="cw-m" inputmode="numeric" placeholder="30"><span>min</span><button type="button" class="btn icon ghost sm" data-cwdel="1" aria-label="Quitar">' + ic('x', 16) + '</button></div>';
+  const sync = () => { $('[data-k="citaMin"]', box).value = $$('.cw-row', box).map(r => [$('.cw-n', r).value.replace(/[;=]/g, ' ').trim(), Math.round(num($('.cw-m', r).value))]).filter(x => x[0] && x[1] > 0).map(x => x[0] + '=' + Math.min(600, x[1])).join(';'); };
+  box.addEventListener('input', sync);
+  box.addEventListener('click', e => { if (e.target.closest('[data-cwadd]')) { $('.cw-rows', box).insertAdjacentHTML('beforeend', fila); $$('.cw-n', box).pop().focus(); }
+    const d = e.target.closest('[data-cwdel]'); if (d) { d.closest('.cw-row').remove(); if (!$('.cw-row', box)) $('.cw-rows', box).insertAdjacentHTML('beforeend', fila); sync(); } });
+}
 function formAgenda(a, tipo, pre) {
   const C = agendaCfg(tipo), nuevo = !a; a = a || Object.assign({ tipo, dia: S.f['ag_' + tipo + 'd'] || hoy(), estado: 'pendiente' }, pre || {});
   const vetAg = tipo === 'cita' && modOn('mascotas'), maIni = a.mascota ? a.mascota + (a.cliente ? ' · ' + a.cliente : '') : '';
@@ -11067,6 +11148,8 @@ function formAgenda(a, tipo, pre) {
     ${clienteCampo('ag-cli', cli ? cli.nombre + (cli.telefono ? ' · ' + cli.telefono : '') : a.cliente)}
     <div class="f2"><label class="fld"><span>Día *</span><input id="ag-d" type="date" value="${esc(a.dia)}"></label><label class="fld"><span>Hora</span><input id="ag-h" type="time" value="${esc(a.hora || '')}"></label></div>
     <label class="fld"><span>${C.que} *</span><input id="ag-q" list="dl-ag" maxlength="400" value="${esc(a.detalle || '')}" placeholder="${esc(C.queEj)}" autocomplete="off"><datalist id="dl-ag">${serv.map(p => `<option value="${esc(p.nombre)}">`).join('')}</datalist></label>
+    ${tipo === 'cita' && cwOrd() ? `<div class="f2"><label class="fld"><span>Tipo de vehículo</span><select id="ag-tv"><option value="">—</option>${cwTipos().concat(a.tipoVeh && !cwTipos().some(x => x.n === a.tipoVeh) ? [{ n: a.tipoVeh, m: Number(a.dura) || 30 }] : []).map(x => `<option value="${esc(x.n)}" ${a.tipoVeh === x.n ? 'selected' : ''}>${esc(x.n)} · ${x.m} min</option>`).join('')}</select></label><label class="fld"><span>Placa</span><input id="ag-pl" maxlength="20" value="${esc(a.placa || '')}" placeholder="Ej. HAB 1234"></label></div>
+    ${a.adelanto ? `<div class="aviso ${a.adelanto === 'rechazo' ? '' : 'ok'} sm" style="margin-bottom:10px">${ic('clock', 18)}<div>${a.adelanto === 'invitado' ? `Se le invitó a pasar a las <b>${fHoraC(a.horaNueva)}</b> (su hora es ${fHoraC(a.hora)}). Anota lo que respondió.` : a.adelanto === 'rechazo' ? 'Se le invitó a pasar antes y prefirió mantener su hora.' : `Pasó antes: era a las ${fHoraC(a.horaOrig)}.`}</div></div>` : ''}` : ''}
     <div class="f3"><label class="fld"><span>Precio</span><input id="ag-m" inputmode="decimal" value="${a.monto ? a.monto : ''}" placeholder="0.00"></label>${tipo === 'encargo' ? `<label class="fld"><span>Anticipo</span><input id="ag-an" inputmode="decimal" value="${a.anticipo ? a.anticipo : ''}" placeholder="0.00"></label>` : `<label class="fld"><span>Quién atiende</span><input id="ag-at" list="dl-at" maxlength="80" value="${esc(a.atiende || '')}" autocomplete="off"><datalist id="dl-at">${S.usuarios.filter(u => u.activo).map(u => `<option value="${esc(u.nombre)}">`).join('')}</datalist></label>`}<label class="fld"><span>Nota</span><input id="ag-n" maxlength="400" value="${esc(a.nota || '')}"></label></div>
     ${!nuevo && a.estado !== 'pendiente' ? `<p class="sm mut">Estado: <b>${a.estado === 'cancelado' ? 'Cancelado' : C.listo}</b>${a.ventaId ? ' · cobrado' : ''}</p>` : ''}` });
   $('#ag-q', h.el).addEventListener('change', () => { const p = serv.find(x => x.nombre === $('#ag-q', h.el).value.trim()); if (p && !$('#ag-m', h.el).value) $('#ag-m', h.el).value = p.precio; });
@@ -11084,6 +11167,7 @@ function formAgenda(a, tipo, pre) {
     if (vetAg) { const v = $('#ag-ma', h.el).value.trim(), x = v && v !== maIni ? petDe(v) : null; if (v && v !== maIni && !x) throw new Error('Elige la mascota de la lista o regístrala en Mascotas'); reg.mascotaId = !v ? '' : x ? x.id : (a.mascotaId || ''); if (x) { const c = byId(S.clientes, x.clienteId); if (c) Object.assign(reg, { clienteId: c.id, cliente: c.nombre, telefono: c.telefono }); } }
     if ($('#ag-an', h.el)) reg.anticipo = r2($('#ag-an', h.el).value);
     if ($('#ag-at', h.el)) reg.atiende = $('#ag-at', h.el).value.trim();
+    if ($('#ag-tv', h.el)) { const tv = $('#ag-tv', h.el).value; if (tv !== (a.tipoVeh || '') || nuevo) reg.tipoVeh = tv; reg.placa = $('#ag-pl', h.el).value.trim(); }
     if (!reg.dia) throw new Error('Elige el día');
     if (!reg.detalle) throw new Error(C.que === 'Servicio' ? 'Escribe el servicio' : 'Escribe qué encargó');
     if (!reg.id) delete reg.id;
@@ -11096,6 +11180,13 @@ function formAgenda(a, tipo, pre) {
   if (!nuevo && a.estado === 'pendiente') {
     if (a.telefono) bs.push({ t: ic('wa', 18), cls: 'wa icon', fn: () => window.open(waLink(a.telefono, tipo === 'cita' ? `Hola ${a.cliente.split(' ')[0]} 👋 Te recordamos ${a.mascota ? 'la cita de ' + a.mascota : 'tu cita'} en ${S.config.nombre || ''}: ${diaTxt(a.dia).toLowerCase() === 'hoy' ? 'hoy' : fFechaC(a.dia)}${a.hora ? ' a las ' + fHoraC(a.hora) : ''} · ${a.detalle}${a.atiende ? ' con ' + a.atiende : ''}. ¡Te esperamos!` : `Hola ${a.cliente.split(' ')[0]} 👋 Tu encargo en ${S.config.nombre || ''} (${a.detalle}) estará listo ${fFechaC(a.dia)}${a.hora ? ' a las ' + fHoraC(a.hora) : ''}.${a.monto ? ' Total ' + money(a.monto) + (a.anticipo ? ' · anticipo ' + money(a.anticipo) : '') : ''}`), '_blank') });
     bs.push({ t: ic('x', 18), cls: 'bad icon', fn: async () => { if (!(await confirmar('¿Cancelar?', { si: 'Sí, cancelar', peligro: 1 }))) return; await guardar({ estado: 'cancelado' }); toast('Cancelado', 'ok'); } });
+    // Carwash: invitar a pasar antes desde la Agenda, o anotar lo que el cliente respondió por WhatsApp
+    if (tipo === 'cita' && cwOrd() && a.adelanto === 'invitado') {
+      bs.push({ t: 'Mantiene su hora', fn: async () => { await api('citaRespuesta', { id: a.id, acepta: false }); cwRefrescar(); h.cerrar(); toast('Conserva su hora de las ' + fHoraC(a.hora), 'ok'); } });
+      bs.push({ t: `${ic('check', 16)} Viene a las ${fHoraC(a.horaNueva)}`, cls: 'acc', fn: async () => { await api('citaRespuesta', { id: a.id, acepta: true }); cwRefrescar(); h.cerrar(); toast('Cita movida a las ' + fHoraC(a.horaNueva), 'ok'); } });
+    } else if (tipo === 'cita' && cwOrd() && !a.adelanto && a.dia === hoy() && a.hora && a.hora > toLocal(new Date()).slice(11, 16)) {
+      bs.push({ t: `${ic('clock', 16)} Pasar antes`, cls: 'acc', fn: async () => { const s = await api('citaOferta', { id: a.id }); h.cerrar(); hojaAdelanto(s, true); } });
+    }
     if (vetAg && puede('admin', 'cajero')) bs.push({ t: `${ic('steth', 16)} Atender`, cls: 'acc', fn: async () => {
       const g = await guardar();
       if (!g.mascotaId) throw new Error('Elige la mascota de la cita');
@@ -12664,6 +12755,10 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.97', fecha: '2026-11-29', items: [
+    { i: 'clock', t: 'Carwash: tus citas se adelantan cuando sale un carro', d: 'Si terminas un vehículo antes de tiempo y lo marcas «Listo» en el Patio, el programa te ofrece la siguiente cita de hoy con una hora exacta (ej. 11:00 → 10:50). Si su carro ya está en el Patio, lo pasas a lavado ahora mismo; si no, le llega la invitación al chat de tu tienda o le avisas por WhatsApp. Si no puede, conserva su hora.' },
+    { i: 'gear', t: 'Minutos por tipo de vehículo', d: 'En «Mi tienda en línea» defines cuánto dura un lavado según el vehículo (turismo 30 min, camioneta 40…) y el tiempo que le das al cliente para llegar. Cada cita queda con su tipo y sus minutos.' }
+  ] },
   { v: '1.9.96', fecha: '2026-11-27', items: [
     { i: 'box', t: 'Compras por paquete', d: 'Vasos, platos, cubiertos, bandejas, copas o cajas: en la compra toca «Por paquete» y escribe cuántos paquetes compraste, cuántas unidades trae cada uno (50, 100, 25…) y lo que costó el paquete. Entran por unidad, con su costo por unidad. La próxima vez el programa ya sugiere el tamaño.', ir: 'compras' }
   ] },
@@ -14128,7 +14223,7 @@ async function misPedidosTienda() {
     l.forEach(p => { if (p.estado === 'listo') p.estTxt = listoTxt(p); });
     if (T.info.negocio.mesas && l.some(p => ['nuevo', 'confirmado', 'listo'].includes(p.estado))) { clearTimeout(T.tMisR); T.tMisR = setTimeout(() => { if (!document.hidden) misPedidosTienda(); }, 20000); }
     const vis = l.filter(p => p.estado !== 'entregado' && p.estado !== 'cancelado' || (Date.now() - parseLocal(p.fecha).getTime()) < 86400000 * 2).slice(0, 3);
-    clearTimeout(T.tMis); if (vis.some(p => p.ramo && p.estado === 'cotizar')) T.tMis = setTimeout(() => { if (!document.hidden) misPedidosTienda(); else document.addEventListener('visibilitychange', () => misPedidosTienda(), { once: true }); }, 30000);
+    clearTimeout(T.tMis); if (vis.some(p => (p.ramo && p.estado === 'cotizar') || (p.cita && p.cita.estado === 'pendiente' && p.cita.dia === (T.info.hoy || hoy())))) T.tMis = setTimeout(() => { if (!document.hidden) misPedidosTienda(); else document.addEventListener('visibilitychange', () => misPedidosTienda(), { once: true }); }, 30000);
     const comp = p => { if (!p.pago || p.pago === 'Efectivo' || p.pago === 'En la mesa' || ['cancelado', 'entregado'].includes(p.estado)) return p.pagoEstado === 'ok' ? '<div class="mis-c ok">✓ Pago verificado</div>' : '';
       if (p.pagoEstado === 'ok') return '<div class="mis-c ok">✓ El negocio confirmó tu pago</div>';
       if (p.pagoEstado === 'revisar') return '<div class="mis-c">📎 Comprobante enviado · el negocio lo está revisando</div>';
@@ -14136,6 +14231,11 @@ async function misPedidosTienda() {
       return en + `<label class="mis-c bt">${p.pagoEstado === 'no' ? '<span class="neg">El negocio no pudo confirmar tu pago.</span> ' : '¿Ya pagaste? '}<b>📎 ${p.pagoEstado === 'no' ? 'Enviar otro comprobante' : 'Enviar comprobante'}</b><input type="file" accept="image/*" data-comp="${p.id}" hidden></label>`; };
     const tel = T.info.negocio.telefono;
     if (!l.length) { box.innerHTML = ''; return; }
+    // Carwash: su cita y, si se liberó un espacio, la invitación a pasar antes
+    const cwC = p => { const c = p.cita; if (!c || c.estado !== 'pendiente' || ['entregado', 'cancelado'].includes(p.estado)) return '';
+      const dia = c.dia === (T.info.hoy || hoy()) ? 'hoy' : fFechaC(c.dia);
+      if (c.adelanto === 'invitado' && c.horaNueva) return `<div class="cw-inv"><small>¡Puedes pasar antes!</small><div class="hh"><s>${horaTxt(c.hora)}</s> → <b>${horaTxt(c.horaNueva)}</b></div><p>Se liberó un espacio. Si no puedes, tu hora de las ${horaTxt(c.hora)} sigue apartada.</p></div><div class="cw-inv-b"><button type="button" class="btn" data-cr="${esc(p.id)}" data-si="">Mantengo mi hora</button><button type="button" class="btn si" data-cr="${esc(p.id)}" data-si="1">Voy a las ${horaTxt(c.horaNueva)}</button></div>`;
+      return `<div class="mis-c ${c.adelanto === 'acepto' ? 'ok' : ''}">🚿 Tu lavado: ${dia} a las ${horaTxt(c.hora)}${c.adelanto === 'acepto' ? ' · ¡adelantado! (era ' + horaTxt(c.horaOrig) + ')' : ''}</div>`; };
     const linea = (p, i) => { const x = p.lineas[i], ok = x.id && T.info.productos.some(y => y.id === x.id), nom = String(x.nombre).split(' (')[0], ah = x.normal > x.precio;
       return `<button type="button" class="mis-l ${x.id ? '' : 'fija'}" ${x.id ? `data-pl="${esc(p.id)}" data-i="${i}"` : 'disabled'}><span class="tx"><b>${esc(x.opcion ? nom : x.nombre)}</b>${x.opcion ? `<small class="op">${esc(x.opcion)}</small>` : ''}<small>${cant(x.cantidad)} × ${ah ? `<s>${money(x.normal)}</s> ` : ''}${money(x.precio)}</small>${ah ? `<small class="ahorro">Ahorras ${money((x.normal - x.precio) * x.cantidad)}</small>` : ''}</span><b class="n">${money(x.total)}</b>${x.id ? ic('arrow', 16) : ''}</button>`; };
     const que = p => p.personal ? 'tu diseño' : 'tu ramo', detR = p => p.personal ? (p.cat + (p.cant > 1 ? ' · ' + p.cant + ' unidades' : '') + ' · ' + (p.desc || '')) : (p.flores || []).join(' · ');
@@ -14144,8 +14244,10 @@ async function misPedidosTienda() {
       : p.estado === 'cotizado' && p.cotiza ? `<div class="ramo-c"><div class="pp"><span class="sm mut">La tienda te propone</span><b class="n">${money(p.cotiza.precio)}</b></div><div class="sm" style="margin:6px 0 2px">${esc(detR(p))}</div><div class="sm mut">Tu presupuesto: ${money(p.presupuesto)}${p.envio ? ' · Envío ' + money(p.envio) : ''}</div>${p.cotiza.nota ? `<div class="nt">«${esc(p.cotiza.nota)}»</div>` : ''}<div class="row"><button type="button" class="btn" data-rr="${esc(p.id)}" data-si="">No, gracias</button><button type="button" class="btn acc" data-rr="${esc(p.id)}" data-si="1">Aceptar · ${money(p.total)}</button></div>${preg(p)}</div>` : '';
     const cambiar = p => p.ramo && ['cotizar', 'cotizado'].includes(p.estado) ? '' : p.editable ? `<div class="mis-h">Puedes cambiarlo mientras la tienda no lo confirme. Toca un producto.</div>${p.lineas.map((x, i) => linea(p, i)).join('')}`
       : ['nuevo', 'confirmado', 'listo'].includes(p.estado) ? (tel ? `<a class="mis-w" href="${waLink(tel, 'Hola, quiero cambiar mi pedido ' + p.numero)}" target="_blank" rel="noopener">¿Quieres cambiarlo? <b>Escríbele a la tienda</b></a>` : '<span class="mis-w">Para cambiarlo, escríbele a la tienda.</span>') : '';
-    box.innerHTML = vis.length ? `<div class="mis"><b>Tus pedidos</b>${vis.map(p => `<div class="mis-r"><span>${p.personal ? '✨' : est[p.estado][2]} ${esc(p.numero)} · ${p.ramo && p.estado === 'cotizar' ? (p.personal ? 'Diseño personalizado' : 'Ramo a tu gusto') : money(p.total)}</span><span class="badge ${est[p.estado][1]}">${p.estTxt || est[p.estado][0]}</span></div>${p.ramo && ['cotizar', 'cotizado'].includes(p.estado) ? ramoC(p) : comp(p)}${cambiar(p)}`).join('')}<button type="button" class="btn hist" data-hist="1">Ver mi historial · ${l.length} ${l.length === 1 ? 'pedido' : 'pedidos'}</button></div>` : `<div class="mis"><button type="button" class="btn hist" style="margin:2px 0" data-hist="1">Ver mi historial · ${l.length} ${l.length === 1 ? 'pedido' : 'pedidos'}</button></div>`;
+    box.innerHTML = vis.length ? `<div class="mis"><b>Tus pedidos</b>${vis.map(p => `<div class="mis-r"><span>${p.personal ? '✨' : est[p.estado][2]} ${esc(p.numero)} · ${p.ramo && p.estado === 'cotizar' ? (p.personal ? 'Diseño personalizado' : 'Ramo a tu gusto') : money(p.total)}</span><span class="badge ${est[p.estado][1]}">${p.estTxt || est[p.estado][0]}</span></div>${cwC(p)}${p.ramo && ['cotizar', 'cotizado'].includes(p.estado) ? ramoC(p) : comp(p)}${cambiar(p)}`).join('')}<button type="button" class="btn hist" data-hist="1">Ver mi historial · ${l.length} ${l.length === 1 ? 'pedido' : 'pedidos'}</button></div>` : `<div class="mis"><button type="button" class="btn hist" style="margin:2px 0" data-hist="1">Ver mi historial · ${l.length} ${l.length === 1 ? 'pedido' : 'pedidos'}</button></div>`;
     box.onclick = e => { if (e.target.closest('[data-hist]')) return tHistorial().catch(err);
+      const cr = e.target.closest('[data-cr]'); if (cr) { const si = !!cr.dataset.si;
+        api('citaResponder', { negocio: T.id, id: cr.dataset.cr, telefono: cli.telefono, acepta: si }).then(r => { toast(si ? '¡Listo! Te esperamos a las ' + horaTxt(r.hora) : 'Listo, conservas tu hora de las ' + horaTxt(r.hora), 'ok', 4500); misPedidosTienda(); }).catch(x => { err(x); misPedidosTienda(); }); return; }
       const pq = e.target.closest('[data-pq]'); if (pq) { const p = vis.find(x => x.id === pq.dataset.pq); if (p) chatTienda('', { id: p.id, numero: p.numero, total: p.total, estado: p.estado, personal: p.personal }); return; }
       const rr = e.target.closest('[data-rr]'); if (rr) { const p = vis.find(x => x.id === rr.dataset.rr), si = !!rr.dataset.si;
         (async () => { if (!si && !(await confirmar(`¿No aceptas el precio de ${que(p)}? Se cancela la solicitud.`, { si: 'No acepto' }))) return;
