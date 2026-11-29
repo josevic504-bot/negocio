@@ -298,6 +298,9 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 .ord-cw .crono.tarde{color:var(--warn)}
 .pay.lleno{opacity:.45;text-decoration:line-through;cursor:not-allowed}
 .ord-cw{flex-wrap:wrap}.ord-cw .cw-cita{font-size:12px}
+.sv-r{display:flex;align-items:center;gap:10px;padding:9px 2px;border-top:1px solid var(--line);font-size:14px;cursor:pointer}.sv-r:first-child{border-top:0}.sv-r input{width:20px;height:20px;accent-color:var(--pri);flex:none}.sv-r .n{flex:1}.sv-r .n small{display:block;color:var(--mut);font-size:12px}.sv-r b{font-variant-numeric:tabular-nums}.sv-r .x{border:0;background:none;color:var(--mut);cursor:pointer;padding:2px 4px}
+.sv-l{max-height:290px;overflow:auto;margin-top:6px}.sv-tot{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:16px;padding-top:10px;margin-top:4px;border-top:2px solid var(--line)}
+.ord-sv{margin-top:8px}.ord-sv .r{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed var(--line);font-size:13.5px}.ord-sv .r .n{flex:1;min-width:0}.ord-sv .r small{color:var(--mut);font-size:12px}.ord-sv .r b{font-variant-numeric:tabular-nums}.ord-sv .t{display:flex;justify-content:space-between;font-weight:800;padding-top:7px;border-top:1px solid var(--line);font-size:14.5px}
 .cw-adl .cw-h{display:flex;align-items:baseline;gap:10px;margin:12px 0 2px}.cw-adl .cw-h s{color:var(--mut);font-weight:600;font-size:16px}.cw-adl .cw-h b{font-size:28px;font-weight:800;letter-spacing:-.02em}.cw-adl .cw-h i{color:var(--pri);font-style:normal;font-weight:800}
 .cw-adl h4{font-size:17px;margin:10px 0 2px}.cw-adl .ord-cw{margin-top:10px}
 .cw-min .cw-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}.cw-min .cw-n{flex:1}.cw-min .cw-m{width:76px;text-align:right}.cw-min .cw-row span{color:var(--mut);font-size:13px}
@@ -1811,7 +1814,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.97';
+const APP_VER = '1.9.98';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -10492,7 +10495,7 @@ function otx() {
     msjRecibo: g => `*${S.config.nombre || ''}* · ${g.numero}\nRecibimos a: ${g.equipo}${g.placa ? '\nServicio: ' + g.placa : ''}\nIndicaciones: ${g.falla}${g.promesa ? '\nSale: ' + fFechaC(g.promesa) : ''}${g.presupuesto ? '\nPrecio: ' + money(g.presupuesto) : ''}${g.anticipo ? '\nAnticipo recibido: ' + money(g.anticipo) : ''}${g.nota ? '\nPertenencias: ' + g.nota : ''}\nTe avisamos cuando esté lista para recoger 🐾` };
   if (cwOrd()) return { vet: false, cw: true, proceso: 'Lavando', paraEntregar: 'para entregar', nueva: 'Recibir vehículo', buscar: 'Placa, cliente o vehículo…', ico: 'wrench', vacio: 'El patio está vacío',
     vacioTxt: 'Cuando entre un vehículo, recíbelo aquí: queda con su placa, el servicio, quién lo lava y el tiempo que lleva adentro.', titulo: 'Recibir vehículo',
-    equipo: 'Vehículo', equipoEj: 'Ej. Toyota Corolla gris', placa: 'Placa', placaEj: 'Ej. HAB 1234', falla: 'Servicio', fallaEj: 'Ej. Lavado y aspirado · sedán',
+    equipo: 'Vehículo', equipoEj: 'Ej. Toyota Corolla gris', placa: 'Placa', placaEj: 'Ej. HAB 1234', falla: 'Indicaciones', fallaEj: 'Ej. Cuidado con el rayón de la puerta, sin cera en el tablero',
     dx: 'Lo que se le hizo', promesa: 'Entrega', precio: 'Precio', nota: 'Observaciones del vehículo', notaEj: 'Rayón en puerta trasera, lleva silla de bebé…',
     faltaEquipo: 'Escribe qué vehículo recibes', faltaFalla: 'Escribe el servicio que lleva',
     tLista: 'Vehículo listo para entregar', tProceso: 'Vehículo en lavado', guardada: 'Guardado', creada: g => (g.placa || g.equipo) + ' entró al patio',
@@ -10979,10 +10982,12 @@ R.ordenes = async () => {
 function tarjetaOrden(o) {
   const e = estOrd(o.estado), OT = otx(), h = hoy(), atr = ['recibido', 'proceso'].includes(o.estado) && o.promesa && o.promesa < h;
   const cw = OT.cw && ['recibido', 'proceso', 'listo'].includes(o.estado) ? `<div class="ord-cw">${o.placa ? `<span class="placa">${esc(o.placa)}</span>` : ''}<span class="mut sm">${esc(o.lavador ? 'Lavador: ' + o.lavador : 'Sin asignar')}</span><span class="crono ${enPatio(o) >= 60 ? 'tarde' : ''}">${patioTxt(o)}</span>${o.cita ? `<span class="badge b-info cw-cita">📅 ${o.cita.adelanto === 'adentro' || o.cita.adelanto === 'acepto' ? 'Cita adelantada · era ' + fHoraC(o.cita.horaOrig) : 'Tiene cita ' + (o.cita.dia === hoy() ? 'hoy ' : fFechaC(o.cita.dia) + ' ') + fHoraC(o.cita.hora)}${o.cita.tipoVeh ? ' · ' + esc(o.cita.tipoVeh) : ''}${o.cita.dura ? ' · ' + esc(o.cita.dura) + ' min' : ''}</span>` : ''}</div>` : '';
-  return `<div class="ord ${o.estado === 'listo' ? 'new' : ''}" data-a="verOrden" data-id="${o.id}"><div class="ord-h"><span class="oav ${colorDe(o.cliente)}">${esc(iniciales(o.cliente))}</span><div class="tx"><b>${esc(o.cliente)} · ${esc(o.equipo)}${o.placa && !OT.cw ? ' · ' + esc(o.placa) : ''}</b><small>${esc(o.numero)} · ${esc(o.falla || '').slice(0, 60)}${o.promesa ? ` · ${atr ? '<b style="color:var(--bad)">prometida ' + fFechaC(o.promesa) + '</b>' : 'entrega ' + fFechaC(o.promesa)}` : ''}</small></div><span class="badge ${e[1]}">${e[0]}</span></div>${cw}
-    ${['recibido', 'proceso', 'listo'].includes(o.estado) ? `<div class="row" style="margin-top:10px">${o.estado === 'listo' && o.telefono ? `<a class="btn wa sm" href="${waLink(o.telefono, OT.msjListo(o))}" target="_blank" rel="noopener">${ic('wa', 16)} Avisar</a>` : ''}
+  const its = OT.cw ? cwIts(o) : [], abierta = ['recibido', 'proceso', 'listo'].includes(o.estado);
+  const sv = OT.cw && its.length ? `<div class="ord-sv">${its.map(x => `<div class="r"><span class="n">${esc(x.nombre)}${x.cantidad > 1 ? ' × ' + cant(x.cantidad) : ''}</span><small>${esc(x.lavador || o.lavador || 'Sin asignar')}</small><b>${money(x.precio * x.cantidad)}</b></div>`).join('')}<div class="t"><span>Total</span><span>${money(num(o.presupuesto))}</span></div></div>` : '';
+  return `<div class="ord ${o.estado === 'listo' ? 'new' : ''}" data-a="verOrden" data-id="${o.id}"><div class="ord-h"><span class="oav ${colorDe(o.cliente)}">${esc(iniciales(o.cliente))}</span><div class="tx"><b>${esc(o.cliente)} · ${esc(o.equipo)}${o.placa && !OT.cw ? ' · ' + esc(o.placa) : ''}</b><small>${esc(o.numero)} · ${esc(o.falla || '').slice(0, 60)}${o.promesa ? ` · ${atr ? '<b style="color:var(--bad)">prometida ' + fFechaC(o.promesa) + '</b>' : 'entrega ' + fFechaC(o.promesa)}` : ''}</small></div><span class="badge ${e[1]}">${e[0]}</span></div>${cw}${sv}
+    ${['recibido', 'proceso', 'listo'].includes(o.estado) ? `<div class="row" style="margin-top:10px">${OT.cw && abierta ? `<button class="btn sm" data-a="ordServ" data-id="${o.id}">${ic('plus', 16)} Servicio</button>` : ''}${o.estado === 'listo' && o.telefono ? `<a class="btn wa sm" href="${waLink(o.telefono, OT.msjListo(o))}" target="_blank" rel="noopener">${ic('wa', 16)} Avisar</a>` : ''}
       ${o.estado === 'recibido' ? `<button class="btn sm" data-a="ordEstado" data-id="${o.id}" data-e="proceso">${ic('refresh', 16)} ${OT.proceso}</button>` : o.estado === 'proceso' ? `<button class="btn sm" data-a="ordEstado" data-id="${o.id}" data-e="listo">${ic('check', 16)} Listo</button>` : ''}
-      ${o.estado === 'listo' && puede('admin', 'cajero') ? `<button class="btn sm pri" style="margin-left:auto" data-a="ordCobrar" data-id="${o.id}">${ic('cash', 16)} Cobrar${o.presupuesto ? ' · ' + money(Math.max(0, o.presupuesto - (o.anticipo || 0))) : ''}</button>` : ''}</div>` : ''}</div>`;
+      ${o.estado === 'listo' && puede('admin', 'cajero') ? `<button class="btn sm pri" style="margin-left:auto" data-a="ordCobrar" data-id="${o.id}">${ic('cash', 16)} Cobrar${o.presupuesto ? ' · ' + money(Math.max(0, o.presupuesto - (o.anticipo || 0) - num(o.cita && o.cita.anticipo))) : ''}</button>` : ''}</div>` : ''}</div>`;
 }
 ACC.ordF = el => { S.f.ordF = el.dataset.f; R.ordenes(); };
 ACC.nuevaOrden = () => formOrden(null);
@@ -10993,13 +10998,71 @@ ACC.ordEstado = async el => {
   S.ordenesL = null; S.inicio = null; toast(el.dataset.e === 'listo' ? otx().tLista : otx().tProceso, 'ok'); cerrarHojas(); if (S.vista === 'ordenes') R.ordenes(); else if (S.vista === 'inicio') R.inicio();
   if (g && g.siguiente) hojaAdelanto(g.siguiente);
 };
+ACC.ordServ = el => { const o = (S.ordenesL || []).find(x => x.id === el.dataset.id); if (o) hojaServicios(o); };
 ACC.ordCobrar = async el => {
   const o = (S.ordenesL || []).find(x => x.id === el.dataset.id); if (!o) return;
   if (S.ticket.items.length && !(await confirmar('Hay un ticket en curso. ¿Lo reemplazo por el cobro de la orden?', { si: 'Reemplazar' }))) return;
-  const total = num(o.presupuesto);
-  S.ticket = { items: [{ productoId: '', descripcion: `${o.numero} · ${o.equipo}${o.placa ? ' ' + o.placa : ''}`, cantidad: 1, precio: total, costo: 0 }], clienteId: o.clienteId || '', pedidoId: '', descuento: 0, anticipo: num(o.anticipo), ordenId: o.id };
+  const total = num(o.presupuesto), its = otx().cw ? cwIts(o) : [];
+  S.ticket = { items: its.length ? its.map(x => Object.assign({ productoId: x.productoId || '', descripcion: x.nombre + (x.variante ? ' · ' + x.variante.split(': ').pop() : ''), cantidad: x.cantidad, precio: x.precio, costo: 0, variante: x.variante || '' }, x.productoId ? {} : { precioMan: true }))
+    : [{ productoId: '', descripcion: `${o.numero} · ${o.equipo}${o.placa ? ' ' + o.placa : ''}`, cantidad: 1, precio: total, costo: 0 }], clienteId: o.clienteId || '', pedidoId: '', descuento: 0, anticipo: num(o.anticipo) + num(o.cita && o.cita.anticipo), ordenId: o.id };
   guardarTicket(); cerrarHojas(); ir('vender'); abrirCobro();
 };
+/* ---- Carwash: varios servicios por vehículo (1.9.98) ----
+ * Cada vehículo del Patio lleva su lista de servicios (Ordenes.items) con el precio de su tamaño y quién lo hizo;
+ * se pueden agregar más mientras está adentro y al cobrar sale una línea por servicio. */
+const cwIts = o => { try { const l = typeof o.items === 'string' ? JSON.parse(o.items || '[]') : o.items; return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+function cwPrecio(p, tipo) {
+  const V = varsDe(p);
+  if (V && tipo) { const t = norm(tipo).trim(), k = Object.keys(V).find(k => norm(k.split(':').slice(1).join(':')).trim() === t); if (k) return { precio: precioVar(p, k), variante: k }; }
+  return { precio: num(p.precio), variante: '' };
+}
+const cwServList = () => S.productos.filter(p => p.activo).sort((a, b) => (a.tipo === 'servicio' ? 0 : 1) - (b.tipo === 'servicio' ? 0 : 1) || a.nombre.localeCompare(b.nombre));
+const cwFila = (p, tipo, on) => { const x = cwPrecio(p, tipo); return `<label class="sv-r" data-n="${esc(norm(p.nombre))}"><input type="checkbox" data-sv="${esc(p.id)}" ${on ? 'checked' : ''}><span class="n">${esc(p.nombre)}${x.variante ? `<small>${esc(x.variante.split(': ').pop())}</small>` : ''}</span><b>${money(x.precio)}</b></label>`; };
+function cwServHTML(o, nuevo) {
+  const tipos = cwTipos().map(x => x.n), tv = o.tipoVeh || '', its = cwIts(o), l = cwServList();
+  return `<div class="fld"><span>Tipo de vehículo</span><div class="pays" id="or-tv">${tipos.map(t => `<button type="button" class="pay ${t === tv ? 'on' : ''}" data-tv="${esc(t)}" ${nuevo ? '' : 'disabled'}>${esc(t)}</button>`).join('')}</div></div>
+    <div class="fld"><span>Servicios</span>
+      ${!nuevo ? `<div id="or-its">${its.length ? '' : '<small class="mut">Sin servicios en la lista. Agrégalos desde la tarjeta del Patio con «+ Servicio».</small>'}</div>` : `${l.length > 8 ? `<div class="srch" style="margin-top:4px">${ic('search', 16)}<input id="or-sq" placeholder="Buscar servicio…"></div>` : ''}<div class="sv-l" id="or-sl">${l.map(p => cwFila(p, tv, false)).join('')}</div>`}
+      <div class="sv-tot"><span>Total</span><span id="or-tot">${money(0)}</span></div></div>`;
+}
+function cwServBind(h, o, nuevo) {
+  let tipo = o.tipoVeh || '', its = cwIts(o).slice(), cambio = false;
+  const sel = () => $$('#or-sl [data-sv]', h.el).filter(i => i.checked).map(i => ({ productoId: i.dataset.sv }));
+  const total = () => nuevo ? sel().reduce((t, x) => { const p = byId(S.productos, x.productoId); return t + (p ? cwPrecio(p, tipo).precio : 0); }, 0) : its.reduce((t, x) => t + x.precio * x.cantidad, 0);
+  const pinta = () => {
+    if (!nuevo) { const b = $('#or-its', h.el); if (b && its.length) b.innerHTML = its.map(x => `<div class="sv-r" style="cursor:default"><span class="n">${esc(x.nombre)}<small>${esc([x.variante ? x.variante.split(': ').pop() : '', x.lavador || o.lavador || ''].filter(Boolean).join(' · '))}</small></span><b>${money(x.precio * x.cantidad)}</b><button type="button" class="x" data-qi="${esc(x.k)}" aria-label="Quitar">${ic('x', 16)}</button></div>`).join(''); else if (b) b.innerHTML = '<small class="mut">Sin servicios en la lista.</small>'; }
+    $('#or-tot', h.el).textContent = money(total());
+    // Con servicios, el precio es la suma: el campo de precio escrito a mano se oculta
+    const pp = $('#or-pp', h.el); if (pp) pp.closest('.fld').hidden = nuevo ? sel().length > 0 : its.length > 0;
+  };
+  const tv = $('#or-tv', h.el);
+  if (tv) tv.addEventListener('click', e => { const b = e.target.closest('[data-tv]'); if (!b || b.disabled) return; tipo = tipo === b.dataset.tv ? '' : b.dataset.tv; $$('[data-tv]', tv).forEach(x => x.classList.toggle('on', x.dataset.tv === tipo));
+    const on = new Set(sel().map(x => x.productoId)); const sl = $('#or-sl', h.el); if (sl) sl.innerHTML = cwServList().map(p => cwFila(p, tipo, on.has(p.id))).join(''); filtra(); pinta(); });
+  const sq = $('#or-sq', h.el), filtra = () => { if (!sq) return; const q = norm(sq.value); $$('#or-sl .sv-r', h.el).forEach(r => { r.hidden = !!q && !r.dataset.n.includes(q) && !r.querySelector('input').checked; }); };
+  if (sq) sq.addEventListener('input', filtra);
+  h.el.addEventListener('change', e => { if (e.target.closest('[data-sv]')) pinta(); });
+  h.el.addEventListener('click', e => { const q = e.target.closest('[data-qi]'); if (!q) return; its = its.filter(x => x.k !== q.dataset.qi); cambio = true; pinta(); });
+  h.cwSv = () => nuevo ? { items: sel().map(x => Object.assign(x, { lavador: '' })), tipo, cambio: sel().length > 0 } : { items: its, tipo, cambio };
+  pinta();
+}
+// «+ Servicio» en la tarjeta del Patio: agregar lo que el cliente pide mientras el vehículo está adentro
+function hojaServicios(o) {
+  const tipo = o.tipoVeh || '', l = cwServList(), quienes = [...new Set((S.usuarios || []).filter(x => x.activo).map(x => x.nombre).concat((S.ordenesL || []).map(x => x.lavador)).filter(Boolean))];
+  const h = hoja({ titulo: 'Agregar a ' + esc(o.placa || o.equipo), html: `<p class="sm mut" style="margin:0 0 4px">${tipo ? esc(tipo) + ' · ' : ''}ya lleva ${money(num(o.presupuesto))}</p>
+    ${l.length > 8 ? `<div class="srch">${ic('search', 16)}<input id="hs-q" placeholder="Buscar servicio…"></div>` : ''}
+    <div class="sv-l" id="hs-l">${l.map(p => cwFila(p, tipo, false)).join('')}</div>
+    <label class="fld" style="margin-top:10px"><span>¿Quién lo hace?</span><input id="hs-w" maxlength="80" value="${esc(o.lavador || '')}" list="dl-hs-w" autocomplete="off" placeholder="Lavador"><datalist id="dl-hs-w">${quienes.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
+    <div class="sv-tot"><span>Nuevo total</span><span id="hs-t">${money(num(o.presupuesto))}</span></div>` });
+  const sel = () => $$('#hs-l [data-sv]', h.el).filter(i => i.checked).map(i => i.dataset.sv);
+  const suma = () => sel().reduce((t, id) => { const p = byId(S.productos, id); return t + (p ? cwPrecio(p, tipo).precio : 0); }, 0);
+  const botones = () => h.botones([{ t: sel().length ? 'Agregar · ' + money(suma()) : 'Agregar', cls: 'pri', fn: async () => {
+    if (!sel().length) throw new Error('Elige al menos un servicio');
+    await api('ordenAgregar', { id: o.id, items: sel().map(id => ({ productoId: id, lavador: $('#hs-w', h.el).value.trim() })) });
+    h.cerrar(); toast(sel().length === 1 ? 'Servicio agregado' : 'Servicios agregados', 'ok'); S.ordenesL = null; S.inicio = null; if (S.vista === 'ordenes') R.ordenes(); } }]);
+  h.el.addEventListener('change', e => { if (!e.target.closest('[data-sv]')) return; $('#hs-t', h.el).textContent = money(num(o.presupuesto) + suma()); botones(); });
+  const q = $('#hs-q', h.el); if (q) q.addEventListener('input', () => { const t = norm(q.value); $$('#hs-l .sv-r', h.el).forEach(r => { r.hidden = !!t && !r.dataset.n.includes(t) && !r.querySelector('input').checked; }); });
+  botones();
+}
 function formOrden(o) {
   const nuevo = !o, OT = otx(); o = o || { estado: 'recibido' };
   const cli = o.clienteId ? byId(S.clientes, o.clienteId) : null;
@@ -11008,7 +11071,8 @@ function formOrden(o) {
     ${clienteCampo('or-cli', cli ? cli.nombre + (cli.telefono ? ' · ' + cli.telefono : '') : o.cliente)}
     ${!o.clienteId && nuevo ? '' : ''}<div class="f2"><label class="fld"><span>${OT.equipo} *</span><input id="or-eq" maxlength="80" value="${esc(o.equipo || (!OT.vet && cli && cli.equipo ? cli.equipo.split(' · ')[0] : ''))}" placeholder="${OT.equipoEj}" ${OT.vet ? 'list="dl-or-eq" autocomplete="off"' : ''}>${OT.vet ? '<datalist id="dl-or-eq"></datalist>' : ''}</label><label class="fld"><span>${OT.placa}</span><input id="or-pl" maxlength="80" value="${esc(o.placa || (!OT.vet && cli && cli.equipo && cli.equipo.includes(' · ') ? cli.equipo.split(' · ')[1] : ''))}" placeholder="${OT.placaEj}" ${OT.vet ? 'list="dl-or-pl" autocomplete="off"' : ''}>${OT.vet ? `<datalist id="dl-or-pl">${S.productos.filter(p => p.activo && p.tipo === 'servicio').map(p => `<option value="${esc(p.nombre)}">`).join('')}</datalist>` : ''}</label></div>
     ${OT.cw && nuevo ? `<label class="fld"><span>¿Viene con cita?</span><select id="or-ci"><option value="">No / la reconoce el programa por placa o teléfono</option></select></label>` : ''}
-    <label class="fld"><span>${OT.falla} *</span><textarea id="or-fa" rows="2" maxlength="400" placeholder="${OT.fallaEj}">${esc(o.falla || '')}</textarea></label>
+    ${OT.cw ? cwServHTML(o, nuevo) : ''}
+    <label class="fld"><span>${OT.falla}${OT.cw ? '' : ' *'}</span><textarea id="or-fa" rows="2" maxlength="400" placeholder="${OT.fallaEj}">${esc(o.falla || '')}</textarea></label>
     ${OT.cw ? `<label class="fld"><span>Lavador</span><input id="or-lv" maxlength="80" value="${esc(o.lavador || '')}" placeholder="Quién lo lava" list="dl-or-lv" autocomplete="off"><datalist id="dl-or-lv">${(S.usuarios || []).filter(x => x.activo).map(x => `<option value="${esc(x.nombre)}">`).join('')}</datalist></label>` : ''}
     ${!nuevo ? `<label class="fld"><span>${OT.dx}</span><textarea id="or-dg" rows="2" maxlength="400">${esc(o.diagnostico || '')}</textarea></label>` : ''}
     <div class="f3"><label class="fld"><span>${OT.promesa}</span><input id="or-pr" type="date" value="${esc(o.promesa || '')}"></label><label class="fld"><span>${OT.precio}</span><input id="or-pp" inputmode="decimal" value="${o.presupuesto ? o.presupuesto : ''}" placeholder="0.00"></label><label class="fld"><span>Anticipo</span><input id="or-an" inputmode="decimal" value="${o.anticipo ? o.anticipo : ''}" placeholder="0.00" ${!nuevo && o.anticipo ? 'readonly' : ''}></label></div>
@@ -11017,6 +11081,7 @@ function formOrden(o) {
   let estado = o.estado;
   if (OT.vet) vetEnlazarOrden(h);
   if (OT.cw && nuevo) cwCitasPatio(h).catch(() => {});
+  if (OT.cw) cwServBind(h, o, nuevo);
   if (!nuevo) $$('[data-e]', h.el).forEach(b => b.addEventListener('click', () => { estado = b.dataset.e; $$('[data-e]', h.el).forEach(x => x.classList.toggle('on', x === b)); }));
   const bs = [];
   if (!nuevo && o.telefono && o.estado === 'listo') bs.push({ t: ic('wa', 18), cls: 'wa icon', fn: () => window.open(waLink(o.telefono, OT.msjListo(o)), '_blank') });
@@ -11028,7 +11093,9 @@ function formOrden(o) {
     if (nuevo || !o.anticipo) reg.anticipo = r2($('#or-an', h.el).value);
     if (!nuevo) reg.diagnostico = $('#or-dg', h.el).value.trim();
     if (!reg.equipo) throw new Error(OT.faltaEquipo);
-    if (!reg.falla) throw new Error(OT.faltaFalla);
+    if (OT.cw && h.cwSv) { const sv = h.cwSv(); if (sv.cambio) { reg.items = sv.items; if (sv.items.length) delete reg.presupuesto; } if (nuevo) reg.tipoVeh = sv.tipo;
+      if (nuevo && !sv.items.length && !reg.falla && !($('#or-ci', h.el) || {}).value) throw new Error('Elige al menos un servicio'); }
+    else if (!reg.falla) throw new Error(OT.faltaFalla);
     if (!reg.id) delete reg.id;
     if ($('#or-ci', h.el) && $('#or-ci', h.el).value) reg.citaId = $('#or-ci', h.el).value;
     const g = await api('ordenGuardar', { registro: reg });
@@ -12755,6 +12822,9 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.98', fecha: '2026-11-29', items: [
+    { i: 'layers', t: 'Carwash: varios servicios por vehículo', d: 'Al recibir un vehículo eliges su tipo y marcas los servicios: cada uno toma el precio de ese tamaño y el total se suma solo. Si el cliente pide algo más mientras está en el Patio, tócale «+ Servicio» y anota quién lo hace. Al cobrar sale una línea por servicio y se descuenta lo que pagó al apartar en tu tienda.' }
+  ] },
   { v: '1.9.97', fecha: '2026-11-29', items: [
     { i: 'clock', t: 'Carwash: tus citas se adelantan cuando sale un carro', d: 'Si terminas un vehículo antes de tiempo y lo marcas «Listo» en el Patio, el programa te ofrece la siguiente cita de hoy con una hora exacta (ej. 11:00 → 10:50). Si su carro ya está en el Patio, lo pasas a lavado ahora mismo; si no, le llega la invitación al chat de tu tienda o le avisas por WhatsApp. Si no puede, conserva su hora.' },
     { i: 'gear', t: 'Minutos por tipo de vehículo', d: 'En «Mi tienda en línea» defines cuánto dura un lavado según el vehículo (turismo 30 min, camioneta 40…) y el tiempo que le das al cliente para llegar. Cada cita queda con su tipo y sus minutos.' }
