@@ -1692,6 +1692,27 @@ function ordenGuardar_(u, d) {
   if (r.tipoVeh !== undefined) r.tipoVeh = txt_(r.tipoVeh, 40);
   if (prev && ['entregado', 'cancelado'].indexOf(prev.estado) >= 0 && r.items !== undefined) delete r.items; // lo cobrado ya no se cambia
   ['falla', 'diagnostico', 'nota'].forEach(k => { if (r[k] !== undefined) r[k] = txt_(r[k], 400); });
+  // Carwash: «Recibir en Patio» desde un pedido de la tienda (1.9.102). El vehículo se liga a la cita del pedido; si el pedido no tenía cita
+  // (lo hizo el negocio), se le crea una para hoy, ahora. Así el anticipo, el cobro y el cierre del pedido van por el mismo camino de siempre.
+  if (prev || !r.pedidoId) delete r.pedidoId;
+  else {
+    const pe = rows_('Pedidos').find(x => x.id === r.pedidoId); delete r.pedidoId;
+    if (!pe) throw new Error('El pedido ya no existe');
+    if (pe.ventaId || ['entregado', 'cancelado'].indexOf(pe.estado) >= 0) throw new Error('Este pedido ya se cobró o se canceló');
+    const ya = pe.citaId ? rows_('Ordenes').find(x => x.citaId === pe.citaId && ['recibido', 'proceso', 'listo'].indexOf(x.estado) >= 0) : null;
+    if (ya) throw new Error('Este pedido ya está en el Patio (' + ya.numero + ')');
+    if (!r.cliente && !r.clienteId) { r.cliente = txt_(pe.nombre, 80); r.telefono = txt_(pe.telefono, 80); if (pe.clienteId && rows_('Clientes').some(x => x.id === pe.clienteId)) r.clienteId = pe.clienteId; }
+    if (!r.placa && pe.placa) r.placa = txt_(pe.placa, 80);
+    if (!r.equipo) r.equipo = txt_(pe.vehiculo || r.tipoVeh || 'Vehículo', 80);
+    let cid = pe.citaId && rows_('Agenda').some(x => x.id === pe.citaId) ? pe.citaId : '';
+    if (!cid) {
+      const its = parseJ_(pe.items, []).filter(i => i && i.cantidad > 0), tv = txt_(r.tipoVeh || '', 40), ah = ahora_();
+      const ag = upsert_('Agenda', { tipo: 'cita', clienteId: pe.clienteId || '', cliente: txt_(pe.nombre, 80), telefono: txt_(pe.telefono, 80), dia: hoy_(), hora: ah.slice(11, 16), detalle: txt_(its.map(i => i.nombre).join(', ') || 'Lavado', 400),
+        productoId: '', monto: r2_(pe.total), anticipo: 0, atiende: txt_(r.lavador || '', 80), estado: 'pendiente', nota: 'Pedido ' + pe.numero, usuarioId: u.id, creado: ah, actualizado: ah, tipoVeh: tv, placa: txt_(r.placa || pe.placa || '', 20), dura: String(citaDura_(config_(), tv || '').min) });
+      cid = ag.id; upsert_('Pedidos', { id: pe.id, citaId: cid, actualizado: ah });
+    }
+    r.citaId = cid;
+  }
   if (prev && r.clienteId === '' && r.cliente === prev.cliente) { delete r.clienteId; delete r.cliente; delete r.telefono; }
   if (r.clienteId !== undefined) {
     const c = r.clienteId ? rows_('Clientes').find(x => x.id === r.clienteId) : null;
@@ -1713,7 +1734,7 @@ function ordenGuardar_(u, d) {
   if (!prev && r.citaId && r.items === undefined) {
     const ca = rows_('Agenda').find(x => x.id === r.citaId), pe = rows_('Pedidos').find(x => x.citaId === r.citaId), pm = porId_(rows_('Productos'));
     if (ca && ca.tipoVeh && !r.tipoVeh) r.tipoVeh = ca.tipoVeh;
-    if (pe) r.items = parseJ_(pe.items, []).filter(i => i && i.cantidad > 0).map(i => ({ productoId: i.productoId && pm[i.productoId] ? i.productoId : '', nombre: String(i.nombre || '').replace(/ \([^()]*\)$/, ''), variante: opcionLinea_(i, pm), cantidad: i.cantidad, precio: i.precio, _pedido: 1 }));
+    if (pe) r.items = parseJ_(pe.items, []).filter(i => i && i.cantidad > 0).map(i => ({ productoId: i.productoId && pm[i.productoId] ? i.productoId : '', nombre: String(i.nombre || '').replace(/ \([^()]*\)$/, ''), variante: opcionLinea_(i, pm), cantidad: i.cantidad, precio: i.precio, lavador: r.lavador || '', _pedido: 1 }));
   }
   if (r.items !== undefined) {
     r.items = ordItems_(u, r.items, prev ? parseJ_(prev.items, []) : [], r.tipoVeh !== undefined ? r.tipoVeh : prev ? prev.tipoVeh : '', r.lavador !== undefined ? r.lavador : prev ? prev.lavador : '');
@@ -2370,6 +2391,18 @@ function anticipoDe_(ref) {
 // Al cobrar una venta ligada a una orden, cita o encargo, se cierra solo
 // Lo que salió del inventario con una venta (si un artículo era servicio al venderse, no se devuelve nada)
 function salidoDe_(v) { return movDe_(v.id, 'venta', (idMs_(v.id) || 0) - 60000); }
+// Carwash (1.9.102): el lavado cobrado directo en Vender queda anotado en el Patio como entregado, con su lavador,
+// para que cuente en los carros de cada lavador igual que los que pasan por el Patio
+function cwVentaPatio_(u, d, venta, detalle, cfg) {
+  const cw = d.cw && typeof d.cw === 'object' ? d.cw : null, lav = cw ? txt_(cw.lavador, 80) : '';
+  if (!lav || d.ordenId || d.agendaId || d.pedidoId || d.cuentaId) return;
+  if (girosActivos_(cfg).indexOf('carwash') < 0) return;
+  const c = venta.clienteId ? rows_('Clientes').find(x => x.id === venta.clienteId) : null, tipo = txt_(cw.tipoVeh, 40), ah = ahora_();
+  const its = detalle.map((x, n) => ({ k: 'V' + n, productoId: x.productoId || '', nombre: txt_(String(x.descripcion || '').split(' · ')[0], 120), variante: '', cantidad: Number(x.cantidad) || 1, precio: r2_(x.precio), lavador: lav, hora: ah }));
+  upsert_('Ordenes', { numero: siguiente_('O'), clienteId: c ? c.id : '', cliente: c ? c.nombre : txt_(d.clienteNombre || 'Cliente de mostrador', 80), telefono: c ? c.telefono : '',
+    equipo: tipo || 'Vehículo', placa: txt_(cw.placa, 80), falla: txt_(its.map(i => i.nombre).join(', '), 400), estado: 'entregado', presupuesto: venta.total, ventaId: venta.id,
+    nota: 'Cobrado en Vender', lavador: lav, usuarioId: u.id, creado: ah, actualizado: ah, items: JSON.stringify(its), tipoVeh: tipo });
+}
 function cerrarLigados_(d, venta) {
   if (d.ordenId) { const o = rows_('Ordenes').find(x => x.id === d.ordenId); if (o && o.estado !== 'entregado') upsert_('Ordenes', { id: o.id, estado: 'entregado', ventaId: venta.id, actualizado: ahora_() });
     // Carwash: el vehículo que vino con cita se cobra en el Patio → su cita queda atendida y su pedido entregado
@@ -4564,6 +4597,7 @@ function venta_(u, d, interno) {
   if (d.pedidoId) upsert_('Pedidos', { id: d.pedidoId, estado: 'entregado', ventaId: venta.id, actualizado: ahora_() });
   const nuevasSus = susRegistrar_(u, planSus, venta);
   cerrarLigados_(d, venta);
+  if (!ed) cwVentaPatio_(u, d, venta, detalle, cfg);
   const mesaQueda = cta ? mesaCobrada_(cta, d, venta) : 0;
   if (kc) { try { CacheService.getScriptCache().put(kc, venta.id, 21600); } catch (e) {} } // la venta quedó completa: un reintento la devuelve
   if (MULTI_NEGOCIO && NEG && !ed) { try { mSet_('Licencias', NEG.lic, usoLic_(1)); } catch (e) {} }
@@ -5075,7 +5109,8 @@ function pedidos_(u, d) {
   const t = tiendaReq_(u, d); if (t) { const act = girosActivos_(), pm = porId_(rows_('Productos')); l = l.filter(p => girosPedido_(p, pm, act).indexOf(t) >= 0); }
   const pagos = {}; rows_('Abonos').forEach(a => { if (a.ref && !a.anulado) pagos[a.ref] = r2_((pagos[a.ref] || 0) + (Number(a.monto) || 0)); });
   const enMesas = {}; if (modOn_('mesas')) { cuentasMesaActivas_().forEach(c => { if (c.pedidoId) enMesas[c.pedidoId] = c.id; }); rows_('Comandas').forEach(k => { if (k.pedidoId && !enMesas[k.pedidoId]) enMesas[k.pedidoId] = k.cuentaId; }); }
-  return desc_(l, 'fecha').map(p => { p.items = parseJ_(p.items, []); p.recibo = parseJ_(p.recibo, null); p.anticipoPagado = p.ventaId ? 0 : (pagos[p.id] || 0); if (enMesas[p.id]) p.cuentaId = enMesas[p.id]; return p; });
+  const enPatio = {}; rows_('Ordenes').forEach(o => { if (o.citaId && ['recibido', 'proceso', 'listo'].indexOf(o.estado) >= 0) enPatio[o.citaId] = o.numero; });
+  return desc_(l, 'fecha').map(p => { p.items = parseJ_(p.items, []); p.recibo = parseJ_(p.recibo, null); p.anticipoPagado = p.ventaId ? 0 : (pagos[p.id] || 0); if (enMesas[p.id]) p.cuentaId = enMesas[p.id]; if (p.citaId && enPatio[p.citaId]) p.enPatio = enPatio[p.citaId]; return p; });
 }
 
 function pendientes_(u, d) {
