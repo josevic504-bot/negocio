@@ -1,0 +1,25 @@
+// Subir la plantilla sin llenar: aviso claro en la hoja (y el mismo motivo si se toca «Revisar»); la plantilla llena sí carga
+import { nuevaPagina, cerrar, esperar, api, db } from './base.mjs';
+import { paso } from './lib.mjs';
+import fs from 'node:fs'; import path from 'node:path';
+const AQUI = path.dirname(new URL(import.meta.url).pathname), OUT = process.env.OUT;
+const XLSX_JS = fs.readFileSync(path.join(AQUI, '../node_modules/xlsx/dist/xlsx.full.min.js'));
+const reg = await api('registrar', { ciudad: 'San Pedro Sula', negocio: 'VM Prueba', nombre: 'Vic', giro: 'otro', whatsapp: '98760055', pin: '1234' });
+const pg = await nuevaPagina({ token: reg.data.token });
+await pg.route(/xlsx\.full\.min\.js/, rt => rt.fulfill({ status: 200, contentType: 'text/javascript', body: XLSX_JS }));
+await pg.goto('http://localhost:8765/'); await esperar(pg, 8000); await pg.waitForTimeout(1200);
+await pg.evaluate(() => { try { cerrarHojas(); } catch (e) {} });
+await pg.ir('productos'); await pg.accion('importarExcel', 900);
+await pg.locator('.imp-f').first().setInputFiles(path.join(AQUI, 'plantilla-vacia.xlsx')); await pg.waitForTimeout(1500);
+await paso(pg, 'plantilla sin llenar: aviso en la hoja', async () => /Esta es la plantilla sin llenar/.test(await pg.hojaTxt()) && /tus productos/.test(await pg.hojaTxt()));
+await pg.evaluate(() => document.querySelector('#imp-arch').scrollIntoView({ block: 'center' })); await pg.waitForTimeout(300);
+await pg.screenshot({ path: OUT + '/1-plantilla-sin-llenar.png' });
+await pg.evaluate(() => { const b = [...document.querySelectorAll('.sheet-f button')].pop(); b.click(); }); await pg.waitForTimeout(900);
+const t = await pg.evaluate(() => [...document.querySelectorAll('.toast')].map(x => x.textContent).join('|'));
+await paso(pg, '«Revisar»: el mensaje habla de «tus productos» (no «del cliente»)', async () => /tus productos/.test(t) && !/del cliente/.test(t));
+await pg.screenshot({ path: OUT + '/2-mensaje.png' });
+await pg.locator('.imp-f').first().setInputFiles(path.join(AQUI, 'plantilla-llena.xlsx')); await pg.waitForTimeout(1500);
+await paso(pg, 'plantilla llena: sin aviso', async () => !/plantilla sin llenar/.test(await pg.hojaTxt()));
+await pg.evaluate(() => { const b = [...document.querySelectorAll('.sheet-f button')].pop(); b.click(); }); await pg.waitForTimeout(1500);
+await paso(pg, 'plantilla llena: revisa 1 producto (los ejemplos se omiten)', async () => /Jabón de baño/.test(await pg.locator('.sheet').last().innerText()) && /Se omitieron 3 filas de ejemplo/.test(await pg.locator('.sheet').last().innerText()));
+await cerrar(); process.exit(0);
