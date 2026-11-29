@@ -413,7 +413,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .seg button .ic{display:inline-block;vertical-align:-3px;margin-right:5px}
 .seg.tabs{display:flex;width:100%;overflow-x:auto}
 #subtabs{max-width:1100px;margin:auto;padding:12px 14px 0}#subtabs:not([hidden])+main{padding-top:12px}
-.subtabs button{flex:1}@media(min-width:760px){#subtabs .subtabs{display:inline-flex;width:auto}#subtabs .subtabs button{flex:none;min-width:130px}}.subtabs .cnt{background:linear-gradient(135deg,var(--a1),var(--a2));color:var(--ona);border-radius:9px;font-size:11px;padding:0 6px;line-height:18px;margin-left:4px}
+.subtabs button{flex:1}.lav-ch{display:flex;flex-wrap:wrap;gap:6px}.lav-ch .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 13px;font:500 13px var(--font);color:var(--ink);cursor:pointer}.lav-ch .chip.on{background:var(--pri);border-color:var(--pri);color:#fff}.lav-ch .chip.mas{border-style:dashed;color:var(--mut)}.cw-cb{background:var(--bg);border-radius:14px;padding:10px 12px;margin:0 0 12px}.cw-cb .fld{margin-bottom:6px}.sm-pays .pay{min-height:34px;font-size:12.5px}@media(min-width:760px){#subtabs .subtabs{display:inline-flex;width:auto}#subtabs .subtabs button{flex:none;min-width:130px}}.subtabs .cnt{background:linear-gradient(135deg,var(--a1),var(--a2));color:var(--ona);border-radius:9px;font-size:11px;padding:0 6px;line-height:18px;margin-left:4px}
 .chips.wrap{flex-wrap:wrap}
 .li.anul{opacity:.55}.li.anul b{text-decoration:line-through}
 .li .av .emo,.av .emo{font-size:22px;line-height:1}
@@ -442,7 +442,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .lg-hero{background:radial-gradient(130% 150% at 15% 0%,var(--h2) 0%,var(--h1) 75%);color:#fff;text-align:center;padding:42px 20px 96px;border-radius:0 0 40px 40px;position:relative;overflow:hidden}
 .lg-hero:before{content:"";position:absolute;width:300px;height:300px;border-radius:50%;right:-100px;top:-120px;background:radial-gradient(closest-side,rgba(255,255,255,.18),transparent)}
 .lg-hero:after{content:"";position:absolute;width:320px;height:320px;border-radius:50%;left:-130px;bottom:-210px;background:radial-gradient(closest-side,color-mix(in srgb,var(--a2) 50%,transparent),transparent)}
-.lg-hero>*{position:relative;z-index:1}.lg-hero.chico{padding:20px 20px 88px}.lg-hero.chico .mono{width:46px;height:46px}.lg-hero.chico .hero-name{font-size:27px}body:has(#login:not([hidden])) #demo-cta,body:has(#login:not([hidden])) #mu-bar{display:none}#mu-bar{position:fixed;left:12px;right:12px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:8px;background:#1d1b20;color:#fff;border-radius:16px;padding:7px 7px 7px 13px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.3)}#mu-bar span{flex:1;line-height:1.25}#mu-bar b{color:#ffd98a}#mu-bar .btn{min-height:36px;padding:0 11px;font-size:13px;white-space:nowrap}@media(min-width:900px){#mu-bar{left:auto;right:20px;bottom:20px;max-width:440px}}.mu-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}.mu-i{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border:1px solid var(--line);border-radius:14px;background:var(--card);font:600 11.5px/1.2 var(--font);color:var(--ink);cursor:pointer;text-align:center}.mu-i .gimg{width:44px;height:44px}.mu-i:disabled{opacity:.5}#demo-cta{position:fixed;left:12px;right:12px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:8px;background:#221b2a;color:#fff;border-radius:16px;padding:8px 8px 8px 14px;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,.3)}#demo-cta span{flex:1;line-height:1.25}#demo-cta .btn{min-height:38px;padding:0 12px;font-size:13.5px;white-space:nowrap}#demo-cta .x{background:none;border:0;color:#fff;font-size:20px;padding:4px 8px;opacity:.8}@media(min-width:900px){#demo-cta{left:auto;right:20px;bottom:20px;max-width:420px}}.lg-hero .mono{width:72px;height:72px}
+.lg-hero>*{position:relative;z-index:1}.lg-hero.chico{padding:20px 20px 88px}.lg-hero.chico .mono{width:46px;height:46px}.lg-hero.chico .hero-name{font-size:27px}body:has(#login:not([hidden])) #demo-cta,body:has(#login:not([hidden])) #mu-bar{display:none}#mu-bar{position:relative;z-index:31;display:flex;align-items:center;gap:6px;background:#1d1b20;color:#fff;padding:calc(5px + env(safe-area-inset-top)) 8px 5px 12px;font-size:12.5px}#mu-bar span{flex:1;line-height:1.25}#mu-bar b{color:#ffd98a}#mu-bar .btn{min-height:30px;padding:0 10px;font-size:12.5px;white-space:nowrap}@media(min-width:900px){#mu-bar{justify-content:center}#mu-bar span{flex:none}}.mu-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}.mu-i{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border:1px solid var(--line);border-radius:14px;background:var(--card);font:600 11.5px/1.2 var(--font);color:var(--ink);cursor:pointer;text-align:center}.mu-i .gimg{width:44px;height:44px}.mu-i:disabled{opacity:.5}#demo-cta{position:fixed;left:12px;right:12px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:8px;background:#221b2a;color:#fff;border-radius:16px;padding:8px 8px 8px 14px;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,.3)}#demo-cta span{flex:1;line-height:1.25}#demo-cta .btn{min-height:38px;padding:0 12px;font-size:13.5px;white-space:nowrap}#demo-cta .x{background:none;border:0;color:#fff;font-size:20px;padding:4px 8px;opacity:.8}@media(min-width:900px){#demo-cta{left:auto;right:20px;bottom:20px;max-width:420px}}.lg-hero .mono{width:72px;height:72px}
 .lg-card{position:relative;z-index:2;background:var(--card);border:1px solid var(--line);border-radius:28px;box-shadow:0 18px 44px rgba(0,0,0,.14);padding:22px 20px 16px;margin:-70px auto 16px;width:min(460px,calc(100% - 24px))}
 .in-wrap{overflow:hidden;margin:-4px -20px 0;touch-action:pan-y}
 .in-track{display:flex;transition:transform .35s ease}
@@ -1825,7 +1825,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.102';
+const APP_VER = '1.9.103';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -3024,7 +3024,7 @@ function muestraBarra() {
   if (ya) ya.remove();
   const d = document.createElement('div'); d.id = 'mu-bar';
   d.innerHTML = `<span>👁 Modo muestra · <b>${esc(muestraNom(LS.get('muestraGiro', '')))}</b></span><button class="btn" data-a="muestraCambiar">Cambiar giro</button><button class="btn ghost" data-a="muestraSalir" style="color:#fff">Salir</button>`;
-  document.body.appendChild(d);
+  const app = $('#app'); if (app) app.insertBefore(d, app.firstChild); else document.body.prepend(d);
 }
 ACC.muestraCambiar = () => { salir(true); S.lmodo = 'demo'; pintarLogin(); };
 ACC.muestraSalir = () => {
@@ -6610,6 +6610,7 @@ function abrirCobro() {
         <label class="chk"><input type="checkbox" id="cb-exo" ${exo ? 'checked' : ''}> Cliente exonerado (sin ISV)</label>
         ${exo ? `<div class="f3" style="margin-top:8px"><label class="fld"><span>N.º orden de compra exenta</span><input id="cb-oce" value="${esc(fz.oce || '')}"></label><label class="fld"><span>N.º constancia de exonerado</span><input id="cb-cre" value="${esc(fz.cre || '')}"></label><label class="fld"><span>N.º registro SAG</span><input id="cb-sag" value="${esc(fz.sag || '')}"></label></div>` : ''}</div>` : ''}
       ${modOn('comanda') ? comandaBloque() : ''}
+      ${cwCobroOn() ? cwCobroBloque() : ''}
       <div class="tks">${S.ticket.items.map((i, k) => `<div class="tk"><div class="tx"><b>${esc(i.descripcion)}</b><small>${admin || !i.productoId ? `<a data-a="cbPrecio" data-k="${k}">${money(i.precio)} c/u ✎</a>` : money(i.precio) + ' c/u'}</small></div>
         <div class="qty"><button data-a="cbQ" data-k="${k}" data-d="-1">−</button><span data-a="cbCant" data-k="${k}" title="Escribir la cantidad">${cant(i.cantidad)}</span><button data-a="cbQ" data-k="${k}" data-d="1">+</button></div><b class="n tkt">${money(i.cantidad * i.precio)}</b></div>${susOn() ? susBloqueCobro(k) : ''}${modOn('series') ? serieCampo(k) : ''}`).join('')}</div>
       <div class="tots"><div class="tot"><span>Subtotal</span><b class="n">${money(t.subtotal)}</b></div>
@@ -6644,6 +6645,7 @@ function abrirCobro() {
       $('#cb-exo', h.el).addEventListener('change', e => { S.ticket.fiscal.exonerado = e.target.checked; guardarTicket(); pinta(); });
     }
     $('#cb-nota', h.el).addEventListener('input', e => { S.ticket.nota = e.target.value; });
+    const cwPl = $('#cb-cwpl', h.el); if (cwPl) cwPl.addEventListener('input', () => { (S.ticket.cw || (S.ticket.cw = {})).placa = cwPl.value; guardarTicket(); });
     if (susOn()) susBindCobro(h.el, pinta);
     $$('.cb-serie', h.el).forEach(i => i.addEventListener('input', () => { S.ticket.items[i.dataset.k].serie = i.value; guardarTicket(); }));
     const mesa = $('#cb-mesa', h.el), cocina = $('#cb-cocina', h.el);
@@ -6655,6 +6657,11 @@ function abrirCobro() {
   S.hCobro = h;
   h.onClose = () => { guardarTicket(); S.hCobro = null; volverTicketPrev(); if (S.vista === 'vender') pintarGridVenta(); };
   ACC.cbMet = el => { metodo = el.dataset.m; S.ticket.metodo = metodo; pinta(); };
+  ACC.cbLav = async el => { const cw = S.ticket.cw || (S.ticket.cw = {}); let n = el.dataset.n;
+    if (n === '+') { n = await pedirTexto('¿Quién lo lavó?', { label: 'Nombre del lavador', si: 'Listo' }); if (!n || !n.trim()) return; n = n.trim(); lavRecordar(n); }
+    cw.lavador = cw.lavador === n ? '' : n; guardarTicket(); pinta(); };
+  ACC.cbTv = el => { const cw = S.ticket.cw || (S.ticket.cw = {}); cw.tipoVeh = cw.tipoVeh === el.dataset.tv ? '' : el.dataset.tv; guardarTicket(); pinta(); };
+  if (cwCobroOn() && !S.ordenesL) api('ordenes', {}, true).then(l => { S.ordenesL = l; if (S.hCobro === h) pinta(); }).catch(() => {});
   const cobrar = async () => {
     const fz = S.ticket.fiscal || {}, exo = sarOn() && fz.exonerado;
     const t = calcTotales(S.ticket, exo);
@@ -6664,6 +6671,7 @@ function abrirCobro() {
     const deMesa = !!S.ticket.cuentaId;
     if (modOn('comanda') && (S.ticket.servicio || S.ticket.mesa || S.ticket.cocina)) { datos.servicio = S.ticket.servicio || 'mesa'; datos.mesa = S.ticket.mesa || ''; datos.cocina = S.ticket.cocina || ''; }
     if (susOn()) { const sd = susDatosVenta(); if (sd.length) datos.sus = sd; }
+    if (cwCobroOn() && S.ticket.cw && S.ticket.cw.lavador) { datos.cw = { lavador: S.ticket.cw.lavador, placa: S.ticket.cw.placa || '', tipoVeh: S.ticket.cw.tipoVeh || '' }; lavRecordar(S.ticket.cw.lavador); }
     if (!S.ticket.clave) { S.ticket.clave = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); guardarTicket(); }
     const antC = (S.ticket.ordenId || S.ticket.agendaId || S.ticket.pedidoId || S.ticket.cotizacionId) ? Math.min(num(S.ticket.anticipo), t.total) : 0;
     if (metodo === 'Efectivo') datos.recibido = S.ticket.recibido && String(S.ticket.recibido).trim() ? num(S.ticket.recibido) : r2(t.total - antC);
@@ -7228,6 +7236,8 @@ ACC.verPedido = el => {
   if (['nuevo', 'confirmado', 'listo'].includes(p.estado) && !p.ventaId && num(p.anticipo) > 0 && num(p.anticipoPagado) < num(p.anticipo) - 0.004)
     bs.unshift({ t: `${ic('coin', 18)} Recibí el anticipo`, cls: 'pri', fn: () => { h.cerrar(); anticipoPedido(p); } });
   bs.push({ t: `${ic('wa', 18)} WhatsApp`, cls: 'wa', fn: () => { window.open(waLink(p.telefono, msjPedido(p)), '_blank'); } });
+  if (cwOrd() && ['nuevo', 'confirmado', 'listo'].includes(p.estado) && !p.ventaId && puede('admin', 'cajero'))
+    bs.unshift(p.enPatio ? { t: `${ic('wrench', 18)} En el Patio · ${esc(p.enPatio)}`, fn: () => { h.cerrar(); ir('ordenes'); } } : { t: `${ic('check', 18)} Recibir en Patio`, cls: 'pri', fn: () => { h.cerrar(); recibirPedidoPatio(p); } });
   h.botones(bs); prevPedido(p, h);
 };
 // El cliente entregó el anticipo de su compra en línea: entra a la caja y al cobrar el pedido se descuenta solo
@@ -11245,7 +11255,7 @@ function formOrden(o) {
     const c = clienteLeer($('#or-cli', h.el), o);
     if (!c.cliente) throw new Error('Escribe el nombre del cliente');
     const reg = Object.assign({ id: o.id, equipo: $('#or-eq', h.el).value.trim(), placa: $('#or-pl', h.el).value.trim(), falla: $('#or-fa', h.el).value.trim(), promesa: $('#or-pr', h.el).value, presupuesto: r2($('#or-pp', h.el).value), nota: $('#or-no', h.el).value.trim(), estado }, c);
-    if ($('#or-lv', h.el)) reg.lavador = $('#or-lv', h.el).value.trim();
+    if ($('#or-lv', h.el)) { reg.lavador = $('#or-lv', h.el).value.trim(); lavRecordar(reg.lavador); }
     if (nuevo || !o.anticipo) reg.anticipo = r2($('#or-an', h.el).value);
     if (!nuevo) reg.diagnostico = $('#or-dg', h.el).value.trim();
     if (!reg.equipo) throw new Error(OT.faltaEquipo);
@@ -11299,6 +11309,54 @@ ACC.verAgenda = el => { const k = 'ag_' + el.dataset.t, a = (S[k] || []).concat(
 /* ---- Carwash: adelantar citas cuando se libera un espacio (1.9.97) ----
  * Al marcar un vehículo «Listo» en el Patio, el servidor devuelve la siguiente cita de hoy que se puede adelantar:
  * si su carro ya está en el Patio entra directo; si no, se le invita a pasar a una hora exacta (por el chat de la tienda o por WhatsApp). */
+/* ---- Carwash (1.9.102): lavador al cobrar en Vender y «Recibir en Patio» desde un pedido ---- */
+// Nombres de lavadores: los que ya se usaron en el Patio y los que se escribieron en este equipo
+const lavKey = () => 'lavN_' + (S.negocioId || 'x');
+function lavRecordar(n) { n = String(n || '').trim(); if (!n) return; const l = LS.json(lavKey(), []) || []; if (!l.includes(n)) { l.unshift(n); LS.set(lavKey(), JSON.stringify(l.slice(0, 30))); } }
+function lavNombres() {
+  // Primero los lavadores registrados en «Lavadores» (los que llegaron hoy adelante), luego los que ya se usaron en el Patio o en este equipo
+  if (!S.lavL && !S._lavCarga && cwOrd() && puede('admin', 'cajero')) { S._lavCarga = 1; api('lavadores', {}, true).then(d => { S.lavL = d; S.lavN = d.lavadores.length; }).catch(() => {}).finally(() => { S._lavCarga = 0; }); }
+  const L = (S.lavL && S.lavL.lavadores) || [], l = L.filter(x => x.llego).concat(L.filter(x => !x.llego)).map(x => x.nombre);
+  (S.ordenesL || []).forEach(o => { [o.lavador].concat(cwIts(o).map(x => x.lavador)).forEach(n => { n = String(n || '').trim(); if (n && !l.includes(n)) l.push(n); }); });
+  (LS.json(lavKey(), []) || []).forEach(n => { if (n && !l.includes(n)) l.push(n); });
+  return l.slice(0, Math.max(12, L.length));
+}
+function lavChips(sel, accion) {
+  const l = lavNombres(); if (sel && !l.includes(sel)) l.unshift(sel);
+  return `<div class="lav-ch">${l.map(n => `<button type="button" class="chip ${n === sel ? 'on' : ''}" data-a="${accion}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}<button type="button" class="chip mas" data-a="${accion}" data-n="+">+ Otro</button></div>`;
+}
+const cwCobroOn = () => cwOrd() && !S.ticket.ordenId && !S.ticket.agendaId && !S.ticket.pedidoId && !S.ticket.cuentaId;
+function cwCobroBloque() {
+  const cw = S.ticket.cw || {}, tipos = cwTipos().map(x => x.n);
+  return `<div class="cw-cb"><div class="fld"><span>¿Quién lo lavó?</span>${lavChips(cw.lavador || '', 'cbLav')}</div>
+    ${tipos.length ? `<div class="pays sm-pays">${tipos.map(t => `<button type="button" class="pay ${t === cw.tipoVeh ? 'on' : ''}" data-a="cbTv" data-tv="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
+    <label class="fld" style="margin-top:8px"><span>Placa (opcional)</span><input id="cb-cwpl" maxlength="20" value="${esc(cw.placa || '')}" autocomplete="off"></label>
+    <small class="hint">${cw.lavador ? 'Al cobrar queda en el Patio como entregado y cuenta para ' + esc(cw.lavador) + '.' : 'Elige el lavador para que el carro le cuente.'}</small></div>`;
+}
+// Pedido de la tienda → Patio, con su lavador; el vehículo queda ligado al pedido (al cobrarlo se descuenta lo que ya pagó)
+function recibirPedidoPatio(p) {
+  const tipos = cwTipos().map(x => x.n); let lav = '';
+  let tipo = (() => { const m = p.items.map(i => (String(i.nombre || '') + ' ' + String(i.opcion || '')).match(/Tamaño: ([^)·]+)/)).find(Boolean); return m && tipos.includes(m[1].trim()) ? m[1].trim() : ''; })();
+  const h = hoja({ titulo: 'Recibir en Patio', html: `<p class="sm mut" style="margin:0 0 8px">${esc(p.nombre)} · ${esc(p.numero)} · servicios del pedido</p>
+    <div class="tks">${p.items.filter(i => i.cantidad > 0).map(i => `<div class="tk"><div class="tx"><b>${esc(i.nombre)}</b><small>${cant(i.cantidad)} × ${money(i.precio)}</small></div><b class="n tkt">${money(i.cantidad * i.precio)}</b></div>`).join('')}</div>
+    <div class="fld" style="margin-top:10px"><span>Lavador</span><div id="rp-lav">${lavChips('', 'rpLav')}</div></div>
+    ${tipos.length ? `<div class="fld"><span>Tipo de vehículo</span><div class="pays sm-pays" id="rp-tv">${tipos.map(t => `<button type="button" class="pay ${t === tipo ? 'on' : ''}" data-tv="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>` : ''}
+    <div class="f2"><label class="fld"><span>Vehículo</span><input id="rp-eq" maxlength="80" value="${esc(p.vehiculo || '')}" placeholder="Toyota Hilux gris"></label><label class="fld"><span>Placa</span><input id="rp-pl" maxlength="20" value="${esc(p.placa || '')}"></label></div>` });
+  ACC.rpLav = async el => { let n = el.dataset.n;
+    if (n === '+') { n = await pedirTexto('Lavador', { label: 'Nombre del lavador', si: 'Listo' }); if (!n || !n.trim()) return; n = n.trim(); lavRecordar(n); }
+    lav = lav === n ? '' : n; $('#rp-lav', h.el).innerHTML = lavChips(lav, 'rpLav'); };
+  const tv = $('#rp-tv', h.el); if (tv) tv.addEventListener('click', e => { const b = e.target.closest('[data-tv]'); if (!b) return; tipo = tipo === b.dataset.tv ? '' : b.dataset.tv; $$('[data-tv]', tv).forEach(x => x.classList.toggle('on', x.dataset.tv === tipo)); });
+  if (!S.ordenesL) api('ordenes', {}, true).then(l => { S.ordenesL = l; if (!h.cerrado) $('#rp-lav', h.el).innerHTML = lavChips(lav, 'rpLav'); }).catch(() => {});
+  h.botones([{ t: 'Cancelar', fn: () => h.cerrar() }, { t: `${ic('check', 18)} Recibir vehículo`, cls: 'pri', fn: async () => {
+    const reg = { pedidoId: p.id, equipo: $('#rp-eq', h.el).value.trim(), placa: $('#rp-pl', h.el).value.trim(), lavador: lav };
+    if (tipo) reg.tipoVeh = tipo;
+    if (lav) lavRecordar(lav);
+    const g = await api('ordenGuardar', { registro: reg });
+    p.enPatio = g.numero; S.ordenesL = null; S.pedidosL = null; S.inicio = null; h.cerrar(); cerrarHojas();
+    toast(`${g.placa || g.equipo} entró al Patio${lav ? ' · ' + lav : ''}`, 'ok'); ir('ordenes');
+  } }]);
+}
+ACC.pedPatio = el => { const p = (S.pedidosL || []).find(x => x.id === el.dataset.id); if (p) recibirPedidoPatio(p); };
 const cwTipos = () => String((S.config && S.config.citaMin) || '').split(';').map(x => x.split('=')).map(x => ({ n: String(x[0] || '').trim(), m: Math.round(Number(x[1])) })).filter(x => x.n && x.m > 0);
 const hmMas = (h, min) => { const t = Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5)) + min; return String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
 /* ---------- Carwash · Lavadores (1.9.102): asistencia, carros de la semana, adelantos, bonos y pago ---------- */
@@ -11322,8 +11380,6 @@ R.lavadores = async () => {
       return `<div class="lav" data-a="lavVer" data-id="${l.id}"><span class="oav ${colorDe(l.nombre)}">${esc(iniciales(l.nombre))}</span><div class="tx"><b>${esc(l.nombre)}</b><small>${l.entra ? 'Entra ' + horaTxt(l.entra) + ' · ' : ''}${esc(lavDiasTxt(l.dias))}</small><small>${l.carrosHoy} carro${l.carrosHoy === 1 ? '' : 's'} hoy · ${l.semana.carros} en la semana · ${l.semana.pagado ? 'pagado' : money(l.semana.total)}</small></div><div class="ac">${est}</div></div>`; }).join('')}</div>`
       : `<div class="empty-big">${ic('users', 40)}<h3>Agrega a tus lavadores</h3><p>Con su horario sabes quién trabaja cada día, marcas su llegada y el programa calcula su pago de la semana. En tu tienda caben tantos carros por hora como lavadores llegaron.</p></div>`}`;
 };
-// Para elegir lavador en el Patio: primero los que llegaron hoy, luego los demás lavadores y al final los usuarios
-const lavNombres = () => { const L = (S.lavL && S.lavL.lavadores) || []; return [...new Set(L.filter(l => l.llego).concat(L.filter(l => !l.llego)).map(l => l.nombre).concat((S.usuarios || []).filter(x => x.activo).map(x => x.nombre)))]; };
 const lavRef = () => { S.lavL = null; S.inicio = null; if (S.vista === 'lavadores') R.lavadores(); };
 const lavDe = id => (S.lavL && S.lavL.lavadores || []).find(l => l.id === id);
 ACC.lavLlego = async el => { const l = lavDe(el.dataset.id); const r = await api('lavAsistencia', { lavadorId: el.dataset.id }); toast(l.nombre + (r.tarde ? ' llegó tarde' : ' llegó'), r.tarde ? 'warn' : 'ok'); lavRef(); };
@@ -13097,9 +13153,13 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
-  { v: '1.9.102', fecha: '2026-11-29', items: [
+  { v: '1.9.103', fecha: '2026-11-29', items: [
     { i: 'users', t: 'Carwash: Lavadores', d: 'Nueva pestaña Lavadores junto al Patio. Anota a cada lavador con su hora de entrada y su día libre, y marca «Llegó» cuando entra. El programa cuenta sus carros y extras de la semana, suma los bonos que tú decides (por carros, asistencia y puntualidad), resta adelantos y descuentos, y le pagas desde la caja con su comprobante por WhatsApp.' },
     { i: 'clock', t: 'El cupo de citas sale de tus lavadores', d: 'En tu tienda en línea caben a la misma hora tantos vehículos como lavadores trabajan ese día. Hoy cuentan los que ya llegaron: si uno faltó, cabe un carro menos.' }
+  ] },
+  { v: '1.9.102', fecha: '2026-11-29', items: [
+    { i: 'user', t: 'Carwash: el lavador también al cobrar en Vender', d: 'Si cobras un lavado directo en Vender, eliges «¿Quién lo lavó?» (y si quieres la placa y el tipo de vehículo). El carro queda anotado en el Patio como entregado y le cuenta a ese lavador.' },
+    { i: 'check', t: 'Pedidos de la tienda: «Recibir en Patio»', d: 'Un pedido de lavado de tu tienda en línea pasa al Patio con un toque, con sus servicios ya puestos, el lavador y la placa. Al cobrarlo en el Patio se descuenta lo que ya pagó y el pedido queda entregado.' }
   ] },
   { v: '1.9.101', fecha: '2026-11-29', items: [
     { i: 'clock', t: 'Carwash: citas solo en horas que no han pasado', d: 'En tu tienda en línea, si el cliente aparta para hoy solo ve las horas que todavía no pasan. Si ya no quedan horas hoy, el botón «Hoy» no aparece y puede elegir desde mañana. Además, al apartar un lavado ya no se le pide dirección de entrega: el cliente trae su vehículo.' }
