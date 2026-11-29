@@ -1,0 +1,31 @@
+// Batería: cuenta de muestra (0000-0000 + clave): el servidor solo revisa la clave, con bloqueo por intentos
+// Ejecutar: cd supabase/pruebas && node bateria-muestra.mjs
+import { api, db } from './prueba.mjs';
+let pasadas = 0, fallidas = 0;
+const ok = (n, c, det) => { if (c) { pasadas++; console.log('✓', n); } else { fallidas++; console.log('✗', n, det === undefined ? '' : JSON.stringify(det).slice(0, 300)); } };
+await db.aplicar({ props: { PANEL_CLAVE: 'clave-panel' } });
+const PT = (await api('panelLogin', { clave: 'clave-panel' })).data.token, P = (a, d) => api(a, d, undefined, { panel: PT });
+let r = await api('muestraEntrar', { clave: 'loquesea' }, undefined, { ip: '10.0.0.1' });
+ok('sin clave creada: avisa que se cree en el Panel', !r.ok && /Panel Molina/.test(r.error), r.error);
+let res = await P('panelResumen', {});
+ok('el Panel sabe que no hay clave', res.ok && res.data.muestraClave === false, res.data && res.data.muestraClave);
+r = await P('panelMuestraClave', { clave: '12' });
+ok('clave muy corta se rechaza', !r.ok);
+r = await P('panelMuestraClave', { clave: 'Muestra2026' });
+ok('el Panel guarda la clave', r.ok, r.error);
+res = await P('panelResumen', {});
+ok('el Panel ya dice que hay clave', res.data.muestraClave === true);
+r = await api('panelMuestraClave', { clave: 'otra123' });
+ok('sin sesión del Panel no se cambia', !r.ok);
+const lic0 = (db.T.Licencias || []).length;
+r = await api('muestraEntrar', { clave: 'Muestra2026' }, undefined, { ip: '10.0.0.2' });
+ok('clave correcta entra', r.ok && r.data.ok === true, r.error);
+ok('no crea ninguna cuenta', (db.T.Licencias || []).length === lic0);
+for (let i = 0; i < 5; i++) r = await api('muestraEntrar', { clave: 'mala' + i }, undefined, { ip: '10.0.0.3' });
+ok('5 intentos fallidos bloquean esa conexión', !r.ok && /Espera/.test(r.error), r.error);
+r = await api('muestraEntrar', { clave: 'Muestra2026' }, undefined, { ip: '10.0.0.3' });
+ok('bloqueada aunque ahora ponga la clave buena', !r.ok && /Demasiados intentos/.test(r.error), r.error);
+r = await api('muestraEntrar', { clave: 'Muestra2026' }, undefined, { ip: '10.0.0.4' });
+ok('otra conexión sí entra', r.ok, r.error);
+console.log(`\n==== RESULTADO: ${pasadas} pasadas · ${fallidas} fallidas ====`);
+process.exit(fallidas ? 1 : 0);
