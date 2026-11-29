@@ -38,7 +38,6 @@ ok('se marca la llegada de Kevin (a tiempo)', x.ok && !x.data.tarde && x.data.cu
 x = await A('lavAsistencia', { lavadorId: J.id, hora: '08:25' });
 ok('Josué llegó 8:25: tarde', x.ok && x.data.tarde && x.data.cupoHoy === 2, x);
 ok('marcar dos veces no duplica', (await A('lavAsistencia', { lavadorId: K.id })).ok && (db.T.Asistencia || []).filter(a => a.lavadorId === K.id).length === 1);
-x = await A('lavAsistencia', { lavadorId: K.id, hora: '23:00' });
 const pedir = (dia, hora, tel) => api('pedir', { negocio: neg, nombre: 'Cli', telefono: tel, entrega: 'recoger', cita: dia, hora, vehiculo: 'Yaris', placa: '', pago: 'Efectivo', nota: '', items: [{ id: lav.id, cantidad: 1, opcion: 'Tamaño: Sedán' }] });
 let p1 = await pedir('2026-12-01', '14:00', '99000001'), p2 = await pedir('2026-12-01', '14:00', '99000002'), p3 = await pedir('2026-12-01', '14:00', '99000003');
 ok('hoy caben 2 carros a la misma hora (2 lavadores presentes)', p1.ok && p2.ok && !p3.ok && /llenó/.test(p3.error), [p1.error, p2.error, p3.error]);
@@ -86,12 +85,15 @@ const rc = await A('guardarUsuario', { registro: { nombre: 'Caja', usuario: '531
 const tokC = (await api('login', { whatsapp: '53100002', pin: '5678' })).data.token, C = (a, d) => api(a, d, tokC);
 ok('el cajero ve los lavadores', (await C('lavadores', {})).ok);
 ok('si el total cambió mientras lo veía, avisa', !(await C('lavPagar', { lavadorId: K.id, total: 999 })).ok);
-x = await C('lavPagar', { lavadorId: K.id, total: 200 });
-ok('se paga: gasto Planilla por 200', x.ok && x.data.pagado && x.data.pagado.monto === 200 && db.T.Gastos.slice(-1)[0].monto === 200, x.error || x.data);
+ok('no deja pagar más de lo que le toca', !(await C('lavPagar', { lavadorId: K.id, total: 200, monto: 250 })).ok);
+x = await C('lavPagar', { lavadorId: K.id, total: 200, monto: 150 });
+ok('se paga una parte: gasto Planilla por 150', x.ok && x.data.pagado && x.data.pagado.monto === 150 && db.T.Gastos.slice(-1)[0].monto === 150, x.error || x.data);
+ok('los 50 que faltan pasan a la semana siguiente', x.data.pagado.pasa === 50 && (db.T.LavMovs || []).some(m => m.tipo === 'saldo' && m.monto === 50 && m.semana === '2026-12-07'), x.data.pagado);
 ok('no deja pagar dos veces', !(await C('lavPagar', { lavadorId: K.id })).ok);
 ok('después del pago no deja anotar adelantos en esa semana', !(await A('lavMov', { lavadorId: K.id, tipo: 'adelanto', monto: 10 })).ok);
 ok('el cajero no puede anular movimientos', !(await C('lavMovAnular', { id: adel.id })).ok);
 ok('no deja anular un adelanto de semana pagada', !(await A('lavMovAnular', { id: adel.id })).ok);
+ok('no deja cambiar la asistencia de una semana pagada', !(await A('lavAsistencia', { lavadorId: K.id, dia: '2026-11-30', hora: '07:00' })).ok);
 
 sec('Lista del día');
 let L = (await A('lavadores', {})).data;
@@ -105,6 +107,24 @@ ok('dar de baja lo saca de la lista', !L.lavadores.some(l => l.id === Pd.id) && 
 t = (await api('tiendaInfo', { negocio: neg })).data;
 ok('y del cupo: miércoles queda en 2', t.negocio.cita.cupoSem[3] === 2, t.negocio.cita.cupoSem);
 
+sec('Asistencia de días pasados');
+const josS = (await A('lavAsistencia', { lavadorId: J.id, dia: '2026-11-30', hora: '08:00' }));
+ok('se marca un día pasado aunque sea su día libre (lunes de Josué)', josS.ok);
+let sj2 = (await A('lavSemana', { lavadorId: J.id })).data;
+ok('vino en su día libre: cuenta como día trabajado (2 de 2)', sj2.presentes === 2 && sj2.laborables === 2, sj2);
+ok('no deja marcar un día futuro', !(await A('lavAsistencia', { lavadorId: J.id, dia: '2026-12-03' })).ok);
+x = await A('lavAsistencia', { lavadorId: J.id, dia: '2026-12-01', hora: '07:55' });
+ok('cambiar la hora de un día ya marcado (ya no es tarde)', x.ok && !x.data.tarde && db.T.Asistencia.filter(a => a.lavadorId === J.id && a.dia === '2026-12-01').length === 1, x);
+ok('marcar falta en un día pasado', (await A('lavAsistencia', { lavadorId: J.id, dia: '2026-11-30', quitar: true })).ok && (await A('lavSemana', { lavadorId: J.id })).data.presentes === 1);
+
+sec('Quedó debiendo: se cierra la semana y pasa en contra');
+const T3 = (await A('lavadorGuardar', { registro: { nombre: 'Tito' } })).data;
+await A('lavMov', { lavadorId: T3.id, tipo: 'adelanto', monto: 80, detalle: 'x' });
+let st = (await A('lavSemana', { lavadorId: T3.id })).data;
+ok('con adelanto y sin carros el total es −80 (sin bonos porque faltó)', st.total < 0, st);
+x = await A('lavPagar', { lavadorId: T3.id, total: st.total });
+ok('cerrar semana sin pago: no hay gasto y pasa −' + Math.abs(st.total), x.ok && x.data.pagado.monto === 0 && x.data.pagado.pasa === st.total, x.error || x.data);
+
 sec('Recién registrado');
 const nuevo = (await A('lavadorGuardar', { registro: { nombre: 'Luis', dias: '1,2,3,4,5,6', entra: '07:00' } })).data;
 const sn = (await A('lavSemana', { lavadorId: nuevo.id })).data;
@@ -114,7 +134,15 @@ sec('Semana siguiente');
 FIJO = R.UTC(2026, 11, 7, 16, 0, 0); // lunes 7 dic
 const tok2 = (await api('login', { whatsapp: '53100001', pin: '1234' })).data.token; const A2 = (a, d) => api(a, d, tok2);
 x = await A2('lavSemana', { lavadorId: K.id }); if (!x.ok) console.log(x.error); s = x.data;
-ok('la semana nueva empieza en cero', s.semana === '2026-12-07' && s.carros === 0 && !s.pagado && s.adelantos === 0, s);
+ok('la semana nueva empieza sin carros y con el saldo pendiente (+50)', s.semana === '2026-12-07' && s.carros === 0 && !s.pagado && s.saldoAnt === 50 && s.total === 50, s);
+ok('trae los 7 días de la semana, del lunes al domingo', s.dias.length === 7 && s.dias[6].dia === '2026-12-13');
+// Anular el pago de la semana anterior quita también el saldo que pasó
+const pagoAnt = (db.T.LavMovs || []).find(m => m.tipo === 'pago' && m.lavadorId === K.id);
+ok('el saldo no se anula suelto', !(await A2('lavMovAnular', { id: (db.T.LavMovs || []).find(m => m.tipo === 'saldo').id })).ok);
+x = await A2('lavMovAnular', { id: pagoAnt.id });
+ok('anular el pago anterior quita el saldo de esta semana', x.ok && (await A2('lavSemana', { lavadorId: K.id })).data.saldoAnt === 0, x.error);
+x = await A2('lavPagar', { lavadorId: K.id, semana: '2026-12-02', total: 200 });
+ok('se vuelve a pagar completo (sin saldo)', x.ok && x.data.pagado.monto === 200 && !x.data.pagado.pasa, x.error || x.data);
 ok('se puede ver la semana anterior pagada', (await A2('lavSemana', { lavadorId: K.id, semana: '2026-12-02' })).data.pagado.monto === 200);
 console.log(`\n==== RESULTADO: ${pasadas} pasadas · ${fallidas} fallidas ====`);
 process.exit(fallidas ? 1 : 0);
