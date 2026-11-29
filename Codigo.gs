@@ -7645,9 +7645,12 @@ function lavSemana_(l, ini, ctx) {
   });
   let lab = 0, pres = 0, tardes = 0; const asis = {};
   asisL.forEach(a => { if (a.lavadorId === l.id && a.dia >= ini && a.dia <= fin) asis[a.dia] = a; });
-  const desde = String(l.creado || '').slice(0, 10), diasSem = []; // los días antes de registrarlo no cuentan como falta
-  for (let i = 0; i < 7; i++) { const d = diaMas_(ini, i), a = asis[d], tr = trabaja_(l, d), cuenta = d <= h && tr && !(desde && d < desde);
-    diasSem.push({ dia: d, trabaja: tr, hora: a ? a.hora : '', tarde: a ? esTarde_(l, a.hora) : false, futuro: d > h, antes: !!(desde && d < desde) });
+  // Cuentan todos los días desde el lunes (inicio) de la semana en que se registró: un día de trabajo sin marcar es falta.
+  // Hoy, mientras no pase su hora de entrada más la tolerancia, queda «pendiente» (todavía no es falta).
+  const desde = l.creado ? semanaIni_(String(l.creado).slice(0, 10)) : '', diasSem = [], hmA = ahora_().slice(11, 16);
+  for (let i = 0; i < 7; i++) { const d = diaMas_(ini, i), a = asis[d], tr = trabaja_(l, d), pend = d === h && !a && tr && (!l.entra || hmMin_(hmA) <= hmMin_(l.entra) + lavTardeMin_());
+    const cuenta = d <= h && tr && !(desde && d < desde) && !pend;
+    diasSem.push({ dia: d, trabaja: tr, hora: a ? a.hora : '', tarde: a ? esTarde_(l, a.hora) : false, futuro: d > h, antes: !!(desde && d < desde), pend: pend });
     if (cuenta) { lab++; if (a) { pres++; if (esTarde_(l, a.hora)) tardes++; } } else if (a && d <= h) pres++, lab++; } // si vino en su día libre, cuenta como día trabajado
   const bonos = [];
   if (bon.carros && bon.carros.m > 0) bonos.push({ k: 'carros', t: bon.carros.min + ' carros o más', m: carros >= bon.carros.min ? bon.carros.m : 0, si: carros >= bon.carros.min, nota: carros >= bon.carros.min ? carros + ' carros' : 'Lleva ' + carros });
