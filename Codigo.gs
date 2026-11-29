@@ -6877,9 +6877,10 @@ function pedir_(d) {
   if (nombre.length < (enMesa ? 2 : 3)) throw new Error('Escribe tu nombre');
   if (tel.length < 8 && !(enMesa && !tel)) throw new Error('Escribe tu número de WhatsApp');
   const ent = cfg.tiendaEntrega || 'ambos';
-  const entrega = enMesa ? 'mesa' : d.entrega === 'domicilio' ? 'domicilio' : 'recoger';
-  if (!enMesa && ent !== 'ambos' && ent !== entrega) throw new Error(entrega === 'domicilio' ? 'Este negocio no hace entregas a domicilio' : 'Este negocio solo hace entregas a domicilio');
-  const direccion = enMesa ? mesaN : txt_(d.direccion, 200);
+  const lavado = girosLinea_(cfg).indexOf('carwash') >= 0; // carwash: el cliente trae su vehículo (sin envío ni dirección)
+  const entrega = enMesa ? 'mesa' : d.entrega === 'domicilio' && !lavado ? 'domicilio' : 'recoger';
+  if (!enMesa && !lavado && ent !== 'ambos' && ent !== entrega) throw new Error(entrega === 'domicilio' ? 'Este negocio no hace entregas a domicilio' : 'Este negocio solo hace entregas a domicilio');
+  const direccion = enMesa ? mesaN : lavado ? '' : txt_(d.direccion, 200);
   if (entrega === 'domicilio' && direccion.length < 5) throw new Error('Escribe la dirección de entrega');
   const c = CacheService.getScriptCache(), k = 'PD_' + (NEG ? NEG.id : '') + (tel ? tel.slice(-8) : 'm' + mesaN), n = Number(c.get(k) || 0);
   if (n >= (enMesa ? 15 : 6)) throw new Error(enMesa ? 'Esta mesa ya hizo muchos pedidos. Pídele lo que falte al mesero.' : 'Ya hiciste varios pedidos. Si necesitas otro, escríbele al negocio por WhatsApp.');
@@ -6956,6 +6957,7 @@ function pedir_(d) {
   if (cita && (cita < hoy_() || cita > diasAtras_(-60))) throw new Error('Elige un día entre hoy y los próximos 60 días');
   const hora = cita && /^([01]\d|2[0-3]):[0-5]\d$/.test(String(d.hora || '')) ? String(d.hora) : '';
   if (cita && !hora) throw new Error('Elige la hora a la que traes tu vehículo');
+  if (cita && cita === hoy_() && hora <= ahora_().slice(11, 16)) throw new Error('Esa hora ya pasó. Elige otra hora, por favor.');
   const vehiculo = cita ? txt_(d.vehiculo, 80) : '', placa = cita ? txt_(d.placa, 20) : '';
   if (cita && vehiculo.length < 2) throw new Error('Escribe qué vehículo traes');
   // Varios lavadores pueden atender a la misma hora: el tope lo pone el negocio (citaCupo)
