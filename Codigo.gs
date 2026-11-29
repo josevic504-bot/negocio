@@ -106,13 +106,16 @@ const SCHEMA = {
   Chats:          ['id','telefono','nombre','clienteId','clave','productoId','producto','ultimo','ultimoTexto','deCliente','sinLeer','creado'],
   Mensajes:       ['id','chatId','de','texto','usuarioId','fecha'],
   // Mesas (restaurante): la cuenta abierta de cada mesa. items en JSON: lo que pidió la mesa, cuánto ya salió a cocina y quién lo pidió
+  Lavadores:      ['id','nombre','telefono','dias','entra','activo','nota','creado','actualizado'],
+  LavMovs:        ['id','lavadorId','tipo','monto','detalle','semana','gastoId','usuarioId','anulado','creado'],
+  Asistencia:     ['id','lavadorId','dia','hora','usuarioId','creado'],
   MesaCuentas:    ['id','mesa','zona','estado','personas','meseroId','items','total','nota','abierta','actualizado','cerrada','ventaIds','usuarioId','tipo','cliente','telefono','pedidoId'],
   // Cocina: cada envío a cocina es una comanda (nueva → preparando → lista → entregada). items en JSON: { descripcion, cantidad, nota, quien }
   Comandas:       ['id','cuentaId','tipo','mesa','zona','cliente','items','estado','meseroId','creada','actualizado','lista','usuarioId','pedidoId'],
   Config:         ['clave','valor']
 };
 const PREFIJO = { Usuarios:'U', Productos:'R', Clientes:'C', Proveedores:'B', Ventas:'V', VentaDetalle:'D', Abonos:'A', Compras:'K', CompraDetalle:'E',
-  Pagos:'G', Gastos:'X', Inventario:'I', Pedidos:'P', Cierres:'Z', Distribuciones:'Q', Proyectos:'J', ProyectoGastos:'Y', ProyectoProductos:'W', Chats:'H', Mensajes:'M', Ordenes:'O', Agenda:'T', Cuentas:'N', Suscripciones:'S', PlanCuentas:'F', Asientos:'L', Mascotas:'A', Consultas:'Q', Vacunas:'Y', Cotizaciones:'Z', MesaCuentas:'MC', Comandas:'CM' };
+  Pagos:'G', Gastos:'X', Inventario:'I', Pedidos:'P', Cierres:'Z', Distribuciones:'Q', Proyectos:'J', ProyectoGastos:'Y', ProyectoProductos:'W', Chats:'H', Mensajes:'M', Ordenes:'O', Agenda:'T', Cuentas:'N', Suscripciones:'S', PlanCuentas:'F', Asientos:'L', Mascotas:'A', Consultas:'Q', Vacunas:'Y', Cotizaciones:'Z', MesaCuentas:'MC', Comandas:'CM', Lavadores:'LV', LavMovs:'LM', Asistencia:'AS' };
 const NUMS = new Set(['paquete','recetaExtra','sinLeer','margen','precio','costo','stock','stockMin','limite','subtotal','descuento','isv','total','recibido','cambio','saldo','cantidad','monto',
   'envio','fondo','ventas','cobros','gastos','pagos','esperado','contado','diferencia','costoUnit','peso','presupuesto','precioAnt','anticipo','garantia','temperatura','validez','precioEsp','minEsp','rinde','personas']);
 const BOOLS = new Set(['activo','anulada','anulado','tienda','caja','deCliente']);
@@ -131,7 +134,7 @@ const CONFIG_DEF = {
   tienda: 'no', tiendaMensaje: '', tiendaEntrega: 'ambos', tiendaEnvio: '0', tiendaMinimo: '0', tiendaHorario: '',
   tiendaPagos: 'Efectivo,Transferencia', tiendaDatosPago: '', tiendaEnlacePago: '', tiendaTigo: '', tiendaMostrarStock: 'no', tiendaSinStock: 'no',
   // Información del negocio en la tienda y sección del propietario
-  tiendaSobre: '', tiendaInstagram: '', tiendaFacebook: '', tiendaMapa: '', tiendaAbre: '', tiendaCierra: '', tiendaDias: '1,2,3,4,5,6', citaCupo: '3', citaMin: 'Sedán=30;Camioneta=40;Microbús=60;Moto=20', citaAdelanta: 'si', citaLlegar: '10', sinOrdenes: '', ramoPrecios: 'si', tiendaChat: 'si', tiendaFuente: 'elegante', tiendaModo: 'auto', tiendaPortada: '', dirOn: 'no', dirCiudad: '', dirFrase: '', tiendaSecciones: '', catalogo: '', secciones: '', venderInicio: 'catalogo', suscripciones: '', plataformas: '', susAviso: '7', msjSusPorVencer: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} vence el *{vence}*. ¿La renovamos? Son {precio} por mes. — {negocio}', msjSusVencida: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} venció el {vence}. Si quieres seguir disfrutándola, renuévala por {precio} al mes. — {negocio}', caducidad: '', lotes: '', recompra: '', recAviso: '7', recompraAv: '', msjRecompra: 'Hola {cliente} 👋 Tu *{producto}* ya casi se termina. ¿Te apartamos otro? — {negocio}', comanda: '', mesas: '', mesasZonas: '', tiempoPrep: '', ordenes: '', series: '', variantes: '', encargos: '', agenda: '', mascotas: '', proyectos: '',
+  tiendaSobre: '', tiendaInstagram: '', tiendaFacebook: '', tiendaMapa: '', tiendaAbre: '', tiendaCierra: '', tiendaDias: '1,2,3,4,5,6', citaCupo: '3', lavPago: 'Sedán=40;Camioneta=50;Microbús=60', lavPagoBase: '40', lavExtra: '', lavBonos: 'carros=40:200;asistencia=150;puntual=100', lavCierre: '0', lavTarde: '10', citaMin: 'Sedán=30;Camioneta=40;Microbús=60;Moto=20', citaAdelanta: 'si', citaLlegar: '10', sinOrdenes: '', ramoPrecios: 'si', tiendaChat: 'si', tiendaFuente: 'elegante', tiendaModo: 'auto', tiendaPortada: '', dirOn: 'no', dirCiudad: '', dirFrase: '', tiendaSecciones: '', catalogo: '', secciones: '', venderInicio: 'catalogo', suscripciones: '', plataformas: '', susAviso: '7', msjSusPorVencer: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} vence el *{vence}*. ¿La renovamos? Son {precio} por mes. — {negocio}', msjSusVencida: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} venció el {vence}. Si quieres seguir disfrutándola, renuévala por {precio} al mes. — {negocio}', caducidad: '', lotes: '', recompra: '', recAviso: '7', recompraAv: '', msjRecompra: 'Hola {cliente} 👋 Tu *{producto}* ya casi se termina. ¿Te apartamos otro? — {negocio}', comanda: '', mesas: '', mesasZonas: '', tiempoPrep: '', ordenes: '', series: '', variantes: '', encargos: '', agenda: '', mascotas: '', proyectos: '',
   // Veterinaria: quién firma las recetas, si llevan diagnóstico y los recordatorios de vacunas
   vetNombre: '', vetRegistro: '', vetFirma: '', recetaDx: 'si', vacAviso: '7',
   // Cotizaciones y contratos (servicios)
@@ -459,6 +462,13 @@ function rutaUsuario_(a, u, d, req) {
     case 'ordenes':         return ordenes_(u, d);
     case 'ordenGuardar':    return lock_(() => ordenGuardar_(u, d));
     case 'ordenAgregar':    return lock_(() => ordenAgregar_(u, d));
+    case 'lavadores':       return lavadores_(u, d);
+    case 'lavadorGuardar':  return lock_(() => lavadorGuardar_(u, d));
+    case 'lavAsistencia':   return lock_(() => lavAsistencia_(u, d));
+    case 'lavMov':          return lock_(() => lavMov_(u, d));
+    case 'lavMovAnular':    return lock_(() => lavMovAnular_(u, d));
+    case 'lavSemana':       return lavSemanaAcc_(u, d);
+    case 'lavPagar':        return lock_(() => lavPagar_(u, d));
     case 'agenda':          return agenda_(u, d);
     case 'agendaGuardar':   return lock_(() => agendaGuardar_(u, d));
     case 'citaAdelantar':   return lock_(() => citaAdelantar_(u, d));
@@ -6643,7 +6653,7 @@ function tiendaInfo_(d) {
       zonasMesa: modOn_('mesas') ? zonasMesa_(cfg) : [], ocupadas: modOn_('mesas') ? cuentasMesaActivas_().filter(c => (!c.tipo || c.tipo === 'mesa') && c.estado !== 'pagada').map(c => String(c.mesa)) : [],
       minimo: Number(cfg.tiendaMinimo) || 0, pagos: String(cfg.tiendaPagos || 'Efectivo').split(',').filter(Boolean), datosPago: cfg.tiendaDatosPago, enlacePago: cfg.tiendaEnlacePago || '', tigo: cfg.tiendaTigo || '',
       sobre: cfg.tiendaSobre, instagram: cfg.tiendaInstagram, facebook: cfg.tiendaFacebook, mapa: cfg.tiendaMapa,
-      abre: cfg.tiendaAbre, cierra: cfg.tiendaCierra, dias: cfg.tiendaDias, ramo: activos.indexOf('floristeria') >= 0, personal: activos.indexOf('manualidades') >= 0, ramoPrecios: cfg.ramoPrecios !== 'no', cita: activos.indexOf('carwash') >= 0 ? { cupo: Math.max(1, Math.floor(Number(cfg.citaCupo) || 3)), ocupadas: citasOcupadas_() } : null, chat: cfg.tiendaChat !== 'no', fuente: cfg.tiendaFuente || 'elegante', modo: cfg.tiendaModo || 'auto', portada: cfg.tiendaPortada || '',
+      abre: cfg.tiendaAbre, cierra: cfg.tiendaCierra, dias: cfg.tiendaDias, ramo: activos.indexOf('floristeria') >= 0, personal: activos.indexOf('manualidades') >= 0, ramoPrecios: cfg.ramoPrecios !== 'no', cita: activos.indexOf('carwash') >= 0 ? Object.assign({ cupo: Math.max(1, Math.floor(Number(cfg.citaCupo) || 3)), ocupadas: citasOcupadas_() }, cupoLavInfo_()) : null, chat: cfg.tiendaChat !== 'no', fuente: cfg.tiendaFuente || 'elegante', modo: cfg.tiendaModo || 'auto', portada: cfg.tiendaPortada || '',
       dueno: cfg.duenoNombre ? { nombre: cfg.duenoNombre, cargo: cfg.duenoCargo, mensaje: cfg.duenoMensaje, foto: cfg.duenoFoto,
         datos: String(cfg.duenoDatos || '').split('|').map(x => x.trim()).filter(Boolean).slice(0, 3), whatsapp: cfg.duenoWhatsapp } : null,
       giros: activos.map(g => ({ id: g, n: GIROS[g].n })),
@@ -6996,7 +7006,8 @@ function pedir_(d) {
   const vehiculo = cita ? txt_(d.vehiculo, 80) : '', placa = cita ? txt_(d.placa, 20) : '';
   if (cita && vehiculo.length < 2) throw new Error('Escribe qué vehículo traes');
   // Varios lavadores pueden atender a la misma hora: el tope lo pone el negocio (citaCupo)
-  if (cita) { const cupo = Math.max(1, Math.floor(Number(cfg.citaCupo) || 3));
+  if (cita) { const cl = cupoLav_(cita), cupo = cl !== null ? cl : Math.max(1, Math.floor(Number(cfg.citaCupo) || 3));
+    if (cupo <= 0) throw new Error('Ese día no atendemos. Elige otro, por favor.');
     if ((citasOcupadas_()[cita + ' ' + hora] || 0) >= cupo) throw new Error('Esa hora ya se llenó. Elige otra, por favor.'); }
   const numP = siguiente_('P'), comp = d.comprobante ? guardarComprobante_(d.comprobante, numP) : '';
   // «Arma tu ramo» (2 fotos) y diseño personalizado (3): fotos de referencia; se borran solas 7 días después de entregado o cancelado
@@ -7587,6 +7598,142 @@ function sembrarGiro_(adminId, giro) {
     }
   } finally { ahora_ = origAhora; RELOJ_ = null; }
   return true;
+}
+
+/* ===================== CARWASH · LAVADORES (1.9.101) =====================
+ * Lista de lavadores con su horario (días que trabaja y hora de entrada). El encargado marca la asistencia desde la app.
+ * Pago por carro cada semana: el carro cuenta para el lavador principal (Ordenes.lavador) y cada extra (servicio de lavExtra)
+ * se le paga a quien lo hizo. Bonos que arma cada negocio (carros en la semana, asistencia completa, puntualidad).
+ * Adelantos (salen de la caja como gasto «Planilla») y descuentos se restan del pago. El pago también queda como gasto «Planilla».
+ * El cupo de citas de la tienda (vehículos a la misma hora) sale de los lavadores que trabajan ese día (hoy: los que llegaron). */
+const lavTarifas_ = t => { const o = {}; String(t || '').split(';').forEach(x => { const k = x.split('='); const n = Number(k[1]); if (txt_(k[0], 60) && n >= 0) o[norm_(k[0])] = { n: txt_(k[0], 60), m: r2_(n) }; }); return o; };
+const lavBonos_ = t => { const o = {}; String(t || '').split(';').forEach(x => { const k = x.split('='); if (!k[0]) return; const a = String(k[1] || '').split(':'); if (k[0] === 'carros') o.carros = { min: Math.max(1, parseInt(a[0], 10) || 0), m: r2_(Number(a[1]) || 0) }; else o[k[0]] = { m: r2_(Number(a[0]) || 0) }; }); return o; };
+const diaSem_ = dia => { const p = String(dia).split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay(); };
+const trabaja_ = (l, dia) => String(l.dias || '1,2,3,4,5,6').split(',').indexOf(String(diaSem_(dia))) >= 0;
+function lavTardeMin_() { return Math.max(0, Math.min(120, parseInt(config_().lavTarde, 10) >= 0 ? parseInt(config_().lavTarde, 10) : 10)); }
+const esTarde_ = (l, hora) => !!(l.entra && hora && hmMin_(hora) > hmMin_(l.entra) + lavTardeMin_());
+// Primer día de la semana que contiene «dia» (la semana cierra el día lavCierre: 0 = domingo → semana de lunes a domingo)
+function semanaIni_(dia) { const cierre = Math.max(0, Math.min(6, parseInt(config_().lavCierre, 10) || 0)), w = diaSem_(dia), atras = (w - (cierre + 1) % 7 + 7) % 7; return diaMas_(dia, -atras); }
+const lavActivos_ = () => girosActivos_().indexOf('carwash') >= 0 ? rows_('Lavadores').filter(l => l.activo !== false && l.activo !== 'false') : [];
+// Cuántos vehículos caben a la misma hora ese día (null = el negocio no usa lavadores: vale citaCupo)
+function cupoLav_(dia) {
+  const L = lavActivos_(); if (!L.length) return null;
+  const tr = L.filter(l => trabaja_(l, dia)), h = hoy_();
+  if (dia !== h) return tr.length;
+  const asis = {}, hm = ahora_().slice(11, 16); rows_('Asistencia').forEach(a => { if (a.dia === h) asis[a.lavadorId] = a; });
+  return tr.filter(l => asis[l.id] || !l.entra || hmMin_(hm) <= hmMin_(l.entra) + lavTardeMin_()).length; // hoy: los que llegaron o todavía pueden llegar
+}
+function cupoLavInfo_() {
+  const L = lavActivos_(); if (!L.length) return {};
+  const sem = [0, 1, 2, 3, 4, 5, 6].map(w => L.filter(l => String(l.dias || '1,2,3,4,5,6').split(',').indexOf(String(w)) >= 0).length);
+  return { cupoSem: sem, cupoHoy: cupoLav_(hoy_()), hoy: hoy_() };
+}
+function lavReq_(u) { req_(u, ['admin', 'cajero']); if (girosActivos_().indexOf('carwash') < 0) throw new Error('Los lavadores son del giro Carwash'); }
+// Lo de una semana de un lavador: carros, extras, asistencia, bonos, adelantos, descuentos y lo que se le paga
+function lavSemana_(l, ini, ctx) {
+  const cfg = config_(), fin = diaMas_(ini, 6), h = hoy_(), nom = norm_(l.nombre);
+  const pagoT = lavTarifas_(cfg.lavPago), base = r2_(Number(cfg.lavPagoBase) || 0), extraT = lavTarifas_(cfg.lavExtra), bon = lavBonos_(cfg.lavBonos);
+  const ords = (ctx && ctx.ords) || rows_('Ordenes'), asisL = (ctx && ctx.asis) || rows_('Asistencia'), movs = ((ctx && ctx.movs) || rows_('LavMovs')).filter(m => m.lavadorId === l.id && m.semana === ini && !m.anulado);
+  const porTipo = {}; let carros = 0, montoCarros = 0, extras = 0, montoExtras = 0; const detExtras = {};
+  ords.forEach(o => {
+    if (['listo', 'entregado'].indexOf(o.estado) < 0) return;
+    const d = String(o.creado).slice(0, 10); if (d < ini || d > fin) return;
+    if (norm_(o.lavador) === nom) { const t = pagoT[norm_(o.tipoVeh || '')], k = t ? t.n : (o.tipoVeh || 'Sin tipo'), m = t ? t.m : base;
+      carros++; montoCarros += m; porTipo[k] = porTipo[k] || { n: 0, m: m }; porTipo[k].n++; }
+    parseJ_(o.items, []).forEach(x => { const quien = x.lavador || o.lavador, e = extraT[norm_(x.nombre)]; if (!e || norm_(quien) !== nom) return;
+      const c = Number(x.cantidad) || 1; extras += c; montoExtras += e.m * c; detExtras[e.n] = detExtras[e.n] || { n: 0, m: e.m }; detExtras[e.n].n += c; });
+  });
+  let lab = 0, pres = 0, tardes = 0; const asis = {};
+  asisL.forEach(a => { if (a.lavadorId === l.id && a.dia >= ini && a.dia <= fin) asis[a.dia] = a; });
+  const desde = String(l.creado || '').slice(0, 10); // los días antes de registrarlo no cuentan como falta
+  for (let i = 0; i < 7; i++) { const d = diaMas_(ini, i); if (d > h) break; if (!trabaja_(l, d) || (desde && d < desde)) continue; lab++; if (asis[d]) { pres++; if (esTarde_(l, asis[d].hora)) tardes++; } }
+  const bonos = [];
+  if (bon.carros && bon.carros.m > 0) bonos.push({ k: 'carros', t: bon.carros.min + ' carros o más', m: carros >= bon.carros.min ? bon.carros.m : 0, si: carros >= bon.carros.min, nota: carros >= bon.carros.min ? carros + ' carros' : 'Lleva ' + carros });
+  if (bon.asistencia && bon.asistencia.m > 0) { const si = lab > 0 && pres === lab; bonos.push({ k: 'asistencia', t: 'Asistencia completa', m: si ? bon.asistencia.m : 0, si: si, nota: pres + ' de ' + lab + ' días' }); }
+  if (bon.puntual && bon.puntual.m > 0) { const si = lab > 0 && pres === lab && !tardes; bonos.push({ k: 'puntual', t: 'Puntual toda la semana', m: si ? bon.puntual.m : 0, si: si, nota: tardes ? 'Llegó tarde ' + tardes + (tardes === 1 ? ' día' : ' días') : pres < lab ? 'Faltó ' + (lab - pres) + (lab - pres === 1 ? ' día' : ' días') : 'Siempre a tiempo' }); }
+  const ade = r2_(movs.filter(m => m.tipo === 'adelanto').reduce((t, m) => t + Number(m.monto), 0)), des = r2_(movs.filter(m => m.tipo === 'descuento').reduce((t, m) => t + Number(m.monto), 0));
+  const pago = movs.find(m => m.tipo === 'pago') || null, mBonos = r2_(bonos.reduce((t, b) => t + b.m, 0));
+  return { lavadorId: l.id, nombre: l.nombre, semana: ini, fin: fin, carros: carros, montoCarros: r2_(montoCarros), porTipo: porTipo, extras: extras, montoExtras: r2_(montoExtras), detExtras: detExtras,
+    laborables: lab, presentes: pres, tardes: tardes, bonos: bonos, montoBonos: mBonos, adelantos: ade, descuentos: des,
+    total: r2_(montoCarros + montoExtras + mBonos - ade - des), pagado: pago ? { monto: pago.monto, fecha: pago.creado, gastoId: pago.gastoId } : null,
+    movs: movs.filter(m => m.tipo !== 'pago').map(m => ({ id: m.id, tipo: m.tipo, monto: m.monto, detalle: m.detalle, creado: m.creado })) };
+}
+function lavadores_(u, d) {
+  lavReq_(u);
+  const h = hoy_(), ini = d.semana && /^\d{4}-\d{2}-\d{2}$/.test(d.semana) ? semanaIni_(d.semana) : semanaIni_(h);
+  const ctx = { ords: rows_('Ordenes'), asis: rows_('Asistencia'), movs: rows_('LavMovs') }, asisHoy = {};
+  ctx.asis.forEach(a => { if (a.dia === h) asisHoy[a.lavadorId] = a; });
+  const L = rows_('Lavadores').filter(l => l.activo !== false && l.activo !== 'false').sort((a, b) => String(a.entra || '99') + a.nombre < String(b.entra || '99') + b.nombre ? -1 : 1);
+  return { hoy: h, semana: ini, cupoHoy: cupoLav_(h), lavadores: L.map(l => { const a = asisHoy[l.id], sem = lavSemana_(l, ini, ctx);
+    const carrosHoy = ctx.ords.filter(o => ['listo', 'entregado'].indexOf(o.estado) >= 0 && String(o.creado).slice(0, 10) === h && norm_(o.lavador) === norm_(l.nombre)).length;
+    return Object.assign({}, l, { trabajaHoy: trabaja_(l, h), llego: a ? a.hora : '', asisId: a ? a.id : '', tarde: a ? esTarde_(l, a.hora) : false, carrosHoy: carrosHoy, semana: sem }); }),
+    inactivos: rows_('Lavadores').filter(l => l.activo === false || l.activo === 'false').map(l => ({ id: l.id, nombre: l.nombre })) };
+}
+function lavadorGuardar_(u, d) {
+  lavReq_(u);
+  const r = Object.assign({}, d.registro || {}), prev = r.id ? rows_('Lavadores').find(x => x.id === r.id) : null;
+  if (r.id && !prev) throw new Error('El lavador ya no existe');
+  if (r.nombre !== undefined) { r.nombre = txt_(r.nombre, 60); if (!r.nombre) throw new Error('Escribe el nombre del lavador'); }
+  if (!prev && !r.nombre) throw new Error('Escribe el nombre del lavador');
+  if (r.nombre && rows_('Lavadores').some(x => x.id !== r.id && x.activo !== false && norm_(x.nombre) === norm_(r.nombre))) throw new Error('Ya hay un lavador con ese nombre');
+  if (r.telefono !== undefined) r.telefono = txt_(r.telefono, 20);
+  if (r.dias !== undefined) r.dias = String(r.dias).split(',').filter(x => /^[0-6]$/.test(x)).filter((x, i, a) => a.indexOf(x) === i).sort().join(',');
+  if (r.entra !== undefined) { r.entra = String(r.entra || '').slice(0, 5); if (r.entra && !/^([01]\d|2[0-3]):[0-5]\d$/.test(r.entra)) throw new Error('Hora de entrada no válida'); }
+  if (r.nota !== undefined) r.nota = txt_(r.nota, 200);
+  if (r.activo !== undefined) r.activo = !!r.activo;
+  if (!prev) { r.activo = r.activo === undefined ? true : r.activo; if (r.dias === undefined) r.dias = '1,2,3,4,5,6'; if (r.entra === undefined) r.entra = '07:00'; r.creado = ahora_(); }
+  r.actualizado = ahora_();
+  return upsert_('Lavadores', r);
+}
+function lavAsistencia_(u, d) {
+  lavReq_(u);
+  const l = rows_('Lavadores').find(x => x.id === d.lavadorId); if (!l) throw new Error('El lavador ya no existe');
+  const h = hoy_(), ya = rows_('Asistencia').find(a => a.lavadorId === l.id && a.dia === h);
+  if (d.quitar) { if (ya) deleteRow_('Asistencia', ya.id); return { ok: true, cupoHoy: cupoLav_(h) }; }
+  if (ya) return { asistencia: ya, cupoHoy: cupoLav_(h) };
+  let hora = d.hora ? String(d.hora).slice(0, 5) : ahora_().slice(11, 16);
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) throw new Error('Hora no válida');
+  if (hora > ahora_().slice(11, 16)) hora = ahora_().slice(11, 16);
+  const a = upsert_('Asistencia', { lavadorId: l.id, dia: h, hora: hora, usuarioId: u.id, creado: ahora_() });
+  return { asistencia: a, tarde: esTarde_(l, hora), cupoHoy: cupoLav_(h) };
+}
+function lavMov_(u, d) {
+  lavReq_(u);
+  const l = rows_('Lavadores').find(x => x.id === d.lavadorId); if (!l) throw new Error('El lavador ya no existe');
+  const tipo = d.tipo === 'descuento' ? 'descuento' : d.tipo === 'adelanto' ? 'adelanto' : '';
+  if (!tipo) throw new Error('Movimiento no válido');
+  if (!esNum_(d.monto) || !(r2_(d.monto) > 0)) throw new Error('Escribe el monto');
+  const monto = r2_(d.monto), ini = semanaIni_(hoy_());
+  if (rows_('LavMovs').some(m => m.lavadorId === l.id && m.semana === ini && m.tipo === 'pago' && !m.anulado)) throw new Error('La semana de ' + l.nombre + ' ya se pagó: anota esto la próxima semana');
+  const detalle = txt_(d.detalle, 120) || (tipo === 'adelanto' ? 'Adelanto' : 'Descuento');
+  let gastoId = '';
+  if (tipo === 'adelanto') gastoId = guardarGasto_(u, { registro: { fechaGasto: hoy_(), categoria: 'Planilla', detalle: 'Adelanto a ' + l.nombre, proveedor: '', monto: monto, metodo: d.metodo || 'Efectivo', nota: detalle } }).gasto.id;
+  return upsert_('LavMovs', { lavadorId: l.id, tipo: tipo, monto: monto, detalle: detalle, semana: ini, gastoId: gastoId, usuarioId: u.id, anulado: false, creado: ahora_() });
+}
+function lavMovAnular_(u, d) {
+  req_(u, ['admin']);
+  const m = rows_('LavMovs').find(x => x.id === d.id); if (!m || m.anulado) throw new Error('El movimiento ya no existe');
+  if (m.tipo !== 'pago' && rows_('LavMovs').some(x => x.lavadorId === m.lavadorId && x.semana === m.semana && x.tipo === 'pago' && !x.anulado)) throw new Error('Esa semana ya se pagó: anula primero el pago');
+  if (m.gastoId) { const g = rows_('Gastos').find(x => x.id === m.gastoId); if (g && !g.anulado) anularGasto_(u, { id: g.id }); }
+  return upsert_('LavMovs', { id: m.id, anulado: true });
+}
+function lavSemanaAcc_(u, d) {
+  lavReq_(u);
+  const l = rows_('Lavadores').find(x => x.id === d.lavadorId); if (!l) throw new Error('El lavador ya no existe');
+  return lavSemana_(l, semanaIni_(d.semana && /^\d{4}-\d{2}-\d{2}$/.test(d.semana) ? d.semana : hoy_()));
+}
+function lavPagar_(u, d) {
+  lavReq_(u);
+  const l = rows_('Lavadores').find(x => x.id === d.lavadorId); if (!l) throw new Error('El lavador ya no existe');
+  const ini = semanaIni_(d.semana && /^\d{4}-\d{2}-\d{2}$/.test(d.semana) ? d.semana : hoy_());
+  const s = lavSemana_(l, ini);
+  if (s.pagado) throw new Error('Esa semana ya se le pagó a ' + l.nombre);
+  if (d.total !== undefined && Math.abs(r2_(d.total) - s.total) > 0.004) throw new Error('El pago cambió mientras lo veías (ahora es ' + money_(s.total, config_()) + '). Revísalo de nuevo.');
+  let gastoId = '';
+  if (s.total > 0) gastoId = guardarGasto_(u, { registro: { fechaGasto: hoy_(), categoria: 'Planilla', detalle: 'Pago semanal a ' + l.nombre, proveedor: '', monto: s.total, metodo: d.metodo || 'Efectivo',
+    nota: 'Semana ' + ini + ' al ' + s.fin + ' · ' + s.carros + ' carros' + (s.extras ? ' · ' + s.extras + ' extras' : '') } }).gasto.id;
+  upsert_('LavMovs', { lavadorId: l.id, tipo: 'pago', monto: s.total, detalle: 'Pago semanal', semana: ini, gastoId: gastoId, usuarioId: u.id, anulado: false, creado: ahora_() });
+  return lavSemana_(l, ini);
 }
 
 /* ===================== VARIOS GIROS EN UNA TIENDA =====================
