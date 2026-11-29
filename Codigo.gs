@@ -107,7 +107,7 @@ const SCHEMA = {
   Mensajes:       ['id','chatId','de','texto','usuarioId','fecha'],
   // Mesas (restaurante): la cuenta abierta de cada mesa. items en JSON: lo que pidió la mesa, cuánto ya salió a cocina y quién lo pidió
   Lavadores:      ['id','nombre','telefono','dias','entra','activo','nota','creado','actualizado'],
-  LavMovs:        ['id','lavadorId','tipo','monto','detalle','semana','gastoId','usuarioId','anulado','creado'],
+  LavMovs:        ['id','lavadorId','tipo','monto','detalle','semana','gastoId','usuarioId','anulado','creado','origen'],
   Asistencia:     ['id','lavadorId','dia','hora','usuarioId','creado'],
   MesaCuentas:    ['id','mesa','zona','estado','personas','meseroId','items','total','nota','abierta','actualizado','cerrada','ventaIds','usuarioId','tipo','cliente','telefono','pedidoId'],
   // Cocina: cada envío a cocina es una comanda (nueva → preparando → lista → entregada). items en JSON: { descripcion, cantidad, nota, quien }
@@ -7633,7 +7633,7 @@ function lavReq_(u) { req_(u, ['admin', 'cajero']); if (girosActivos_().indexOf(
 function lavSemana_(l, ini, ctx) {
   const cfg = config_(), fin = diaMas_(ini, 6), h = hoy_(), nom = norm_(l.nombre);
   const pagoT = lavTarifas_(cfg.lavPago), base = r2_(Number(cfg.lavPagoBase) || 0), extraT = lavTarifas_(cfg.lavExtra), bon = lavBonos_(cfg.lavBonos);
-  const ords = (ctx && ctx.ords) || rows_('Ordenes'), asisL = (ctx && ctx.asis) || rows_('Asistencia'), movs = ((ctx && ctx.movs) || rows_('LavMovs')).filter(m => m.lavadorId === l.id && m.semana === ini && !m.anulado);
+  const ords = (ctx && ctx.ords) || rows_('Ordenes'), asisL = (ctx && ctx.asis) || rows_('Asistencia'), movsTodos = ((ctx && ctx.movs) || rows_('LavMovs')).filter(m => m.lavadorId === l.id), movs = movsTodos.filter(m => m.semana === ini && !m.anulado);
   const porTipo = {}; let carros = 0, montoCarros = 0, extras = 0, montoExtras = 0; const detExtras = {};
   ords.forEach(o => {
     if (['listo', 'entregado'].indexOf(o.estado) < 0) return;
@@ -7645,18 +7645,22 @@ function lavSemana_(l, ini, ctx) {
   });
   let lab = 0, pres = 0, tardes = 0; const asis = {};
   asisL.forEach(a => { if (a.lavadorId === l.id && a.dia >= ini && a.dia <= fin) asis[a.dia] = a; });
-  const desde = String(l.creado || '').slice(0, 10); // los días antes de registrarlo no cuentan como falta
-  for (let i = 0; i < 7; i++) { const d = diaMas_(ini, i); if (d > h) break; if (!trabaja_(l, d) || (desde && d < desde)) continue; lab++; if (asis[d]) { pres++; if (esTarde_(l, asis[d].hora)) tardes++; } }
+  const desde = String(l.creado || '').slice(0, 10), diasSem = []; // los días antes de registrarlo no cuentan como falta
+  for (let i = 0; i < 7; i++) { const d = diaMas_(ini, i), a = asis[d], tr = trabaja_(l, d), cuenta = d <= h && tr && !(desde && d < desde);
+    diasSem.push({ dia: d, trabaja: tr, hora: a ? a.hora : '', tarde: a ? esTarde_(l, a.hora) : false, futuro: d > h, antes: !!(desde && d < desde) });
+    if (cuenta) { lab++; if (a) { pres++; if (esTarde_(l, a.hora)) tardes++; } } else if (a && d <= h) pres++, lab++; } // si vino en su día libre, cuenta como día trabajado
   const bonos = [];
   if (bon.carros && bon.carros.m > 0) bonos.push({ k: 'carros', t: bon.carros.min + ' carros o más', m: carros >= bon.carros.min ? bon.carros.m : 0, si: carros >= bon.carros.min, nota: carros >= bon.carros.min ? carros + ' carros' : 'Lleva ' + carros });
   if (bon.asistencia && bon.asistencia.m > 0) { const si = lab > 0 && pres === lab; bonos.push({ k: 'asistencia', t: 'Asistencia completa', m: si ? bon.asistencia.m : 0, si: si, nota: pres + ' de ' + lab + ' días' }); }
-  if (bon.puntual && bon.puntual.m > 0) { const si = lab > 0 && pres === lab && !tardes; bonos.push({ k: 'puntual', t: 'Puntual toda la semana', m: si ? bon.puntual.m : 0, si: si, nota: tardes ? 'Llegó tarde ' + tardes + (tardes === 1 ? ' día' : ' días') : pres < lab ? 'Faltó ' + (lab - pres) + (lab - pres === 1 ? ' día' : ' días') : 'Siempre a tiempo' }); }
+  if (bon.puntual && bon.puntual.m > 0) { const si = lab > 0 && pres === lab && !tardes; bonos.push({ k: 'puntual', t: 'Puntual toda la semana', m: si ? bon.puntual.m : 0, si: si, nota: !lab ? 'Sin días de trabajo aún' : tardes ? 'Llegó tarde ' + tardes + (tardes === 1 ? ' día' : ' días') : pres < lab ? 'Faltó ' + (lab - pres) + (lab - pres === 1 ? ' día' : ' días') : 'Siempre a tiempo' }); }
   const ade = r2_(movs.filter(m => m.tipo === 'adelanto').reduce((t, m) => t + Number(m.monto), 0)), des = r2_(movs.filter(m => m.tipo === 'descuento').reduce((t, m) => t + Number(m.monto), 0));
+  const saldoAnt = r2_(movs.filter(m => m.tipo === 'saldo').reduce((t, m) => t + Number(m.monto), 0)); // + se le quedó debiendo · − él quedó debiendo
   const pago = movs.find(m => m.tipo === 'pago') || null, mBonos = r2_(bonos.reduce((t, b) => t + b.m, 0));
   return { lavadorId: l.id, nombre: l.nombre, semana: ini, fin: fin, carros: carros, montoCarros: r2_(montoCarros), porTipo: porTipo, extras: extras, montoExtras: r2_(montoExtras), detExtras: detExtras,
     laborables: lab, presentes: pres, tardes: tardes, bonos: bonos, montoBonos: mBonos, adelantos: ade, descuentos: des,
-    total: r2_(montoCarros + montoExtras + mBonos - ade - des), pagado: pago ? { monto: pago.monto, fecha: pago.creado, gastoId: pago.gastoId } : null,
-    movs: movs.filter(m => m.tipo !== 'pago').map(m => ({ id: m.id, tipo: m.tipo, monto: m.monto, detalle: m.detalle, creado: m.creado })) };
+    saldoAnt: saldoAnt, total: r2_(montoCarros + montoExtras + mBonos + saldoAnt - ade - des), dias: diasSem,
+    pagado: pago ? { id: pago.id, monto: pago.monto, fecha: pago.creado, gastoId: pago.gastoId, pasa: r2_(movsTodos.filter(m => m.tipo === 'saldo' && m.origen === pago.id && !m.anulado).reduce((t, m) => t + Number(m.monto), 0)) } : null,
+    movs: movs.filter(m => m.tipo === 'adelanto' || m.tipo === 'descuento').map(m => ({ id: m.id, tipo: m.tipo, monto: m.monto, detalle: m.detalle, creado: m.creado })) };
 }
 function lavadores_(u, d) {
   lavReq_(u);
@@ -7681,21 +7685,25 @@ function lavadorGuardar_(u, d) {
   if (r.entra !== undefined) { r.entra = String(r.entra || '').slice(0, 5); if (r.entra && !/^([01]\d|2[0-3]):[0-5]\d$/.test(r.entra)) throw new Error('Hora de entrada no válida'); }
   if (r.nota !== undefined) r.nota = txt_(r.nota, 200);
   if (r.activo !== undefined) r.activo = !!r.activo;
-  if (!prev) { r.activo = r.activo === undefined ? true : r.activo; if (r.dias === undefined) r.dias = '1,2,3,4,5,6'; if (r.entra === undefined) r.entra = '07:00'; r.creado = ahora_(); }
+  if (!prev) { r.activo = r.activo === undefined ? true : r.activo; if (r.dias === undefined) r.dias = '0,1,2,3,4,5,6'; if (r.entra === undefined) r.entra = '07:00'; r.creado = ahora_(); }
   r.actualizado = ahora_();
   return upsert_('Lavadores', r);
 }
 function lavAsistencia_(u, d) {
   lavReq_(u);
   const l = rows_('Lavadores').find(x => x.id === d.lavadorId); if (!l) throw new Error('El lavador ya no existe');
-  const h = hoy_(), ya = rows_('Asistencia').find(a => a.lavadorId === l.id && a.dia === h);
-  if (d.quitar) { if (ya) deleteRow_('Asistencia', ya.id); return { ok: true, cupoHoy: cupoLav_(h) }; }
-  if (ya) return { asistencia: ya, cupoHoy: cupoLav_(h) };
-  let hora = d.hora ? String(d.hora).slice(0, 5) : ahora_().slice(11, 16);
+  const hh = hoy_(), dia = d.dia && /^\d{4}-\d{2}-\d{2}$/.test(d.dia) ? d.dia : hh, h = dia;
+  if (dia > hh) throw new Error('No se puede marcar un día que todavía no llega');
+  if (dia < diaMas_(hh, -45)) throw new Error('Ese día ya es muy viejo para cambiarlo');
+  if (rows_('LavMovs').some(m => m.lavadorId === l.id && m.semana === semanaIni_(dia) && m.tipo === 'pago' && !m.anulado)) throw new Error('Esa semana ya se le pagó a ' + l.nombre + ': no se puede cambiar su asistencia');
+  const ya = rows_('Asistencia').find(a => a.lavadorId === l.id && a.dia === dia);
+  if (d.quitar) { if (ya) deleteRow_('Asistencia', ya.id); return { ok: true, cupoHoy: cupoLav_(hh) }; }
+  let hora = d.hora ? String(d.hora).slice(0, 5) : dia === hh ? ahora_().slice(11, 16) : (l.entra || '07:00');
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) throw new Error('Hora no válida');
-  if (hora > ahora_().slice(11, 16)) hora = ahora_().slice(11, 16);
-  const a = upsert_('Asistencia', { lavadorId: l.id, dia: h, hora: hora, usuarioId: u.id, creado: ahora_() });
-  return { asistencia: a, tarde: esTarde_(l, hora), cupoHoy: cupoLav_(h) };
+  if (dia === hh && hora > ahora_().slice(11, 16)) hora = ahora_().slice(11, 16);
+  if (ya) { if (!d.hora) return { asistencia: ya, tarde: esTarde_(l, ya.hora), cupoHoy: cupoLav_(hh) }; const a2 = upsert_('Asistencia', { id: ya.id, hora: hora }); return { asistencia: a2, tarde: esTarde_(l, hora), cupoHoy: cupoLav_(hh) }; }
+  const a = upsert_('Asistencia', { lavadorId: l.id, dia: dia, hora: hora, usuarioId: u.id, creado: ahora_() });
+  return { asistencia: a, tarde: esTarde_(l, hora), cupoHoy: cupoLav_(hh) };
 }
 function lavMov_(u, d) {
   lavReq_(u);
@@ -7713,7 +7721,13 @@ function lavMov_(u, d) {
 function lavMovAnular_(u, d) {
   req_(u, ['admin']);
   const m = rows_('LavMovs').find(x => x.id === d.id); if (!m || m.anulado) throw new Error('El movimiento ya no existe');
+  if (m.tipo === 'saldo') throw new Error('El saldo se quita anulando el pago de la semana anterior');
   if (m.tipo !== 'pago' && rows_('LavMovs').some(x => x.lavadorId === m.lavadorId && x.semana === m.semana && x.tipo === 'pago' && !x.anulado)) throw new Error('Esa semana ya se pagó: anula primero el pago');
+  if (m.tipo === 'pago') {
+    const sig = diaMas_(m.semana, 7);
+    if (rows_('LavMovs').some(x => x.lavadorId === m.lavadorId && x.semana === sig && x.tipo === 'pago' && !x.anulado)) throw new Error('La semana siguiente ya se pagó: anula primero ese pago');
+    rows_('LavMovs').filter(x => x.tipo === 'saldo' && x.origen === m.id && !x.anulado).forEach(x => upsert_('LavMovs', { id: x.id, anulado: true }));
+  }
   if (m.gastoId) { const g = rows_('Gastos').find(x => x.id === m.gastoId); if (g && !g.anulado) anularGasto_(u, { id: g.id }); }
   return upsert_('LavMovs', { id: m.id, anulado: true });
 }
@@ -7726,13 +7740,20 @@ function lavPagar_(u, d) {
   lavReq_(u);
   const l = rows_('Lavadores').find(x => x.id === d.lavadorId); if (!l) throw new Error('El lavador ya no existe');
   const ini = semanaIni_(d.semana && /^\d{4}-\d{2}-\d{2}$/.test(d.semana) ? d.semana : hoy_());
+  if (ini > hoy_()) throw new Error('Esa semana todavía no empieza');
   const s = lavSemana_(l, ini);
   if (s.pagado) throw new Error('Esa semana ya se le pagó a ' + l.nombre);
   if (d.total !== undefined && Math.abs(r2_(d.total) - s.total) > 0.004) throw new Error('El pago cambió mientras lo veías (ahora es ' + money_(s.total, config_()) + '). Revísalo de nuevo.');
+  // Lo que se le paga: por defecto todo; puede ser menos (el resto se le queda debiendo y pasa a la semana siguiente)
+  const max = Math.max(0, s.total), monto = d.monto === undefined || d.monto === '' ? max : r2_(d.monto);
+  if (!(monto >= 0)) throw new Error('Monto no válido');
+  if (monto > max + 0.004) throw new Error('No puedes pagarle más de ' + money_(max, config_()) + ' esta semana. Si es un adelanto de la próxima, anótalo la próxima semana.');
   let gastoId = '';
-  if (s.total > 0) gastoId = guardarGasto_(u, { registro: { fechaGasto: hoy_(), categoria: 'Planilla', detalle: 'Pago semanal a ' + l.nombre, proveedor: '', monto: s.total, metodo: d.metodo || 'Efectivo',
+  if (monto > 0) gastoId = guardarGasto_(u, { registro: { fechaGasto: hoy_(), categoria: 'Planilla', detalle: 'Pago semanal a ' + l.nombre, proveedor: '', monto: monto, metodo: d.metodo || 'Efectivo',
     nota: 'Semana ' + ini + ' al ' + s.fin + ' · ' + s.carros + ' carros' + (s.extras ? ' · ' + s.extras + ' extras' : '') } }).gasto.id;
-  upsert_('LavMovs', { lavadorId: l.id, tipo: 'pago', monto: s.total, detalle: 'Pago semanal', semana: ini, gastoId: gastoId, usuarioId: u.id, anulado: false, creado: ahora_() });
+  const p = upsert_('LavMovs', { lavadorId: l.id, tipo: 'pago', monto: monto, detalle: monto > 0 ? 'Pago semanal' : 'Semana cerrada sin pago', semana: ini, gastoId: gastoId, usuarioId: u.id, anulado: false, creado: ahora_(), origen: '' });
+  const pasa = r2_(s.total - monto); // + se le quedó debiendo · − él quedó debiendo (adelantos de más)
+  if (Math.abs(pasa) > 0.004) upsert_('LavMovs', { lavadorId: l.id, tipo: 'saldo', monto: pasa, detalle: (pasa > 0 ? 'Se le quedó debiendo' : 'Quedó debiendo') + ' de la semana del ' + ini, semana: diaMas_(ini, 7), gastoId: '', usuarioId: u.id, anulado: false, creado: ahora_(), origen: p.id });
   return lavSemana_(l, ini);
 }
 

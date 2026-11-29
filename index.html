@@ -278,6 +278,12 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 .lav .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.lav .tx small{color:var(--mut);font-size:12.5px}.lav .ac{flex:none}
 .lav-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.lav-hd span{flex:1;color:var(--mut);font-size:13.5px}
 .lav-sem{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:4px 0 10px;padding:4px;border:1px solid var(--line);border-radius:12px}.lav-sem b{font-size:14px}
+.lav-dsel{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.lav-dsel button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 0;font:600 13px var(--font);color:var(--ink);cursor:pointer}.lav-dsel button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.lav-as{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:0 0 12px}.lav-as .d{display:flex;flex-direction:column;align-items:center;gap:1px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 0;cursor:pointer;font:inherit;color:var(--ink);min-width:0}
+.lav-as .d small{font-size:10.5px;color:var(--mut)}.lav-as .d b{font-size:16px;line-height:20px}.lav-as .d i{font-style:normal;font-size:10px;color:var(--mut);white-space:nowrap}
+.lav-as .ok{background:#e9f8f0;border-color:#9fdcbd}.lav-as .ok b{color:#0a8f55}.lav-as .tar{background:#fff5e6;border-color:#f3cf8c}.lav-as .fal{background:#fdecee;border-color:#f2b3bb}.lav-as .fal b{color:#d02a3c}.lav-as .lib{background:var(--bg)}.lav-as .fut{opacity:.45}.lav-as .d:disabled{cursor:default}
+.lav-gt{font-weight:700;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:12px 2px 4px}.lav-gt small{text-transform:none;letter-spacing:0;font-weight:400}
+.lav-tots .lav-sub{border-top:1px dashed var(--line);font-weight:700}.lav-tots .lav-sub span{color:var(--ink)}.lav-rt{background:var(--bg)}.lav-rt b{padding:8px 12px;font-size:15px}
 .lav-st{font-weight:700;font-size:14.5px;margin:16px 2px 8px}.lav-st small{font-weight:400}
 .lav-rs{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:6px}
 .lav-r{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-bottom:1px solid var(--line)}.lav-r:last-child{border-bottom:0}.lav-r span{flex:1;font-size:14.5px}.lav-r input{width:110px;flex:none;text-align:right}
@@ -1825,7 +1831,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.103';
+const APP_VER = '1.9.104';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -11384,11 +11390,11 @@ const lavRef = () => { S.lavL = null; S.inicio = null; if (S.vista === 'lavadore
 const lavDe = id => (S.lavL && S.lavL.lavadores || []).find(l => l.id === id);
 ACC.lavLlego = async el => { const l = lavDe(el.dataset.id); const r = await api('lavAsistencia', { lavadorId: el.dataset.id }); toast(l.nombre + (r.tarde ? ' llegó tarde' : ' llegó'), r.tarde ? 'warn' : 'ok'); lavRef(); };
 function formLavador(l) {
-  l = l || { dias: '1,2,3,4,5,6', entra: '07:00' };
+  l = l || { dias: '0,1,2,3,4,5,6', entra: '07:00' };
   const ds = String(l.dias || '').split(',');
   const h = hoja({ titulo: l.id ? 'Editar lavador' : 'Nuevo lavador', foco: l.id ? null : '#lv-n', html: `<label class="fld"><span>Nombre</span><input id="lv-n" value="${esc(l.nombre || '')}" placeholder="Ej. Kevin"></label>
     <div class="f2"><label class="fld"><span>WhatsApp (opcional)</span><input id="lv-t" type="tel" inputmode="tel" value="${esc(l.telefono || '')}" placeholder="9876-5432"></label><label class="fld"><span>Hora de entrada</span><input id="lv-e" type="time" value="${esc(l.entra || '')}"></label></div>
-    <div class="fld"><span>Días que trabaja <small class="mut">(el que no marques es su día libre)</small></span><div class="chips" id="lv-d">${[1, 2, 3, 4, 5, 6, 0].map(x => `<button type="button" class="chip ${ds.includes(String(x)) ? 'on' : ''}" data-d="${x}">${LAV_DIAS[x]}</button>`).join('')}</div></div>
+    <div class="fld"><span>Días que trabaja <small class="mut">(el que no marques es su día libre)</small></span><div class="lav-dsel" id="lv-d">${[1, 2, 3, 4, 5, 6, 0].map(x => `<button type="button" class="${ds.includes(String(x)) ? 'on' : ''}" data-d="${x}">${LAV_DIAS[x]}</button>`).join('')}</div></div>
     <p class="xs mut">Llegar más de ${esc(S.config.lavTarde || '10')} minutos después de su hora de entrada cuenta como tarde.</p>` });
   $('#lv-d', h.el).addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) b.classList.toggle('on'); });
   const bs = [{ t: 'Cancelar', fn: () => h.cerrar() }, { t: 'Guardar', cls: 'pri', fn: async () => {
@@ -11404,8 +11410,19 @@ function lavSemHTML(s) {
   const fila = (t, v, cls) => `<div class="tot ${cls || ''}"><span>${t}</span><b class="n">${v}</b></div>`;
   const tipos = Object.keys(s.porTipo).map(k => fila(`${esc(k)} · ${s.porTipo[k].n} × ${money(s.porTipo[k].m)}`, money(s.porTipo[k].n * s.porTipo[k].m))).join('');
   const ext = Object.keys(s.detExtras).map(k => fila(`Extra: ${esc(k)} · ${s.detExtras[k].n} × ${money(s.detExtras[k].m)}`, money(s.detExtras[k].n * s.detExtras[k].m))).join('');
-  const bon = s.bonos.map(b => fila(`${b.si ? '✅' : '◻️'} Bono ${esc(b.t.toLowerCase())} <small class="mut">${esc(b.nota)}</small>`, b.si ? money(b.m) : '—', b.si ? 'ahorro' : '')).join('');
-  return `<div class="tots">${tipos || fila('Carros', '0')}${ext}${bon}${s.adelantos ? fila('Adelantos', '−' + money(s.adelantos)) : ''}${s.descuentos ? fila('Descuentos', '−' + money(s.descuentos)) : ''}${fila(s.pagado ? 'Pagado' : 'A pagar', money(s.pagado ? s.pagado.monto : Math.max(0, s.total)), 'g')}</div>`;
+  const bon = s.bonos.map(b => fila(`${b.si ? '✅' : '◻️'} ${esc(b.t)} <small class="mut">${esc(b.nota)}</small>`, b.si ? money(b.m) : '—', b.si ? 'ahorro' : '')).join('');
+  const sub = (t, v) => `<div class="tot lav-sub"><span>${t}</span><b class="n">${v}</b></div>`;
+  return `<div class="tots lav-tots"><div class="lav-gt">Carros y extras</div>${tipos || fila('Sin carros esta semana', '—')}${ext}${sub('Total carros y extras', money(s.montoCarros + s.montoExtras))}
+    ${s.bonos.length ? `<div class="lav-gt">Bonos</div>${bon}${sub('Total bonos', money(s.montoBonos))}` : ''}
+    ${s.saldoAnt || s.adelantos || s.descuentos ? '<div class="lav-gt">Saldos y rebajas</div>' : ''}${s.saldoAnt > 0 ? fila('Se le quedó debiendo la semana pasada', '+' + money(s.saldoAnt)) : s.saldoAnt < 0 ? fila('Quedó debiendo la semana pasada', '−' + money(-s.saldoAnt)) : ''}${s.adelantos ? fila('Adelantos', '−' + money(s.adelantos)) : ''}${s.descuentos ? fila('Descuentos', '−' + money(s.descuentos)) : ''}
+    ${s.pagado ? fila('Se le pagó', money(s.pagado.monto), 'g') + (s.pagado.pasa ? fila(s.pagado.pasa > 0 ? 'Pasó a la semana siguiente (se le debe)' : 'Pasó a la semana siguiente (él debe)', money(Math.abs(s.pagado.pasa))) : '') : fila(s.total < 0 ? 'Quedó debiendo' : 'A pagar', money(Math.abs(s.total)), 'g')}</div>`;
+}
+// Asistencia de la semana: un cuadro por día; se toca para marcar, cambiar la hora o quitar
+function lavDiasHTML(s, pagado) {
+  return `<div class="lav-as">${s.dias.map(d => { const w = new Date(d.dia + 'T12:00').getDay();
+    const st = d.futuro ? 'fut' : d.hora ? (d.tarde ? 'tar' : 'ok') : !d.trabaja ? 'lib' : d.antes ? 'fut' : 'fal';
+    const tx = d.futuro ? '' : d.hora ? horaTxt(d.hora).replace(/ (a|p)\. m\./, (m, x) => x) : !d.trabaja ? 'Libre' : d.antes ? '' : 'Faltó';
+    return `<button type="button" class="d ${st}" data-lvd="${d.dia}" ${d.futuro || pagado ? 'disabled' : ''}><small>${LAV_DIAS[w]} ${Number(d.dia.slice(8))}</small><b>${d.hora ? (d.tarde ? '⏰' : '✓') : st === 'fal' ? '✗' : st === 'lib' ? '·' : ''}</b><i>${tx}</i></button>`; }).join('')}</div>`;
 }
 ACC.lavVer = async el => {
   let l = lavDe(el.dataset.id), s = l.semana, semana = s.semana;
@@ -11415,19 +11432,22 @@ ACC.lavVer = async el => {
     $('#lv-f', h.el).innerHTML = `<div class="lav-hd"><span>${l.entra ? 'Entra ' + horaTxt(l.entra) : 'Sin hora de entrada'} · ${esc(lavDiasTxt(l.dias))}</span>${l.telefono ? `<a class="btn wa sm" href="${waLink(l.telefono, '')}" target="_blank" rel="noopener">${ic('wa', 15)}</a>` : ''}<button class="btn sm" data-lv="editar">${ic('edit', 15)} Editar</button></div>
       <div class="lav-sem"><button class="btn icon ghost" data-lv="ant" aria-label="Semana anterior">${ic('left', 18)}</button><b>Semana del ${semTxt(s.semana, s.fin)}</b><button class="btn icon ghost" data-lv="sig" aria-label="Semana siguiente" ${s.fin >= hoy() ? 'disabled' : ''}>${ic('right', 18)}</button></div>
       <div class="kpis k3"><div class="kpi"><small>Carros</small><b>${s.carros}</b><i>${s.extras ? '+' + s.extras + ' extras' : 'lavados'}</i></div><div class="kpi" style="--k:#00b56e"><small>Asistencia</small><b>${s.presentes}/${s.laborables}</b><i>${s.tardes ? s.tardes + ' tarde' + (s.tardes > 1 ? 's' : '') : 'a tiempo'}</i></div><div class="kpi" style="--k:var(--pri)"><small>${s.pagado ? 'Pagado' : 'A pagar'}</small><b class="n">${money(s.pagado ? s.pagado.monto : Math.max(0, s.total))}</b><i>${s.pagado ? fFechaC(s.pagado.fecha.slice(0, 10)) : 'esta semana'}</i></div></div>
+      <div class="lav-gt" style="margin-top:4px">Asistencia <small class="mut">· toca un día para marcarlo</small></div>${lavDiasHTML(s, !!s.pagado)}
       ${lavSemHTML(s)}
       ${!s.pagado ? `<div class="row" style="margin:10px 0"><button class="btn sm" data-lv="adelanto">${ic('cash', 15)} + Adelanto</button><button class="btn sm" data-lv="descuento">${ic('minus', 15)} + Descuento</button></div>` : ''}
       ${movs.length ? `<div class="lav-st">Adelantos y descuentos</div>${movs.map(m => `<div class="lav-mv"><span>${m.tipo === 'adelanto' ? '💵 Adelanto' : '➖ Descuento'} · ${esc(m.detalle)}<small class="mut"> ${fFechaC(m.creado.slice(0, 10))}</small></span><b>−${money(m.monto)}</b>${puede('admin') && !s.pagado ? `<button class="btn icon ghost sm" data-lv="anular" data-m="${m.id}" aria-label="Anular">${ic('x', 15)}</button>` : ''}</div>`).join('')}` : ''}`;
     const bs = [{ t: 'Cerrar', fn: () => h.cerrar() }];
     if (s.pagado && l.telefono) bs.push({ t: `${ic('wa', 16)} Comprobante`, cls: 'wa', fn: () => window.open(waLink(l.telefono, lavComprobante(l, s)), '_blank') });
-    if (!s.pagado && s.total > 0) bs.push({ t: `${ic('cash', 16)} Pagar ${money(s.total)}`, cls: 'pri', fn: async () => {
-      if (!(await confirmar(`¿Pagarle ${money(s.total)} a ${esc(l.nombre)} por la semana del ${semTxt(s.semana, s.fin)}? Sale de la caja como gasto de <b>Planilla</b>.`, { si: 'Pagar' }))) return;
-      s = await api('lavPagar', { lavadorId: l.id, semana: s.semana, total: s.total }); toast('Semana pagada', 'ok'); S.lavL = null; pinta();
-      if (l.telefono) window.open(waLink(l.telefono, lavComprobante(l, s)), '_blank'); } });
+    if (s.pagado && puede('admin')) bs.splice(1, 0, { t: 'Anular pago', cls: 'bad', fn: async () => {
+      if (!(await confirmar(`¿Anular el pago de la semana del ${semTxt(s.semana, s.fin)}? Se anula su gasto en la caja${s.pagado.pasa ? ' y el saldo que pasó a la semana siguiente' : ''}.`, { si: 'Anular pago', peligro: true }))) return;
+      await api('lavMovAnular', { id: s.pagado.id }); toast('Pago anulado', 'ok'); S.lavL = null; await cargar(); } });
+    if (!s.pagado) bs.push({ t: s.total > 0 ? `${ic('cash', 16)} Pagar semana` : `${ic('check', 16)} Cerrar semana`, cls: 'pri', fn: () => lavPagarHoja(l, s, async r => { s = r; S.lavL = null; pinta(); if (l.telefono && r.pagado && r.pagado.monto > 0) window.open(waLink(l.telefono, lavComprobante(l, r)), '_blank'); }) });
     h.botones(bs);
   };
   const cargar = async () => { s = await api('lavSemana', { lavadorId: l.id, semana }); pinta(); };
   h.el.addEventListener('click', async e => {
+    const dd = e.target.closest('[data-lvd]');
+    if (dd && !dd.disabled) { const d = s.dias.find(x => x.dia === dd.dataset.lvd); return lavMarcarDia(l, d, async () => { S.lavL = null; await cargar(); }); }
     const b = e.target.closest('[data-lv]'); if (!b) return;
     try {
       const k = b.dataset.lv;
@@ -11445,14 +11465,41 @@ ACC.lavVer = async el => {
   });
   pinta();
 };
+function lavMarcarDia(l, d, listo) {
+  const w = new Date(d.dia + 'T12:00').getDay(), hoyD = d.dia === hoy();
+  const h = hoja({ titulo: `${esc(l.nombre)} · ${['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'][w]} ${Number(d.dia.slice(8))}`, cls: 'chica', html: `${!d.trabaja ? '<p class="xs mut" style="margin:0 2px 10px">Es su día libre. Si vino a trabajar, márcalo y cuenta como día trabajado.</p>' : ''}
+    <label class="fld"><span>¿A qué hora llegó?</span><input id="lmd-h" type="time" value="${esc(d.hora || (hoyD ? toLocal(new Date()).slice(11, 16) : l.entra || '07:00'))}"></label>${l.entra ? `<p class="xs mut">Entra a las ${horaTxt(l.entra)}. Más de ${esc(S.config.lavTarde || '10')} minutos después cuenta como tarde.</p>` : ''}` });
+  const bs = [{ t: 'Cancelar', fn: () => h.cerrar() }];
+  if (d.hora) bs.push({ t: d.trabaja ? 'Marcar falta' : 'No vino', cls: 'bad', fn: async () => { await api('lavAsistencia', { lavadorId: l.id, dia: d.dia, quitar: true }); h.cerrar(); toast('Asistencia quitada', 'ok'); await listo(); } });
+  bs.push({ t: d.hora ? 'Guardar' : 'Llegó', cls: 'pri', fn: async () => { const r = await api('lavAsistencia', { lavadorId: l.id, dia: d.dia, hora: $('#lmd-h', h.el).value }); h.cerrar(); toast(r.tarde ? 'Marcado: llegó tarde' : 'Marcado: llegó a tiempo', r.tarde ? 'warn' : 'ok'); await listo(); } });
+  h.botones(bs);
+}
+function lavPagarHoja(l, s, listo) {
+  const max = Math.max(0, s.total);
+  const h = hoja({ titulo: s.total > 0 ? 'Pagar a ' + esc(l.nombre) : 'Cerrar semana de ' + esc(l.nombre), cls: 'chica', html: `<p class="xs mut" style="margin:0 2px 10px">Semana del ${semTxt(s.semana, s.fin)}</p>
+    ${s.total > 0 ? `<div class="tots"><div class="tot g"><span>Le toca</span><b class="n">${money(s.total)}</b></div></div>
+      <label class="fld"><span>¿Cuánto le pagas ahora?</span><input id="lp-m" type="number" inputmode="decimal" min="0" max="${max}" step="0.01" value="${max}"></label>
+      <label class="fld"><span>Sale de</span><select id="lp-p">${['Efectivo', 'Transferencia'].map(x => `<option>${x}</option>`).join('')}</select></label>
+      <p class="xs mut" id="lp-r">Se le paga todo. Sale de la caja como gasto de Planilla.</p>`
+      : s.total < 0 ? `<p class="conf">${esc(l.nombre)} quedó debiendo <b>${money(-s.total)}</b> (sus adelantos y descuentos pasaron lo que ganó). Al cerrar la semana, eso se le resta de la semana siguiente.</p>`
+      : '<p class="conf">Esta semana no hay nada que pagarle. Al cerrarla ya no se le pueden anotar más cosas.</p>'}` });
+  const m = $('#lp-m', h.el);
+  if (m) m.addEventListener('input', () => { const v = Math.min(max, Math.max(0, num(m.value))), r = Math.round((s.total - v) * 100) / 100; $('#lp-r', h.el).innerHTML = r > 0 ? `Le quedas debiendo <b>${money(r)}</b>: pasa a la semana siguiente y se le suma a su pago.` : 'Se le paga todo. Sale de la caja como gasto de Planilla.'; });
+  h.botones([{ t: 'Cancelar', fn: () => h.cerrar() }, { t: s.total > 0 ? 'Pagar' : 'Cerrar semana', cls: 'pri', fn: async () => {
+    const r = await api('lavPagar', { lavadorId: l.id, semana: s.semana, total: s.total, monto: m ? num(m.value) : 0, metodo: m ? $('#lp-p', h.el).value : '' });
+    h.cerrar(); toast(r.pagado.monto > 0 ? (r.pagado.pasa > 0 ? 'Pagado. El resto pasa a la semana siguiente' : 'Semana pagada') : 'Semana cerrada', 'ok'); await listo(r); } }]);
+}
 function lavComprobante(l, s) {
   const neg = (S.config && S.config.negocio) || '';
   const t = [`*${neg}* · Pago semanal`, `${l.nombre} · semana del ${semTxt(s.semana, s.fin)}`, ''];
   Object.keys(s.porTipo).forEach(k => t.push(`${k}: ${s.porTipo[k].n} × ${money(s.porTipo[k].m)}`));
   Object.keys(s.detExtras).forEach(k => t.push(`Extra ${k}: ${s.detExtras[k].n} × ${money(s.detExtras[k].m)}`));
   s.bonos.filter(b => b.si).forEach(b => t.push(`Bono ${b.t.toLowerCase()}: ${money(b.m)}`));
+  if (s.saldoAnt) t.push(s.saldoAnt > 0 ? `Pendiente de la semana pasada: +${money(s.saldoAnt)}` : `Debía de la semana pasada: −${money(-s.saldoAnt)}`);
   if (s.adelantos) t.push(`Adelantos: −${money(s.adelantos)}`); if (s.descuentos) t.push(`Descuentos: −${money(s.descuentos)}`);
-  t.push('', `*Pagado: ${money(s.pagado ? s.pagado.monto : s.total)}*`, 'Gracias por tu trabajo 🙌');
+  t.push('', `*Pagado: ${money(s.pagado ? s.pagado.monto : s.total)}*`);
+  if (s.pagado && s.pagado.pasa > 0) t.push(`Pendiente para la próxima semana: ${money(s.pagado.pasa)}`);
+  t.push('Gracias por tu trabajo 🙌');
   return t.join('\n');
 }
 // Pago por carro según tipo, pago por extra, bonos y día de cierre
@@ -11465,9 +11512,13 @@ ACC.lavAjustes = () => {
   const h = hoja({ titulo: 'Pago y bonos de lavadores', html: `<div class="lav-st">Pago por carro lavado</div><div class="lav-rs">${tipos.map(t => `<label class="lav-r"><span>${esc(t)}</span><input data-pg="${esc(t)}" type="number" inputmode="decimal" min="0" value="${esc(pg[t] || '')}" placeholder="${esc(c.lavPagoBase || '40')}"></label>`).join('')}<label class="lav-r"><span>Otro tipo</span><input id="la-b" type="number" inputmode="decimal" min="0" value="${esc(c.lavPagoBase || '40')}"></label></div>
     <div class="lav-st">Pago por extra <small class="mut">(se le paga a quien lo hizo; vacío = no se paga aparte)</small></div><div class="lav-rs">${serv.map(n => `<label class="lav-r"><span>${esc(n)}</span><input data-ex="${esc(n)}" type="number" inputmode="decimal" min="0" value="${esc(ex[n] || '')}" placeholder="—"></label>`).join('')}</div>
     <div class="lav-st">Bonos de la semana <small class="mut">(0 = sin bono)</small></div>
-    <div class="f2"><label class="fld"><span>Carros para el bono</span><input id="la-cn" type="number" inputmode="numeric" min="1" value="${esc(bc[0] || '40')}"></label><label class="fld"><span>Bono por carros</span><input id="la-cm" type="number" inputmode="decimal" min="0" value="${esc(bc[1] || '0')}"></label>
-    <label class="fld"><span>Bono por asistencia completa</span><input id="la-as" type="number" inputmode="decimal" min="0" value="${esc(bn.asistencia || '0')}"></label><label class="fld"><span>Bono por puntualidad</span><input id="la-pu" type="number" inputmode="decimal" min="0" value="${esc(bn.puntual || '0')}"></label></div>
-    <div class="f2"><label class="fld"><span>La semana cierra el</span><select id="la-ci">${[0, 1, 2, 3, 4, 5, 6].map(x => `<option value="${x}" ${String(c.lavCierre || '0') === String(x) ? 'selected' : ''}>${['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'][x]}</option>`).join('')}</select></label><label class="fld"><span>Tarde después de (min)</span><input id="la-ta" type="number" inputmode="numeric" min="0" max="120" value="${esc(c.lavTarde || '10')}"></label></div>` });
+    <div class="lav-rs"><label class="lav-r"><span>Carros en la semana para el bono</span><input id="la-cn" type="number" inputmode="numeric" min="1" value="${esc(bc[0] || '40')}"></label><label class="lav-r"><span>Bono por carros</span><input id="la-cm" type="number" inputmode="decimal" min="0" value="${esc(bc[1] || '0')}"></label>
+    <label class="lav-r"><span>Bono por asistencia completa</span><input id="la-as" type="number" inputmode="decimal" min="0" value="${esc(bn.asistencia || '0')}"></label><label class="lav-r"><span>Bono por puntualidad</span><input id="la-pu" type="number" inputmode="decimal" min="0" value="${esc(bn.puntual || '0')}"></label>
+    <div class="lav-r lav-rt"><span>Si gana todos, suma</span><b id="la-tot"></b></div></div>
+    <div class="lav-st">Semana de pago</div><div class="f2"><label class="fld"><span>La semana de pago termina el</span><select id="la-ci">${[0, 1, 2, 3, 4, 5, 6].map(x => `<option value="${x}" ${String(c.lavCierre || '0') === String(x) ? 'selected' : ''}>${['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'][x]}</option>`).join('')}</select></label><label class="fld"><span>Tarde después de (min)</span><input id="la-ta" type="number" inputmode="numeric" min="0" max="120" value="${esc(c.lavTarde || '10')}"></label></div>
+    <p class="xs mut">Es solo el día en que se hace la cuenta para pagarles. El carwash puede abrir todos los días: cada lavador tiene sus días de trabajo y su día libre en su ficha.</p>` });
+  const totB = () => { $('#la-tot', h.el).textContent = money(num($('#la-cm', h.el).value) + num($('#la-as', h.el).value) + num($('#la-pu', h.el).value)); };
+  ['#la-cm', '#la-as', '#la-pu'].forEach(k => $(k, h.el).addEventListener('input', totB)); totB();
   h.botones([{ t: 'Cancelar', fn: () => h.cerrar() }, { t: 'Guardar', cls: 'pri', fn: async () => {
     const lista = sel => $$(sel, h.el).filter(i => i.value !== '' && num(i.value) >= 0).map(i => (i.dataset.pg || i.dataset.ex) + '=' + num(i.value)).join(';');
     const reg = { lavPago: lista('[data-pg]'), lavPagoBase: String(num($('#la-b', h.el).value)), lavExtra: lista('[data-ex]'),
@@ -13153,6 +13204,10 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.104', fecha: '2026-11-29', items: [
+    { i: 'users', t: 'Lavadores: asistencia de toda la semana', d: 'En la ficha de cada lavador ves los 7 días (también el domingo) y tocas cualquiera para marcar a qué hora llegó, cambiarla o marcar falta. Si vino en su día libre, también se puede marcar.' },
+    { i: 'cash', t: 'Lavadores: pagar parte y pasar el saldo', d: 'El botón para pagar la semana siempre está. Puedes pagarle menos de lo que le toca: lo que falte pasa a la semana siguiente. Si quedó debiendo por adelantos, «Cerrar semana» se lo resta de la próxima. La ficha ahora muestra el total de carros y el total de bonos.' }
+  ] },
   { v: '1.9.103', fecha: '2026-11-29', items: [
     { i: 'users', t: 'Carwash: Lavadores', d: 'Nueva pestaña Lavadores junto al Patio. Anota a cada lavador con su hora de entrada y su día libre, y marca «Llegó» cuando entra. El programa cuenta sus carros y extras de la semana, suma los bonos que tú decides (por carros, asistencia y puntualidad), resta adelantos y descuentos, y le pagas desde la caja con su comprobante por WhatsApp.' },
     { i: 'clock', t: 'El cupo de citas sale de tus lavadores', d: 'En tu tienda en línea caben a la misma hora tantos vehículos como lavadores trabajan ese día. Hoy cuentan los que ya llegaron: si uno faltó, cabe un carro menos.' }
