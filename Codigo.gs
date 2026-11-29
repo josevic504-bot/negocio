@@ -83,7 +83,7 @@ const SCHEMA = {
   Proveedores:    ['id','nombre','telefono','contacto','rtn','direccion','notas','activo','creado'],
   Ventas:         ['id','numero','fecha','clienteId','usuarioId','subtotal','descuento','isv','total','costo','metodo','recibido','cambio','saldo','pedidoId','anulada','nota','factura','fiscal','anulacion','servicio','mesa','cocina','anticipo','corrige','corregida','edicion','sucursal','cotizacionId','mesero','clienteNombre','clave'],
   VentaDetalle:   ['id','ventaId','productoId','descripcion','cantidad','precio','costo','total','serie','garantia','giro'],
-  Ordenes:        ['id','numero','clienteId','cliente','telefono','equipo','placa','falla','diagnostico','estado','promesa','anticipo','presupuesto','ventaId','nota','lavador','usuarioId','creado','actualizado','citaId'],
+  Ordenes:        ['id','numero','clienteId','cliente','telefono','equipo','placa','falla','diagnostico','estado','promesa','anticipo','presupuesto','ventaId','nota','lavador','usuarioId','creado','actualizado','citaId','items','tipoVeh'],
   Agenda:         ['id','tipo','clienteId','cliente','telefono','dia','hora','detalle','productoId','monto','anticipo','atiende','estado','ventaId','nota','usuarioId','creado','actualizado','mascotaId','mascota','dura','tipoVeh','placa','horaOrig','horaNueva','adelanto'],
   // Veterinaria: cada mascota con su dueño (un cliente), su historial clínico (consultas con receta) y sus vacunas y desparasitaciones
   Mascotas:       ['id','clienteId','nombre','especie','raza','sexo','nacimiento','color','esterilizado','chip','alergias','notas','peso','activo','creado','actualizado'],
@@ -458,6 +458,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'cambiarNegocio':  return lock_(() => cambiarNegocio_(u, d));
     case 'ordenes':         return ordenes_(u, d);
     case 'ordenGuardar':    return lock_(() => ordenGuardar_(u, d));
+    case 'ordenAgregar':    return lock_(() => ordenAgregar_(u, d));
     case 'agenda':          return agenda_(u, d);
     case 'agendaGuardar':   return lock_(() => agendaGuardar_(u, d));
     case 'citaAdelantar':   return lock_(() => citaAdelantar_(u, d));
@@ -1677,7 +1678,7 @@ function ordenes_(u, d) {
   const l = rows_('Ordenes').filter(o => ['recibido', 'proceso', 'listo'].indexOf(o.estado) >= 0 || o.creado >= lim);
   // Carwash: el vehículo que vino con cita lleva su hora y su tipo para mostrarlos en el Patio
   const ag = l.some(o => o.citaId) ? porId_(rows_('Agenda')) : {};
-  return desc_(l, 'creado').map(o => { const a = o.citaId && ag[o.citaId]; return a ? Object.assign({}, o, { cita: { hora: a.hora, horaOrig: a.horaOrig || '', tipoVeh: a.tipoVeh || '', dura: a.dura || '', adelanto: a.adelanto || '', dia: a.dia } }) : o; });
+  return desc_(l, 'creado').map(o => { const a = o.citaId && ag[o.citaId]; return a ? Object.assign({}, o, { cita: { hora: a.hora, horaOrig: a.horaOrig || '', tipoVeh: a.tipoVeh || '', dura: a.dura || '', adelanto: a.adelanto || '', dia: a.dia, anticipo: o.ventaId ? 0 : antCitaOrden_(o) } }) : o; });
 }
 function ordenGuardar_(u, d) {
   req_(u, ['admin', 'cajero', 'bodega']);
@@ -1688,6 +1689,8 @@ function ordenGuardar_(u, d) {
   if (prev && ['entregado', 'cancelado'].indexOf(prev.estado) >= 0 && r.estado !== undefined && r.estado !== prev.estado && u.rol !== 'admin') throw new Error('Una orden ' + (prev.estado === 'entregado' ? 'entregada' : 'cancelada') + ' ya no se cambia');
   if (prev && r.presupuesto !== undefined && u.rol === 'bodega') delete r.presupuesto;
   ['cliente', 'telefono', 'equipo', 'placa', 'lavador'].forEach(k => { if (r[k] !== undefined) r[k] = txt_(r[k], 80); });
+  if (r.tipoVeh !== undefined) r.tipoVeh = txt_(r.tipoVeh, 40);
+  if (prev && ['entregado', 'cancelado'].indexOf(prev.estado) >= 0 && r.items !== undefined) delete r.items; // lo cobrado ya no se cambia
   ['falla', 'diagnostico', 'nota'].forEach(k => { if (r[k] !== undefined) r[k] = txt_(r[k], 400); });
   if (prev && r.clienteId === '' && r.cliente === prev.cliente) { delete r.clienteId; delete r.cliente; delete r.telefono; }
   if (r.clienteId !== undefined) {
@@ -1705,6 +1708,18 @@ function ordenGuardar_(u, d) {
   // Carwash: el vehículo que llega con cita queda ligado a ella (la elige el negocio o se reconoce por placa o teléfono)
   if (r.citaId !== undefined) { r.citaId = String(r.citaId || ''); if (r.citaId && !rows_('Agenda').some(x => x.id === r.citaId && x.tipo === 'cita')) r.citaId = ''; }
   else if (!prev && cwCitas_()) { const c = citaDeVehiculo_(r.placa, r.telefono); if (c) r.citaId = c.id; }
+  // Carwash: servicios del vehículo (cada uno con el precio de su tamaño); si viene de una cita de la tienda, trae los del pedido
+  if (Array.isArray(r.items)) r.items = r.items.map(x => { const y = Object.assign({}, x); delete y._pedido; return y; }); // el precio del pedido solo lo pone el servidor
+  if (!prev && r.citaId && r.items === undefined) {
+    const ca = rows_('Agenda').find(x => x.id === r.citaId), pe = rows_('Pedidos').find(x => x.citaId === r.citaId), pm = porId_(rows_('Productos'));
+    if (ca && ca.tipoVeh && !r.tipoVeh) r.tipoVeh = ca.tipoVeh;
+    if (pe) r.items = parseJ_(pe.items, []).filter(i => i && i.cantidad > 0).map(i => ({ productoId: i.productoId && pm[i.productoId] ? i.productoId : '', nombre: String(i.nombre || '').replace(/ \([^()]*\)$/, ''), variante: opcionLinea_(i, pm), cantidad: i.cantidad, precio: i.precio, _pedido: 1 }));
+  }
+  if (r.items !== undefined) {
+    r.items = ordItems_(u, r.items, prev ? parseJ_(prev.items, []) : [], r.tipoVeh !== undefined ? r.tipoVeh : prev ? prev.tipoVeh : '', r.lavador !== undefined ? r.lavador : prev ? prev.lavador : '');
+    if (r.items.length) { r.presupuesto = r2_(r.items.reduce((t, i) => t + i.cantidad * i.precio, 0)); if (!prev && !r.falla) r.falla = txt_(r.items.map(i => i.nombre).join(', '), 400); }
+    r.items = JSON.stringify(r.items);
+  }
   r.actualizado = ahora_();
   if (prev && r.anticipo !== undefined && Number(prev.anticipo) > 0) delete r.anticipo; // el anticipo ya cobrado no se edita
   const antNuevo = r.anticipo > 0 && !(prev && Number(prev.anticipo) > 0); // también si se agrega al editar una orden que no tenía
@@ -1714,6 +1729,51 @@ function ordenGuardar_(u, d) {
   // Carwash: se liberó un espacio → la siguiente cita de hoy se puede adelantar
   if (prev && prev.estado !== 'listo' && o.estado === 'listo') { const sig = citaSiguiente_(); if (sig) return Object.assign({}, o, { siguiente: sig }); }
   return o;
+}
+/* ---- Carwash: varios servicios por vehículo (1.9.98) ----
+ * La orden guarda su lista de servicios en «items» (JSON): { k, productoId, nombre, variante, cantidad, precio, lavador, hora }.
+ * El precio de cada servicio es el de la variante de su tamaño (Tamaño: Camioneta); solo el administrador lo cambia.
+ * El total de la orden (presupuesto) es la suma de las líneas. */
+function varTipo_(p, tipo) {
+  const V = varsDe_(p); if (!V || !tipo) return '';
+  const t = norm_(tipo); return Object.keys(V).find(k => norm_(k.split(':').slice(1).join(':')) === t) || '';
+}
+function ordItems_(u, lista, prev, tipoVeh, lavador) {
+  if (!Array.isArray(lista)) return [];
+  const pm = porId_(rows_('Productos')), antes = {}; (prev || []).forEach(x => { if (x && x.k) antes[x.k] = x; });
+  const ahora = ahora_();
+  return lista.slice(0, 40).filter(x => x && typeof x === 'object').map((x, n) => {
+    const p = x.productoId ? pm[x.productoId] : null, ya = x.k && antes[x.k];
+    if (x.productoId && !p) throw new Error('Un servicio ya no existe en tu lista');
+    const cant = Math.max(1, Math.min(99, r3_(Number(x.cantidad) || 1)));
+    let variante = txt_(x.variante, 80);
+    if (p && varsDe_(p)) { variante = varKey_(p, variante) || varTipo_(p, tipoVeh); }
+    else variante = p ? '' : variante;
+    let precio = esNum_(x.precio) ? Math.max(0, r2_(x.precio)) : p ? precioVar_(p, variante) : 0;
+    if (p && u.rol !== 'admin' && !x._pedido) { const pv = precioVar_(p, variante); if (ya && ya.productoId === p.id && Math.abs(precio - ya.precio) < 0.005) precio = ya.precio; else precio = pv; } // solo el administrador cambia precios
+    if (!p && u.rol === 'bodega' && !ya) precio = 0;
+    const nombre = txt_(p ? p.nombre : x.nombre, 120); if (!nombre) throw new Error('Escribe el servicio');
+    return { k: ya ? ya.k : String(x.k || ('L' + Date.now().toString(36) + n)).slice(0, 24), productoId: p ? p.id : '', nombre: nombre, variante: variante, cantidad: cant, precio: precio,
+      lavador: txt_(x.lavador !== undefined ? x.lavador : ya ? ya.lavador : '', 80), hora: ya ? ya.hora : ahora };
+  });
+}
+function ordenAgregar_(u, d) {
+  req_(u, ['admin', 'cajero', 'bodega']);
+  const o = rows_('Ordenes').find(x => x.id === d.id);
+  if (!o) throw new Error('La orden ya no existe');
+  if (['recibido', 'proceso', 'listo'].indexOf(o.estado) < 0 || o.ventaId) throw new Error('Este vehículo ya se cobró o se entregó');
+  if (!Array.isArray(d.items) || !d.items.length) throw new Error('Elige al menos un servicio');
+  const prev = parseJ_(o.items, []), nuevos = d.items.map(x => { const y = Object.assign({}, x, { k: '' }); delete y._pedido; return y; });
+  const l = prev.concat(ordItems_(u, nuevos, [], o.tipoVeh, o.lavador));
+  // Si la orden no tenía lista pero sí precio escrito a mano, ese precio queda como primera línea
+  if (!prev.length && Number(o.presupuesto) > 0) l.unshift({ k: 'L0', productoId: '', nombre: txt_(o.falla || 'Servicio', 120), variante: '', cantidad: 1, precio: r2_(o.presupuesto), lavador: o.lavador || '', hora: o.creado });
+  return upsert_('Ordenes', { id: o.id, items: JSON.stringify(l), presupuesto: r2_(l.reduce((t, i) => t + i.cantidad * i.precio, 0)), actualizado: ahora_() });
+}
+// Anticipo pagado en la cita o en el pedido de la tienda de un vehículo del Patio (se descuenta al cobrar la orden)
+function antCitaOrden_(o) {
+  if (!o || !o.citaId) return 0;
+  const pe = rows_('Pedidos').find(x => x.citaId === o.citaId);
+  return r2_(anticipoDe_(o.citaId) + (pe ? anticipoDe_(pe.id) : 0));
 }
 function ordenResumen_() {
   const l = rows_('Ordenes'), h = hoy_();
@@ -4436,7 +4496,8 @@ function venta_(u, d, interno) {
   // Venta pagada a alguien que no está guardado como cliente: solo se anota su nombre (al crédito se exige cliente registrado, más abajo)
   const clienteNombre = clienteId ? '' : txt_(d.clienteNombre, 60);
   // Anticipo ya pagado (orden de trabajo, cita o encargo): se descuenta de lo que falta por pagar, no del total de la venta
-  const antTot = anticipoDe_(d.ordenId || d.agendaId || d.pedidoId || d.cotizacionId);
+  let antTot = anticipoDe_(d.ordenId || d.agendaId || d.pedidoId || d.cotizacionId);
+  if (d.ordenId && !d.agendaId && !d.pedidoId) antTot = r2_(antTot + antCitaOrden_(rows_('Ordenes').find(x => x.id === d.ordenId))); // carwash: lo que pagó al apartar en la tienda
   if (antTot > total + 0.004) throw new Error('El anticipo ya pagado (' + money_(antTot, cfg) + ') es mayor que el total (' + money_(total, cfg) + '). Revisa el total: si vas a devolver la diferencia, regístrala como gasto «Devolución de anticipo».');
   const anticipo = r2_(Math.min(antTot, total));
   const porPagar = r2_(total - anticipo);
