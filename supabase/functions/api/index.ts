@@ -131,39 +131,72 @@ const db = {
 };
 
 let servidor: any = null, cargando: Promise<any> | null = null, cargadoEn = 0;
-let motor: any = null, motorSrc = '';
-async function bajarMotor() {
-  try {
-    const r = await fetch(MOTOR_URL + '?t=' + Math.floor(Date.now() / 60000), { signal: AbortSignal.timeout(6000) });
-    if (!r.ok) throw new Error(String(r.status));
-    const t = await r.text();
-    if (t !== motorSrc) {
-      const m = new Function(t.replace(/^export function /gm, 'function ') + '\nreturn { crearServidor, crearMapa };')();
-      motor = m; motorSrc = t;
-      console.log('Motor descargado de GitHub');
-    }
-  } catch (e) { if (!motor) throw new Error('No se pudo descargar el motor: ' + String(e)); console.log('Sigue el motor anterior:', String(e)); }
+let motor: any = null, motorSrc = '', usandoCopia = false;
+// Copia de respaldo: la última pareja motor + Codigo.gs que arrancó bien se guarda en la tabla ServidorCopia.
+// Si GitHub no responde (o manda algo que no arranca) y el servidor está vacío, arranca con esa copia.
+const COPIA = `${URL_SB}/rest/v1/ServidorCopia`;
+const ESPERA_GITHUB = 5000;
+const huella = (t: string) => createHash('sha256').update(t).digest('hex');
+const compilarMotor = (t: string) => new Function(t.replace(/^export function /gm, 'function ') + '\nreturn { crearServidor, crearMapa };')();
+const opciones = () => ({ sha256: (b: Uint8Array) => createHash('sha256').update(b).digest(), log: (m: string) => console.log(m), urlArchivo, rutaDeUrl, correo: 'molinasolucionesdigitales@gmail.com' });
+async function bajar(url: string) {
+  const r = await fetch(url + '?t=' + Math.floor(Date.now() / 60000), { signal: AbortSignal.timeout(ESPERA_GITHUB) });
+  if (!r.ok) throw new Error('GitHub respondió ' + r.status);
+  const t = await r.text();
+  if (!t.trim()) throw new Error('GitHub mandó un archivo vacío');
+  return t;
 }
-async function obtenerServidor() {
-  // Se vuelve a descargar el Codigo.gs cada 5 minutos por si se publicó una versión nueva
-  if (servidor && Date.now() - cargadoEn < 300000) return servidor;
-  if (!cargando) cargando = (async () => {
-    try {
-      const motorAntes = motor;
-      const [r] = await Promise.all([fetch(CODIGO_URL + '?t=' + Math.floor(Date.now() / 60000), { signal: AbortSignal.timeout(8000) }), bajarMotor()]);
-      if (!r.ok) throw new Error('No se pudo descargar Codigo.gs: ' + r.status);
-      const src = await r.text();
-      if (!servidor || src !== servidor.src || motor !== motorAntes) {
-        const t0 = Date.now();
-        const s = motor.crearServidor(src, db, { sha256: (b: Uint8Array) => createHash('sha256').update(b).digest(), log: (m: string) => console.log(m), urlArchivo, rutaDeUrl, correo: 'molinasolucionesdigitales@gmail.com' });
-        s.src = src; servidor = s;
-        console.log('Servidor listo · versión ' + s.version + ' · preparar ' + (Date.now() - t0) + ' ms');
-      }
-      cargadoEn = Date.now();
-    } catch (e) { if (!servidor) throw e; console.log('Sigue la versión anterior:', String(e)); cargadoEn = Date.now(); }
-    finally { cargando = null; }
-    return servidor;
-  })();
+async function guardarCopia(motorTxt: string, codigoTxt: string) {
+  const filas = [{ nombre: 'motor', src: motorTxt, huella: huella(motorTxt) }, { nombre: 'codigo', src: codigoTxt, huella: huella(codigoTxt) }];
+  const r = await fetch(COPIA + '?select=nombre,huella', { headers: cab, signal: AbortSignal.timeout(5000) });
+  if (!r.ok) throw new Error('No se pudo leer la copia: ' + r.status);
+  const hay: Record<string, string> = {};
+  for (const f of await r.json()) hay[f.nombre] = f.huella;
+  const cambian = filas.filter(f => hay[f.nombre] !== f.huella).map(f => ({ ...f, actualizado: new Date().toISOString() }));
+  if (!cambian.length) return;
+  const w = await fetch(COPIA + '?on_conflict=nombre', { method: 'POST', headers: { ...cab, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(cambian) });
+  if (!w.ok) throw new Error('No se pudo guardar la copia: ' + w.status + ' ' + (await w.text()).slice(0, 200));
+  console.log('Copia de respaldo guardada: ' + cambian.map(f => f.nombre).join(' y '));
+}
+async function arrancarConCopia(motivo: string) {
+  const r = await fetch(COPIA + '?select=nombre,src', { headers: cab, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error('GitHub falló (' + motivo + ') y no se pudo leer la copia: ' + r.status);
+  const c: Record<string, string> = {};
+  for (const f of await r.json()) c[f.nombre] = f.src;
+  if (!c.motor || !c.codigo) throw new Error('GitHub falló (' + motivo + ') y todavía no hay copia de respaldo');
+  const m = compilarMotor(c.motor);
+  const s = m.crearServidor(c.codigo, db, opciones());
+  s.src = c.codigo; motor = m; motorSrc = c.motor; servidor = s; usandoCopia = true;
+  console.log('Usando la copia de respaldo · versión ' + s.version + ' · motivo: ' + motivo);
+}
+async function cargar() {
+  let src = '', motorTxt = '';
+  try {
+    [src, motorTxt] = await Promise.all([bajar(CODIGO_URL), bajar(MOTOR_URL)]);
+  } catch (e) {
+    if (servidor) console.log('Sigue la versión anterior:', String(e));
+    else await arrancarConCopia(String(e));
+    return;
+  }
+  if (servidor && src === servidor.src && motorTxt === motorSrc) return;
+  try {
+    const t0 = Date.now();
+    const m = motor && motorTxt === motorSrc ? motor : compilarMotor(motorTxt);
+    const s = m.crearServidor(src, db, opciones());
+    s.src = src; servidor = s; motor = m; motorSrc = motorTxt; usandoCopia = false;
+    console.log('Servidor listo · versión ' + s.version + ' · preparar ' + (Date.now() - t0) + ' ms');
+    despues(guardarCopia(motorTxt, src));
+  } catch (e) {
+    if (servidor) console.log('El código nuevo de GitHub no arrancó; sigue la versión anterior:', String(e));
+    else await arrancarConCopia('el código de GitHub no arrancó: ' + String(e));
+  }
+}
+function obtenerServidor() {
+  // Se vuelve a descargar de GitHub cada 5 minutos por si se publicó una versión nueva.
+  // Con el servidor ya listo, la descarga va por detrás: ninguna solicitud la espera.
+  if (servidor && Date.now() - cargadoEn < 300000) return Promise.resolve(servidor);
+  if (!cargando) cargando = cargar().finally(() => { cargadoEn = Date.now(); cargando = null; }).then(() => servidor);
+  if (servidor) { despues(cargando); return Promise.resolve(servidor); }
   return cargando;
 }
 
@@ -179,7 +212,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   try {
     const s = await obtenerServidor();
-    if (req.method === 'GET') return json({ ok: true, app: 'Gestión de Negocio VM', version: s.version, multi: true, servidor: 'supabase' });
+    if (req.method === 'GET') return json({ ok: true, app: 'Gestión de Negocio VM', version: s.version, multi: true, servidor: 'supabase', copia: usandoCopia });
     let body: any;
     try { body = JSON.parse(await req.text() || '{}'); } catch (_e) { return json({ ok: false, error: 'Solicitud inválida' }); }
     if (body && typeof body === 'object') body.ip = huellaIp(req); // huella de la conexión (para frenar intentos de PIN); nunca se guarda la dirección
