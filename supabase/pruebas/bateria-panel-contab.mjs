@@ -33,7 +33,7 @@ r = await api('venta', { items: [{ productoId: pB.id, cantidad: 1, precio: pB.pr
 
 /* ========== Licencia (prueba 7 días) ========== */
 sec('Licencia: prueba gratis, vencida, tienda vencida');
-ok('bootstrap: licencia en prueba con 6–7 días', A.boot.licencia.estado === 'prueba' && A.boot.licencia.diasRestantes >= 6 && A.boot.licencia.diasRestantes <= 7, A.boot.licencia);
+ok('bootstrap: licencia en prueba con al menos 6 días (hasta el sorteo del 20 de diciembre puede ser más)', A.boot.licencia.estado === 'prueba' && A.boot.licencia.diasRestantes >= 6, A.boot.licencia);
 ok('en prueba el Plus viene incluido', A.boot.plus === true && A.boot.plusIncluido === true, [A.boot.plus, A.boot.plusIncluido]);
 ok('en prueba la contabilidad NO viene', A.boot.contab === false, A.boot.contab);
 const venceD = lic(D.id).vencePrueba; lic(D.id).vencePrueba = dia(-2);

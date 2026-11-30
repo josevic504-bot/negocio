@@ -12,7 +12,8 @@ await api('guardarGasto', { registro: { detalle: 'Luz del local', monto: 350, ca
 // Usuarios cajero y bodega
 const uc = await api('guardarUsuario', { registro: { nombre: 'Cajera Ana', usuario: '9876-1111', rol: 'cajero', activo: true }, clave: '2222' }, tok); if (!uc.ok) console.log('   usuario cajero', uc.error);
 const ub = await api('guardarUsuario', { registro: { nombre: 'Bodega Luis', usuario: '9876-2222', rol: 'bodega', activo: true }, clave: '3333' }, tok); if (!ub.ok) console.log('   usuario bodega', ub.error);
-const VISTAS = ['inicio', 'vender', 'pedidos', 'mensajes', 'tienda', 'productos', 'precios', 'proyectos', 'clientes', 'proveedores', 'compras', 'gastos', 'caja', 'ventas', 'reportes', 'usuarios', 'ajustes'];
+// Proyectos ya no va en la lista base: desde 1.9.99 (menú simple) solo sale en los giros que lo usan
+const VISTAS = ['inicio', 'vender', 'pedidos', 'mensajes', 'tienda', 'productos', 'precios', 'clientes', 'proveedores', 'compras', 'gastos', 'caja', 'ventas', 'reportes', 'usuarios', 'ajustes'];
 async function recorrer(pg, rol) {
   const visibles = await pg.evaluate(() => Object.keys(VISTAS).filter(k => puedeVer(k)));
   console.log('  ', rol, 'pantallas visibles:', visibles.join(' '));

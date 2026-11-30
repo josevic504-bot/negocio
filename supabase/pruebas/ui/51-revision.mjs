@@ -29,8 +29,9 @@ await pg.evaluate(() => { S.f.rep = 'cobrado'; S.f.kper = 'hoy'; }); await pg.ir
 await pg.texto('Cobrado', 900); await pg.tocar('[data-a="kper"][data-k="hoy"]', 1200); t = await pg.txt();
 ok('Reportes › Cobrado (hoy): sale la venta cobrada al editarla', /Venta cobrada/.test(t) && /Rosa Mejía/.test(t), t.slice(0, 300));
 await pg.screenshot({ path: OUT + '/51-cobrado-hoy.png', fullPage: true });
-// 4) Novedades 1.9.92
+// 4) Novedades: sale la versión actual de la app
+const VER = await pg.evaluate(() => APP_VER);
 await pg.evaluate(() => { cerrarHojas(); mostrarNovedades(''); }); await pg.waitForTimeout(700); t = await pg.hojaTxt();
-ok('Novedades: aparece la 1.9.92', /1\.9\.92/.test(t) && /Revisión completa/.test(t), t.slice(0, 200));
+ok('Novedades: aparece la versión actual', /Novedades/.test(t) && t.indexOf(VER) >= 0, VER + ' | ' + t.slice(0, 200));
 await pg.screenshot({ path: OUT + '/51-novedades.png' });
 await cerrar(); process.exit(0);
