@@ -566,7 +566,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .fx-top{display:flex;gap:10px;margin-bottom:10px}.fx-top .btn{flex:1;justify-content:center;padding:15px 10px;font-size:16px}
 .fx-emp{border:2px dashed var(--line);border-radius:20px;padding:30px 16px;text-align:center;color:var(--mut)}.fx-emp p{margin-top:8px}
 .fx-tot{display:flex;justify-content:space-between;align-items:center;padding:8px 2px}.fx-tot b{font-size:24px;color:var(--pri)}
-.desc-b{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin:12px 0 6px;padding:10px 12px;border:1px dashed var(--line);border-radius:14px;background:var(--card)}.desc-h{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px;color:var(--ink)}.desc-h .ic{color:var(--pri)}.desc-c{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}.desc-c .chip{padding:6px 11px}.tot.desc-t{color:var(--ok)}.ctc-b{width:100%;margin-bottom:12px;justify-content:center}.ctc-li{cursor:pointer}.ctc-rep{display:inline-block;margin-top:5px;white-space:normal;font-size:11.5px}.ctc-li input{width:20px;height:20px;accent-color:var(--pri);flex:0 0 auto}.fx-de{color:var(--ok);font-weight:600}
+.desc-b{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin:12px 0 6px;padding:10px 12px;border:1px dashed var(--line);border-radius:14px;background:var(--card)}.desc-h{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px;color:var(--ink)}.desc-h .ic{color:var(--pri)}.desc-c{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}.desc-c .chip{padding:6px 11px}.tot.desc-t{color:var(--ok)}.ccm{margin:14px 0 10px;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--card)}.ccm h4{display:flex;align-items:center;gap:7px;margin:0 0 4px;font-size:15px}.ccm h4 .ic{color:var(--pri)}.ccm-r{display:grid;grid-template-columns:1fr 120px;gap:4px 10px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line)}.ccm-t{display:flex;gap:8px;align-items:center}.ccm-t>.ic{color:var(--mut)}.ccm-t small{display:block;color:var(--mut);font-size:12px}.ccm-t a{color:var(--pri);font-weight:600;cursor:pointer}.ccm-r input,.ccm-o input{width:100%;text-align:right}.ccm-d{grid-column:1/-1;font-size:12.5px;font-weight:600;text-align:right}.ccm-d:empty{display:none}.ccm-d.ok{color:var(--ok)}.ccm-d.bad{color:var(--bad)}.ccm-d.info{color:#1b4fd8}.ccm-o{display:grid;grid-template-columns:1fr 110px auto;gap:6px;margin-top:8px}.ccm-o [data-od]{text-align:left}.ccm-mas{margin-top:10px}.ccm-tot{margin-top:8px;font-weight:600}.li .tx small.cj-med{display:block;color:var(--mut);font-size:11.5px;margin-top:2px;white-space:normal;overflow:visible;text-overflow:clip}.ccm-fin{margin-top:10px;font-size:13.5px;color:var(--mut);text-align:center;line-height:1.6}.ctc-b{width:100%;margin-bottom:12px;justify-content:center}.ctc-li{cursor:pointer}.ctc-rep{display:inline-block;margin-top:5px;white-space:normal;font-size:11.5px}.ctc-li input{width:20px;height:20px;accent-color:var(--pri);flex:0 0 auto}.fx-de{color:var(--ok);font-weight:600}
 .serie-box{padding:8px 12px}.serie-box .fld{margin:0}.srch.grow{flex:1;margin:0}.seg button.on{background:var(--card);box-shadow:var(--sh)}
 .li .av:has(.ha){display:flex;flex-direction:column;align-items:center;justify-content:center}.li .av .ha{display:block;font-size:11px;font-weight:700;line-height:1.1}.li .av .hb{display:block;font-size:9px;font-weight:600;opacity:.85;line-height:1.1}
 .li-ic{width:44px;height:44px;border-radius:14px;flex:none;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--h1),var(--h2))}
@@ -9049,7 +9049,7 @@ R.caja = async () => {
     <div class="kpis"><div class="kpi" style="--k:#1b4fd8"><small>Tarjeta</small><b class="n">${money(k.tarjeta)}</b></div><div class="kpi" style="--k:#00a8b5"><small>Transferencias</small><b class="n">${money(k.transferencia)}</b></div><div class="kpi" style="--k:#f25c05"><small>Vendido al crédito</small><b class="n">${money(k.credito)}</b></div></div>
     <button class="btn pri big" data-a="cerrarCaja">${ic('lock', 20)} Hacer cierre de caja</button>
     ${ventasHoyHTML(d.ventasHoy || [])}
-    <div class="sec-t"><h3>Cierres anteriores</h3></div><div class="list">${d.cierres.map(c => `<div class="li"><div class="av ${Math.abs(c.diferencia) < 0.01 ? 't-verde' : c.diferencia > 0 ? 't-azul' : 't-rojo'}">${ic('wallet', 20)}</div><div class="tx"><b>${esc(fFecha(c.hasta))} · ${fHora(c.hasta)}</b><small>${esc(c.usuario)} · esperado ${money(c.esperado)} · contado ${money(c.contado)}</small></div><div class="am n ${Math.abs(c.diferencia) < 0.01 ? '' : c.diferencia > 0 ? 'pos' : 'neg'}">${Math.abs(c.diferencia) < 0.01 ? 'Cuadró' : smoney(c.diferencia)}<small>${Math.abs(c.diferencia) < 0.01 ? '✓' : c.diferencia > 0 ? 'sobrante' : 'faltante'}</small></div></div>`).join('') || '<div class="empty">Todavía no hay cierres</div>'}</div>`;
+    <div class="sec-t"><h3>Cierres anteriores</h3></div><div class="list">${d.cierres.map(c => `<div class="li"><div class="av ${Math.abs(c.diferencia) < 0.01 ? 't-verde' : c.diferencia > 0 ? 't-azul' : 't-rojo'}">${ic('wallet', 20)}</div><div class="tx"><b>${esc(fFecha(c.hasta))} · ${fHora(c.hasta)}</b><small>${esc(c.usuario)} · esperado ${money(c.esperado)} · contado ${money(c.contado)}</small>${medLineas(c).length ? `<small class="cj-med">${esc(medLineas(c).join(' · '))}</small>` : ''}</div><div class="am n ${Math.abs(c.diferencia) < 0.01 ? '' : c.diferencia > 0 ? 'pos' : 'neg'}">${Math.abs(c.diferencia) < 0.01 ? 'Cuadró' : smoney(c.diferencia)}<small>${Math.abs(c.diferencia) < 0.01 ? '✓' : c.diferencia > 0 ? 'sobrante' : 'faltante'}</small></div></div>`).join('') || '<div class="empty">Todavía no hay cierres</div>'}</div>`;
 };
 /* Resumen de las ventas del día dentro de Caja */
 function ventasHoyHTML(l) {
@@ -9086,6 +9086,16 @@ ACC.cjCompartir = () => {
    ${v.detalle.map(i => cant(i.cantidad) + ' × ' + i.descripcion).join(', ')}`)).join('\n');
   window.open(waLink('', txt), '_blank');
 };
+/* Tarjetas, transferencias y otros medios en el cierre: s = según el sistema, r = lo que recibió el cajero (null = no lo revisó) */
+const MED_K = [['tarjeta', 'Tarjeta', 'card'], ['transferencia', 'Transferencias', 'transfer']];
+const cjMed = c => { try { return c && c.medios ? (typeof c.medios === 'string' ? JSON.parse(c.medios) : c.medios) : null; } catch (e) { return null; } };
+function medLineas(c) {
+  const m = cjMed(c), l = []; if (!m) return l;
+  MED_K.forEach(([id, t]) => { const o = m[id]; if (!o) return; if (o.r === null || o.r === undefined) { l.push(`${t}: ${money(o.s)} (sin revisar)`); return; }
+    const df = r2(o.r - o.s); l.push(`${t}: ${money(o.r)}${Math.abs(df) < 0.01 ? ' ✓' : (df > 0 ? ' · sobran ' : ' · faltan ') + money(Math.abs(df))}`); });
+  (m.otros || []).forEach(o => l.push(`${o.d}: ${money(o.m)}`));
+  return l;
+}
 ACC.cerrarCaja = () => {
   const d = S.cajaD; if (!d) return;
   const k = d.k, base = r2(k.ventas + k.cobros - k.gastos - k.pagos - k.compras);
@@ -9093,6 +9103,10 @@ ACC.cerrarCaja = () => {
   const h = hoja({ titulo: d.tienda ? 'Cierre de caja · ' + esc(giroCorto(d.tienda)) : 'Cierre de caja', html: `<div class="f2"><label class="fld"><span>Fondo inicial</span><input id="cc-f" inputmode="decimal" value="${d.fondo}"></label><label class="fld"><span>Efectivo contado</span><input id="cc-c" inputmode="decimal" placeholder="0.00"></label></div>
     <details class="billetes"><summary>${ic('cash', 18)} Contar billetes y monedas</summary><div class="den">${DENOM.map(x => `<label><span>${S.config.moneda || 'L'} ${x}</span><input data-d="${x}" inputmode="numeric" placeholder="0"></label>`).join('')}<label><span>Centavos</span><input data-d="c" inputmode="decimal" placeholder="0.00"></label></div></details>
     <div class="cj-res"><div class="cj-r"><span>Esperado</span><b class="n" id="cc-e"></b></div><div class="cj-r"><span>Contado</span><b class="n" id="cc-k"></b></div><div class="cambio" id="cc-d"></div></div>
+    <div class="ccm"><h4>${ic('card', 18)} Tarjetas, transferencias y otros</h4><p class="xs mut">Escribe lo que de verdad recibiste (voucher del POS, app del banco). Si lo dejas vacío, no se revisa.</p>
+      ${MED_K.map(([id, t, i]) => `<div class="ccm-r"><div class="ccm-t">${ic(i, 18)}<div><b>${t}</b><small>Según el sistema: <a data-ig="${id}">${money(k[id])}</a></small></div></div><input id="cc-${id}" inputmode="decimal" placeholder="Recibido"><div class="ccm-d" id="cc-${id}-d"></div></div>`).join('')}
+      <div id="cc-ot"></div><button class="btn sm ccm-mas" type="button" data-otro="1">${ic('plus', 15)} Otro medio (cheque, vale, dólares…)</button>
+      <div class="cj-r ccm-tot"><span>Total en otros medios</span><b class="n" id="cc-mt">${money(0)}</b></div></div>
     <label class="fld"><span>Nota</span><input id="cc-n" maxlength="200" placeholder="Ej. Faltaron L 20 de cambio"></label>` });
   const act = () => {
     const esp = r2(num($('#cc-f', h.el).value) + base), con = num($('#cc-c', h.el).value), dif = r2(con - esp);
@@ -9100,16 +9114,30 @@ ACC.cerrarCaja = () => {
     const el = $('#cc-d', h.el);
     el.className = 'cambio ' + (Math.abs(dif) < 0.01 ? '' : dif > 0 ? 'info' : 'bad');
     el.innerHTML = `<span>${Math.abs(dif) < 0.01 ? '¡La caja cuadra!' : dif > 0 ? 'Sobrante' : 'Faltante'}</span><b class="n">${money(Math.abs(dif))}</b>`;
+    let mt = 0;
+    MED_K.forEach(([id]) => { const v = $('#cc-' + id, h.el).value.trim(), o = $('#cc-' + id + '-d', h.el); if (v === '') { o.innerHTML = ''; o.className = 'ccm-d'; return; }
+      const df = r2(num(v) - k[id]); mt += num(v); o.className = 'ccm-d ' + (Math.abs(df) < 0.01 ? 'ok' : df > 0 ? 'info' : 'bad'); o.textContent = Math.abs(df) < 0.01 ? '✓ Cuadra' : (df > 0 ? 'Sobran ' : 'Faltan ') + money(Math.abs(df)); });
+    $$('#cc-ot [data-om]', h.el).forEach(x => { mt += num(x.value); });
+    $('#cc-mt', h.el).textContent = money(r2(mt));
   };
+  const otroFila = () => { const f = document.createElement('div'); f.className = 'ccm-o'; f.innerHTML = `<input data-od placeholder="¿Qué es? Ej. Cheque" maxlength="60"><input data-om inputmode="decimal" placeholder="0.00"><button class="btn icon ghost sm" type="button" data-oq aria-label="Quitar">${ic('x', 15)}</button>`; $('#cc-ot', h.el).appendChild(f); $('[data-od]', f).focus(); };
+  h.el.addEventListener('click', e => {
+    const ig = e.target.closest('[data-ig]'); if (ig) { $('#cc-' + ig.dataset.ig, h.el).value = k[ig.dataset.ig]; act(); return; }
+    if (e.target.closest('[data-otro]')) { otroFila(); return; }
+    const q = e.target.closest('[data-oq]'); if (q) { q.parentNode.remove(); act(); }
+  });
+  h.el.addEventListener('input', e => { if (e.target.closest('.ccm')) act(); });
   $('.den', h.el).addEventListener('input', e => { const i = e.target.closest('[data-d]'); if (!i) return; cuenta[i.dataset.d] = num(i.value); $('#cc-c', h.el).value = r2(Object.keys(cuenta).reduce((a, x) => a + (x === 'c' ? cuenta[x] : cuenta[x] * Number(x)), 0)); act(); });
   ['#cc-f', '#cc-c'].forEach(s => $(s, h.el).addEventListener('input', act)); act();
   h.botones([{ t: 'Guardar cierre', cls: 'pri', fn: async () => {
     if ($('#cc-c', h.el).value.trim() === '') throw new Error('Escribe cuánto efectivo contaste');
-    const r = await apiUna(h, 'cerrarCaja', { fondo: num($('#cc-f', h.el).value), contado: num($('#cc-c', h.el).value), nota: $('#cc-n', h.el).value, caja: d.tienda || '' });
+    const otros = $$('#cc-ot .ccm-o', h.el).map(f => ({ d: $('[data-od]', f).value.trim(), m: num($('[data-om]', f).value) })).filter(o => o.m > 0);
+    const r = await apiUna(h, 'cerrarCaja', { fondo: num($('#cc-f', h.el).value), contado: num($('#cc-c', h.el).value), nota: $('#cc-n', h.el).value, caja: d.tienda || '',
+      tarjeta: $('#cc-tarjeta', h.el).value.trim(), transferencia: $('#cc-transferencia', h.el).value.trim(), otros });
     S.cajaD = r.caja; S.inicio = null; h.cerrar();
     const c = r.cierre;
-    const txt = `*Cierre de caja · ${S.config.nombre}${d.tienda ? ' · ' + giroCorto(d.tienda) : ''}*\n${fFechaC(c.hasta)} ${fHora(c.hasta)} · ${S.user.nombre}\nFondo: ${money(c.fondo)}\nVentas en efectivo: ${money(c.ventas)}\nCobros: ${money(c.cobros)}\nGastos y compras: −${money(c.gastos)}\nPagos: −${money(c.pagos)}\nEsperado: ${money(c.esperado)}\nContado: ${money(c.contado)}\nDiferencia: ${money(c.diferencia)}${c.nota ? '\nNota: ' + c.nota : ''}`;
-    const ok = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic('check', 40)}</i><h2>Caja cerrada</h2><p class="mut">Esperado ${money(c.esperado)} · contado ${money(c.contado)}</p><div class="cambio ${Math.abs(c.diferencia) < 0.01 ? '' : c.diferencia > 0 ? 'info' : 'bad'}"><span>${Math.abs(c.diferencia) < 0.01 ? 'Cuadró' : c.diferencia > 0 ? 'Sobrante' : 'Faltante'}</span><b class="n">${money(Math.abs(c.diferencia))}</b></div></div>
+    const txt = `*Cierre de caja · ${S.config.nombre}${d.tienda ? ' · ' + giroCorto(d.tienda) : ''}*\n${fFechaC(c.hasta)} ${fHora(c.hasta)} · ${S.user.nombre}\nFondo: ${money(c.fondo)}\nVentas en efectivo: ${money(c.ventas)}\nCobros: ${money(c.cobros)}\nGastos y compras: −${money(c.gastos)}\nPagos: −${money(c.pagos)}\nEsperado: ${money(c.esperado)}\nContado: ${money(c.contado)}\nDiferencia: ${money(c.diferencia)}${medLineas(c).length ? '\n' + medLineas(c).join('\n') : ''}${c.nota ? '\nNota: ' + c.nota : ''}`;
+    const ok = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic('check', 40)}</i><h2>Caja cerrada</h2><p class="mut">Esperado ${money(c.esperado)} · contado ${money(c.contado)}</p><div class="cambio ${Math.abs(c.diferencia) < 0.01 ? '' : c.diferencia > 0 ? 'info' : 'bad'}"><span>${Math.abs(c.diferencia) < 0.01 ? 'Cuadró' : c.diferencia > 0 ? 'Sobrante' : 'Faltante'}</span><b class="n">${money(Math.abs(c.diferencia))}</b></div>${medLineas(c).length ? `<div class="ccm-fin">${medLineas(c).map(x => `<div>${esc(x)}</div>`).join('')}</div>` : ''}</div>
       <div class="acciones"><a class="btn wa" href="${waLink('', txt)}" target="_blank" rel="noopener">${ic('wa', 18)} Enviar resumen</a></div>` });
     ok.botones([{ t: 'Listo', cls: 'pri big', fn: () => ok.cerrar() }]);
     R.caja();
