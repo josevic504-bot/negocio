@@ -566,6 +566,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .fx-top{display:flex;gap:10px;margin-bottom:10px}.fx-top .btn{flex:1;justify-content:center;padding:15px 10px;font-size:16px}
 .fx-emp{border:2px dashed var(--line);border-radius:20px;padding:30px 16px;text-align:center;color:var(--mut)}.fx-emp p{margin-top:8px}
 .fx-tot{display:flex;justify-content:space-between;align-items:center;padding:8px 2px}.fx-tot b{font-size:24px;color:var(--pri)}
+.desc-b{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin:12px 0 6px;padding:10px 12px;border:1px dashed var(--line);border-radius:14px;background:var(--card)}.desc-h{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px;color:var(--ink)}.desc-h .ic{color:var(--pri)}.desc-c{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}.desc-c .chip{padding:6px 11px}.tot.desc-t{color:var(--ok)}.ctc-b{width:100%;margin-bottom:12px;justify-content:center}.ctc-li{cursor:pointer}.ctc-rep{display:inline-block;margin-top:5px;white-space:normal;font-size:11.5px}.ctc-li input{width:20px;height:20px;accent-color:var(--pri);flex:0 0 auto}.fx-de{color:var(--ok);font-weight:600}
 .serie-box{padding:8px 12px}.serie-box .fld{margin:0}.srch.grow{flex:1;margin:0}.seg button.on{background:var(--card);box-shadow:var(--sh)}
 .li .av:has(.ha){display:flex;flex-direction:column;align-items:center;justify-content:center}.li .av .ha{display:block;font-size:11px;font-weight:700;line-height:1.1}.li .av .hb{display:block;font-size:9px;font-weight:600;opacity:.85;line-height:1.1}
 .li-ic{width:44px;height:44px;border-radius:14px;flex:none;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--h1),var(--h2))}
@@ -590,6 +591,15 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .emojis button{border:1px solid transparent;background:var(--bg);border-radius:10px;width:34px;height:34px;font-size:19px;cursor:pointer;padding:0}
 .emojis button.on{border-color:var(--pri);background:var(--pri2)}
 .emojis input{width:64px;padding:6px 8px;font-size:14px}
+.eq-l{display:grid;grid-template-columns:1fr 118px 30px;gap:8px;align-items:center;margin-bottom:8px}
+.eq-l input{padding:10px 12px}.eq-l .eq-m{text-align:right}.eq-x{border:0;background:none;color:var(--mut);font-size:20px;cursor:pointer;padding:0}
+.eq-tot{display:flex;justify-content:space-between;border-top:1px dashed var(--line);padding-top:10px;margin-top:4px;font-weight:600}
+.eq-res{text-align:center;padding:18px 14px;border-radius:22px;background:linear-gradient(135deg,var(--h1),var(--h2));color:#fff;margin-bottom:14px;box-shadow:0 10px 26px var(--glow)}
+.eq-res small{opacity:.9;display:block;font-size:13px}.eq-res b{display:block;font-size:34px;margin:4px 0 2px;letter-spacing:-.5px}
+.eq-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.eq-g div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;text-align:center}.eq-g small{display:block;color:var(--mut);font-size:11.5px}.eq-g b{font-size:16px}
+.eq-pct{display:flex;align-items:center;gap:10px}.eq-pct input{width:90px;flex:none;text-align:center;font-size:20px;font-weight:600}
+.eq-nota{font-size:12.5px;color:var(--mut);display:flex;gap:6px;align-items:flex-start}
 .precio-box{background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:12px 14px 10px;margin-bottom:12px}
 .rs-box h4{display:flex;align-items:center;gap:6px}.rs-h,.rs-r{display:grid;grid-template-columns:minmax(0,1fr) 72px 60px 34px;gap:6px;align-items:center;margin-bottom:6px}
 .rs-h{font-size:12px;color:var(--mut)}.rs-h,.rs-r{width:100%;max-width:100%;box-sizing:border-box}.rs-r .btn.icon{width:34px;min-width:34px;height:34px;padding:0}.rs-r.igual,.rs-box .rs-h:has(+.rs-r.igual){grid-template-columns:minmax(0,1fr) 72px 34px}.rs-r.rc{grid-template-columns:56px minmax(0,1fr) 34px}
@@ -1832,7 +1842,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.105';
+const APP_VER = '1.9.107';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -6389,7 +6399,7 @@ const firmaTxt = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h
 function calcTotales(t, exo) {
   const cfg = S.config, incl = cfg.preciosConISV !== 'no', isvG = num(cfg.isv);
   const subtotal = r2(t.items.reduce((a, i) => a + r2(i.cantidad * i.precio), 0));
-  const descuento = r2(Math.min(Math.max(0, num(t.descuento)), subtotal));
+  const descuento = r2(Math.min(Math.max(0, num(t.descPct) > 0 ? subtotal * num(t.descPct) / 100 : num(t.descuento)), subtotal)); // descPct: descuento en % (sigue al subtotal si cambian los productos)
   const factor = subtotal ? (subtotal - descuento) / subtotal : 1;
   const F = { ex: 0, exo: 0, g15: 0, g18: 0, i15: 0, i18: 0 }, B = { 15: 0, 18: 0 };
   t.items.forEach(i => {
@@ -6456,7 +6466,7 @@ function abrirFactura() {
     $('#fx', h.el).innerHTML = `<div class="fx-cli">${ic('user', 18)}<b>${esc(cli ? cli.nombre + (cli.telefono ? ' · ' + cli.telefono : '') : 'Consumidor final')}</b><a data-a="fxCliente">${cli ? 'Cambiar' : 'Elegir'}</a></div>
       <div class="fx-top"><button class="btn pri" data-a="fxEscanear">${ic('barcode', 20)} Escanear</button><button class="btn" data-a="fxBuscar">${ic('search', 20)} Buscar</button></div>
       ${n ? `<div class="tks">${t.items.map((i, k) => { const p = i.productoId ? byId(S.productos, i.productoId) : null; return `<div class="tk"><div class="tx"><b>${esc(i.descripcion)}</b><small>${admin || !i.productoId ? `<a data-a="cbPrecio" data-k="${k}">${money(i.precio)} c/u ✎</a>` : money(i.precio) + ' c/u'}${p && p.codigo ? ' · ' + esc(p.codigo) : ''}</small></div><div class="qty"><button data-a="cbQ" data-k="${k}" data-d="-1">−</button><span data-a="cbCant" data-k="${k}">${cant(i.cantidad)}</span><button data-a="cbQ" data-k="${k}" data-d="1">+</button></div><b class="n tkt">${money(i.cantidad * i.precio)}</b></div>`; }).join('')}</div>
-        <div class="fx-tot"><span class="mut">${n === 1 ? '1 artículo' : n + ' artículos'} · ${cant(u)} ${u === 1 ? 'unidad' : 'unidades'}</span><b class="n">${money(tot.total)}</b></div>`
+        ${descBloque(tot)}<div class="fx-tot"><span class="mut">${n === 1 ? '1 artículo' : n + ' artículos'} · ${cant(u)} ${u === 1 ? 'unidad' : 'unidades'}${tot.descuento ? `<br><span class="fx-de">Descuento${num(t.descPct) > 0 ? ' ' + cant(num(t.descPct)) + ' %' : ''}: − ${money(tot.descuento)}</span>` : ''}</span><b class="n">${money(tot.total)}</b></div>`
       : `<div class="fx-emp">${ic('cart', 36)}<p><b>Factura nueva</b><br>Dispara tu lector de códigos, usa la cámara con Escanear o busca el producto. Cada lectura agrega una unidad.</p></div>`}`;
     h.botones([{ t: ic('trash', 18), cls: 'bad icon', fn: async () => { if (!n) return; if (await confirmar('¿Vaciar la factura?', { si: 'Vaciar' })) { S.ticket = { items: [], clienteId: '', pedidoId: '', descuento: 0 }; guardarTicket(); pinta(); pintarGridVenta(); } } },
       { t: n ? `${ic('check')} Cobrar ${money(tot.total)}` : 'Cobrar', cls: 'pri big', fn: () => { if (!n) return toast('Agrega productos a la factura', 'error'); abrirCobro(); } }]);
@@ -6620,8 +6630,9 @@ function abrirCobro() {
       ${cwCobroOn() ? cwCobroBloque() : ''}
       <div class="tks">${S.ticket.items.map((i, k) => `<div class="tk"><div class="tx"><b>${esc(i.descripcion)}</b><small>${admin || !i.productoId ? `<a data-a="cbPrecio" data-k="${k}">${money(i.precio)} c/u ✎</a>` : money(i.precio) + ' c/u'}</small></div>
         <div class="qty"><button data-a="cbQ" data-k="${k}" data-d="-1">−</button><span data-a="cbCant" data-k="${k}" title="Escribir la cantidad">${cant(i.cantidad)}</span><button data-a="cbQ" data-k="${k}" data-d="1">+</button></div><b class="n tkt">${money(i.cantidad * i.precio)}</b></div>${susOn() ? susBloqueCobro(k) : ''}${modOn('series') ? serieCampo(k) : ''}`).join('')}</div>
+      ${descBloque(t)}
       <div class="tots"><div class="tot"><span>Subtotal</span><b class="n">${money(t.subtotal)}</b></div>
-        <div class="tot"><span>Descuento <a data-a="cbDesc">${t.descuento ? 'cambiar' : 'agregar'}</a></span><b class="n">${t.descuento ? '− ' + money(t.descuento) : '—'}</b></div>
+        ${t.descuento ? `<div class="tot desc-t"><span>Descuento${num(S.ticket.descPct) > 0 ? ' (' + cant(num(S.ticket.descPct)) + ' %)' : ''}</span><b class="n">− ${money(t.descuento)}</b></div>` : ''}
         <div class="tot"><span>${exo ? 'ISV (cliente exonerado)' : `ISV ${S.config.preciosConISV !== 'no' ? 'incluido' : ''} (${Math.round(num(S.config.isv) * 100)}%)`}</span><b class="n">${money(t.isv)}</b></div>
         <div class="tot g"><span>Total</span><b class="n">${money(t.total)}</b></div>${ant ? `<div class="tot"><span>Anticipo ya pagado</span><b class="n">− ${money(ant)}</b></div><div class="tot g"><span>Falta por pagar</span><b class="n">${money(porPagar)}</b></div>` : ''}</div>
       <div class="fld"><span>Forma de pago</span><div class="pays">${pagos.map(([m, i]) => `<button class="pay ${metodo === m ? 'on' : ''}" data-a="cbMet" data-m="${m}">${ic(i)}${m === 'Transferencia' ? 'Transfer.' : m}</button>`).join('')}</div></div>
@@ -6673,7 +6684,7 @@ function abrirCobro() {
     const fz = S.ticket.fiscal || {}, exo = sarOn() && fz.exonerado;
     const t = calcTotales(S.ticket, exo);
     const datos = { items: S.ticket.items.map(i => ({ productoId: i.productoId, descripcion: i.descripcion, cantidad: i.cantidad, precio: i.precio, variante: i.variante || '', serie: i.serie || '', mk: i.mk || '' })),
-      clienteId: S.ticket.clienteId, clienteNombre: S.ticket.clienteId ? '' : S.ticket.clienteNombre || '', metodo, descuento: S.ticket.descuento || 0, pedidoId: S.ticket.pedidoId || '', nota: S.ticket.nota || '', ordenId: S.ticket.ordenId || '', agendaId: S.ticket.agendaId || '', consultaId: S.ticket.consultaId || '', cotizacionId: S.ticket.cotizacionId || '' };
+      clienteId: S.ticket.clienteId, clienteNombre: S.ticket.clienteId ? '' : S.ticket.clienteNombre || '', metodo, descuento: calcTotales(S.ticket).descuento, pedidoId: S.ticket.pedidoId || '', nota: S.ticket.nota || '', ordenId: S.ticket.ordenId || '', agendaId: S.ticket.agendaId || '', consultaId: S.ticket.consultaId || '', cotizacionId: S.ticket.cotizacionId || '' };
     if (S.ticket.cuentaId) { datos.cuentaId = S.ticket.cuentaId; datos.cuentaParte = !!S.ticket.cuentaParte; }
     const deMesa = !!S.ticket.cuentaId;
     if (modOn('comanda') && (S.ticket.servicio || S.ticket.mesa || S.ticket.cocina)) { datos.servicio = S.ticket.servicio || 'mesa'; datos.mesa = S.ticket.mesa || ''; datos.cocina = S.ticket.cocina || ''; }
@@ -6755,14 +6766,27 @@ ACC.cbPrecio = async el => {
   const p = r2(num(v)); if (!(p >= 0)) return toast('Precio no válido', 'error');
   it.precio = p; it.precioMan = 1; guardarTicket(); S.hCobro && S.hCobro.pinta(); S.hFact && S.hFact.pinta();
 };
+/* Descuento a toda la factura: rápidos 5/10/15 % o «Otro» (monto o %). El cajero tiene tope de 50 %; el administrador no. */
+const DESC_RAP = [5, 10, 15];
+function descBloque(t) {
+  const p = num(S.ticket.descPct), monto = !(p > 0) && t.descuento > 0, otroP = p > 0 && !DESC_RAP.includes(p);
+  return `<div class="desc-b"><span class="desc-h">${ic('percent', 17)}Descuento</span><div class="desc-c"><button class="chip ${!t.descuento ? 'on' : ''}" data-a="cbDescP" data-p="0">Sin</button>${DESC_RAP.map(x => `<button class="chip ${p === x ? 'on' : ''}" data-a="cbDescP" data-p="${x}">${x} %</button>`).join('')}<button class="chip ${monto || otroP ? 'on' : ''}" data-a="cbDesc">${monto ? money(t.descuento) : otroP ? cant(p) + ' %' : 'Otro…'}</button></div></div>`;
+}
+const descRepinta = () => { guardarTicket(); S.hCobro && S.hCobro.pinta(); S.hFact && S.hFact.pinta(); };
+ACC.cbDescP = el => { const p = num(el.dataset.p); S.ticket.descPct = p > 0 ? p : 0; S.ticket.descuento = p > 0 ? calcTotales(S.ticket).descuento : 0; descRepinta(); };
 ACC.cbDesc = async () => {
-  const t = calcTotales(S.ticket);
-  const v = await pedirTexto('Descuento', { label: 'Monto o porcentaje (ej. 50 o 10%)', valor: S.ticket.descuento || '', ph: '0.00', msg: `Subtotal: <b>${money(t.subtotal)}</b>` });
+  const t = calcTotales(Object.assign({}, S.ticket, { descuento: 0, descPct: 0 })), pAct = num(S.ticket.descPct), tope = puede('admin') ? 100 : 50;
+  const v = await pedirTexto('Descuento a la factura', { label: 'Monto o porcentaje (ej. 50 o 10%)', valor: pAct > 0 ? cant(pAct) + '%' : (S.ticket.descuento || ''), ph: '0.00', msg: `Subtotal: <b>${money(t.subtotal)}</b>${tope < 100 ? ' · máximo 50 %' : ''}` });
   if (v === null) return;
   const s = String(v).trim();
-  S.ticket.descuento = s.endsWith('%') ? r2(t.subtotal * num(s) / 100) : r2(s);
-  if (!puede('admin') && S.ticket.descuento > t.subtotal * 0.5 + 0.004) { S.ticket.descuento = r2(t.subtotal * 0.5); toast('El descuento máximo es del 50 %: queda en ' + money(S.ticket.descuento), 'error', 4000); }
-  guardarTicket(); S.hCobro && S.hCobro.pinta(); S.hFact && S.hFact.pinta();
+  if (s.endsWith('%')) {
+    let pc = Math.max(0, num(s)); if (pc > tope) { pc = tope; toast('El descuento máximo es del 50 %', 'error', 4000); }
+    S.ticket.descPct = pc > 0 ? pc : 0; S.ticket.descuento = calcTotales(S.ticket).descuento;
+  } else {
+    S.ticket.descPct = 0; S.ticket.descuento = Math.max(0, r2(s));
+    if (tope < 100 && S.ticket.descuento > t.subtotal * 0.5 + 0.004) { S.ticket.descuento = r2(t.subtotal * 0.5); toast('El descuento máximo es del 50 %: queda en ' + money(S.ticket.descuento), 'error', 4000); }
+  }
+  descRepinta();
 };
 ACC.nuevoClienteRapido = () => formCliente(null, c => { S.ticket.clienteId = c.id; S.ticket.clienteNombre = ''; guardarTicket(); S.hCobro && S.hCobro.pinta(); S.hFact && S.hFact.pinta(); }, S.ticket.clienteNombre ? { nombre: S.ticket.clienteNombre } : null);
 
@@ -8528,7 +8552,7 @@ R.clientes = () => {
   const act = S.clientes.filter(c => c.activo), con = act.filter(c => c.saldo > 0), tot = con.reduce((a, c) => a + c.saldo, 0);
   $('#main').innerHTML = `<div class="kpis"><div class="kpi"><small>Clientes</small><b>${act.length}</b></div><div class="kpi" style="--k:#f25c05"><small>Por cobrar</small><b class="n">${money(tot)}</b><i>${con.length} con saldo</i></div></div>
     <div class="srch" style="margin-bottom:10px">${ic('search', 18)}<input id="c-q" placeholder="Buscar por nombre o teléfono…" value="${esc(f.cq || '')}"></div>
-    <div class="chips" style="margin-bottom:12px"><button class="chip ${!f.csal ? 'on' : ''}" data-a="csal" data-k="">Todos</button><button class="chip ${f.csal ? 'on' : ''}" data-a="csal" data-k="1">Con saldo <span class="c">${con.length}</span></button></div>
+    <div class="chips" style="margin-bottom:12px"><button class="chip ${!f.csal ? 'on' : ''}" data-a="csal" data-k="">Todos</button><button class="chip ${f.csal ? 'on' : ''}" data-a="csal" data-k="1">Con saldo <span class="c">${con.length}</span></button>${contactosOk() ? `<button class="chip ctc-chip" data-a="importarContactos">${ic('users', 15)} Mis contactos</button>` : ''}</div>
     <div class="list" id="c-list"></div>`;
   $('#c-q').addEventListener('input', debounce(e => { S.f.cq = e.target.value; listaClientes(); }, 150));
   listaClientes();
@@ -8541,15 +8565,50 @@ function listaClientes() {
 }
 ACC.csal = el => { S.f.csal = el.dataset.k ? 1 : 0; R.clientes(); };
 ACC.nuevoCliente = () => formCliente(null, () => { if (S.vista === 'clientes') R.clientes(); });
+/* Contactos del teléfono (Contact Picker: Chrome en Android y la app instalada). En iPhone y computadora el botón no aparece. */
+const contactosOk = () => !!(navigator.contacts && navigator.contacts.select);
+const telContacto = t => { let d = String(t || '').replace(/\D/g, ''); if (d.length === 11 && d.startsWith('504')) d = d.slice(3); return d.length === 8 ? d.slice(0, 4) + '-' + d.slice(4) : String(t || '').trim().slice(0, 30); };
+const clienteRepetido = k => { const d = String(k.telefono || '').replace(/\D/g, '').slice(-8), n = norm(k.nombre || ''); return S.clientes.find(c => c.activo && ((d.length === 8 && String(c.telefono || '').replace(/\D/g, '').slice(-8) === d) || (!d && n && norm(c.nombre) === n))); };
+async function elegirContactos(varios) {
+  try {
+    const props = ['name', 'tel']; try { const sp = await navigator.contacts.getProperties(); if (sp.includes('email')) props.push('email'); } catch (e) {}
+    const l = await navigator.contacts.select(props, { multiple: !!varios });
+    return (l || []).map(c => { const tel = telContacto((c.tel || [])[0]); return { nombre: (String((c.name || [])[0] || '').trim() || tel).slice(0, 80), telefono: tel, correo: String((c.email || [])[0] || '').trim() }; }).filter(c => c.nombre);
+  } catch (e) { toast('No se pudieron abrir tus contactos', 'error'); return []; }
+}
+ACC.importarContactos = async () => {
+  const l = await elegirContactos(true); if (!l.length) return;
+  l.forEach(k => { k.rep = clienteRepetido(k); k.si = !k.rep; });
+  const h = hoja({ titulo: 'Traer de mis contactos', html: '<div id="ctc"></div>' });
+  const pinta = () => {
+    const n = l.filter(k => k.si).length, reps = l.filter(k => k.rep).length;
+    $('#ctc', h.el).innerHTML = `<p class="mut sm" style="margin:0 0 10px">Elegiste ${l.length} ${l.length === 1 ? 'contacto' : 'contactos'}. Marca los que quieres guardar como clientes.${reps ? ` <b>${reps}</b> ya ${reps === 1 ? 'está' : 'están'} en tu lista.` : ''}</p>
+      <div class="list">${l.map((k, i) => `<label class="li ctc-li"><input type="checkbox" data-i="${i}" ${k.si ? 'checked' : ''}><div class="av ${colorDe(k.nombre)}">${esc(iniciales(k.nombre))}</div><div class="tx"><b>${esc(k.nombre)}</b><small>${esc(k.telefono || 'Sin teléfono')}</small>${k.rep ? `<span class="badge b-warn ctc-rep">Ya lo tienes como «${esc(k.rep.nombre)}»</span>` : ''}</div></label>`).join('')}</div>`;
+    h.botones([{ t: n ? `${ic('check')} Guardar ${n} ${n === 1 ? 'cliente' : 'clientes'}` : 'Guardar', cls: 'pri', fn: async () => {
+      const sel = l.filter(k => k.si); if (!sel.length) throw new Error('Marca al menos un contacto');
+      let ok = 0;
+      for (const k of sel) { try { const g = await api('guardar', { entidad: 'Clientes', registro: { nombre: k.nombre, telefono: k.telefono, correo: k.correo } }); S.clientes.push(g); ok++; } catch (e) {} }
+      guardarCache(); h.cerrar(); toast(ok === sel.length ? (ok === 1 ? '1 cliente guardado' : ok + ' clientes guardados') : `Se guardaron ${ok} de ${sel.length}`, ok ? 'ok' : 'error'); if (S.vista === 'clientes') R.clientes();
+    } }]);
+  };
+  h.el.addEventListener('change', e => { const c = e.target.closest('[data-i]'); if (c) { l[+c.dataset.i].si = c.checked; pinta(); } });
+  pinta();
+};
 function formCliente(c, cb, pre) {
   const nuevo = !c; c = c || Object.assign({ activo: true }, pre || {}); // pre: datos ya escritos (p. ej. el nombre tecleado al cobrar)
-  const h = hoja({ titulo: nuevo ? 'Nuevo cliente' : 'Editar cliente', foco: nuevo ? '#cf-n' : null, html: `<label class="fld"><span>Nombre *</span><input id="cf-n" maxlength="80" value="${esc(c.nombre || '')}"></label>
+  const h = hoja({ titulo: nuevo ? 'Nuevo cliente' : 'Editar cliente', foco: nuevo ? '#cf-n' : null, html: `${nuevo && contactosOk() ? `<button class="btn ctc-b" type="button" data-ctc="1">${ic('users', 18)} Traer de mis contactos</button>` : ''}<label class="fld"><span>Nombre *</span><input id="cf-n" maxlength="80" value="${esc(c.nombre || '')}"></label>
     <div class="f2"><label class="fld"><span>Teléfono / WhatsApp</span><input id="cf-t" type="tel" inputmode="tel" value="${esc(c.telefono || '')}" placeholder="9876-5432"></label><label class="fld"><span>RTN</span><input id="cf-r" inputmode="numeric" value="${esc(c.rtn || '')}"></label></div>
     <label class="fld"><span>Dirección</span><input id="cf-d" maxlength="200" value="${esc(c.direccion || '')}"></label>
     <div class="f2"><label class="fld"><span>Correo</span><input id="cf-e" type="email" value="${esc(c.correo || '')}"></label>${puede('admin') ? `<label class="fld"><span>Límite de crédito</span><input id="cf-l" inputmode="decimal" value="${c.limite || ''}" placeholder="Sin límite"></label>` : ''}</div>
     ${modOn('ordenes') ? `<label class="fld"><span>Vehículo o equipo</span><input id="cf-eq" maxlength="120" value="${esc(c.equipo || '')}" placeholder="Ej. Toyota Hilux 2015 · HAB1234"></label>` : ''}
     <label class="fld"><span>Notas</span><textarea id="cf-o" rows="2">${esc(c.notas || '')}</textarea></label>
     ${!nuevo ? `<label class="sw-row"><input type="checkbox" id="cf-a" ${c.activo ? 'checked' : ''}><span class="sw"></span><div><b>Cliente activo</b></div></label>` : ''}` });
+  const bCtc = $('[data-ctc]', h.el);
+  if (bCtc) bCtc.onclick = async () => {
+    const [k] = await elegirContactos(false); if (!k) return;
+    $('#cf-n', h.el).value = k.nombre; $('#cf-t', h.el).value = k.telefono; if (k.correo && !$('#cf-e', h.el).value) $('#cf-e', h.el).value = k.correo;
+    const d = clienteRepetido(k); if (d) toast('Ojo: ya tienes a «' + d.nombre + '» con ese teléfono', 'error', 5000);
+  };
   const bs = [];
   if (!nuevo && puede('admin')) bs.push({ t: ic('trash', 18), cls: 'bad icon', fn: async () => {
     if (!(await confirmar(`¿Eliminar a ${esc(c.nombre)}? Si tiene ventas, solo se desactiva.`, { si: 'Eliminar', peligro: 1 }))) return;
@@ -9121,11 +9180,11 @@ R.reportes = () => {
   if (fija && !['resumen', 'inventario', 'cuentas'].includes(S.f.rtab || 'resumen')) S.f.rtab = 'resumen';
   const tab = S.f.rtab || 'resumen';
   const tabs = fija ? [['resumen', 'Resumen'], ['inventario', 'Inventario'], ['cuentas', 'Cuentas']]
-    : [['resumen', 'Resumen']].concat(multi ? [['secciones', 'Por tienda']] : [], [['diario', 'Diario'], ['cobrado', 'Cobrado'], ['ganancias', 'Ganancias'], ['inventario', 'Inventario'], ['cuentas', 'Cuentas']], sarOn() || (S.sar && S.sar.estado !== 'incompleto') ? [['sar', 'Libro SAR']] : []);
+    : [['resumen', 'Resumen'], ['equilibrio', 'Equilibrio']].concat(multi ? [['secciones', 'Por tienda']] : [], [['diario', 'Diario'], ['cobrado', 'Cobrado'], ['ganancias', 'Ganancias'], ['inventario', 'Inventario'], ['cuentas', 'Cuentas']], sarOn() || (S.sar && S.sar.estado !== 'incompleto') ? [['sar', 'Libro SAR']] : []);
   $('#main').innerHTML = `<div class="seg tabs">${tabs.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-a="rtab" data-k="${k}">${t}</button>`).join('')}</div>${multi && REP_CON_SECCION.includes(tab) ? secSelector() : ''}<div id="rp"></div>`;
   S.repCSV = null; // la descarga siempre es de la pestaña que se ve
   if (multi) secALaVista();
-  return ({ resumen: repResumen, secciones: repSecciones, diario: repDiario, cobrado: repCobrado, ganancias: repGanancias, inventario: repInventario, cuentas: repCuentas, sar: repLibroSAR })[tab]();
+  return ({ resumen: repResumen, equilibrio: repEquilibrio, secciones: repSecciones, diario: repDiario, cobrado: repCobrado, ganancias: repGanancias, inventario: repInventario, cuentas: repCuentas, sar: repLibroSAR })[tab]();
 };
 ACC.rtab = el => { S.f.rtab = el.dataset.k; const r = R.reportes(); if (r && r.catch) r.catch(err); };
 /* ---------- Reportes por sección (giro) ----------
@@ -9149,6 +9208,60 @@ ACC.verSeccion = el => { S.f.rgiro = el.dataset.k; S.f.rtab = 'resumen'; const r
 ACC.repCSV = () => { if (S.repCSV) S.repCSV(); else toast('Espera a que termine de cargar para descargar', 'error'); };
 const enRep = t => S.vista === 'reportes' && (S.f.rtab || 'resumen') === t && $('#rp');
 
+// Punto de equilibrio: calculadora solo informativa. Lo que escribe el negocio se guarda solo en este teléfono
+// (LS «equilibrio»); no toca ventas, gastos ni reportes y no manda nada al servidor.
+const EQ_BASE = () => ({ l: [['Alquiler del local', ''], ['Sueldos', ''], ['Luz y agua', ''], ['Internet y teléfono', '']], m: '', d: '26' });
+const eqNum = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^\d.\-]/g, '')); return isFinite(n) ? n : 0; };
+async function repEquilibrio() {
+  const st = LS.json('equilibrio', null) || EQ_BASE();
+  if (!Array.isArray(st.l)) st.l = EQ_BASE().l;
+  const fila = (n, m) => `<div class="eq-l"><input class="eq-n" maxlength="60" placeholder="Gasto fijo" value="${esc(n)}"><input class="eq-m" inputmode="decimal" placeholder="L 0" value="${esc(m)}"><button class="eq-x" data-eqx aria-label="Quitar">×</button></div>`;
+  $('#rp').innerHTML = `<p class="sm mut" style="margin:12px 2px">Calcula cuánto necesitas vender para cubrir tus gastos. <b>Es solo informativo:</b> no cambia tus ventas, gastos ni reportes.</p>
+    <div class="panel"><h4 style="margin:0 0 10px">1. Tus gastos fijos del mes</h4><div id="eq-ls">${st.l.map(x => fila(x[0], x[1])).join('')}</div>
+      <button class="btn sm ghost" id="eq-add" style="color:var(--h2);padding-left:0">＋ Agregar gasto fijo</button>
+      <div class="eq-tot"><span>Total gastos fijos</span><span class="n" id="eq-tot">L 0.00</span></div></div>
+    <div class="panel"><h4 style="margin:0 0 6px">2. Tu margen esperado</h4>
+      <div class="eq-pct"><input id="eq-mg" inputmode="decimal" placeholder="30" value="${esc(st.m)}"><b style="font-size:20px">%</b><span class="sm mut" id="eq-mgt">De cada L 100 que vendes, cuánto te queda después de pagar la mercadería.</span></div>
+      <p class="eq-nota" id="eq-real" style="margin:10px 0 0;display:none"></p></div>
+    <div class="panel" style="padding:12px 16px"><h4 style="margin:0 0 6px">3. Días que abres al mes</h4><div class="eq-pct"><input id="eq-d" inputmode="numeric" placeholder="26" value="${esc(st.d)}"><span class="sm mut">Para saber cuánto vender cada día.</span></div></div>
+    <div id="eq-r"></div>
+    <p class="eq-nota">🔒 Se guarda solo en este teléfono para que no tengas que escribirlo otra vez.</p>`;
+  const rp = $('#rp');
+  const calc = () => {
+    const l = [...rp.querySelectorAll('.eq-l')].map(f => [f.querySelector('.eq-n').value.slice(0, 60), f.querySelector('.eq-m').value.slice(0, 20)]);
+    const m = $('#eq-mg').value.slice(0, 8), d = $('#eq-d').value.slice(0, 3);
+    LS.set('equilibrio', JSON.stringify({ l, m, d }));
+    const tot = l.reduce((a, x) => a + Math.max(0, eqNum(x[1])), 0), mg = eqNum(m), dias = Math.round(eqNum(d));
+    $('#eq-tot').textContent = money(tot);
+    $('#eq-mgt').innerHTML = mg > 0 && mg <= 100 ? `De cada L 100 que vendes, te quedan <b>${money(mg).replace(/\.00$/, '')}</b> después de pagar la mercadería.` : 'De cada L 100 que vendes, cuánto te queda después de pagar la mercadería.';
+    let h;
+    if (!(tot > 0)) h = `<div class="empty">Escribe tus gastos fijos del mes para ver tu punto de equilibrio.</div>`;
+    else if (!(mg > 0 && mg <= 100)) h = `<div class="empty">Escribe tu margen esperado (un número entre 1 y 100).</div>`;
+    else {
+      const eq = tot / (mg / 100), ej = Math.ceil(eq * 1.3 / 1000) * 1000;
+      h = `<div class="eq-res"><small>Para no perder ni ganar necesitas vender</small><b class="n">${money(eq)}</b><small>al mes</small></div>
+        <div class="eq-g"><div><small>Por semana</small><b class="n">${money(eq / (52 / 12))}</b></div><div><small>${dias > 0 && dias <= 31 ? 'Por día (' + dias + ' días)' : 'Por día'}</small><b class="n">${dias > 0 && dias <= 31 ? money(eq / dias) : '—'}</b></div></div>
+        <div class="panel"><p style="margin:0 0 6px"><b>Lo que vendas arriba de ${money(eq)} ya es ganancia.</b></p><p class="sm mut" style="margin:0">Ejemplo: si vendes ${money(ej)} con ${fmtN(mg, mg % 1 ? 1 : 0)} % de margen, ganas ${money((ej - eq) * mg / 100)} (${money(ej - eq)} × ${fmtN(mg, mg % 1 ? 1 : 0)} %).</p></div>`;
+    }
+    $('#eq-r').innerHTML = h;
+  };
+  rp.addEventListener('input', e => { if (e.target.matches('input')) calc(); });
+  rp.addEventListener('click', e => {
+    if (e.target.closest('#eq-add')) { $('#eq-ls').insertAdjacentHTML('beforeend', fila('', '')); const f = rp.querySelectorAll('.eq-n'); f[f.length - 1].focus(); calc(); }
+    else if (e.target.closest('[data-eqx]')) { e.target.closest('.eq-l').remove(); calc(); }
+  });
+  calc();
+  S.repCSV = () => { const st2 = LS.json('equilibrio', EQ_BASE()), tot = st2.l.reduce((a, x) => a + Math.max(0, eqNum(x[1])), 0), mg = eqNum(st2.m);
+    csv('punto-de-equilibrio.csv', [['Punto de equilibrio', S.config.nombre, 'solo informativo'], [], ['Gasto fijo', 'Monto']].concat(st2.l.map(x => [x[0], eqNum(x[1])]), [['Total gastos fijos', r2(tot)], ['Margen esperado %', mg], ['Ventas para cubrir gastos (mes)', mg > 0 && mg <= 100 ? r2(tot / (mg / 100)) : '']])); };
+  // Referencia: margen real del mes pasado (solo se muestra, no cambia nada)
+  try {
+    const [desde, hasta] = rangoPer('ant');
+    const d = await api('reporte', { desde, hasta, giro: '' }, true);
+    if (!enRep('equilibrio')) return;
+    const k = d && d.kpi, base = k ? k.ventas - k.isv : 0;
+    if (base > 0) { const el = $('#eq-real'); el.innerHTML = `💡 Tu margen real del mes pasado fue <b>${fmtN(k.bruta / base * 100, 1)} %</b> (solo referencia).`; el.style.display = 'flex'; }
+  } catch (e) { /* la referencia es opcional */ }
+}
 async function repResumen() {
   const per = S.f.rper || 'mes';
   let [desde, hasta] = per === 'otro' ? [S.f.rdesde || hoy(), S.f.rhasta || hoy()] : rangoPer(per);
@@ -13205,6 +13318,13 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.107', fecha: '2026-11-30', items: [
+    { i: 'trend', t: 'Tu punto de equilibrio', d: 'En Reportes › Equilibrio escribe tus gastos fijos del mes (alquiler, sueldos, luz…) y el margen que esperas ganar, y te dice cuánto necesitas vender al mes, por semana y por día para no perder. Es solo informativo: no cambia tus ventas ni tus reportes, y se guarda en este teléfono.' }
+  ] },
+  { v: '1.9.106', fecha: '2026-11-30', items: [
+    { i: 'percent', t: 'Descuento a la factura más a la mano', d: 'Al cobrar y en Nueva factura tienes los botones Sin, 5 %, 10 % y 15 %, y «Otro…» para escribir un monto o el porcentaje que quieras. El descuento en % se recalcula solo si agregas o quitas productos. El cajero puede dar hasta el 50 %.' },
+    { i: 'users', t: 'Clientes desde tus contactos', d: 'En Clientes toca «Desde mis contactos» y elige a varios de la agenda de tu teléfono para guardarlos de una vez; al crear un cliente también puedes tocar «Traer de mis contactos». Te avisa si ya lo tenías. Funciona en Android con la app o Chrome.' }
+  ] },
   { v: '1.9.105', fecha: '2026-11-29', items: [
     { i: 'users', t: 'Lavadores: las faltas cuentan desde el lunes', d: 'En la semana en que registras a un lavador ya cuentan todos sus días de trabajo: si no lo marcaste, sale «Faltó» y no gana el bono de asistencia ni el de puntualidad. Hoy sale «Sin marcar» mientras no pase su hora de entrada; después, si no llegó, cuenta como falta.' }
   ] },
@@ -13632,7 +13752,7 @@ const AYUDA = {
     t: ['Comparte el resumen del día por WhatsApp con «Compartir».', 'Toca una venta para ver su comprobante.'] },
   ventas: { d: 'Todas tus ventas por fecha.', p: ['Elige las fechas.', 'Toca una venta para ver el detalle, reenviar el comprobante, editarla o anularla (administrador).', '<b>Editar</b>: cambia cantidades, precios, productos, cliente, forma de pago o descuento. Antes de guardar te dice cuánto devolver o cobrar en efectivo y qué vuelve al inventario.'], t: ['La venta editada conserva su número y su fecha; en el detalle puedes ver cómo era antes.'] },
   reportes: { d: 'Cuánto vendes y cuánto ganas de verdad.',
-    p: ['<b>Resumen</b>: ventas, costo, ganancia bruta y neta, gastos y la gráfica por día del período que elijas.', '<b>Por sección</b> (si tu tienda tiene varias): compara cuánto vende y gana cada sección; con «Ver» arriba, el Resumen, el Inventario y las Cuentas muestran solo una sección.', '<b>Diario</b>: el mes día por día.', '<b>Ganancias</b>: lo que ganaste cada mes y a dónde va (ahorro, reinversión, pagos).', '<b>Inventario</b> y <b>Cuentas</b>: valor de tus existencias, lo que te deben y lo que debes.', '<b>Libro SAR</b> (si facturas con el SAR): cada factura del mes con su exento, gravado e ISV, para tu declaración.'],
+    p: ['<b>Resumen</b>: ventas, costo, ganancia bruta y neta, gastos y la gráfica por día del período que elijas.', '<b>Por sección</b> (si tu tienda tiene varias): compara cuánto vende y gana cada sección; con «Ver» arriba, el Resumen, el Inventario y las Cuentas muestran solo una sección.', '<b>Equilibrio</b>: escribe tus gastos fijos y tu margen esperado y te dice cuánto necesitas vender al mes, por semana y por día para no perder. Es solo informativo y se guarda en este teléfono.', '<b>Diario</b>: el mes día por día.', '<b>Ganancias</b>: lo que ganaste cada mes y a dónde va (ahorro, reinversión, pagos).', '<b>Inventario</b> y <b>Cuentas</b>: valor de tus existencias, lo que te deben y lo que debes.', '<b>Libro SAR</b> (si facturas con el SAR): cada factura del mes con su exento, gravado e ISV, para tu declaración.'],
     t: ['El botón de arriba descarga el reporte en CSV para abrirlo en Excel.'] },
   usuarios: { d: 'Tu equipo y lo que puede hacer cada uno.',
     p: ['Toca <b>+</b> y escribe el nombre, el WhatsApp y un PIN para la persona.', 'Elige el rol: <b>Administrador</b> (todo), <b>Cajero</b> (vende, cobra y cierra caja) o <b>Bodega</b> (productos, compras, inventario y proyectos).', 'Desactiva a alguien para quitarle el acceso.'], t: ['Cada persona entra con su propio WhatsApp y PIN.'] },
