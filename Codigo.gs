@@ -27,7 +27,7 @@ const PROMO_PRUEBA = { hasta: '2026-12-21', nota: 'Sorteo 20 de diciembre' };
 const CONTACTO_WA = '50433130265';  // WhatsApp para activar el sistema (con código de país)
 const URL_APP = 'https://app.molinasoluciones.com/'; // dirección pública de la app (para enlaces en correos)
 const CARPETA_DATOS = 'Gestión de Negocio VM – Datos';
-const VERSION = '1.9.107';
+const VERSION = '1.9.109';
 // Revisión de las hojas: cuando cambia, cada negocio agrega solo las columnas nuevas (giro, anticipo…) la próxima vez que abre el programa
 const ESQUEMA = '1.9.88-g6'; // fijo: solo se cambia cuando cambian las columnas (al cambiarlo, cada negocio revisa sus encabezados una vez)
 const DIAS_FOTO = 90;               // las fotos de productos agotados y sin movimiento por más de estos días se borran solas
@@ -98,7 +98,7 @@ const SCHEMA = {
   Gastos:         ['id','fechaGasto','categoria','detalle','proveedor','monto','metodo','usuarioId','nota','anulado','creado','anulacion','giro','sucursal'],
   Inventario:     ['id','fecha','productoId','tipo','cantidad','stock','refId','usuarioId','nota','costo','variante'],
   Pedidos:        ['id','numero','fecha','nombre','telefono','clienteId','entrega','direccion','pago','items','subtotal','envio','total','estado','ventaId','nota','actualizado','anticipo','comprobante','pagoEstado','cita','hora','vehiculo','placa','citaId','presupuesto','cotiza','chatId','recibo','origen'],
-  Cierres:        ['id','desde','hasta','usuarioId','fondo','ventas','cobros','gastos','pagos','esperado','contado','diferencia','nota','marca','sucursal'],
+  Cierres:        ['id','desde','hasta','usuarioId','fondo','ventas','cobros','gastos','pagos','esperado','contado','diferencia','nota','marca','sucursal','medios'],
   Distribuciones: ['id','mes','tipo','destino','detalle','monto','usuarioId','nota','anulado','creado'],
   Proyectos:      ['id','nombre','cliente','descripcion','estado','inicio','fin','margen','presupuesto','usuarioId','nota','creado','actualizado','cotizacionId','clienteId','entrega'],
   ProyectoGastos: ['id','proyectoId','dia','categoria','descripcion','cantidad','costoUnit','monto','productoId','caja','usuarioId','anulado','creado','anulacion','sucursal','compraId'],
@@ -5771,9 +5771,19 @@ function cerrarCaja_(u, d) {
   const fondo = d.fondo === undefined || d.fondo === '' ? (Number(config_().fondoCaja) || 0) : r2_(d.fondo);
   const contado = r2_(d.contado);
   const esperado = r2_(fondo + k.ventas + k.cobros - k.gastos - k.pagos - k.compras);
+  // Tarjetas, transferencias y otros: lo que dice el sistema (s) y lo que el cajero dice que recibió (r; null = no lo revisó)
+  const med = {};
+  ['tarjeta', 'transferencia'].forEach(m => {
+    const v = d[m], vacio = v === undefined || v === null || String(v).trim() === '';
+    if (!vacio && (!esNum_(v) || Number(v) < 0)) throw new Error('El monto recibido en ' + (m === 'tarjeta' ? 'tarjeta' : 'transferencias') + ' no es válido');
+    if (!vacio || k[m]) med[m] = { s: k[m], r: vacio ? null : r2_(v) };
+  });
+  const otros = (Array.isArray(d.otros) ? d.otros : []).slice(0, 10).map(o => ({ d: txt_(o && o.d, 60) || 'Otro', m: r2_(o && o.m) })).filter(o => o.m > 0);
+  if (otros.length) med.otros = otros;
   const hasta = ahora_() + ':59';
   const c = upsert_('Cierres', { desde: w.desde, hasta: hasta < w.desde ? w.desde : hasta, usuarioId: u.id, fondo: fondo, ventas: k.ventas, cobros: k.cobros,
-    gastos: r2_(k.gastos + k.compras), pagos: k.pagos, esperado: esperado, contado: contado, diferencia: r2_(contado - esperado), nota: txt_(d.nota, 200), marca: String(marca), sucursal: t });
+    gastos: r2_(k.gastos + k.compras), pagos: k.pagos, esperado: esperado, contado: contado, diferencia: r2_(contado - esperado), nota: txt_(d.nota, 200), marca: String(marca), sucursal: t,
+    medios: Object.keys(med).length ? JSON.stringify(med) : '' });
   return { cierre: c, caja: caja_(u, Object.assign({}, d, { caja: t })) };
 }
 
