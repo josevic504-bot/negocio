@@ -653,6 +653,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .cj-r{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14.5px}
 .cj-r.pos b{color:var(--ok)}.cj-r.neg b{color:var(--bad)}.cj-r.tot{border:0;font-weight:600;font-size:17px;padding-top:10px}
 .cj-res{background:var(--bg);border-radius:16px;padding:6px 14px 12px;margin:10px 0}
+.liq{border:1.5px solid var(--pri);border-radius:16px;padding:10px 14px 12px;margin:12px 0}.liq h4{margin:0 0 2px;font-size:15.5px;display:flex;align-items:center;gap:6px}.liq .cj-r{font-weight:600}.liq .liq-d{font-size:12.5px;color:var(--mut);margin:-2px 0 6px;line-height:1.4}.liq .liq-w{font-size:12.5px;color:var(--bad);margin-top:6px}.liq-fin{text-align:left;margin-top:12px}
 .billetes{background:var(--bg);border-radius:14px;padding:10px 12px;margin-bottom:10px}
 .billetes summary{cursor:pointer;font-weight:500;display:flex;align-items:center;gap:8px;color:var(--pri)}
 .den{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:10px}
@@ -1844,7 +1845,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.109';
+const APP_VER = '1.9.110';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -9051,7 +9052,7 @@ R.caja = async () => {
     <div class="kpis"><div class="kpi" style="--k:#1b4fd8"><small>Tarjeta</small><b class="n">${money(k.tarjeta)}</b></div><div class="kpi" style="--k:#00a8b5"><small>Transferencias</small><b class="n">${money(k.transferencia)}</b></div><div class="kpi" style="--k:#f25c05"><small>Vendido al crédito</small><b class="n">${money(k.credito)}</b></div></div>
     <button class="btn pri big" data-a="cerrarCaja">${ic('lock', 20)} Hacer cierre de caja</button>
     ${ventasHoyHTML(d.ventasHoy || [])}
-    <div class="sec-t"><h3>Cierres anteriores</h3></div><div class="list">${d.cierres.map(c => `<div class="li"><div class="av ${Math.abs(c.diferencia) < 0.01 ? 't-verde' : c.diferencia > 0 ? 't-azul' : 't-rojo'}">${ic('wallet', 20)}</div><div class="tx"><b>${esc(fFecha(c.hasta))} · ${fHora(c.hasta)}</b><small>${esc(c.usuario)} · esperado ${money(c.esperado)} · contado ${money(c.contado)}</small>${medLineas(c).length ? `<small class="cj-med">${esc(medLineas(c).join(' · '))}</small>` : ''}</div><div class="am n ${Math.abs(c.diferencia) < 0.01 ? '' : c.diferencia > 0 ? 'pos' : 'neg'}">${Math.abs(c.diferencia) < 0.01 ? 'Cuadró' : smoney(c.diferencia)}<small>${Math.abs(c.diferencia) < 0.01 ? '✓' : c.diferencia > 0 ? 'sobrante' : 'faltante'}</small></div></div>`).join('') || '<div class="empty">Todavía no hay cierres</div>'}</div>`;
+    <div class="sec-t"><h3>Cierres anteriores</h3></div><div class="list">${d.cierres.map(c => `<div class="li"><div class="av ${Math.abs(c.diferencia) < 0.01 ? 't-verde' : c.diferencia > 0 ? 't-azul' : 't-rojo'}">${ic('wallet', 20)}</div><div class="tx"><b>${esc(fFecha(c.hasta))} · ${fHora(c.hasta)}</b><small>${esc(c.usuario)} · esperado ${money(c.esperado)} · contado ${money(c.contado)}</small>${medLineas(c).length ? `<small class="cj-med">${esc(medLineas(c).join(' · '))}</small>` : ''}${cjLiq(c) ? `<small class="cj-med">Liquidación: a liquidar ${money(cjLiq(c).a)} · liquidado ${money(cjLiq(c).l)} · ${liqTxt(cjLiq(c).d)}</small>` : ''}</div><div class="am n ${Math.abs(c.diferencia) < 0.01 ? '' : c.diferencia > 0 ? 'pos' : 'neg'}">${Math.abs(c.diferencia) < 0.01 ? 'Cuadró' : smoney(c.diferencia)}<small>${Math.abs(c.diferencia) < 0.01 ? '✓' : c.diferencia > 0 ? 'sobrante' : 'faltante'}</small></div></div>`).join('') || '<div class="empty">Todavía no hay cierres</div>'}</div>`;
 };
 /* Resumen de las ventas del día dentro de Caja */
 function ventasHoyHTML(l) {
@@ -9091,9 +9092,17 @@ ACC.cjCompartir = () => {
 /* Tarjetas, transferencias y otros medios en el cierre: s = según el sistema, r = lo que recibió el cajero (null = no lo revisó) */
 const MED_K = [['tarjeta', 'Tarjeta', 'card'], ['transferencia', 'Transferencias', 'transfer']];
 const cjMed = c => { try { return c && c.medios ? (typeof c.medios === 'string' ? JSON.parse(c.medios) : c.medios) : null; } catch (e) { return null; } };
+// Liquidación total: efectivo esperado + lo que el sistema dice de tarjeta y transferencias, contra lo entregado (efectivo + lo recibido + otros)
+function cjLiq(c) {
+  const m = cjMed(c); if (!m) return null;
+  const a = r2(Number(c.esperado || 0) + MED_K.reduce((x, [id]) => x + (m[id] ? Number(m[id].s) || 0 : 0), 0));
+  const l = r2(Number(c.contado || 0) + MED_K.reduce((x, [id]) => x + (m[id] && m[id].r != null ? Number(m[id].r) || 0 : 0), 0) + (m.otros || []).reduce((x, o) => x + (Number(o.m) || 0), 0));
+  return { a, l, d: r2(l - a) };
+}
+const liqTxt = d => Math.abs(d) < 0.01 ? 'cuadra' : (d > 0 ? 'sobra ' : 'falta ') + money(Math.abs(d));
 function medLineas(c) {
   const m = cjMed(c), l = []; if (!m) return l;
-  MED_K.forEach(([id, t]) => { const o = m[id]; if (!o) return; if (o.r === null || o.r === undefined) { l.push(`${t}: ${money(o.s)} (sin revisar)`); return; }
+  MED_K.forEach(([id, t]) => { const o = m[id]; if (!o) return; if (o.r === null || o.r === undefined) { l.push(`${t}: ${money(o.s)} (no se escribió lo recibido)`); return; }
     const df = r2(o.r - o.s); l.push(`${t}: ${money(o.r)}${Math.abs(df) < 0.01 ? ' ✓' : (df > 0 ? ' · sobran ' : ' · faltan ') + money(Math.abs(df))}`); });
   (m.otros || []).forEach(o => l.push(`${o.d}: ${money(o.m)}`));
   return l;
@@ -9105,10 +9114,14 @@ ACC.cerrarCaja = () => {
   const h = hoja({ titulo: d.tienda ? 'Cierre de caja · ' + esc(giroCorto(d.tienda)) : 'Cierre de caja', html: `<div class="f2"><label class="fld"><span>Fondo inicial</span><input id="cc-f" inputmode="decimal" value="${d.fondo}"></label><label class="fld"><span>Efectivo contado</span><input id="cc-c" inputmode="decimal" placeholder="0.00"></label></div>
     <details class="billetes"><summary>${ic('cash', 18)} Contar billetes y monedas</summary><div class="den">${DENOM.map(x => `<label><span>${S.config.moneda || 'L'} ${x}</span><input data-d="${x}" inputmode="numeric" placeholder="0"></label>`).join('')}<label><span>Centavos</span><input data-d="c" inputmode="decimal" placeholder="0.00"></label></div></details>
     <div class="cj-res"><div class="cj-r"><span>Esperado</span><b class="n" id="cc-e"></b></div><div class="cj-r"><span>Contado</span><b class="n" id="cc-k"></b></div><div class="cambio" id="cc-d"></div></div>
-    <div class="ccm"><h4>${ic('card', 18)} Tarjetas, transferencias y otros</h4><p class="xs mut">Escribe lo que de verdad recibiste (voucher del POS, app del banco). Si lo dejas vacío, no se revisa.</p>
+    <div class="ccm"><h4>${ic('card', 18)} Tarjetas, transferencias y otros</h4><p class="xs mut">Escribe lo que de verdad recibiste (voucher del POS, app del banco). Si lo dejas vacío, cuenta como L 0 en la liquidación.</p>
       ${MED_K.map(([id, t, i]) => `<div class="ccm-r"><div class="ccm-t">${ic(i, 18)}<div><b>${t}</b><small>Según el sistema: <a data-ig="${id}">${money(k[id])}</a></small></div></div><input id="cc-${id}" inputmode="decimal" placeholder="Recibido"><div class="ccm-d" id="cc-${id}-d"></div></div>`).join('')}
       <div id="cc-ot"></div><button class="btn sm ccm-mas" type="button" data-otro="1">${ic('plus', 15)} Otro medio (cheque, vale, dólares…)</button>
       <div class="cj-r ccm-tot"><span>Total en otros medios</span><b class="n" id="cc-mt">${money(0)}</b></div></div>
+    <div class="liq"><h4>${ic('wallet', 18)} Liquidación de la caja</h4>
+      <div class="cj-r"><span>Total a liquidar</span><b class="n" id="cc-la"></b></div><div class="liq-d" id="cc-la-d"></div>
+      <div class="cj-r"><span>Total liquidado</span><b class="n" id="cc-ll"></b></div><div class="liq-d" id="cc-ll-d"></div>
+      <div class="cambio" id="cc-ld"></div><div class="liq-w" id="cc-lw"></div></div>
     <label class="fld"><span>Nota</span><input id="cc-n" maxlength="200" placeholder="Ej. Faltaron L 20 de cambio"></label>` });
   const act = () => {
     const esp = r2(num($('#cc-f', h.el).value) + base), con = num($('#cc-c', h.el).value), dif = r2(con - esp);
@@ -9121,6 +9134,15 @@ ACC.cerrarCaja = () => {
       const df = r2(num(v) - k[id]); mt += num(v); o.className = 'ccm-d ' + (Math.abs(df) < 0.01 ? 'ok' : df > 0 ? 'info' : 'bad'); o.textContent = Math.abs(df) < 0.01 ? '✓ Cuadra' : (df > 0 ? 'Sobran ' : 'Faltan ') + money(Math.abs(df)); });
     $$('#cc-ot [data-om]', h.el).forEach(x => { mt += num(x.value); });
     $('#cc-mt', h.el).textContent = money(r2(mt));
+    // Liquidación: lo que el sistema dice que debe haber contra lo que se entregó (efectivo + otros medios)
+    const vacios = MED_K.filter(([id]) => k[id] > 0 && $('#cc-' + id, h.el).value.trim() === '').map(([, t]) => t.toLowerCase());
+    const aLiq = r2(esp + MED_K.reduce((a, [id]) => a + k[id], 0)), liq = r2(con + mt), ld = r2(liq - aLiq);
+    $('#cc-la', h.el).textContent = money(aLiq); $('#cc-ll', h.el).textContent = money(liq);
+    $('#cc-la-d', h.el).textContent = 'Efectivo ' + money(esp) + MED_K.map(([id, t]) => ' + ' + t + ' ' + money(k[id])).join('');
+    $('#cc-ll-d', h.el).textContent = 'Efectivo ' + money(con) + MED_K.map(([id, t]) => ' + ' + t + ' ' + money(num($('#cc-' + id, h.el).value))).join('') + ' + Otros ' + money(r2(mt - MED_K.reduce((a, [id]) => a + num($('#cc-' + id, h.el).value), 0)));
+    const ldEl = $('#cc-ld', h.el); ldEl.className = 'cambio ' + (Math.abs(ld) < 0.01 ? '' : ld > 0 ? 'info' : 'bad');
+    ldEl.innerHTML = `<span>${Math.abs(ld) < 0.01 ? '¡Todo cuadra!' : ld > 0 ? 'Diferencia · sobra' : 'Diferencia · falta'}</span><b class="n">${money(Math.abs(ld))}</b>`;
+    $('#cc-lw', h.el).textContent = vacios.length ? 'Falta escribir lo recibido en ' + vacios.join(' y ') + '.' : '';
   };
   const otroFila = () => { const f = document.createElement('div'); f.className = 'ccm-o'; f.innerHTML = `<input data-od placeholder="¿Qué es? Ej. Cheque" maxlength="60"><input data-om inputmode="decimal" placeholder="0.00"><button class="btn icon ghost sm" type="button" data-oq aria-label="Quitar">${ic('x', 15)}</button>`; $('#cc-ot', h.el).appendChild(f); $('[data-od]', f).focus(); };
   h.el.addEventListener('click', e => {
@@ -9138,8 +9160,8 @@ ACC.cerrarCaja = () => {
       tarjeta: $('#cc-tarjeta', h.el).value.trim(), transferencia: $('#cc-transferencia', h.el).value.trim(), otros });
     S.cajaD = r.caja; S.inicio = null; h.cerrar();
     const c = r.cierre;
-    const txt = `*Cierre de caja · ${S.config.nombre}${d.tienda ? ' · ' + giroCorto(d.tienda) : ''}*\n${fFechaC(c.hasta)} ${fHora(c.hasta)} · ${S.user.nombre}\nFondo: ${money(c.fondo)}\nVentas en efectivo: ${money(c.ventas)}\nCobros: ${money(c.cobros)}\nGastos y compras: −${money(c.gastos)}\nPagos: −${money(c.pagos)}\nEsperado: ${money(c.esperado)}\nContado: ${money(c.contado)}\nDiferencia: ${money(c.diferencia)}${medLineas(c).length ? '\n' + medLineas(c).join('\n') : ''}${c.nota ? '\nNota: ' + c.nota : ''}`;
-    const ok = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic('check', 40)}</i><h2>Caja cerrada</h2><p class="mut">Esperado ${money(c.esperado)} · contado ${money(c.contado)}</p><div class="cambio ${Math.abs(c.diferencia) < 0.01 ? '' : c.diferencia > 0 ? 'info' : 'bad'}"><span>${Math.abs(c.diferencia) < 0.01 ? 'Cuadró' : c.diferencia > 0 ? 'Sobrante' : 'Faltante'}</span><b class="n">${money(Math.abs(c.diferencia))}</b></div>${medLineas(c).length ? `<div class="ccm-fin">${medLineas(c).map(x => `<div>${esc(x)}</div>`).join('')}</div>` : ''}</div>
+    const txt = `*Cierre de caja · ${S.config.nombre}${d.tienda ? ' · ' + giroCorto(d.tienda) : ''}*\n${fFechaC(c.hasta)} ${fHora(c.hasta)} · ${S.user.nombre}\nFondo: ${money(c.fondo)}\nVentas en efectivo: ${money(c.ventas)}\nCobros: ${money(c.cobros)}\nGastos y compras: −${money(c.gastos)}\nPagos: −${money(c.pagos)}\nEsperado: ${money(c.esperado)}\nContado: ${money(c.contado)}\nDiferencia: ${money(c.diferencia)}${medLineas(c).length ? '\n' + medLineas(c).join('\n') : ''}${cjLiq(c) ? `\nTotal a liquidar: ${money(cjLiq(c).a)}\nTotal liquidado: ${money(cjLiq(c).l)}\nDiferencia total: ${liqTxt(cjLiq(c).d)}` : ''}${c.nota ? '\nNota: ' + c.nota : ''}`;
+    const ok = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic('check', 40)}</i><h2>Caja cerrada</h2><p class="mut">Esperado ${money(c.esperado)} · contado ${money(c.contado)}</p><div class="cambio ${Math.abs(c.diferencia) < 0.01 ? '' : c.diferencia > 0 ? 'info' : 'bad'}"><span>${Math.abs(c.diferencia) < 0.01 ? 'Cuadró' : c.diferencia > 0 ? 'Sobrante' : 'Faltante'}</span><b class="n">${money(Math.abs(c.diferencia))}</b></div>${medLineas(c).length ? `<div class="ccm-fin">${medLineas(c).map(x => `<div>${esc(x)}</div>`).join('')}</div>` : ''}${cjLiq(c) ? (q => `<div class="liq liq-fin"><h4>${ic('wallet', 18)} Liquidación de la caja</h4><div class="cj-r"><span>Total a liquidar</span><b class="n">${money(q.a)}</b></div><div class="cj-r"><span>Total liquidado</span><b class="n">${money(q.l)}</b></div><div class="cambio ${Math.abs(q.d) < 0.01 ? '' : q.d > 0 ? 'info' : 'bad'}"><span>${Math.abs(q.d) < 0.01 ? '¡Todo cuadra!' : q.d > 0 ? 'Diferencia · sobra' : 'Diferencia · falta'}</span><b class="n">${money(Math.abs(q.d))}</b></div></div>`)(cjLiq(c)) : ''}</div>
       <div class="acciones"><a class="btn wa" href="${waLink('', txt)}" target="_blank" rel="noopener">${ic('wa', 18)} Enviar resumen</a></div>` });
     ok.botones([{ t: 'Listo', cls: 'pri big', fn: () => ok.cerrar() }]);
     R.caja();
@@ -13404,6 +13426,9 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.110', fecha: '2026-12-01', items: [
+    { i: 'wallet', t: 'Liquidación de la caja', d: 'Al final del cierre de caja ahora ves el total a liquidar (efectivo, tarjeta y transferencias según el sistema) contra el total liquidado (lo que contaste y lo que de verdad recibiste, más otros medios), y la diferencia. Si dejas vacía la tarjeta o las transferencias, cuentan como L 0 y te avisa. Sale también en el resumen por WhatsApp y en Cierres anteriores.' },
+  ] },
   { v: '1.9.109', fecha: '2026-12-01', items: [
     { i: 'trend', t: 'Punto de equilibrio automático', d: 'En Reportes › Equilibrio ahora hay dos formas: Automático, que lo calcula solo con los gastos que anotaste y la ganancia real de tus ventas, y te dice cuánto llevas y cuánto te falta este mes; y Manual, donde escribes tus gastos fijos y tu margen. Es solo informativo.' }
   ] },
