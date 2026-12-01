@@ -599,6 +599,8 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .eq-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .eq-g div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;text-align:center}.eq-g small{display:block;color:var(--mut);font-size:11.5px}.eq-g b{font-size:16px}
 .eq-pct{display:flex;align-items:center;gap:10px}.eq-pct input{width:90px;flex:none;text-align:center;font-size:20px;font-weight:600}
+.eq-fila{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}.eq-fila:last-child{border-bottom:0}.eq-fila span{color:var(--mut)}
+.eq-barra{height:12px;border-radius:99px;background:var(--line);overflow:hidden}.eq-barra i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--h1),var(--h2))}
 .eq-nota{font-size:12.5px;color:var(--mut);display:flex;gap:6px;align-items:flex-start}
 .precio-box{background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:12px 14px 10px;margin-bottom:12px}
 .rs-box h4{display:flex;align-items:center;gap:6px}.rs-h,.rs-r{display:grid;grid-template-columns:minmax(0,1fr) 72px 60px 34px;gap:6px;align-items:center;margin-bottom:6px}
@@ -1842,7 +1844,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.108';
+const APP_VER = '1.9.109';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -9241,10 +9243,24 @@ const enRep = t => S.vista === 'reportes' && (S.f.rtab || 'resumen') === t && $(
 const EQ_BASE = () => ({ l: [['Alquiler del local', ''], ['Sueldos', ''], ['Luz y agua', ''], ['Internet y teléfono', '']], m: '', d: '26' });
 const eqNum = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^\d.\-]/g, '')); return isFinite(n) ? n : 0; };
 async function repEquilibrio() {
+  // Dos formas: Manual (lo escribe el negocio, se guarda en este teléfono) y Automático (sale de sus gastos y ventas anotados).
+  const modo = LS.get('equilibrioModo', '') || (LS.json('equilibrio', null) ? 'manual' : 'auto');
+  $('#rp').innerHTML = `<div id="eq-w"><div class="seg eq-modo" style="margin:12px 0 4px">${[['auto', 'Automático'], ['manual', 'Manual']].map(([k, n]) => `<button class="${modo === k ? 'on' : ''}" data-eqmodo="${k}">${n}</button>`).join('')}</div><div id="eq-c"></div></div>`;
+  $('#eq-w').addEventListener('click', e => {
+    const b = e.target.closest('[data-eqmodo]');
+    if (b) { LS.set('equilibrioModo', b.dataset.eqmodo); repEquilibrio(); return; }
+    const p = e.target.closest('[data-eqper]');
+    if (p) { LS.set('equilibrioPer', p.dataset.eqper); eqAuto(); }
+  });
+  if (modo === 'auto') return eqAuto();
+  eqManual();
+}
+function eqManual() {
   const st = LS.json('equilibrio', null) || EQ_BASE();
   if (!Array.isArray(st.l)) st.l = EQ_BASE().l;
   const fila = (n, m) => `<div class="eq-l"><input class="eq-n" maxlength="60" placeholder="Gasto fijo" value="${esc(n)}"><input class="eq-m" inputmode="decimal" placeholder="L 0" value="${esc(m)}"><button class="eq-x" data-eqx aria-label="Quitar">×</button></div>`;
-  $('#rp').innerHTML = `<p class="sm mut" style="margin:12px 2px">Calcula cuánto necesitas vender para cubrir tus gastos. <b>Es solo informativo:</b> no cambia tus ventas, gastos ni reportes.</p>
+  const c = $('#eq-c');
+  c.innerHTML = `<p class="sm mut" style="margin:12px 2px">Escribe tus gastos fijos y el margen que esperas. <b>Es solo informativo:</b> no cambia tus ventas, gastos ni reportes.</p>
     <div class="panel"><h4 style="margin:0 0 10px">1. Tus gastos fijos del mes</h4><div id="eq-ls">${st.l.map(x => fila(x[0], x[1])).join('')}</div>
       <button class="btn sm ghost" id="eq-add" style="color:var(--h2);padding-left:0">＋ Agregar gasto fijo</button>
       <div class="eq-tot"><span>Total gastos fijos</span><span class="n" id="eq-tot">L 0.00</span></div></div>
@@ -9254,9 +9270,8 @@ async function repEquilibrio() {
     <div class="panel" style="padding:12px 16px"><h4 style="margin:0 0 6px">3. Días que abres al mes</h4><div class="eq-pct"><input id="eq-d" inputmode="numeric" placeholder="26" value="${esc(st.d)}"><span class="sm mut">Para saber cuánto vender cada día.</span></div></div>
     <div id="eq-r"></div>
     <p class="eq-nota">🔒 Se guarda solo en este teléfono para que no tengas que escribirlo otra vez.</p>`;
-  const rp = $('#rp');
   const calc = () => {
-    const l = [...rp.querySelectorAll('.eq-l')].map(f => [f.querySelector('.eq-n').value.slice(0, 60), f.querySelector('.eq-m').value.slice(0, 20)]);
+    const l = [...c.querySelectorAll('.eq-l')].map(f => [f.querySelector('.eq-n').value.slice(0, 60), f.querySelector('.eq-m').value.slice(0, 20)]);
     const m = $('#eq-mg').value.slice(0, 8), d = $('#eq-d').value.slice(0, 3);
     LS.set('equilibrio', JSON.stringify({ l, m, d }));
     const tot = l.reduce((a, x) => a + Math.max(0, eqNum(x[1])), 0), mg = eqNum(m), dias = Math.round(eqNum(d));
@@ -9273,22 +9288,65 @@ async function repEquilibrio() {
     }
     $('#eq-r').innerHTML = h;
   };
-  rp.addEventListener('input', e => { if (e.target.matches('input')) calc(); });
-  rp.addEventListener('click', e => {
-    if (e.target.closest('#eq-add')) { $('#eq-ls').insertAdjacentHTML('beforeend', fila('', '')); const f = rp.querySelectorAll('.eq-n'); f[f.length - 1].focus(); calc(); }
+  c.addEventListener('input', e => { if (e.target.matches('input')) calc(); });
+  c.addEventListener('click', e => {
+    if (e.target.closest('#eq-add')) { $('#eq-ls').insertAdjacentHTML('beforeend', fila('', '')); const f = c.querySelectorAll('.eq-n'); f[f.length - 1].focus(); calc(); }
     else if (e.target.closest('[data-eqx]')) { e.target.closest('.eq-l').remove(); calc(); }
   });
   calc();
   S.repCSV = () => { const st2 = LS.json('equilibrio', EQ_BASE()), tot = st2.l.reduce((a, x) => a + Math.max(0, eqNum(x[1])), 0), mg = eqNum(st2.m);
-    csv('punto-de-equilibrio.csv', [['Punto de equilibrio', S.config.nombre, 'solo informativo'], [], ['Gasto fijo', 'Monto']].concat(st2.l.map(x => [x[0], eqNum(x[1])]), [['Total gastos fijos', r2(tot)], ['Margen esperado %', mg], ['Ventas para cubrir gastos (mes)', mg > 0 && mg <= 100 ? r2(tot / (mg / 100)) : '']])); };
+    csv('punto-de-equilibrio.csv', [['Punto de equilibrio (manual)', S.config.nombre, 'solo informativo'], [], ['Gasto fijo', 'Monto']].concat(st2.l.map(x => [x[0], eqNum(x[1])]), [['Total gastos fijos', r2(tot)], ['Margen esperado %', mg], ['Ventas para cubrir gastos (mes)', mg > 0 && mg <= 100 ? r2(tot / (mg / 100)) : '']])); };
   // Referencia: margen real del mes pasado (solo se muestra, no cambia nada)
-  try {
-    const [desde, hasta] = rangoPer('ant');
-    const d = await api('reporte', { desde, hasta, giro: '' }, true);
-    if (!enRep('equilibrio')) return;
-    const k = d && d.kpi, base = k ? k.ventas - k.isv : 0;
-    if (base > 0) { const el = $('#eq-real'); el.innerHTML = `💡 Tu margen real del mes pasado fue <b>${fmtN(k.bruta / base * 100, 1)} %</b> (solo referencia).`; el.style.display = 'flex'; }
-  } catch (e) { /* la referencia es opcional */ }
+  (async () => {
+    try {
+      const [desde, hasta] = rangoPer('ant');
+      const d = await api('reporte', { desde, hasta, giro: '' }, true);
+      if (!enRep('equilibrio') || !$('#eq-real')) return;
+      const k = d && d.kpi, base = k ? k.ventas - k.isv : 0;
+      if (base > 0) { const el = $('#eq-real'); el.innerHTML = `💡 Tu margen real del mes pasado fue <b>${fmtN(k.bruta / base * 100, 1)} %</b> (solo referencia).`; el.style.display = 'flex'; }
+    } catch (e) { /* la referencia es opcional */ }
+  })();
+}
+// Automático: gastos anotados del período ÷ margen real (ganancia bruta ÷ ventas sin ISV). Solo lee los reportes.
+const EQ_PER = { mes: 'Este mes', ant: 'Mes pasado', m3: 'Últimos 3 meses' };
+async function eqAuto() {
+  const per = EQ_PER[LS.get('equilibrioPer', '')] ? LS.get('equilibrioPer', '') : 'mes';
+  const h = hoy(), m = h.slice(0, 7);
+  let desde, hasta, meses = 1;
+  if (per === 'm3') { const i = new Date(m + '-01T12:00'); i.setMonth(i.getMonth() - 3); desde = toLocal(i).slice(0, 7) + '-01'; hasta = addDias(m + '-01', -1); meses = 3; }
+  else [desde, hasta] = rangoPer(per);
+  const c = $('#eq-c');
+  c.innerHTML = `<div class="chips" style="margin:12px 0 8px">${Object.keys(EQ_PER).map(k => `<button class="chip ${per === k ? 'on' : ''}" data-eqper="${k}">${EQ_PER[k]}</button>`).join('')}</div>
+    <p class="sm mut" style="margin:0 2px 12px">Sale solo de lo que anotas en el programa: tus gastos y la ganancia de tus ventas. <b>Es solo informativo.</b></p><div id="eq-a"><div class="empty">Calculando…</div></div>`;
+  let d;
+  try { d = await api('reporte', { desde, hasta, giro: '' }, true); } catch (e) { if ($('#eq-a')) $('#eq-a').innerHTML = `<div class="empty">No se pudo calcular ahora. Intenta de nuevo.</div>`; return; }
+  const perAhora = EQ_PER[LS.get('equilibrioPer', '')] ? LS.get('equilibrioPer', '') : 'mes';
+  if (!enRep('equilibrio') || !$('#eq-a') || perAhora !== per) return;
+  const k = d.kpi || {}, base = (k.ventas || 0) - (k.isv || 0), gastos = (k.gastos || 0) / meses, ventasMes = base / meses;
+  const mg = base > 0 ? (k.bruta || 0) / base * 100 : 0;
+  const datos = `<div class="panel"><h4 style="margin:0 0 10px">De tus registros · ${EQ_PER[per].toLowerCase()}</h4>
+      <div class="eq-fila"><span>Gastos anotados${meses > 1 ? ' (promedio por mes)' : ''}</span><b class="n">${money(gastos)}</b></div>
+      <div class="eq-fila"><span>Margen real de tus ventas</span><b class="n">${base > 0 ? fmtN(mg, 1) + ' %' : '—'}</b></div>
+      <div class="eq-fila"><span>Vendido sin ISV${meses > 1 ? ' (promedio por mes)' : ''}</span><b class="n">${money(ventasMes)}</b></div></div>`;
+  let r;
+  if (!(base > 0)) r = `<div class="empty">Todavía no hay ventas en este período para saber tu margen. Prueba con otro período o usa el modo Manual.</div>`;
+  else if (!(gastos > 0)) r = `<div class="empty">No hay gastos anotados en este período. Anótalos en Gastos (alquiler, sueldos, luz…) o usa el modo Manual.</div>`;
+  else if (!(mg > 0)) r = `<div class="empty">En este período tus ventas no dejaron ganancia sobre el costo de la mercadería, así que no se puede cubrir ningún gasto. Revisa tus precios y costos.</div>`;
+  else {
+    const eq = gastos / (mg / 100), pct = Math.min(100, ventasMes / eq * 100), falta = eq - ventasMes;
+    let txt;
+    if (per === 'mes') {
+      const fin = addDias(toLocal(new Date(new Date(m + '-01T12:00').setMonth(new Date(m + '-01T12:00').getMonth() + 1))).slice(0, 10), -1);
+      const quedan = Math.max(1, Math.round((new Date(fin + 'T12:00') - new Date(h + 'T12:00')) / 86400000) + 1);
+      txt = falta > 0 ? `Llevas <b>${money(ventasMes)}</b>. Te faltan <b>${money(falta)}</b>: unos <b>${money(falta / quedan)}</b> por día en los ${quedan} día${quedan === 1 ? '' : 's'} que quedan del mes.`
+        : `¡Ya cubriste tus gastos del mes! Lo que vendiste arriba de ${money(eq)} es ganancia: unos <b>${money(-falta * mg / 100)}</b>.`;
+    } else txt = falta > 0 ? `Vendiste <b>${money(ventasMes)}</b>${meses > 1 ? ' por mes' : ''}: te faltaron <b>${money(falta)}</b> para cubrir tus gastos.`
+      : `Vendiste <b>${money(ventasMes)}</b>${meses > 1 ? ' por mes' : ''}: cubriste tus gastos y te quedaron unos <b>${money(-falta * mg / 100)}</b> de ganancia${meses > 1 ? ' por mes' : ''}.`;
+    r = `<div class="eq-res"><small>Para cubrir tus gastos necesitas vender</small><b class="n">${money(eq)}</b><small>al mes, sin ISV${k.isv > 0 ? ` · unos ${money(eq * k.ventas / base)} con ISV` : ''}</small></div>
+      <div class="panel"><div class="eq-barra"><i style="width:${fmtN(pct, 1)}%"></i></div><p style="margin:10px 0 0">${txt}</p></div>`;
+  }
+  $('#eq-a').innerHTML = datos + r + `<p class="eq-nota">ℹ️ Cuenta todos tus gastos anotados (fijos y variables). Si quieres usar solo los fijos o probar otro margen, usa el modo Manual.</p>`;
+  S.repCSV = () => csv('punto-de-equilibrio-automatico.csv', [['Punto de equilibrio (automático)', S.config.nombre, EQ_PER[per], 'solo informativo'], [], ['Gastos anotados por mes', r2(gastos)], ['Margen real %', r2(mg)], ['Vendido sin ISV por mes', r2(ventasMes)], ['Ventas para cubrir gastos (mes)', mg > 0 && gastos > 0 ? r2(gastos / (mg / 100)) : '']]);
 }
 async function repResumen() {
   const per = S.f.rper || 'mes';
@@ -13346,6 +13404,9 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.109', fecha: '2026-12-01', items: [
+    { i: 'trend', t: 'Punto de equilibrio automático', d: 'En Reportes › Equilibrio ahora hay dos formas: Automático, que lo calcula solo con los gastos que anotaste y la ganancia real de tus ventas, y te dice cuánto llevas y cuánto te falta este mes; y Manual, donde escribes tus gastos fijos y tu margen. Es solo informativo.' }
+  ] },
   { v: '1.9.108', fecha: '2026-11-30', items: [
     { i: 'card', t: 'Cierre de caja con tarjetas, transferencias y otros', d: 'Al hacer el cierre de caja, además del efectivo, escribe cuánto recibiste de verdad en tarjeta y en transferencias: el programa te dice si cuadra, si faltan o si sobran. También puedes anotar otros medios como cheques, vales o dólares. Todo sale en el resumen por WhatsApp y en Cierres anteriores.' }
   ] },
@@ -13783,7 +13844,7 @@ const AYUDA = {
     t: ['Comparte el resumen del día por WhatsApp con «Compartir».', 'Toca una venta para ver su comprobante.'] },
   ventas: { d: 'Todas tus ventas por fecha.', p: ['Elige las fechas.', 'Toca una venta para ver el detalle, reenviar el comprobante, editarla o anularla (administrador).', '<b>Editar</b>: cambia cantidades, precios, productos, cliente, forma de pago o descuento. Antes de guardar te dice cuánto devolver o cobrar en efectivo y qué vuelve al inventario.'], t: ['La venta editada conserva su número y su fecha; en el detalle puedes ver cómo era antes.'] },
   reportes: { d: 'Cuánto vendes y cuánto ganas de verdad.',
-    p: ['<b>Resumen</b>: ventas, costo, ganancia bruta y neta, gastos y la gráfica por día del período que elijas.', '<b>Por sección</b> (si tu tienda tiene varias): compara cuánto vende y gana cada sección; con «Ver» arriba, el Resumen, el Inventario y las Cuentas muestran solo una sección.', '<b>Equilibrio</b>: escribe tus gastos fijos y tu margen esperado y te dice cuánto necesitas vender al mes, por semana y por día para no perder. Es solo informativo y se guarda en este teléfono.', '<b>Diario</b>: el mes día por día.', '<b>Ganancias</b>: lo que ganaste cada mes y a dónde va (ahorro, reinversión, pagos).', '<b>Inventario</b> y <b>Cuentas</b>: valor de tus existencias, lo que te deben y lo que debes.', '<b>Libro SAR</b> (si facturas con el SAR): cada factura del mes con su exento, gravado e ISV, para tu declaración.'],
+    p: ['<b>Resumen</b>: ventas, costo, ganancia bruta y neta, gastos y la gráfica por día del período que elijas.', '<b>Por sección</b> (si tu tienda tiene varias): compara cuánto vende y gana cada sección; con «Ver» arriba, el Resumen, el Inventario y las Cuentas muestran solo una sección.', '<b>Equilibrio</b>: cuánto necesitas vender para cubrir tus gastos. <b>Automático</b> lo saca de tus gastos anotados y la ganancia real de tus ventas; <b>Manual</b> te deja escribir tus gastos fijos y tu margen (se guarda en este teléfono). Es solo informativo.', '<b>Diario</b>: el mes día por día.', '<b>Ganancias</b>: lo que ganaste cada mes y a dónde va (ahorro, reinversión, pagos).', '<b>Inventario</b> y <b>Cuentas</b>: valor de tus existencias, lo que te deben y lo que debes.', '<b>Libro SAR</b> (si facturas con el SAR): cada factura del mes con su exento, gravado e ISV, para tu declaración.'],
     t: ['El botón de arriba descarga el reporte en CSV para abrirlo en Excel.'] },
   usuarios: { d: 'Tu equipo y lo que puede hacer cada uno.',
     p: ['Toca <b>+</b> y escribe el nombre, el WhatsApp y un PIN para la persona.', 'Elige el rol: <b>Administrador</b> (todo), <b>Cajero</b> (vende, cobra y cierra caja) o <b>Bodega</b> (productos, compras, inventario y proyectos).', 'Desactiva a alguien para quitarle el acceso.'], t: ['Cada persona entra con su propio WhatsApp y PIN.'] },
