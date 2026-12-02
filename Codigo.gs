@@ -27,7 +27,7 @@ const PROMO_PRUEBA = { hasta: '2026-12-21', nota: 'Sorteo 20 de diciembre' };
 const CONTACTO_WA = '50433130265';  // WhatsApp para activar el sistema (con código de país)
 const URL_APP = 'https://app.molinasoluciones.com/'; // dirección pública de la app (para enlaces en correos)
 const CARPETA_DATOS = 'Gestión de Negocio VM – Datos';
-const VERSION = '1.9.110';
+const VERSION = '1.9.111';
 // Revisión de las hojas: cuando cambia, cada negocio agrega solo las columnas nuevas (giro, anticipo…) la próxima vez que abre el programa
 const ESQUEMA = '1.9.88-g6'; // fijo: solo se cambia cuando cambian las columnas (al cambiarlo, cada negocio revisa sus encabezados una vez)
 const DIAS_FOTO = 90;               // las fotos de productos agotados y sin movimiento por más de estos días se borran solas
@@ -5822,6 +5822,10 @@ function inicio_(u, d) {
     const ventas = rowsDesde_('Ventas', vent).filter(v => !v.anulada && deT(v, 'Ventas'));
     const vh = ventas.filter(v => v.fecha.slice(0, 10) === h && (u.rol === 'admin' || v.usuarioId === u.id));
     out.hoy = { ventas: r2_(vh.reduce((a, v) => a + v.total, 0)), n: vh.length };
+    // Ventas de hoy separadas: al contado (efectivo, tarjeta, transferencia) y al crédito (con lo que dieron de abono inicial)
+    const vcr = vh.filter(v => v.metodo === 'Crédito'), vco = vh.filter(v => v.metodo !== 'Crédito');
+    out.hoy.contado = { total: r2_(vco.reduce((a, v) => a + v.total, 0)), n: vco.length };
+    out.hoy.credito = { total: r2_(vcr.reduce((a, v) => a + v.total, 0)), n: vcr.length, abono: r2_(vcr.reduce((a, v) => a + (Number(v.recibido) || 0), 0)) };
     if (u.rol === 'admin') out.hoy.ganancia = r2_(vh.reduce((a, v) => a + v.total - v.isv - v.costo, 0));
     const spark = [];
     for (let i = 6; i >= 0; i--) { const f = diasAtras_(i); spark.push(r2_(ventas.filter(v => v.fecha.slice(0, 10) === f && (u.rol === 'admin' || v.usuarioId === u.id)).reduce((a, v) => a + v.total, 0))); }

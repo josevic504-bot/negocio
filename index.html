@@ -201,6 +201,10 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 .tstats button{border:0;background:var(--bg);border-radius:14px;padding:9px 8px;text-align:left;font:inherit;color:var(--ink);cursor:pointer;min-width:0}
 .tstats small{display:block;font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tstats b{display:block;font-size:13.5px;font-weight:600;margin-top:2px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tstats b.ok{color:var(--ok)}
+.tventa{margin-top:12px}.tv-bar{height:6px;border-radius:6px;background:var(--warn,#f59e0b);overflow:hidden}.tv-bar i{display:block;height:100%;background:var(--ok);border-radius:6px 0 0 6px}
+.tv-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.tv-row button{border:0;background:none;padding:2px 0;text-align:left;font:inherit;color:var(--ink);cursor:pointer;min-width:0}
+.tv-row button+button{text-align:right}.tv-row small{font-size:11.5px;color:var(--mut)}.tv-row b{display:block;font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}.tv-row em{display:block;font-style:normal;font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}.tv-dot.co{background:var(--ok)}.tv-dot.cr{background:var(--warn,#f59e0b)}
 .tile .ti{width:40px;height:40px;border-radius:13px;display:grid;place-items:center}
 .tile .tl{font-size:12.5px;letter-spacing:.01em}
 .tile .tv{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1845,7 +1849,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.110';
+const APP_VER = '1.9.111';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -2163,7 +2167,7 @@ function ajustarPorCola(l) {
   });
 }
 // Ventas de hoy que esperan en la cola (se suman a «Ventas de hoy» de Inicio)
-function colaHoy() { const h = hoy(), mias = !puede('admin'); return colaV().filter(x => String(x.v.fecha).slice(0, 10) === h && (!mias || x.v.usuarioId === S.user.id)).reduce((a, x) => ({ total: r2(a.total + x.v.total), n: a.n + 1 }), { total: 0, n: 0 }); }
+function colaHoy() { const h = hoy(), mias = !puede('admin'); return colaV().filter(x => String(x.v.fecha).slice(0, 10) === h && (!mias || x.v.usuarioId === S.user.id)).reduce((a, x) => { const cr = x.v.metodo === 'Crédito'; return { total: r2(a.total + x.v.total), n: a.n + 1, cr: r2(a.cr + (cr ? x.v.total : 0)), crN: a.crN + (cr ? 1 : 0), crAb: r2(a.crAb + (cr ? num(x.v.recibido) : 0)) }; }, { total: 0, n: 0, cr: 0, crN: 0, crAb: 0 }); }
 // Envía la cola en orden. Error de red → se detiene y lo intenta luego. Otro error → esa venta queda «con problema» y siguen las demás.
 async function colaEnviar(manual) {
   if (!offOn() || enviandoCola || !S.token || !S.user || S.vencidaVista) return;
@@ -6075,7 +6079,19 @@ const iniKey = () => 'ini_' + (S.negocioId || 'x') + '_' + (S.tienda || '');
 function iniGuardado() {
   const g = LS.json(iniKey(), null); if (!g || !g.d || !g.d.hoy) return null;
   if (g.f === hoy()) return g.d;
-  const d = JSON.parse(JSON.stringify(g.d)); d.hoy = Object.assign({}, d.hoy, { ventas: 0, n: 0, ganancia: 0 }); return d;
+  const d = JSON.parse(JSON.stringify(g.d)); d.hoy = Object.assign({}, d.hoy, { ventas: 0, n: 0, ganancia: 0, contado: { total: 0, n: 0 }, credito: { total: 0, n: 0, abono: 0 } }); return d;
+}
+// Ventas de hoy al contado y al crédito (barra con la proporción). Si el servidor todavía no manda el dato, no se muestra.
+function tipoVentaHTML(h, pend) {
+  if (!h || !h.credito || !h.contado) return '';
+  const cr = r2(h.credito.total + (pend.cr || 0)), crN = h.credito.n + (pend.crN || 0), ab = r2(num(h.credito.abono) + (pend.crAb || 0));
+  const co = r2(h.contado.total + (pend.total || 0) - (pend.cr || 0)), coN = h.contado.n + (pend.n || 0) - (pend.crN || 0);
+  if (!(coN + crN)) return '';
+  const pc = co + cr > 0 ? Math.round(co / (co + cr) * 100) : (crN ? 0 : 100);
+  const n1 = n => n === 1 ? '1 venta' : n + ' ventas';
+  return `<div class="tventa"><div class="tv-bar" aria-hidden="true"><i style="width:${pc}%"></i></div><div class="tv-row">
+    <button data-a="ir" data-v="caja"><span class="tv-dot co"></span><small>Al contado</small><b class="n">${money(co)}</b><em>${n1(coN)}</em></button>
+    <button data-a="ir" data-v="clientes" data-p='{"saldo":1}'><span class="tv-dot cr"></span><small>Al crédito</small><b class="n">${money(cr)}</b><em>${n1(crN)}${ab > 0 ? ' · abonaron ' + money(ab) : ''}</em></button></div></div>`;
 }
 R.inicio = () => {
   const d = S.inicio, m = $('#main');
@@ -6098,6 +6114,7 @@ R.inicio = () => {
     const pend = offOn() ? colaHoy() : { total: 0, n: 0 }, nHoy = d.hoy.n + pend.n; // lo vendido sin señal que todavía no se envía también es de hoy
     today = `<div class="today"><div class="today-h"><div><small>${rol === 'admin' ? 'Ventas de hoy' : 'Mis ventas de hoy'} · ${esc(hoyTxt)}</small><div class="big n">${money(d.hoy.ventas + pend.total)}</div>
       <div class="sub">${nHoy === 1 ? '1 venta' : nHoy + ' ventas'}${pend.n ? ` · ${pend.n} por enviar` : ''}</div></div>${sparkSVG(d.spark || [0, 0])}</div>
+      ${tipoVentaHTML(d.hoy, pend)}
       <div class="tstats">${rol === 'admin' ? `<button data-a="ir" data-v="reportes"><small>Ganancia hoy</small><b class="n ${d.hoy.ganancia < 0 ? 'neg' : 'ok'}">${money(d.hoy.ganancia)}</b></button>` : ''}<button data-a="ir" data-v="caja"><small>Caja ahora</small><b class="n">${money(d.caja)}</b></button>${rol === 'admin' ? `<button data-a="ir" data-v="reportes"><small>Ganancia mes</small><b class="n ${d.mes.ganancia < 0 ? 'neg' : 'ok'}">${money(d.mes.ganancia)}</b></button>` : `<button data-a="ir" data-v="pedidos"><small>Pedidos</small><b class="n">${S.plus ? (d.pedidos.nuevos ? d.pedidos.nuevos + ' nuevos' : 'Al día') : '—'}</b></button>`}</div>
       <div class="qa">${modOn('mascotas') ? qa('ir', 'cart', 'Vender', 'var(--h1)', 'var(--h2)', 'data-v="vender"') + qa('vetConsultaRapida', 'steth', 'Consulta', '#00915a', '#2fd58b') + (modOn('agenda') ? qa('nuevaAgenda', 'cal', 'Cita', '#1b4fd8', '#3d9bff', 'data-t="cita"') : qa('cobrarCliente', 'coin', 'Cobrar', '#1b4fd8', '#3d9bff')) + qa('nuevoGasto', 'receipt', 'Gasto', '#f25c05', '#ffa83a')
         : `${modOn('mesas') ? qa('ir', 'mesa', 'Mesas', 'var(--h1)', 'var(--h2)', 'data-v="mesas"') : qa('ir', 'cart', 'Vender', 'var(--h1)', 'var(--h2)', 'data-v="vender"')}${qa('nuevoGasto', 'receipt', 'Gasto', '#f25c05', '#ffa83a')}
@@ -13426,6 +13443,9 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.111', fecha: '2026-12-01', items: [
+    { i: 'coin', t: 'Ventas al contado y al crédito en Inicio', d: 'En Inicio, debajo de tus ventas de hoy, ahora ves cuánto vendiste al contado (efectivo, tarjeta y transferencia) y cuánto al crédito, con una barra que muestra la proporción y cuánto te abonaron al momento. Toca «Al contado» para ir a Caja y «Al crédito» para ver quién te debe.' }
+  ] },
   { v: '1.9.110', fecha: '2026-12-01', items: [
     { i: 'wallet', t: 'Liquidación de la caja', d: 'Al final del cierre de caja ahora ves el total a liquidar (efectivo, tarjeta y transferencias según el sistema) contra el total liquidado (lo que contaste y lo que de verdad recibiste, más otros medios), y la diferencia. Si dejas vacía la tarjeta o las transferencias, cuentan como L 0 y te avisa. Sale también en el resumen por WhatsApp y en Cierres anteriores.' },
   ] },
