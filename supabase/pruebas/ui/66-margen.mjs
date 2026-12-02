@@ -39,5 +39,5 @@ await pg.evaluate(() => editarPrecio(S.productos.find(p => p.nombre === 'Mochila
 await pg.fill('#ep-p', '143'); await pg.locator('button', { hasText: 'Guardar precio' }).last().click(); await pg.waitForTimeout(1000);
 const g = await pg.evaluate(() => { const p = S.productos.find(x => x.nombre === 'Mochila escolar'); return [num(p.precio), num(p.costo)]; });
 ok('Guardar precio sigue funcionando (L 143 / costo L 100)', g[0] === 143 && g[1] === 100, g);
-ok('Novedad 1.9.112 en la lista', await pg.evaluate(() => NOVEDADES[0].v === '1.9.112' && APP_VER === '1.9.112'));
+ok('Novedad 1.9.112 en la lista', await pg.evaluate(() => NOVEDADES.some(n => n.v === '1.9.112')));
 await cerrar();

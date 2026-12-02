@@ -5,8 +5,6 @@ const css = [400,500,600,700].map(w=>f64('Jost',w,`jost/files/jost-latin-${w}-no
 const tiro = async (pg, n) => { await pg.waitForTimeout(400); await pg.screenshot({ path: `${OUT}/${n}.png` }); };
 // 1) registro
 const r0 = await nuevaPagina({}); await r0.goto('http://localhost:8765/'); await r0.waitForTimeout(1500); await r0.addStyleTag({ content: css });
-for (let i = 0; i < 6; i++) { const b = r0.locator('[data-a="introSig"]'); if (await b.count()) { await b.first().click(); await r0.waitForTimeout(300); } }
-await r0.tocar('[data-a="introFin"]');
 await r0.tocar('[data-a="pickGiro"]'); await r0.waitForTimeout(400);
 ok('Joyería en el selector', (await r0.locator('.gpick .r[data-v="joyeria"]').count()) === 1);
 await r0.evaluate(() => document.querySelector('.gpick .r[data-v="joyeria"]').scrollIntoView({ block: 'center' })); await tiro(r0, '1-registro');

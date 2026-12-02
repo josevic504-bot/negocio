@@ -2,15 +2,16 @@ import { nuevaPagina, ok, cerrar, esperar, api, db } from './base.mjs';
 const pg = await nuevaPagina();
 await pg.goto('http://localhost:8765/'); await pg.waitForTimeout(1500);
 let t = await pg.locator('#login').innerText();
-ok('Intro: primera tarjeta visible', /Tu negocio completo en el celular/.test(t), t.slice(0, 120));
+ok('1.9.113: entra directo a «Crea tu cuenta», sin introducción', /Crea tu cuenta/.test(t) && !/Tu negocio completo en el celular/.test(t), t.slice(0, 120));
+// La introducción sigue disponible desde el enlace
+await pg.tocar('[data-a="introVer"]');
+ok('Intro: el enlace muestra la primera tarjeta', /Tu negocio completo en el celular/.test(await pg.locator('#login').innerText()));
 await pg.cap('intro-1');
-// Pasar las 5 tarjetas
 for (let i = 0; i < 6; i++) { const b = pg.locator('[data-a="introSig"]'); if (await b.count()) { await b.first().click(); await pg.waitForTimeout(400); } }
 ok('Intro: última tarjeta ofrece crear la cuenta', /Crear mi cuenta gratis/.test(await pg.locator('#login').innerText()));
-await pg.cap('intro-5');
 await pg.tocar('[data-a="introFin"]');
 t = await pg.locator('#login').innerText();
-ok('Intro: al terminar aparece el registro', /Crea tu cuenta/.test(t), t.slice(0, 120));
+ok('Intro: al terminar vuelve al registro', /Crea tu cuenta/.test(t), t.slice(0, 120));
 await pg.cap('registro');
 // Validaciones del formulario
 await pg.fill('#r-neg', 'Variedades Prueba Total');
