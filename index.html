@@ -625,6 +625,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .calc{background:var(--card);border-radius:14px;padding:12px;margin-top:8px;border:1px dashed var(--line)}
 .sug{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;background:var(--pri2);border-radius:12px;padding:9px 12px}
 .sug b{font-size:18px;color:var(--pri);margin-right:auto}
+.sug-mg{display:block;font-size:12px;font-weight:500;color:var(--mut);margin-top:2px}
 .stk-now{display:flex;align-items:center;gap:8px}.stk-now b{font-size:20px;min-width:40px}
 .ficha{display:flex;gap:14px;align-items:center}.ficha .kv{flex:1;margin:0}
 /* ===== Precios ===== */
@@ -1849,7 +1850,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.111';
+const APP_VER = '1.9.112';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -7775,6 +7776,9 @@ function margenInfo(precio, costo, tasa) {
   const neto = sinIsv(precio, tasa), g = neto - costo;
   return { g: r2(g), sobreCosto: g / costo * 100, sobrePrecio: g / neto * 100 };
 }
+// Muestra las dos cifras juntas: % sobre el costo y % de margen (sobre la venta, sin ISV)
+const ganTxt = m => `Ganancia por unidad: <b class="${m.g < 0 ? 'neg' : 'pos'}">${money(m.g)}</b><br><b>${fmtN(m.sobreCosto, 1)}%</b> sobre el costo · <b>${fmtN(m.sobrePrecio, 1)}%</b> de margen (sobre la venta)`;
+const sugMg = (s, c, t) => { const m = margenInfo(s, c, t); return m ? `<small class="sug-mg">te deja ${fmtN(m.sobrePrecio, 1)}% de margen</small>` : ''; };
 const claseMargen = pct => pct === null ? 'b-mut' : pct < 10 ? 'b-bad' : pct < 25 ? 'b-warn' : 'b-ok';
 
 R.productos_bar = () => puede('admin', 'bodega') ? `<button class="hbtn" data-a="nuevoProducto" aria-label="Nuevo producto">${ic('plus', 22)}</button>` : '';
@@ -8101,9 +8105,9 @@ function formProducto(p, onSave, pre) {
   const tasa = () => isvSel.value === '' ? num(S.config.isv) : num(isvSel.value) / 100;
   const actMg = () => {
     const m = margenInfo(num(precio.value), num(costo.value), tasa());
-    $('#pf-mg', h.el).innerHTML = m ? `Ganancia por unidad: <b class="${m.g < 0 ? 'neg' : 'pos'}">${money(m.g)}</b> · ${fmtN(m.sobreCosto, 1)}% sobre el costo` : (num(precio.value) && !num(costo.value) ? 'Sin costo: la ganancia no se podrá calcular con exactitud' : '');
+    $('#pf-mg', h.el).innerHTML = m ? ganTxt(m) : (num(precio.value) && !num(costo.value) ? 'Sin costo: la ganancia no se podrá calcular con exactitud' : '');
     const c = num(costo.value), x = num(pct.value);
-    $('#pf-sug', h.el).innerHTML = c > 0 && x > 0 ? (() => { const s = precioDesdeCosto(c, x, conIsv.checked, tasa(), red.value); return `<span>Precio sugerido</span><b class="n">${money(s)}</b><button type="button" class="btn sm pri" data-usar="${s}">Usar este precio</button>`; })() : `<span class="mut sm">${c > 0 ? 'Escribe el % de ganancia' : 'Primero escribe el costo'}</span>`;
+    $('#pf-sug', h.el).innerHTML = c > 0 && x > 0 ? (() => { const s = precioDesdeCosto(c, x, conIsv.checked, tasa(), red.value); return `<span>Precio sugerido${sugMg(s, c, tasa())}</span><b class="n">${money(s)}</b><button type="button" class="btn sm pri" data-usar="${s}">Usar este precio</button>`; })() : `<span class="mut sm">${c > 0 ? 'Escribe el % de ganancia' : 'Primero escribe el costo'}</span>`;
   };
   [costo, precio, pct].forEach(i => i.addEventListener('input', actMg));
   const rest = esComida() ? restForm(h.el, p, ctrl, costo, precio, actMg) : null;
@@ -8531,9 +8535,9 @@ function editarPrecio(p, pre) {
   const c = $('#ep-c', h.el), pr = $('#ep-p', h.el), pc = $('#ep-pct', h.el), rd = $('#ep-r', h.el);
   const act = () => {
     const m = margenInfo(num(pr.value), num(c.value), tasaDe(p));
-    $('#ep-m', h.el).innerHTML = m ? `Ganancia por unidad: <b class="${m.g < 0 ? 'neg' : 'pos'}">${money(m.g)}</b> · ${fmtN(m.sobreCosto, 1)}% sobre el costo` : '';
+    $('#ep-m', h.el).innerHTML = m ? ganTxt(m) : '';
     const s = num(c.value) > 0 && num(pc.value) > 0 ? precioDesdeCosto(num(c.value), num(pc.value), S.config.preciosConISV !== 'no', tasaDe(p), rd.value) : 0;
-    $('#ep-s', h.el).innerHTML = s ? `<span>Precio sugerido</span><b class="n">${money(s)}</b><button type="button" class="btn sm pri" id="ep-u">Usar</button>` : '';
+    $('#ep-s', h.el).innerHTML = s ? `<span>Precio sugerido${sugMg(s, num(c.value), tasaDe(p))}</span><b class="n">${money(s)}</b><button type="button" class="btn sm pri" id="ep-u">Usar</button>` : '';
     const u = $('#ep-u', h.el); if (u) u.onclick = () => { pr.value = s; act(); };
   };
   [c, pr, pc].forEach(i => i.addEventListener('input', act)); rd.addEventListener('change', act); act();
@@ -13443,6 +13447,9 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.112', fecha: '2026-12-02', items: [
+    { i: 'percent', t: 'Ganancia sobre el costo y margen, juntos', d: 'Al editar un producto o cambiar un precio ahora ves las dos cifras: cuánto ganas sobre el costo y tu margen sobre la venta (sin ISV). Por ejemplo, si compras en L 100 y vendes en L 130, ganas 30% sobre el costo, que es 23.1% de margen. El precio sugerido también te dice qué margen te deja. Tu punto de equilibrio se calcula con el margen.' }
+  ] },
   { v: '1.9.111', fecha: '2026-12-01', items: [
     { i: 'coin', t: 'Ventas al contado y al crédito en Inicio', d: 'En Inicio, debajo de tus ventas de hoy, ahora ves cuánto vendiste al contado (efectivo, tarjeta y transferencia) y cuánto al crédito, con una barra que muestra la proporción y cuánto te abonaron al momento. Toca «Al contado» para ir a Caja y «Al crédito» para ver quién te debe.' }
   ] },
