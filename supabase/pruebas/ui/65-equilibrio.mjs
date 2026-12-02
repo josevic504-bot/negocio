@@ -65,6 +65,6 @@ ok('Últimos 3 meses: muestra promedio por mes', /promedio por mes/.test(await t
 await pg.locator('[data-eqper="mes"]').click(); await pg.waitForTimeout(1500);
 ok('Automático no escribe nada en el servidor', JSON.stringify(db.T) === antes2);
 // Novedades
-const novedad = await pg.evaluate(() => NOVEDADES[0].v === APP_VER && /equilibrio automático/i.test(NOVEDADES[0].items[0].t));
+const novedad = await pg.evaluate(() => NOVEDADES.some(n => n.v === '1.9.109' && /equilibrio automático/i.test(n.items[0].t)));
 ok('Novedades 1.9.109', novedad);
 await cerrar(); process.exit(0);
