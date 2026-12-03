@@ -27,7 +27,7 @@ const PROMO_PRUEBA = { hasta: '2026-12-21', nota: 'Sorteo 20 de diciembre' };
 const CONTACTO_WA = '50433130265';  // WhatsApp para activar el sistema (con código de país)
 const URL_APP = 'https://app.molinasoluciones.com/'; // dirección pública de la app (para enlaces en correos)
 const CARPETA_DATOS = 'Gestión de Negocio VM – Datos';
-const VERSION = '1.9.115';
+const VERSION = '1.9.116';
 // Revisión de las hojas: cuando cambia, cada negocio agrega solo las columnas nuevas (giro, anticipo…) la próxima vez que abre el programa
 const ESQUEMA = '1.9.115-p1'; // fijo: solo se cambia cuando cambian las columnas (al cambiarlo, cada negocio revisa sus encabezados una vez)
 const DIAS_FOTO = 90;               // las fotos de productos agotados y sin movimiento por más de estos días se borran solas
@@ -409,6 +409,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'abono':           return lock_(() => unaVez_('ab', d, () => abono_(u, d)));
     case 'anularAbono':     return lock_(() => anularAbono_(u, d));
     case 'cuentaCliente':   return cuentaCliente_(u, d);
+    case 'carteraPlazos':   return carteraPlazos_(u, d);
     case 'compra':          return lock_(() => unaVez_('co', d, () => compra_(u, d)));
     case 'compras':         return compras_(u, d);
     case 'anularCompra':    return lock_(() => anularCompra_(u, d));
@@ -4818,26 +4819,65 @@ function plazoPlan_(p, total, porPagar, prima, cfg) {
   return { tasa: tasa, meses: meses, primer: primer, base: total, prima: prima, fin: fin, im: im, interes: interes, cuota: r2_(cuotas[0].c + cuotas[0].i), cuotas: cuotas, prod: prod, mora: mora };
 }
 
+// Estado de las cuotas: lo pagado a cuotas = (saldo financiado + intereses) − saldo (la mora se cobra y paga en el mismo abono)
+function diasEntre_(a, b) { return Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5); }
+function plazoEstado_(v) {
+  const pl = parseJ_(v.plazo, null); if (!pl || !Array.isArray(pl.cuotas)) return { morasPend: [] };
+  const hoy = hoy_(), cobradas = {}; (pl.moras || []).forEach(m => { cobradas[m.n] = 1; });
+  let ac = r2_(pl.fin + pl.interes - (Number(v.saldo) || 0));
+  const morasPend = [];
+  pl.cuotas.forEach(q => {
+    const tot = r2_(q.c + q.i), pag = Math.min(tot, Math.max(0, ac)); ac = r2_(ac - pag);
+    if (tot - pag > 0.004 && q.f < hoy && pl.mora && !cobradas[q.n]) { const dias = diasEntre_(q.f, hoy); if (dias > (Number(pl.mora.gracia) || 0)) morasPend.push({ n: q.n, dias: dias, monto: pl.mora.tipo === 'pct' ? r2_(tot * (Number(pl.mora.monto) || 0) / 100) : r2_(pl.mora.monto) }); }
+  });
+  return { morasPend: morasPend };
+}
+// Cartera de ventas a plazos: ventas con plan y los pagos que se les aplicaron (el estado de cada cuota lo arma la app)
+function carteraPlazos_(u, d) {
+  req_(u, ['admin','cajero']);
+  const cm = porId_(rows_('Clientes'));
+  const ventas = rows_('Ventas').filter(v => v.plazo && !v.anulada && !v.corregida).map(v => ({ id: v.id, numero: v.numero, fecha: v.fecha, clienteId: v.clienteId, cliente: cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || '', telefono: cm[v.clienteId] ? cm[v.clienteId].telefono || '' : '', total: v.total, recibido: v.recibido, metodoPrima: v.metodo, saldo: v.saldo, plazo: v.plazo }));
+  const ids = {}; ventas.forEach(v => { ids[v.id] = 1; });
+  const abonos = rows_('Abonos').filter(a => !a.anulado && parseJ_(a.aplicado, []).some(x => ids[x.id])).map(a => ({ id: a.id, fecha: a.fecha, metodo: a.metodo, monto: a.monto, aplicado: a.aplicado }));
+  return { ventas: ventas, abonos: abonos };
+}
+
 function abono_(u, d) {
   req_(u, ['admin','cajero']);
   const cli = rows_('Clientes').find(c => c.id === d.clienteId);
   if (!cli) throw new Error('Selecciona un cliente');
   const monto = r2_(d.monto);
   if (!(monto > 0)) throw new Error('El monto debe ser mayor a cero');
-  const pend = rows_('Ventas').filter(v => v.clienteId === cli.id && !v.anulada && v.saldo > 0.004).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
+  let pend = rows_('Ventas').filter(v => v.clienteId === cli.id && !v.anulada && v.saldo > 0.004).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
+  // Ventas a plazos (1.9.116): el abono puede ir primero a una venta elegida y cobrar la mora de cuotas atrasadas
+  const primero = d.mora && d.mora.ventaId ? d.mora.ventaId : d.ventaId;
+  if (primero && pend.some(v => v.id === primero)) pend = pend.filter(v => v.id === primero).concat(pend.filter(v => v.id !== primero));
+  let moraV = null, moraTot = 0, moraQ = [];
+  if (d.mora && d.mora.ventaId) {
+    moraV = pend.find(v => v.id === d.mora.ventaId && v.plazo);
+    if (!moraV) throw new Error('Esa venta a plazos ya no tiene saldo');
+    const pedidas = (Array.isArray(d.mora.cuotas) ? d.mora.cuotas : []).map(Number);
+    (plazoEstado_(moraV).morasPend || []).filter(x => pedidas.indexOf(x.n) >= 0).forEach(x => { moraTot = r2_(moraTot + x.monto); moraQ.push({ n: x.n, monto: x.monto, f: hoy_() }); });
+    if (!(moraTot > 0)) throw new Error('Esas cuotas no tienen mora pendiente');
+    if (monto < moraTot - 0.004) throw new Error('El abono debe cubrir al menos la mora (' + money_(moraTot, config_()) + ')');
+    moraV.saldo = r2_(moraV.saldo + moraTot);
+  }
   const deuda = r2_(pend.reduce((a, v) => a + v.saldo, 0));
   if (monto > deuda + 0.004) throw new Error('El abono es mayor que el saldo (' + money_(deuda, config_()) + ')');
   let resta = monto;
   const aplicado = [];
   pend.forEach(v => {
-    if (resta <= 0.004) return;
+    if (resta <= 0.004 && v !== moraV) return;
     const x = r2_(Math.min(resta, v.saldo));
-    upsert_('Ventas', { id: v.id, saldo: r2_(v.saldo - x) });
-    aplicado.push({ id: v.id, numero: v.numero, monto: x });
+    const upd = { id: v.id, saldo: r2_(v.saldo - x) };
+    if (v === moraV) { const pl = parseJ_(v.plazo, {}); pl.moras = (pl.moras || []).concat(moraQ); upd.plazo = JSON.stringify(pl); }
+    upsert_('Ventas', upd);
+    aplicado.push(v === moraV ? { id: v.id, numero: v.numero, monto: x, mora: moraTot } : { id: v.id, numero: v.numero, monto: x });
     resta = r2_(resta - x);
   });
   const metodo = ['Efectivo','Tarjeta','Transferencia'].indexOf(d.metodo) >= 0 ? d.metodo : 'Efectivo';
   const a = upsert_('Abonos', { fecha: ahora_(), clienteId: cli.id, monto: monto, metodo: metodo, aplicado: JSON.stringify(aplicado), usuarioId: u.id, nota: txt_(d.nota, 200), anulado: false, sucursal: tiendaReq_(u, d) || (girosActivos_().length > 1 ? girosActivos_()[0] : '') });
+  if (moraV) { const pl = parseJ_(rows_('Ventas').find(v => v.id === moraV.id).plazo, {}); (pl.moras || []).forEach(m => { if (!m.ab && moraQ.some(q => q.n === m.n)) m.ab = a.id; }); upsert_('Ventas', { id: moraV.id, plazo: JSON.stringify(pl) }); }
   return { abono: a, saldo: saldosClientes_()[cli.id] || 0 };
 }
 
@@ -4850,7 +4890,10 @@ function anularAbono_(u, d) {
     if (vl) throw new Error('Este anticipo ya se aplicó en la venta ' + vl.numero + '. Anula primero esa venta.'); }
   noMuyViejo_(a, a.metodo === 'Efectivo', 'Este abono');
   const vm = porId_(rows_('Ventas'));
-  parseJ_(a.aplicado, []).forEach(x => { const v = vm[x.id]; if (v && !v.anulada) upsert_('Ventas', { id: v.id, saldo: r2_(v.saldo + x.monto) }); });
+  parseJ_(a.aplicado, []).forEach(x => { const v = vm[x.id]; if (!v || v.anulada) return;
+    const upd = { id: v.id, saldo: r2_(v.saldo + x.monto - (Number(x.mora) || 0)) };
+    if (x.mora && v.plazo) { const pl = parseJ_(v.plazo, {}); pl.moras = (pl.moras || []).filter(m => m.ab !== a.id); upd.plazo = JSON.stringify(pl); }
+    upsert_('Ventas', upd); });
   upsert_('Abonos', { id: a.id, anulado: true, anulacion: marca_(), nota: (a.nota ? a.nota + ' · ' : '') + 'Anulado por ' + u.nombre + ' ' + ahora_().replace('T', ' ') });
   return { saldo: saldosClientes_()[a.clienteId] || 0 };
 }
@@ -8134,7 +8177,8 @@ function asientosDerivados_(desde, hasta) {
   });
 
   rows_('Abonos').forEach(a => {
-    emite(a.id, a.fecha, 'cobro', (a.ref ? 'Anticipo de cliente' : 'Cobro a cliente') + (a.ref ? ' · ' + a.ref : ''), a.id, [lin_(ctaMetodo_(m, a.metodo), a.monto, 0, a.metodo), lin_(m.cxc, 0, a.monto, cm[a.clienteId] ? cm[a.clienteId].nombre : 'Cliente')], a.anulado, cm[a.clienteId] ? cm[a.clienteId].nombre : '', fAnul(a));
+    const mora = r2_(parseJ_(a.aplicado, []).reduce((t, x) => t + (Number(x.mora) || 0), 0)); // venta a plazos: la mora no estaba en cuentas por cobrar
+    emite(a.id, a.fecha, 'cobro', (a.ref ? 'Anticipo de cliente' : 'Cobro a cliente') + (a.ref ? ' · ' + a.ref : ''), a.id, [lin_(ctaMetodo_(m, a.metodo), a.monto, 0, a.metodo), lin_(m.cxc, 0, r2_(a.monto - mora), cm[a.clienteId] ? cm[a.clienteId].nombre : 'Cliente')].concat(mora > 0 ? [lin_(m.otrosIngresos, 0, mora, 'Mora venta a plazos')] : []), a.anulado, cm[a.clienteId] ? cm[a.clienteId].nombre : '', fAnul(a));
   });
 
   rows_('Compras').forEach(c => {
