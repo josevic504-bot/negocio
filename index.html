@@ -626,6 +626,14 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .sug{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;background:var(--pri2);border-radius:12px;padding:9px 12px}
 .sug b{font-size:18px;color:var(--pri);margin-right:auto}
 .sug-mg{display:block;font-size:12px;font-weight:500;color:var(--mut);margin-top:2px}
+.plz-box{border:1.5px solid var(--line);border-radius:16px;padding:10px 12px;margin:4px 0 12px}.plz-box.on{border-color:var(--pri);background:var(--pri2)}
+.plz-sw{margin:0}.plz-sw small{display:block;color:var(--mut);font-size:12px;font-weight:400}.plz-g3{display:grid;grid-template-columns:1.1fr 1fr .8fr;gap:8px;margin-top:10px;align-items:end}.plz-g3 .fld span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plz-res{background:var(--card);border-radius:12px;padding:6px 10px;margin:4px 0 8px}.plz-res .tot{display:flex;justify-content:space-between;padding:3px 0;font-size:13.5px}.plz-res .tot span{color:var(--mut)}.plz-res .tot.g{border-top:1px dashed var(--line);margin-top:3px;padding-top:6px;font-size:16px}.plz-res .tot.g b{color:var(--pri)}
+.plz-prod{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1.5px dashed var(--pri);border-radius:12px;padding:8px 10px;background:var(--card);margin:8px 0;color:var(--ink);font:inherit}.plz-prod div{flex:1;min-width:0}.plz-prod small{display:block;color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plz-prod i{font-style:normal;color:var(--pri);font-weight:600;font-size:13px}
+.plz-cli{border:1.5px solid var(--pri);border-radius:16px;padding:10px 12px 2px;margin:2px 0 12px;background:var(--pri2)}.plz-cli-t{display:block;color:var(--pri);font-size:14px;margin-bottom:6px}
+.plz-rv{display:flex;align-items:center;gap:10px;border:1.5px solid var(--pri);border-radius:14px;padding:10px 12px;margin:10px 0;background:var(--pri2);text-align:left}.plz-rv>div{flex:1;min-width:0}.plz-rv small{display:block;color:var(--mut);font-size:12px}
+.plz-tabla{overflow-x:auto}.plz-tabla table{width:100%;border-collapse:collapse;font-size:13px}.plz-tabla th,.plz-tabla td{padding:6px 5px;text-align:right;border-bottom:1px solid var(--line)}.plz-tabla th:nth-child(-n+2),.plz-tabla td:nth-child(-n+2){text-align:left}.plz-tabla tfoot td{font-weight:700}
+.plz-doc-prev{background:#fff;border-radius:12px;padding:14px;box-shadow:var(--sh)}.ck-chip{cursor:pointer}.ck-chip input{margin-right:4px}
 .stk-now{display:flex;align-items:center;gap:8px}.stk-now b{font-size:20px;min-width:40px}
 .ficha{display:flex;gap:14px;align-items:center}.ficha .kv{flex:1;margin:0}
 /* ===== Precios ===== */
@@ -1850,7 +1858,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.114';
+const APP_VER = '1.9.115';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -6658,8 +6666,8 @@ function abrirCobro() {
       <div class="fld"><span>Forma de pago</span><div class="pays">${pagos.map(([m, i]) => `<button class="pay ${metodo === m ? 'on' : ''}" data-a="cbMet" data-m="${m}">${ic(i)}${m === 'Transferencia' ? 'Transfer.' : m}</button>`).join('')}</div></div>
       ${metodo === 'Efectivo' ? `<div class="f2"><label class="fld"><span>Recibido</span><input id="cb-rec" inputmode="decimal" placeholder="${fmtN(porPagar)}" value="${esc(S.ticket.recibido || '')}"></label><div class="fld"><span>&nbsp;</span><div class="rapidos">${billetes(porPagar).map(b => `<button class="chip" data-a="cbRec" data-v="${b}">${b === porPagar ? 'Exacto' : fmtN(b, 0)}</button>`).join('')}</div></div></div>
         <div class="cambio" id="cb-cambio"></div>` : ''}
-      ${metodo === 'Crédito' ? `${!cli ? `<div class="aviso warn sm">${ic('alert', 18)}<div>${S.ticket.clienteNombre ? `Para vender al crédito, <b>${esc(S.ticket.clienteNombre)}</b> debe estar guardado como cliente: tócalo en la lista o guárdalo con el botón +.` : 'Para vender al crédito elige un cliente registrado.'}</div></div>` : ''}<label class="fld"><span>Abono inicial (opcional)</span><input id="cb-ant" inputmode="decimal" placeholder="0.00" value="${esc(S.ticket.anticipoCred || '')}"></label>
-        <div class="cambio warn" id="cb-cred"></div>` : ''}
+      ${metodo === 'Crédito' ? `${!cli ? `<div class="aviso warn sm">${ic('alert', 18)}<div>${S.ticket.clienteNombre ? `Para vender al crédito, <b>${esc(S.ticket.clienteNombre)}</b> debe estar guardado como cliente: tócalo en la lista o guárdalo con el botón +.` : 'Para vender al crédito elige un cliente registrado.'}</div></div>` : ''}${plzOn(cli) ? plzBloque(cli) : ''}${plzActivo(cli) ? '' : `<label class="fld"><span>Abono inicial (opcional)</span><input id="cb-ant" inputmode="decimal" placeholder="0.00" value="${esc(S.ticket.anticipoCred || '')}"></label>`}
+        ${plzActivo(cli) ? '' : '<div class="cambio warn" id="cb-cred"></div>'}` : ''}
       <label class="fld"><span>Nota (opcional)</span><input id="cb-nota" maxlength="200" value="${esc(S.ticket.nota || '')}"></label>`;
     const rec = $('#cb-rec', h.el), antI = $('#cb-ant', h.el);
     const upd = () => {
@@ -6685,11 +6693,12 @@ function abrirCobro() {
     $('#cb-nota', h.el).addEventListener('input', e => { S.ticket.nota = e.target.value; });
     const cwPl = $('#cb-cwpl', h.el); if (cwPl) cwPl.addEventListener('input', () => { (S.ticket.cw || (S.ticket.cw = {})).placa = cwPl.value; guardarTicket(); });
     if (susOn()) susBindCobro(h.el, pinta);
+    if (metodo === 'Crédito') plzBind(h.el, t.total, porPagar, pinta);
     $$('.cb-serie', h.el).forEach(i => i.addEventListener('input', () => { S.ticket.items[i.dataset.k].serie = i.value; guardarTicket(); }));
     const mesa = $('#cb-mesa', h.el), cocina = $('#cb-cocina', h.el);
     if (mesa) mesa.addEventListener('input', () => { S.ticket.mesa = mesa.value; guardarTicket(); });
     if (cocina) cocina.addEventListener('input', () => { S.ticket.cocina = cocina.value; guardarTicket(); });
-    h.botones([{ t: `${ic('check')} Cobrar ${money(porPagar)}`, cls: 'pri big', fn: cobrar }]);
+    h.botones([{ t: metodo === 'Crédito' && plzActivo(cli) ? `${ic('cal')} Vender a plazos` : `${ic('check')} Cobrar ${money(porPagar)}`, cls: 'pri big', fn: cobrar }]);
   };
   h.pinta = pinta;
   S.hCobro = h;
@@ -6714,6 +6723,7 @@ function abrirCobro() {
     const antC = (S.ticket.ordenId || S.ticket.agendaId || S.ticket.pedidoId || S.ticket.cotizacionId) ? Math.min(num(S.ticket.anticipo), t.total) : 0;
     if (metodo === 'Efectivo') datos.recibido = S.ticket.recibido && String(S.ticket.recibido).trim() ? num(S.ticket.recibido) : r2(t.total - antC);
     if (metodo === 'Crédito') { if (!S.ticket.clienteId) throw new Error('Elige un cliente para vender al crédito'); datos.recibido = num(S.ticket.anticipoCred); }
+    if (metodo === 'Crédito' && plzActivo(byId(S.clientes, S.ticket.clienteId))) datos.plazo = plzDatosVenta(byId(S.clientes, S.ticket.clienteId), t.total - antC);
     if (sarOn()) {
       const rtn = ($('#cb-rtn', h.el) || {}).value || '';
       if (rtn.replace(/\D/g, '') && rtn.replace(/\D/g, '').length !== 14) throw new Error('El RTN del cliente debe tener 14 números');
@@ -6734,10 +6744,10 @@ function abrirCobro() {
       pintarBarraRed();
       ventaLista(it.v, it.det, []);
     };
-    if (offOn() && cobroSimple() && (S.sinRed || navigator.onLine === false)) return guardarSinRed();
+    if (offOn() && cobroSimple() && !datos.plazo && (S.sinRed || navigator.onLine === false)) return guardarSinRed();
     let r;
     try { r = await api('venta', datos); }
-    catch (e) { if (e && e.sinRed && offOn() && cobroSimple()) return guardarSinRed(); throw e; }
+    catch (e) { if (e && e.sinRed && offOn() && cobroSimple() && !datos.plazo) return guardarSinRed(); throw e; }
     try { navigator.vibrate && navigator.vibrate([35, 50, 70]); } catch (e) {}
     if (r.sar) S.sar = r.sar;
     S.productos = r.productos; if (colaV().length) ajustarPorCola();
@@ -6753,6 +6763,128 @@ function abrirCobro() {
     ventaLista(r.venta, r.detalle, r.accesos);
   };
   pinta();
+}
+/* ===================== VENTAS A PLAZOS (1.9.115) =====================
+ * Venta al crédito con prima, interés fijo mensual sobre el precio completo y cuotas mensuales iguales (capital + interés).
+ * El servidor rehace el cálculo (plazoPlan_) y lo guarda en la venta; aquí solo se muestra y se arma el contrato. */
+const PLZ_CAMPOS = [['dni', 'DNI'], ['direccion', 'Dirección'], ['trabajo', 'Dónde trabaja'], ['referencias', 'Referencias'], ['aval', 'Aval'],
+  ['marca', 'Marca y modelo'], ['anio', 'Año'], ['color', 'Color'], ['serie', 'N.º de serie o chasis (VIN)'], ['motor', 'N.º de motor'], ['placa', 'Placa o registro']];
+const plzPct = x => { x = num(x); return fmtN(x, x % 1 ? (Math.round(x * 100) % 10 ? 2 : 1) : 0); };
+const plzCampo = k => String(S.config.plzCampos || '').split(',').includes(k);
+const plzOn = cli => modOn('plazos') && !!cli;
+const plzActivo = cli => plzOn(cli) && !!(S.ticket.plz && S.ticket.plz.on);
+function mesSumado(f, k) { const a = +f.slice(0, 4), m = +f.slice(5, 7) - 1 + k, d = +f.slice(8, 10), y = a + Math.floor(m / 12), mm = ((m % 12) + 12) % 12, u = new Date(Date.UTC(y, mm + 1, 0)).getUTCDate(); return y + '-' + String(mm + 1).padStart(2, '0') + '-' + String(Math.min(d, u)).padStart(2, '0'); }
+// Mismo cálculo que plazoPlan_ del servidor
+function plzCalc(total, porPagar, p) {
+  const prima = r2(Math.min(Math.max(0, num(p.prima)), porPagar)), tasa = num(p.tasa), meses = parseInt(p.meses, 10) || 0;
+  const fin = r2(porPagar - prima), im = r2(total * tasa / 100), interes = r2(im * meses), cuotas = [];
+  let ac = 0, ai = 0;
+  if (meses >= 1 && meses <= 60 && /^\d{4}-\d{2}-\d{2}$/.test(p.primer || '')) for (let k = 0; k < meses; k++) { const ult = k === meses - 1, c = ult ? r2(fin - ac) : r2(fin / meses), i = ult ? r2(interes - ai) : im; ac = r2(ac + c); ai = r2(ai + i); cuotas.push({ n: k + 1, f: mesSumado(p.primer, k), c, i }); }
+  return { prima, tasa, meses, fin, im, interes, base: total, cuotas, cuota: cuotas.length ? r2(cuotas[0].c + cuotas[0].i) : 0 };
+}
+function plzMoraTxt(m) { if (!m) return ''; return `${m.tipo === 'pct' ? plzPct(m.monto) + ' % de la cuota' : money(num(m.monto))} por cuota atrasada${num(m.gracia) ? ', después de ' + num(m.gracia) + ' días de gracia' : ''}`; }
+function plzMoraCfg() { return S.config.plzMora === 'si' ? { tipo: S.config.plzMoraTipo === 'pct' ? 'pct' : 'fijo', monto: S.config.plzMoraMonto, gracia: S.config.plzMoraGracia } : null; }
+// Datos del producto propuestos: el artículo de mayor precio del ticket y la opción elegida (color, talla…)
+function plzProdBase() {
+  const it = S.ticket.items.slice().sort((a, b) => b.precio * b.cantidad - a.precio * a.cantidad)[0] || {};
+  const pr = (S.ticket.plz && S.ticket.plz.prod) || {};
+  return Object.assign({ marca: it.descripcion || '', color: String(it.variante || '').split(/[·,/]/)[0].trim(), anio: '', serie: it.serie || '', motor: '', placa: '', otros: '' }, Object.fromEntries(Object.entries(pr).filter(([k, v]) => v !== undefined && v !== '')));
+}
+function plzBloque(cli) {
+  const pz = S.ticket.plz || {}, on = !!pz.on;
+  if (on && pz.tasa === undefined) Object.assign(pz, { tasa: S.config.plzTasa || '3', meses: S.config.plzMeses || '12', primer: mesSumado(hoy(), 1), prima: S.ticket.anticipoCred || '' });
+  const pb = plzProdBase(), mora = plzMoraCfg();
+  return `<div class="plz-box ${on ? 'on' : ''}"><label class="sw-row plz-sw"><input type="checkbox" id="plz-on" ${on ? 'checked' : ''}><span class="sw"></span><div><b>Venta a plazos (con interés)</b><small>Prima, interés mensual y cuotas</small></div></label>
+    ${on ? `<div class="plz-g3"><label class="fld"><span>Prima</span><input id="plz-pr" inputmode="decimal" placeholder="0.00" value="${esc(pz.prima || '')}"></label><label class="fld"><span>Interés al mes %</span><input id="plz-ta" inputmode="decimal" value="${esc(pz.tasa)}"></label><label class="fld"><span>Meses</span><input id="plz-me" inputmode="numeric" value="${esc(pz.meses)}"></label></div>
+    <label class="fld"><span>Primer pago (luego, cada mes)</span><input id="plz-f" type="date" min="${hoy()}" value="${esc(pz.primer)}"></label>
+    <div class="plz-res" id="plz-res"></div>
+    ${mora ? `<div class="aviso warn sm">${ic('alert', 16)}<div>Mora: ${esc(plzMoraTxt(mora))}.</div></div>` : ''}
+    <button type="button" class="plz-prod" data-a="plzProd">${ic('box', 20)}<div><b>Datos del producto</b><small>${esc([pb.marca, pb.anio, pb.color, pb.serie ? 'serie …' + pb.serie.slice(-4) : ''].filter(Boolean).join(' · ') || 'Toca para llenar serie, motor…')}</small></div><i>Editar</i></button>
+    <button type="button" class="btn sm" data-a="plzTabla">${ic('doc', 16)} Ver tabla de pagos</button>` : ''}</div>`;
+}
+function plzBind(el, total, porPagar, repinta) {
+  const on = $('#plz-on', el); if (!on) return;
+  on.addEventListener('change', () => { S.ticket.plz = Object.assign(S.ticket.plz || {}, { on: on.checked }); guardarTicket(); repinta(); });
+  const res = () => {
+    const box = $('#plz-res', el); if (!box) return;
+    const c = plzCalc(total, porPagar, S.ticket.plz);
+    box.innerHTML = c.fin <= 0 ? '<div class="tot"><span>La prima cubre todo el precio</span></div>' : !c.cuotas.length ? '<div class="tot"><span>Escribe los meses (1 a 60) y la fecha del primer pago</span></div>' :
+      `<div class="tot"><span>Saldo a financiar</span><b class="n">${money(c.fin)}</b></div><div class="tot"><span>Interés (${plzPct(c.tasa)} % de ${money(total)} × ${c.meses})</span><b class="n">${money(c.interes)}</b></div>
+       <div class="tot"><span>Total a pagar en cuotas</span><b class="n">${money(c.fin + c.interes)}</b></div><div class="tot g"><span>${c.meses} ${c.meses === 1 ? 'cuota' : 'cuotas'} de</span><b class="n">${money(c.cuota)}</b></div>
+       <small class="hint">Cada cuota: ${money(c.cuotas[0].c)} a capital + ${money(c.cuotas[0].i)} de interés</small>`;
+  };
+  [['#plz-pr', 'prima'], ['#plz-ta', 'tasa'], ['#plz-me', 'meses'], ['#plz-f', 'primer']].forEach(([q, k]) => { const i = $(q, el); if (i) i.addEventListener('input', () => { S.ticket.plz[k] = i.value; if (k === 'prima') S.ticket.anticipoCred = i.value; guardarTicket(); res(); }); });
+  ACC.plzProd = () => plzFormProd(repinta);
+  ACC.plzTabla = () => plzVerTabla(plzCalc(total, porPagar, S.ticket.plz));
+  res();
+}
+function plzFormProd(repinta) {
+  const pb = plzProdBase(), f = (k, t, extra) => `<label class="fld"><span>${t}${['serie', 'motor'].includes(k) && plzCampo(k) ? ' *' : ''}</span>${extra || `<input id="pp-${k}" maxlength="60" value="${esc(pb[k] || '')}">`}</label>`;
+  const h = hoja({ titulo: 'Datos del producto', html: `<p class="sm mut" style="margin:0 0 10px">Salen en el contrato y en la ficha del cliente. Cada unidad tiene su propia serie.</p>
+    ${f('marca', 'Marca y modelo')}<div class="f2">${plzCampo('anio') || pb.anio ? f('anio', 'Año', `<input id="pp-anio" inputmode="numeric" maxlength="4" value="${esc(pb.anio || '')}">`) : ''}${plzCampo('color') || pb.color ? f('color', 'Color') : ''}</div>
+    ${plzCampo('serie') || pb.serie ? f('serie', 'N.º de serie o chasis (VIN)', `<div class="input-row"><input id="pp-serie" maxlength="40" value="${esc(pb.serie || '')}" style="text-transform:uppercase"><button type="button" class="btn icon" data-a="ppScan" title="Escanear">${ic('barcode', 20)}</button></div>`) : ''}
+    ${plzCampo('motor') || pb.motor ? f('motor', 'N.º de motor') : ''}${plzCampo('placa') || pb.placa ? f('placa', 'Placa o registro (si aplica)') : ''}
+    <label class="fld"><span>Otros datos (opcional)</span><textarea id="pp-otros" rows="2" maxlength="200" placeholder="Ej.: garantía de 1 año, accesorios entregados">${esc(pb.otros || '')}</textarea></label>` });
+  ACC.ppScan = () => escanearCodigo(c => { $('#pp-serie', h.el).value = String(c).toUpperCase(); }, true);
+  h.botones([{ t: 'Listo', cls: 'pri', fn: () => {
+    const o = {}; ['marca', 'anio', 'color', 'serie', 'motor', 'placa', 'otros'].forEach(k => { const i = $('#pp-' + k, h.el); if (i) o[k] = i.value.trim(); });
+    if (o.serie) o.serie = o.serie.toUpperCase();
+    S.ticket.plz = Object.assign(S.ticket.plz || {}, { prod: o }); guardarTicket(); h.cerrar(); repinta();
+  } }]);
+}
+function plzVerTabla(c) {
+  if (!c.cuotas.length) return toast('Escribe los meses y la fecha del primer pago', 'error');
+  let sc = c.fin;
+  hoja({ titulo: 'Tabla de pagos', ancho: 1, html: `<div class="plz-tabla"><table><thead><tr><th>#</th><th>Fecha</th><th>Capital</th><th>Interés</th><th>Cuota</th><th>Saldo</th></tr></thead><tbody>${c.cuotas.map(q => { sc = r2(sc - q.c); return `<tr><td>${q.n}</td><td>${esc(fFechaC(q.f))}</td><td>${fmtN(q.c)}</td><td>${fmtN(q.i)}</td><td><b>${fmtN(r2(q.c + q.i))}</b></td><td>${fmtN(Math.max(0, sc))}</td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td colspan="2">Totales</td><td>${fmtN(c.fin)}</td><td>${fmtN(c.interes)}</td><td>${fmtN(r2(c.fin + c.interes))}</td><td></td></tr></tfoot></table></div>` });
+}
+function plzDatosVenta(cli, porPagar) {
+  const pz = S.ticket.plz || {}, pb = plzProdBase();
+  if (plzCampo('dni') && !(cli && cli.dni)) throw new Error('Falta el DNI de ' + (cli ? cli.nombre : 'el cliente') + ': agrégalo en su ficha (Clientes) antes de vender a plazos');
+  if (num(pz.prima) >= porPagar) throw new Error('La prima cubre todo el precio: cóbralo de contado');
+  if (plzCampo('serie') && !pb.serie) throw new Error('Falta el N.º de serie o chasis: toca «Datos del producto»');
+  if (plzCampo('motor') && !pb.motor) throw new Error('Falta el N.º de motor: toca «Datos del producto»');
+  return { tasa: num(pz.tasa), meses: parseInt(pz.meses, 10) || 0, primer: pz.primer || '', prod: pb };
+}
+const plzDe = v => { try { return v && v.plazo ? (typeof v.plazo === 'string' ? JSON.parse(v.plazo) : v.plazo) : null; } catch (e) { return null; } };
+function plzResumenVenta(v) {
+  const pl = plzDe(v); if (!pl) return '';
+  return `<div class="plz-rv">${ic('cal', 20)}<div><b>Venta a plazos · ${pl.meses} ${pl.meses === 1 ? 'cuota' : 'cuotas'} de ${money(pl.cuota)}</b><small>Prima ${money(pl.prima)} · primer pago ${esc(fFechaC(pl.primer))} · contrato ${esc(pl.num || '')}</small></div><button class="btn sm pri" data-a="plzContrato" data-id="${esc(v.id)}">${ic('doc', 16)} Contrato</button></div>`;
+}
+ACC.plzContrato = el => {
+  const id = el.dataset.id, v = [S.ultVenta && S.ultVenta.v].concat(S.cuentaVentas || []).find(x => x && x.id === id); if (!v) return;
+  const html = plzContratoHtml(v);
+  const h = hoja({ titulo: 'Contrato ' + esc((plzDe(v) || {}).num || ''), ancho: 1, html: `<div class="plz-doc-prev">${html}</div>` });
+  h.botones([{ t: `${ic('print', 18)} Imprimir o guardar PDF`, cls: 'pri', fn: () => imprimirContrato(html) }]);
+};
+function plzContratoHtml(v) {
+  const pl = plzDe(v), cfg = S.config, cli = byId(S.clientes, v.clienteId) || {}, pd = pl.prod || {};
+  const fila = (t, x) => x ? `<div><span>${t}:</span> ${esc(x)}</div>` : '';
+  let sc = pl.fin;
+  const filas = pl.cuotas.map(q => { sc = r2(sc - q.c); return `<tr><td>${q.n}</td><td>${esc(fFechaC(q.f))}</td><td>${money(q.c)}</td><td>${money(q.i)}</td><td><b>${money(r2(q.c + q.i))}</b></td><td>${money(Math.max(0, sc))}</td></tr>`; }).join('');
+  const cl = ['El comprador pagará las cuotas en las fechas indicadas en el plan de pagos.'];
+  if (pl.mora) cl.push('Mora: por cada cuota pagada después de ' + (num(pl.mora.gracia) ? num(pl.mora.gracia) + ' días de' : 'la fecha de') + ' su vencimiento se cobrará ' + (pl.mora.tipo === 'pct' ? plzPct(pl.mora.monto) + ' % de la cuota' : money(num(pl.mora.monto))) + '.');
+  cl.push('Los intereses se calculan como interés fijo mensual del ' + plzPct(pl.tasa) + ' % sobre el precio de contado del producto (' + money(pl.base) + '). El ISV corresponde al precio del producto; los intereses no llevan ISV.');
+  String(cfg.plzClausulas || '').split(/\n\s*\n|\n/).map(x => x.trim()).filter(Boolean).forEach(x => cl.push(x));
+  const fechaV = parseLocal(v.fecha).toLocaleDateString('es-HN', { day: '2-digit', month: 'long', year: 'numeric' });
+  const prodTxt = [pd.marca, pd.anio, pd.color ? 'color ' + pd.color.toLowerCase() : ''].filter(Boolean).join(', ');
+  return `<div class="plz-ct"><style>.plz-ct{font:12.5px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;color:#1f1a24}.plz-ct .hd{display:flex;justify-content:space-between;gap:16px;border-bottom:3px solid var(--pri,#d10f6f);padding-bottom:8px;margin-bottom:10px}
+.plz-ct h1{font-family:var(--serif,Georgia,serif);font-size:26px;margin:0;color:var(--h1,#8e0a5a)}.plz-ct .hd small,.plz-ct .neg{color:#77707f;font-size:11.5px}.plz-ct .neg{text-align:right}.plz-ct .neg b{color:#1f1a24;font-size:13.5px}
+.plz-ct h3{font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--pri,#d10f6f);margin:12px 0 5px}.plz-ct .g2{display:grid;grid-template-columns:1fr 1fr;gap:3px 20px}.plz-ct .g2 span{color:#77707f}
+.plz-ct .cond{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.plz-ct .cond div{background:#fdf6f9;border-radius:8px;padding:6px 8px}.plz-ct .cond span{display:block;color:#77707f;font-size:10.5px}.plz-ct .cond b{font-size:13.5px}.plz-ct .cond .k b{color:var(--pri,#d10f6f)}
+.plz-ct table{width:100%;border-collapse:collapse;font-size:11.5px}.plz-ct th{background:var(--h1,#8e0a5a);color:#fff;font-weight:600;padding:5px;text-align:right}.plz-ct td{padding:4px 5px;border-bottom:1px solid #f1e3ea;text-align:right}
+.plz-ct th:nth-child(-n+2),.plz-ct td:nth-child(-n+2){text-align:left}.plz-ct tfoot td{font-weight:700;border-top:2px solid var(--h1,#8e0a5a)}.plz-ct ol{margin:4px 0;padding-left:18px}.plz-ct li{margin-bottom:3px}
+.plz-ct .fir{display:grid;grid-template-columns:1fr 1fr;gap:50px;margin-top:44px;text-align:center}.plz-ct .fir div{border-top:1px solid #1f1a24;padding-top:5px}.plz-ct .pie{margin-top:14px;font-size:10px;color:#77707f;text-align:center}
+@media (max-width:520px){.plz-ct .cond{grid-template-columns:1fr 1fr}.plz-ct .g2{grid-template-columns:1fr}.plz-ct .hd{flex-direction:column}.plz-ct .neg{text-align:left}}</style>
+  <div class="hd"><div><h1>Contrato de venta al crédito</h1><small>N.º ${esc(pl.num || '')} · ${esc(fechaV)} · venta ${esc(v.numero)}</small></div><div class="neg"><b>${esc(cfg.nombre || '')}</b>${cfg.rtn ? '<br>RTN ' + esc(fmtRtn(cfg.rtn)) : ''}${cfg.direccion ? '<br>' + esc(cfg.direccion) : ''}${cfg.telefono ? '<br>Tel. ' + esc(cfg.telefono) : ''}</div></div>
+  <h3>Comprador</h3><div class="g2">${fila('Nombre', cli.nombre || v.clienteNombre)}${fila('DNI', cli.dni)}${fila('Dirección', cli.direccion)}${fila('Teléfono', cli.telefono)}${fila('Trabaja en', cli.trabajo)}${fila('Referencias', String(cli.referencias || '').split('\n').join(' · '))}${fila('Aval o fiador', cli.aval)}</div>
+  <h3>Producto vendido</h3><div class="g2">${fila('Producto', prodTxt)}${fila('N.º de serie o chasis (VIN)', pd.serie)}${fila('N.º de motor', pd.motor)}${fila('Placa o registro', pd.placa)}<div><span>Precio de contado:</span> ${money(pl.base)} (ISV incluido)</div>${fila('Otros datos', pd.otros)}</div>
+  <h3>Condiciones del crédito</h3><div class="cond"><div><span>Prima</span><b>${money(pl.prima)}</b></div><div><span>Saldo a financiar</span><b>${money(pl.fin)}</b></div><div><span>Interés fijo mensual</span><b>${plzPct(pl.tasa)} % · ${money(pl.im)}</b></div><div><span>Plazo</span><b>${pl.meses} ${pl.meses === 1 ? 'mes' : 'meses'}</b></div>
+    <div><span>Total de intereses</span><b>${money(pl.interes)}</b></div><div><span>Total en cuotas</span><b>${money(r2(pl.fin + pl.interes))}</b></div><div><span>Total con prima</span><b>${money(r2(pl.fin + pl.interes + pl.prima))}</b></div><div class="k"><span>Cuota mensual</span><b>${money(pl.cuota)}</b></div></div>
+  <h3>Plan de pagos</h3><table><thead><tr><th>Cuota</th><th>Fecha de pago</th><th>Capital</th><th>Interés</th><th>Cuota</th><th>Saldo de capital</th></tr></thead><tbody>${filas}</tbody><tfoot><tr><td colspan="2">Totales</td><td>${money(pl.fin)}</td><td>${money(pl.interes)}</td><td>${money(r2(pl.fin + pl.interes))}</td><td></td></tr></tfoot></table>
+  <h3>Cláusulas</h3><ol>${cl.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+  <div class="fir"><div>Vendedor<br><small>${esc(cfg.nombre || '')}</small></div><div>Comprador<br><small>${esc(cli.nombre || v.clienteNombre || '')}${cli.dni ? ' · DNI ' + esc(cli.dni) : ''}</small></div></div>
+  <div class="pie">Generado con Gestión de Negocio VM · Molina Soluciones Digitales</div></div>`;
 }
 function billetes(t) {
   const s = new Set([t]);
@@ -6815,7 +6947,7 @@ function ventaLista(v, det, accesos) {
   const h = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic('check', 40)}</i><h2>${v.factura ? '¡Factura emitida!' : v.prov ? '¡Venta guardada!' : '¡Venta registrada!'}</h2>${v.prov ? `<div class="aviso warn sm prov-av">${ic('wifi', 18)}<div><b>Sin conexión: quedó guardada en este teléfono.</b><small>Se enviará sola al volver la señal y ahí recibe su número definitivo${sarOn() ? ' y su factura' : ''}.</small></div></div>` : ''}<p class="mut">${v.factura ? 'Factura ' + esc(v.factura) : esc(v.numero)} · ${esc(v.metodo)}${cli ? ' · ' + esc(cli.nombre) : ''}</p>
     <div class="ok-tot n">${money(v.total)}</div>${v.anticipo > 0 ? `<div class="cambio"><span>Anticipo ya pagado · cobrado hoy</span><b class="n">${money(v.anticipo)} · ${money(v.total - v.anticipo)}</b></div>` : ''}${v.metodo === 'Efectivo' && v.cambio > 0 ? `<div class="cambio"><span>Cambio</span><b class="n">${money(v.cambio)}</b></div>` : ''}${v.metodo === 'Crédito' ? `<div class="cambio warn"><span>Queda debiendo</span><b class="n">${money(v.saldo)}</b></div>` : ''}</div>
     ${accesosHTML(accesos)}
-    <div class="acciones"><button class="btn" data-a="recVenta">${ic('image', 18)} ${v.factura ? 'Factura' : 'Comprobante'}</button><button class="btn" data-a="impVenta">${ic('print', 18)} Imprimir</button>${modOn('comanda') && v.servicio ? `<button class="btn" data-a="comanda">${ic('receipt', 18)} Comanda</button>` : ''}${cli && cli.telefono ? `<a class="btn wa" href="${waLink(cli.telefono, textoVenta(v, det) + textoAccesos(accesos))}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>` });
+    ${plzResumenVenta(v)}<div class="acciones"><button class="btn" data-a="recVenta">${ic('image', 18)} ${v.factura ? 'Factura' : 'Comprobante'}</button><button class="btn" data-a="impVenta">${ic('print', 18)} Imprimir</button>${modOn('comanda') && v.servicio ? `<button class="btn" data-a="comanda">${ic('receipt', 18)} Comanda</button>` : ''}${cli && cli.telefono ? `<a class="btn wa" href="${waLink(cli.telefono, textoVenta(v, det) + textoAccesos(accesos))}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>` });
   S.ultVenta = { v, det };
   h.botones([{ t: `${ic('cart')} Nueva venta`, cls: 'pri big', fn: () => h.cerrar() }]);
   h.onClose = () => { if (S.vista === 'vender' && S.config.venderInicio === 'factura') setTimeout(() => { if (!PILA.length && !S.hFact && S.vista === 'vender') abrirFactura(); }, 60); };
@@ -6838,11 +6970,11 @@ function detalleVenta(v) {
     ${v.anticipo > 0 ? `<div class="tot"><span>Anticipo ya pagado</span><b class="n">− ${money(v.anticipo)}</b></div>` : ''}${v.metodo === 'Efectivo' ? `<div class="tot"><span>Recibido · cambio</span><b class="n">${money(v.recibido)} · ${money(v.cambio)}</b></div>` : ''}${v.metodo === 'Crédito' && !v.anulada ? `<div class="tot"><span>Anticipo · saldo pendiente</span><b class="n">${money(v.recibido)} · ${money(v.saldo)}</b></div>` : ''}
     ${puede('admin') ? `<div class="tot"><span>Costo · ganancia</span><b class="n">${money(v.costo)} · ${money(v.total - v.isv - v.costo)}</b></div>` : ''}</div>
     ${v.nota && !v.anulada ? `<p class="sm mut">Nota: ${esc(v.nota)}</p>` : ''}
-    <div class="acciones"><button class="btn" data-a="recVenta">${ic('image', 18)} ${v.factura ? 'Factura' : 'Comprobante'}</button><button class="btn" data-a="impVenta">${ic('print', 18)} Imprimir</button>${modOn('comanda') && v.servicio ? `<button class="btn" data-a="comanda">${ic('receipt', 18)} Comanda</button>` : ''}${cli && cli.telefono ? `<a class="btn wa" href="${waLink(cli.telefono, textoVenta(v, v.detalle))}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>` });
+    ${plzResumenVenta(v)}<div class="acciones"><button class="btn" data-a="recVenta">${ic('image', 18)} ${v.factura ? 'Factura' : 'Comprobante'}</button><button class="btn" data-a="impVenta">${ic('print', 18)} Imprimir</button>${modOn('comanda') && v.servicio ? `<button class="btn" data-a="comanda">${ic('receipt', 18)} Comanda</button>` : ''}${cli && cli.telefono ? `<a class="btn wa" href="${waLink(cli.telefono, textoVenta(v, v.detalle))}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>` });
   S.ventaAnt = v.anterior || null;
   h._cuentaV = v; pintarCuentaVenta(h, v);
   const bs = [];
-  if (puede('admin') && !v.anulada) bs.push({ t: `${ic('edit', 18)} Editar`, cls: 'pri', fn: () => { if (Number(v.anticipo) > 0) return toast('Esta venta viene de una orden o cita con anticipo: anúlala y vuelve a cobrarla desde ahí', 'error', 5000); h.cerrar(); editarVenta(v); } });
+  if (puede('admin') && !v.anulada) bs.push({ t: `${ic('edit', 18)} Editar`, cls: 'pri', fn: () => { if (v.plazo) return toast('Esta venta es a plazos: para cambiarla, anúlala y vuelve a hacerla', 'error', 5000); if (Number(v.anticipo) > 0) return toast('Esta venta viene de una orden o cita con anticipo: anúlala y vuelve a cobrarla desde ahí', 'error', 5000); h.cerrar(); editarVenta(v); } });
   if (puede('admin') && !v.anulada) bs.unshift({ t: 'Anular venta', cls: 'bad', fn: async () => {
     const m = await pedirTexto('Anular ' + (v.factura || v.numero), { label: 'Motivo', msg: v.factura ? 'Las existencias vuelven al inventario. La factura queda anulada con su número (no se vuelve a usar) y aparece en el libro de ventas para avisarla al SAR.' : 'Las existencias vuelven al inventario. La venta queda registrada como anulada.', si: 'Anular venta', peligro: 1 });
     if (m === null) return;
@@ -8622,8 +8754,13 @@ ACC.importarContactos = async () => {
 function formCliente(c, cb, pre) {
   const nuevo = !c; c = c || Object.assign({ activo: true }, pre || {}); // pre: datos ya escritos (p. ej. el nombre tecleado al cobrar)
   const h = hoja({ titulo: nuevo ? 'Nuevo cliente' : 'Editar cliente', foco: nuevo ? '#cf-n' : null, html: `${nuevo && contactosOk() ? `<button class="btn ctc-b" type="button" data-ctc="1">${ic('users', 18)} Traer de mis contactos</button>` : ''}<label class="fld"><span>Nombre *</span><input id="cf-n" maxlength="80" value="${esc(c.nombre || '')}"></label>
-    <div class="f2"><label class="fld"><span>Teléfono / WhatsApp</span><input id="cf-t" type="tel" inputmode="tel" value="${esc(c.telefono || '')}" placeholder="9876-5432"></label><label class="fld"><span>RTN</span><input id="cf-r" inputmode="numeric" value="${esc(c.rtn || '')}"></label></div>
+    <div class="f2"><label class="fld"><span>Teléfono / WhatsApp</span><input id="cf-t" type="tel" inputmode="tel" value="${esc(c.telefono || '')}" placeholder="9876-5432"></label>${modOn('plazos') ? `<label class="fld"><span>DNI</span><input id="cf-dni" inputmode="numeric" maxlength="16" value="${esc(c.dni || '')}" placeholder="0501-1990-01234"></label>` : `<label class="fld"><span>RTN</span><input id="cf-r" inputmode="numeric" value="${esc(c.rtn || '')}"></label>`}</div>
     <label class="fld"><span>Dirección</span><input id="cf-d" maxlength="200" value="${esc(c.direccion || '')}"></label>
+    ${modOn('plazos') ? `<div class="plz-cli"><b class="plz-cli-t">Para ventas a plazos</b>
+      <label class="fld"><span>Dónde trabaja</span><input id="cf-tr" maxlength="160" value="${esc(c.trabajo || '')}" placeholder="Ej.: Maquila Sur · operario"></label>
+      <label class="fld"><span>Referencias (nombre y teléfono, una por línea)</span><textarea id="cf-ref" rows="2" maxlength="500" placeholder="Ana Mejía (hermana) 9911-2233">${esc(c.referencias || '')}</textarea></label>
+      <label class="fld"><span>Aval o fiador (opcional)</span><input id="cf-av" maxlength="160" value="${esc(c.aval || '')}" placeholder="Nombre, DNI y teléfono"></label></div>
+      <label class="fld"><span>RTN</span><input id="cf-r" inputmode="numeric" value="${esc(c.rtn || '')}"></label>` : ''}
     <div class="f2"><label class="fld"><span>Correo</span><input id="cf-e" type="email" value="${esc(c.correo || '')}"></label>${puede('admin') ? `<label class="fld"><span>Límite de crédito</span><input id="cf-l" inputmode="decimal" value="${c.limite || ''}" placeholder="Sin límite"></label>` : ''}</div>
     ${modOn('ordenes') ? `<label class="fld"><span>Vehículo o equipo</span><input id="cf-eq" maxlength="120" value="${esc(c.equipo || '')}" placeholder="Ej. Toyota Hilux 2015 · HAB1234"></label>` : ''}
     <label class="fld"><span>Notas</span><textarea id="cf-o" rows="2">${esc(c.notas || '')}</textarea></label>
@@ -8645,6 +8782,8 @@ function formCliente(c, cb, pre) {
     const reg = { id: c.id, nombre: $('#cf-n', h.el).value.trim(), telefono: $('#cf-t', h.el).value.trim(), rtn: $('#cf-r', h.el).value.trim(), direccion: $('#cf-d', h.el).value.trim(),
       correo: $('#cf-e', h.el).value.trim(), notas: $('#cf-o', h.el).value.trim() };
     if ($('#cf-eq', h.el)) reg.equipo = $('#cf-eq', h.el).value.trim();
+    if ($('#cf-dni', h.el)) { reg.dni = $('#cf-dni', h.el).value.trim(); const dg = reg.dni.replace(/\D/g, ''); if (dg && dg.length !== 13) throw new Error('El DNI debe tener 13 números'); if (dg) reg.dni = dg.slice(0, 4) + '-' + dg.slice(4, 8) + '-' + dg.slice(8); }
+    if ($('#cf-tr', h.el)) { reg.trabajo = $('#cf-tr', h.el).value.trim(); reg.referencias = $('#cf-ref', h.el).value.trim(); reg.aval = $('#cf-av', h.el).value.trim(); }
     if (!reg.nombre) throw new Error('Escribe el nombre');
     if ($('#cf-l', h.el)) reg.limite = num($('#cf-l', h.el).value);
     if ($('#cf-a', h.el)) reg.activo = $('#cf-a', h.el).checked;
@@ -8664,12 +8803,12 @@ ACC.verCliente = async el => {
     const pend = d.ventas.filter(v => !v.anulada && v.saldo > 0);
     const hist = d.ventas.map(v => ({ t: 'v', f: v.fecha, v })).concat(d.abonos.map(a => ({ t: 'a', f: a.fecha, a }))).sort((x, y) => x.f < y.f ? 1 : -1);
     S.cuentaVentas = d.ventas; S.cuentaAbonos = d.abonos;
-    h.b.innerHTML = `<div class="cli-h"><div class="av ${colorDe(c.nombre)} lg">${esc(iniciales(c.nombre))}</div><div class="tx"><b>${esc(c.telefono || 'Sin teléfono')}</b><small>${esc(c.direccion || '')}${c.rtn ? ' · RTN ' + esc(c.rtn) : ''}</small></div></div>
+    h.b.innerHTML = `<div class="cli-h"><div class="av ${colorDe(c.nombre)} lg">${esc(iniciales(c.nombre))}</div><div class="tx"><b>${esc(c.telefono || 'Sin teléfono')}</b><small>${esc(c.direccion || '')}${c.dni ? ' · DNI ' + esc(c.dni) : ''}${c.rtn ? ' · RTN ' + esc(c.rtn) : ''}</small></div></div>
       <div class="kpis"><div class="kpi" style="--k:${d.saldo > 0 ? '#f25c05' : '#00b56e'}"><small>Saldo</small><b class="n">${money(d.saldo)}</b><i>${c.limite ? 'Límite ' + money(c.limite) : 'Sin límite'}</i></div><div class="kpi"><small>Ha comprado</small><b class="n">${money(d.totalComprado)}</b><i>${d.compras} compras${d.ultima ? ' · última ' + hace(d.ultima) : ''}</i></div></div>
       <div class="acciones">${d.saldo > 0 ? `<button class="btn acc" data-a="abonar" data-id="${c.id}">${ic('coin', 18)} Abonar</button>` : ''}${c.telefono ? `<a class="btn wa" href="${waLink(c.telefono, d.saldo > 0 ? plantilla(S.config.msjCobro, { cliente: c.nombre.split(' ')[0], saldo: money(d.saldo), negocio: S.config.nombre }) : '')}" target="_blank" rel="noopener">${ic('wa', 18)} ${d.saldo > 0 ? 'Recordar saldo' : 'WhatsApp'}</a>` : ''}<button class="btn" data-a="editCliente" data-id="${c.id}">${ic('edit', 18)} Editar</button></div>
       ${pend.length ? `<div class="sec-t"><h3>Facturas pendientes</h3></div><div class="list">${pend.map(v => `<div class="li" data-a="cuentaVenta" data-id="${v.id}"><div class="av t-naranja">${ic('doc', 20)}</div><div class="tx"><b>${esc(v.numero)}</b><small>${esc(fFechaC(v.fecha))} · total ${money(v.total)}</small></div><div class="am n">${money(v.saldo)}<small>pendiente</small></div></div>`).join('')}</div>` : ''}
       <div class="sec-t"><h3>Historial</h3></div><div class="list">${hist.map(x => x.t === 'v'
-        ? `<div class="li ${x.v.anulada ? 'anul' : ''}" data-a="cuentaVenta" data-id="${x.v.id}"><div class="av t-pri">${ic('bag', 20)}</div><div class="tx"><b>Compra ${esc(x.v.numero)}</b><small>${esc(fFechaC(x.f))} · ${esc(x.v.metodo)}${x.v.anulada ? ' · anulada' : ''}</small></div><div class="am n">${money(x.v.total)}</div></div>`
+        ? `<div class="li ${x.v.anulada ? 'anul' : ''}" data-a="cuentaVenta" data-id="${x.v.id}"><div class="av t-pri">${ic('bag', 20)}</div><div class="tx"><b>Compra ${esc(x.v.numero)}</b><small>${esc(fFechaC(x.f))} · ${esc(x.v.metodo)}${x.v.plazo ? ' · a plazos' : ''}${x.v.anulada ? ' · anulada' : ''}</small></div><div class="am n">${money(x.v.total)}</div></div>`
         : `<div class="li ${x.a.anulado ? 'anul' : ''}" data-a="verAbono" data-id="${x.a.id}" data-c="${c.id}"><div class="av t-verde">${ic('coin', 20)}</div><div class="tx"><b>Abono · ${esc(x.a.metodo)}</b><small>${esc(fFechaC(x.f))} ${fHora(x.f)}${x.a.anulado ? ' · anulado' : ''}</small></div><div class="am n pos">${money(x.a.monto)}${puede('admin') && !x.a.anulado ? `<small><a data-a="anularAbono" data-id="${x.a.id}" data-c="${c.id}">Anular</a></small>` : ''}</div></div>`).join('') || '<div class="empty">Sin compras todavía</div>'}</div>`;
   };
   S.hCli = { h, pinta };
@@ -9676,6 +9815,14 @@ R.ajustes = () => {
     <label class="fld"><span>Contrato de aceptación de servicios</span><textarea data-k="cotContrato" rows="6" maxlength="3000">${v('cotContrato')}</textarea></label>
     <label class="fld"><span>Acta de proyecto terminado</span><textarea data-k="cotActa" rows="5" maxlength="3000">${v('cotActa')}</textarea></label>
     <button class="btn pri" data-a="guardarAj" data-s="cot">Guardar</button>`);
+  if (adm && modOn('plazos')) { const cs = String(c.plzCampos || '').split(',');
+    h += sec('plazos', 'cal', 'Ventas a plazos', `<p class="sm mut" style="margin:0 0 10px">Al vender al crédito puedes activar «Venta a plazos»: interés fijo mensual sobre el precio completo y cuotas mensuales iguales. Lo que pongas aquí se propone en cada venta y se puede cambiar a mano.</p>
+    <div class="f2"><label class="fld"><span>Interés mensual (%)</span><input data-k="plzTasa" inputmode="decimal" value="${v('plzTasa')}" placeholder="3"></label><label class="fld"><span>Meses</span><input data-k="plzMeses" inputmode="numeric" value="${v('plzMeses')}" placeholder="12"></label></div>
+    <label class="fld"><span>¿Cobras mora por atraso?</span>${sel('plzMora', [['no', 'No: las cuotas atrasadas solo se marcan en rojo'], ['si', 'Sí, cobro mora']])}</label>
+    <div class="f3"><label class="fld"><span>Tipo de mora</span>${sel('plzMoraTipo', [['fijo', 'Monto fijo'], ['pct', '% de la cuota']])}</label><label class="fld"><span>Mora por cuota</span><input data-k="plzMoraMonto" inputmode="decimal" value="${v('plzMoraMonto')}" placeholder="100"></label><label class="fld"><span>Días de gracia</span><input data-k="plzMoraGracia" inputmode="numeric" value="${v('plzMoraGracia')}" placeholder="5"></label></div>
+    <div class="fld"><span>Datos que pide el contrato</span><div class="chips wrap" id="aj-plzc">${PLZ_CAMPOS.map(([k, t]) => `<label class="chip ck-chip"><input type="checkbox" value="${k}" ${cs.includes(k) ? 'checked' : ''}> ${t}</label>`).join('')}</div><small class="hint">Los del producto se piden al vender; los del cliente, en su ficha. Serie y motor marcados son obligatorios.</small></div>
+    <label class="fld"><span>Cláusulas adicionales del contrato</span><textarea data-k="plzClausulas" rows="5" maxlength="3000" placeholder="Ej.: La motocicleta queda a nombre del vendedor hasta que se pague la última cuota (reserva de dominio).">${v('plzClausulas')}</textarea><small class="hint">Una cláusula por párrafo. Conviene que las revise un abogado.</small></label>
+    <button class="btn pri" data-a="guardarAj" data-s="plazos">Guardar</button>`, c.plzMora === 'si' ? 'Con mora por atraso' : 'Sin mora'); }
   if (puede('admin') && repMulti()) { const ft = ftTienda(); h += sec('modulos', 'sparkle', 'Funciones por tienda', funcionesTiendaHTML(), Object.keys(MODULOS_INFO).filter(k => modEnGiro(k, ft)).length + ' activas en ' + esc(secNom(ft))); }
   else if (adm) h += sec('modulos', 'sparkle', 'Funciones por tipo de negocio', modulosAjustesHTML(), Object.keys(MODULOS_INFO).filter(modOn).length + ' activas');
   if (puede('admin', 'cajero')) h += sec('avisos', 'bell', 'Avisos en el teléfono', avisosAjustesHTML(), avisosOn() ? '<span class="badge b-ok">Activos</span>' : '');
@@ -9861,6 +10008,11 @@ ACC.cargarEjGiro = async el => {
 ACC.guardarAj = async el => {
   const s = $('#aj-' + el.dataset.s), reg = {};
   $$('[data-k]', s).forEach(i => { if (i.disabled) return; reg[i.dataset.k] = i.type === 'checkbox' ? (i.checked ? i.dataset.on : i.dataset.off) : i.value.trim(); });
+  if (el.dataset.s === 'plazos') {
+    reg.plzCampos = $$('#aj-plzc input', s).filter(x => x.checked).map(x => x.value).join(',');
+    if (!(num(reg.plzTasa) >= 0 && num(reg.plzTasa) <= 20)) throw new Error('El interés mensual debe estar entre 0 % y 20 %');
+    if (!(parseInt(reg.plzMeses, 10) >= 1 && parseInt(reg.plzMeses, 10) <= 60)) throw new Error('Los meses deben ser de 1 a 60');
+  }
   if (el.dataset.s === 'tienda' || el.dataset.s === 'entregas') { const p = $$('#aj-pagos input', s).filter(x => x.checked).map(x => x.value); if (!p.length) throw new Error('Elige al menos una forma de pago'); reg.tiendaPagos = p.join(','); }
   const c = await api('guardar', { entidad: 'Config', registro: reg });
   S.config = c; guardarCache(); aplicarTema(c.tema); toast('Ajustes guardados', 'ok'); render();
@@ -10878,6 +11030,7 @@ const MODULOS_INFO = {
   secciones:     { n: 'Tienda por secciones', d: 'Tu tienda en línea abre con un bloque grande por cada categoría, con su foto o color (Free Fire, Netflix, Roblox…). En Recargas y Streaming viene con fotos de fábrica; la foto y la frase de cada sección se cambian en «Mi tienda en línea».', g: 'recargas, streaming' },
   catalogo:      { n: 'Tienda estilo catálogo', d: 'Tu tienda abre con secciones grandes (como las páginas de un catálogo), cada producto lleva subcategoría, frase y beneficios, los tonos se eligen por color y hay precio especial desde cierta cantidad de piezas.', g: 'Beauty & Moda' },
   cotizaciones:  { n: 'Cotizaciones y contratos', d: 'Cotizaciones elegantes con plan de pagos; al aceptarlas se vuelven proyecto, los pagos quedan agendados y el cliente firma el contrato y el acta de entrega.', g: 'servicios' },
+  plazos:        { n: 'Ventas a plazos', d: 'Al vender al crédito pones prima, interés mensual y meses: sale el plan de cuotas (capital e interés) y el contrato con los datos del cliente y del producto (serie, chasis, motor).', g: 'motos, electrodomésticos' },
   proyectos:     { n: 'Proyectos y producción', d: 'Calculas cuánto te cuesta producir una tanda o un trabajo: materiales, mano de obra y otros gastos, con el precio sugerido y lo que ganas.', g: 'panadería, manualidades, servicios, restaurante'}
 };
 // Funciones por tienda (1.9.78): con varias tiendas, cada una tiene las suyas ({ módulo: [tiendas] } en modTiendas).
@@ -13448,6 +13601,9 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.115', fecha: '2026-12-03', items: [
+    { i: 'cal', t: 'Ventas a plazos con contrato', d: 'Actívala en Ajustes › Funciones. Al vender al crédito pones la prima, el interés mensual y los meses: sale el plan de cuotas (capital e interés) y el contrato listo para imprimir, con el DNI y las referencias del cliente y la serie o chasis del producto. En Ajustes › Ventas a plazos decides si cobras mora y agregas tus cláusulas.' }
+  ] },
   { v: '1.9.114', fecha: '2026-12-02', items: [
     { i: 'cam', t: 'Toma la foto del producto con la cámara', d: 'En el celular, al crear o editar un producto ahora tienes dos botones: «Tomar foto», que abre la cámara directo, y «Galería», para elegir una foto que ya tienes. En la computadora sigue el botón «Subir foto».' }
   ] },

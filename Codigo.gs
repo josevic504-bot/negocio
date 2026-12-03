@@ -27,9 +27,9 @@ const PROMO_PRUEBA = { hasta: '2026-12-21', nota: 'Sorteo 20 de diciembre' };
 const CONTACTO_WA = '50433130265';  // WhatsApp para activar el sistema (con código de país)
 const URL_APP = 'https://app.molinasoluciones.com/'; // dirección pública de la app (para enlaces en correos)
 const CARPETA_DATOS = 'Gestión de Negocio VM – Datos';
-const VERSION = '1.9.114';
+const VERSION = '1.9.115';
 // Revisión de las hojas: cuando cambia, cada negocio agrega solo las columnas nuevas (giro, anticipo…) la próxima vez que abre el programa
-const ESQUEMA = '1.9.88-g6'; // fijo: solo se cambia cuando cambian las columnas (al cambiarlo, cada negocio revisa sus encabezados una vez)
+const ESQUEMA = '1.9.115-p1'; // fijo: solo se cambia cuando cambian las columnas (al cambiarlo, cada negocio revisa sus encabezados una vez)
 const DIAS_FOTO = 90;               // las fotos de productos agotados y sin movimiento por más de estos días se borran solas
 /* PLAN PLUS (tienda en línea + fotos de productos)
  * Se activa aparte de la licencia: en la hoja «Licencias» pon «Sí» en la columna «plus»,
@@ -79,9 +79,9 @@ const SCHEMA = {
   Conciliacion:   ['id','mes','saldoBanco','marcados','nota','actualizado','listo'],
   Cuentas:        ['id','plataforma','nombre','correo','clave','perfiles','costo','vence','nota','activo','creado'],
   Suscripciones:  ['id','ventaId','clienteId','cliente','telefono','productoId','producto','plataforma','cuentaId','perfil','pin','inicio','vence','meses','precio','estado','nota','creado','renueva'],
-  Clientes:       ['id','nombre','telefono','rtn','direccion','correo','limite','notas','activo','creado','equipo'],
+  Clientes:       ['id','nombre','telefono','rtn','direccion','correo','limite','notas','activo','creado','equipo','dni','trabajo','referencias','aval'],
   Proveedores:    ['id','nombre','telefono','contacto','rtn','direccion','notas','activo','creado'],
-  Ventas:         ['id','numero','fecha','clienteId','usuarioId','subtotal','descuento','isv','total','costo','metodo','recibido','cambio','saldo','pedidoId','anulada','nota','factura','fiscal','anulacion','servicio','mesa','cocina','anticipo','corrige','corregida','edicion','sucursal','cotizacionId','mesero','clienteNombre','clave'],
+  Ventas:         ['id','numero','fecha','clienteId','usuarioId','subtotal','descuento','isv','total','costo','metodo','recibido','cambio','saldo','pedidoId','anulada','nota','factura','fiscal','anulacion','servicio','mesa','cocina','anticipo','corrige','corregida','edicion','sucursal','cotizacionId','mesero','clienteNombre','clave','interes','plazo'],
   VentaDetalle:   ['id','ventaId','productoId','descripcion','cantidad','precio','costo','total','serie','garantia','giro'],
   Ordenes:        ['id','numero','clienteId','cliente','telefono','equipo','placa','falla','diagnostico','estado','promesa','anticipo','presupuesto','ventaId','nota','lavador','usuarioId','creado','actualizado','citaId','items','tipoVeh'],
   Agenda:         ['id','tipo','clienteId','cliente','telefono','dia','hora','detalle','productoId','monto','anticipo','atiende','estado','ventaId','nota','usuarioId','creado','actualizado','mascotaId','mascota','dura','tipoVeh','placa','horaOrig','horaNueva','adelanto'],
@@ -116,11 +116,11 @@ const SCHEMA = {
 };
 const PREFIJO = { Usuarios:'U', Productos:'R', Clientes:'C', Proveedores:'B', Ventas:'V', VentaDetalle:'D', Abonos:'A', Compras:'K', CompraDetalle:'E',
   Pagos:'G', Gastos:'X', Inventario:'I', Pedidos:'P', Cierres:'Z', Distribuciones:'Q', Proyectos:'J', ProyectoGastos:'Y', ProyectoProductos:'W', Chats:'H', Mensajes:'M', Ordenes:'O', Agenda:'T', Cuentas:'N', Suscripciones:'S', PlanCuentas:'F', Asientos:'L', Mascotas:'A', Consultas:'Q', Vacunas:'Y', Cotizaciones:'Z', MesaCuentas:'MC', Comandas:'CM', Lavadores:'LV', LavMovs:'LM', Asistencia:'AS' };
-const NUMS = new Set(['paquete','recetaExtra','sinLeer','margen','precio','costo','stock','stockMin','limite','subtotal','descuento','isv','total','recibido','cambio','saldo','cantidad','monto',
+const NUMS = new Set(['interes','paquete','recetaExtra','sinLeer','margen','precio','costo','stock','stockMin','limite','subtotal','descuento','isv','total','recibido','cambio','saldo','cantidad','monto',
   'envio','fondo','ventas','cobros','gastos','pagos','esperado','contado','diferencia','costoUnit','peso','presupuesto','precioAnt','anticipo','garantia','temperatura','validez','precioEsp','minEsp','rinde','personas']);
 const BOOLS = new Set(['activo','anulada','anulado','tienda','caja','deCliente']);
 const SOLO_FECHA = new Set(['fechaGasto','dia','inicio','fin','inventario','vence','caduca','promesa','nacimiento','control','proxima','avisado','entrega']);
-const TEXTO = new Set(['variantes','variante','marcados','lineas','padre','naturaleza','fotoFecha','tasaIsv','codigo','telefono','rtn','fecha','fechaGasto','creado','valor','mes','desde','hasta','actualizado','isv','numero','factura','usuario','clave','dia','inicio','fin','inventario','factura','fiscal','anulacion','marca','opciones','clave','ultimo','vence','pin','perfil','correo','incluye','caduca','promesa','cita','hora','serie','placa','equipo','mesa','cocina','servicio','nacimiento','control','proxima','avisado','chip','lote','entrega','aceptadaEl','contratoEl','actaEl','items','planPagos','condiciones','contrato','acta','lotes','mesero','zona','abierta','cerrada','ventaIds','creada','lista','pedidoId']);
+const TEXTO = new Set(['dni','plazo','referencias','aval','variantes','variante','marcados','lineas','padre','naturaleza','fotoFecha','tasaIsv','codigo','telefono','rtn','fecha','fechaGasto','creado','valor','mes','desde','hasta','actualizado','isv','numero','factura','usuario','clave','dia','inicio','fin','inventario','factura','fiscal','anulacion','marca','opciones','clave','ultimo','vence','pin','perfil','correo','incluye','caduca','promesa','cita','hora','serie','placa','equipo','mesa','cocina','servicio','nacimiento','control','proxima','avisado','chip','lote','entrega','aceptadaEl','contratoEl','actaEl','items','planPagos','condiciones','contrato','acta','lotes','mesero','zona','abierta','cerrada','ventaIds','creada','lista','pedidoId']);
 const ROLES = ['admin','cajero','bodega','mesero','cocina'];
 const METODOS = ['Efectivo','Tarjeta','Transferencia','Crédito'];
 const EST_PEDIDO = ['nuevo','confirmado','listo','entregado','cancelado'];
@@ -138,6 +138,9 @@ const CONFIG_DEF = {
   // Veterinaria: quién firma las recetas, si llevan diagnóstico y los recordatorios de vacunas
   vetNombre: '', vetRegistro: '', vetFirma: '', recetaDx: 'si', vacAviso: '7',
   // Cotizaciones y contratos (servicios)
+  // Ventas a plazos (1.9.115): interés fijo mensual sobre el precio completo, mora opcional y datos del contrato
+  plazos: '', plzTasa: '3', plzMeses: '12', plzMora: 'no', plzMoraTipo: 'fijo', plzMoraMonto: '100', plzMoraGracia: '5',
+  plzCampos: 'dni,direccion,marca,anio,color,serie,motor', plzClausulas: '',
   cotizaciones: '', cotCond: '• Para iniciar el trabajo se requiere un anticipo del {anticipo}% del total.\n• Los pagos se realizan en las fechas del plan de pagos.\n• Esta cotización es válida por {validez} días.', cotGracias: 'Gracias por la confianza en nuestro trabajo.', cotValidez: '15', cotAnticipo: '50',
   cotContrato: 'Entre {negocio} («el prestador») y {cliente} («el cliente») se acuerda la prestación de los servicios del proyecto «{proyecto}», detallados en la cotización {numero}.\n\nMonto total: {total}. Forma de pago: {pagos}.\n\nEntrega estimada: {entrega}. El prestador inicia al recibir el anticipo. Si el cliente cancela, el anticipo cubre el trabajo realizado. El saldo pendiente se paga en las fechas acordadas. Cualquier trabajo adicional se cotiza por separado.',
   cotActa: 'El cliente {cliente} recibe a conformidad los entregables del proyecto «{proyecto}», según la cotización {numero}{contrato}.\n\nPagos: total {total} · cobrado {cobrado} · saldo {saldo}.\n\nCon la firma de esta acta el proyecto queda cerrado. Cualquier trabajo adicional se cotiza por separado.', seqQ: '0', seqR: '0',
@@ -1561,7 +1564,7 @@ const MODULOS_GIRO = { farmacia: ['caducidad'], tienda: ['caducidad'], comida: [
 function modFijo_(k, g, cfg) { return (MODULOS_GIRO[g] || []).indexOf(k) >= 0 && !(g === 'repuestos' && k === 'ordenes' && cfg && cfg.sinOrdenes === 'si'); }
 function modOn_(k) { const cfg = config_(); return cfg[k] === 'si' || girosActivos_(cfg).some(g => modFijo_(k, g, cfg)); }
 // Funciones que se encienden por negocio o por tienda (las mismas de «Funciones» en la app)
-const MODULOS_SRV = ['caducidad', 'lotes', 'recompra', 'mesas', 'comanda', 'ordenes', 'series', 'variantes', 'encargos', 'agenda', 'suscripciones', 'mascotas', 'secciones', 'catalogo', 'cotizaciones', 'proyectos'];
+const MODULOS_SRV = ['caducidad', 'lotes', 'recompra', 'mesas', 'comanda', 'ordenes', 'series', 'variantes', 'encargos', 'agenda', 'suscripciones', 'mascotas', 'secciones', 'catalogo', 'cotizaciones', 'proyectos', 'plazos'];
 const EST_ORDEN = ['recibido', 'proceso', 'listo', 'entregado', 'cancelado'];
 const EST_AGENDA = ['pendiente', 'atendido', 'cancelado'];
 
@@ -3954,6 +3957,11 @@ function guardar_(u, d) {
     return g;
   }
   if (ent === 'Clientes' && r.equipo !== undefined) r.equipo = txt_(r.equipo, 120);
+  if (ent === 'Clientes') { // datos para ventas a plazos y su contrato
+    if (r.dni !== undefined) { r.dni = txt_(r.dni, 20); if (r.dni.replace(/\D/g, '').length && r.dni.replace(/\D/g, '').length !== 13) throw new Error('El DNI debe tener 13 números'); }
+    ['trabajo', 'aval'].forEach(k => { if (r[k] !== undefined) r[k] = txt_(r[k], 160); });
+    if (r.referencias !== undefined) r.referencias = String(r.referencias || '').split(/\n/).map(x => txt_(x, 120)).filter(Boolean).slice(0, 4).join('\n');
+  }
   if (ent === 'Clientes') {
     if (u.rol !== 'admin') delete r.limite; // el límite de crédito lo pone solo el administrador
     if (r.limite !== undefined) r.limite = Math.max(0, r2_(r.limite));
@@ -4544,10 +4552,17 @@ function venta_(u, d, interno) {
   if (antTot > total + 0.004) throw new Error('El anticipo ya pagado (' + money_(antTot, cfg) + ') es mayor que el total (' + money_(total, cfg) + '). Revisa el total: si vas a devolver la diferencia, regístrala como gasto «Devolución de anticipo».');
   const anticipo = r2_(Math.min(antTot, total));
   const porPagar = r2_(total - anticipo);
+  let plan = null;
   if (metodo === 'Crédito') {
     if (!clienteId) throw new Error('Para vender al crédito selecciona un cliente registrado');
     recibido = r2_(Math.min(Math.max(0, Number(d.recibido) || 0), porPagar));
     saldo = r2_(porPagar - recibido);
+    // Venta a plazos: el saldo lleva también los intereses (interés fijo mensual sobre el precio completo)
+    if (d.plazo && typeof d.plazo === 'object') {
+      if (ed || off) throw new Error(ed ? 'Las ventas a plazos no se editan: anúlala y vuelve a hacerla' : 'Las ventas a plazos necesitan internet');
+      plan = plazoPlan_(d.plazo, total, porPagar, recibido, cfg);
+      saldo = r2_(saldo + plan.interes);
+    }
     const cli = rows_('Clientes').find(c => c.id === clienteId);
     // Al corregir una venta, su saldo anterior deja de contar y los abonos que ya tenía se descuentan
     const debe = (saldosClientes_()[clienteId] || 0) - (ed && !ed.listo && ed.cliente === clienteId ? ed.saldoAnt : 0), nuevoSaldo = saldo - (ed ? ed.pagado : 0);
@@ -4578,6 +4593,7 @@ function venta_(u, d, interno) {
       oce: exo ? txt_(fd.oce, 40) : '', cre: exo ? txt_(fd.cre, 40) : '', sag: exo ? txt_(fd.sag, 40) : '', letras: letras_(total) }, F));
   }
   const fecha = ahora_(), fOff = off && !factura ? fechaOff_(off.fecha) : ''; // con factura SAR: la fecha del envío (no se emite atrasada)
+  if (plan) plan.num = siguiente_('PL'); // número de contrato: solo cuando ya pasó todo
   const venta = {
     // Una venta corregida conserva su número interno, su fecha y quién la vendió. Si lleva factura SAR nueva (o su mes ya
     // se cerró en Contabilidad), queda con la fecha de hoy: una factura no se emite con fecha atrasada.
@@ -4585,7 +4601,8 @@ function venta_(u, d, interno) {
     subtotal: subtotal, descuento: descuento, isv: isv, total: total, costo: costo, metodo: metodo,
     recibido: recibido, cambio: cambio, saldo: saldo, pedidoId: d.pedidoId || '', cotizacionId: txt_(d.cotizacionId, 24), anulada: false, nota: txt_(d.nota, 200),
     factura: factura, fiscal: fiscal, servicio: ['mesa', 'llevar', 'domicilio'].indexOf(d.servicio) >= 0 && (d.servicio !== 'mesa' || d.mesa || d.cocina) ? d.servicio : '', mesa: txt_(d.mesa, 20), cocina: txt_(d.cocina, 200), anticipo: anticipo,
-    mesero: ed ? ed.mesero || '' : cta ? cta.meseroId || '' : '', clave: clave
+    mesero: ed ? ed.mesero || '' : cta ? cta.meseroId || '' : '', clave: clave,
+    interes: plan ? plan.interes : 0, plazo: plan ? JSON.stringify(plan) : ''
   };
   if (cta) { const ll = cta.tipo === 'llevar' || cta.tipo === 'domicilio'; venta.servicio = ll ? cta.tipo : 'mesa'; venta.mesa = ll ? '' : txt_(cta.mesa, 20); }
   // Sección (giro) de cada línea: queda guardada para que los reportes por sección no cambien si después mueves el producto
@@ -4697,6 +4714,7 @@ function editarVenta_(u, d) {
   if (!v) throw new Error('La venta no existe');
   if (v.corregida) throw new Error('Esta venta ya se editó. Abre la versión corregida para cambiarla otra vez.');
   if (v.anulada) throw new Error('No se puede editar una venta anulada');
+  if (v.plazo) throw new Error('Esta venta es a plazos: para cambiarla, anúlala y vuelve a hacerla.');
   if (Number(v.anticipo) > 0) throw new Error('Esta venta se cobró con un anticipo (orden, cita, encargo o pedido). Para cambiarla, anúlala y vuelve a cobrarla desde ahí.');
   noMuyViejo_(v, v.metodo === 'Efectivo' || (v.metodo === 'Crédito' && Number(v.recibido) > 0), 'Esta venta');
   const motivo = txt_(d.motivo, 120);
@@ -4764,6 +4782,41 @@ function unaVez_(pref, d, fn) {
 }
 
 /* ===================== CUENTAS POR COBRAR (abonos) ===================== */
+
+/* ===================== VENTAS A PLAZOS (1.9.115) =====================
+ * Venta al crédito con prima, interés fijo mensual sobre el precio completo (ISV incluido en el precio; los intereses no llevan ISV)
+ * y cuotas mensuales iguales: cada cuota = capital (saldo ÷ meses) + interés (precio × tasa). El plan, los datos del producto y la
+ * mora vigente quedan guardados en la venta (columna plazo, JSON) para el contrato. */
+const PLZ_PROD = ['marca', 'anio', 'color', 'serie', 'motor', 'placa', 'otros'];
+function mesSumado_(f, k) { // misma fecha k meses después (si el mes es más corto, el último día)
+  const a = Number(f.slice(0, 4)), m = Number(f.slice(5, 7)) - 1 + k, d = Number(f.slice(8, 10)), y = a + Math.floor(m / 12), mm = ((m % 12) + 12) % 12;
+  const ult = new Date(Date.UTC(y, mm + 1, 0)).getUTCDate();
+  return y + '-' + String(mm + 1).padStart(2, '0') + '-' + String(Math.min(d, ult)).padStart(2, '0');
+}
+function plazoPlan_(p, total, porPagar, prima, cfg) {
+  if (!modOn_('plazos')) throw new Error('Activa «Ventas a plazos» en Ajustes › Funciones');
+  const tasa = r2_(p.tasa), meses = parseInt(p.meses, 10);
+  if (!(tasa >= 0 && tasa <= 20)) throw new Error('El interés mensual debe estar entre 0 % y 20 %');
+  if (!(meses >= 1 && meses <= 60)) throw new Error('El plazo debe ser de 1 a 60 meses');
+  const fin = r2_(porPagar - prima);
+  if (!(fin > 0.004)) throw new Error('La prima cubre todo el precio: no queda nada para pagar a plazos');
+  const primer = String(p.primer || '');
+  if (!FECHA_RE.test(primer) || primer < hoy_()) throw new Error('Elige la fecha del primer pago (hoy o después)');
+  const im = r2_(total * tasa / 100), interes = r2_(im * meses), cuotas = [];
+  let ac = 0, ai = 0;
+  for (let k = 0; k < meses; k++) {
+    const ult = k === meses - 1, c = ult ? r2_(fin - ac) : r2_(fin / meses), i = ult ? r2_(interes - ai) : im;
+    ac = r2_(ac + c); ai = r2_(ai + i);
+    cuotas.push({ n: k + 1, f: mesSumado_(primer, k), c: c, i: i });
+  }
+  const pr = p.prod && typeof p.prod === 'object' ? p.prod : {}, prod = {};
+  PLZ_PROD.forEach(k => { prod[k] = txt_(pr[k], k === 'otros' ? 200 : 60); });
+  const campos = String(cfg.plzCampos || '').split(',');
+  if (campos.indexOf('serie') >= 0 && !prod.serie) throw new Error('Escribe el N.º de serie o chasis en «Datos del producto»');
+  if (campos.indexOf('motor') >= 0 && !prod.motor) throw new Error('Escribe el N.º de motor en «Datos del producto»');
+  const mora = cfg.plzMora === 'si' ? { tipo: cfg.plzMoraTipo === 'pct' ? 'pct' : 'fijo', monto: Math.max(0, r2_(cfg.plzMoraMonto)), gracia: Math.max(0, Math.min(60, parseInt(cfg.plzMoraGracia, 10) || 0)) } : null;
+  return { tasa: tasa, meses: meses, primer: primer, base: total, prima: prima, fin: fin, im: im, interes: interes, cuota: r2_(cuotas[0].c + cuotas[0].i), cuotas: cuotas, prod: prod, mora: mora };
+}
 
 function abono_(u, d) {
   req_(u, ['admin','cajero']);
@@ -8071,6 +8124,8 @@ function asientosDerivados_(desde, hasta) {
     const L = [];
     if (cobrado > 0) L.push(lin_(ctaMetodo_(m, v.metodo === 'Crédito' ? 'Efectivo' : v.metodo), cobrado, 0, v.metodo));
     if (credito > 0) L.push(lin_(m.cxc, credito, 0, cm[v.clienteId] ? cm[v.clienteId].nombre : 'Cliente'));
+    const intr = v.metodo === 'Crédito' ? r2_(Number(v.interes) || 0) : 0; // venta a plazos: los intereses también se cobran al cliente
+    if (intr > 0) { L.push(lin_(m.cxc, intr, 0, 'Intereses · plazos')); L.push(lin_(m.otrosIngresos, 0, intr, 'Intereses venta a plazos ' + v.numero)); }
     if (ant > 0) L.push(lin_(m.cxc, ant, 0, 'Anticipo aplicado'));
     L.push(lin_(m.ventas, 0, neto, 'Venta ' + v.numero));
     if (v.isv > 0) L.push(lin_(m.isvPagar, 0, v.isv, 'ISV 15 %'));
