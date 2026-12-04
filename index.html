@@ -1113,7 +1113,7 @@ body.en-tienda{padding-bottom:110px}
 .rc-f em{display:block;font:italic 500 19px var(--serif);color:var(--pri);margin-bottom:4px}.rc-f span{font-size:10px;opacity:.8}
 .rc-qr{display:flex;align-items:center;gap:14px;margin:0 16px 16px;padding:12px 14px;border-radius:16px;background:#f7f4f8;color:#1f1a24}.rc-qr svg{flex:none;border-radius:6px;background:#fff;padding:4px;box-sizing:content-box}.rc-qr b{display:block;font:600 15px var(--serif);color:var(--pri)}.rc-qr small{display:block;font-size:11px;color:#6b6472;line-height:1.4;margin-top:2px;word-break:break-all}
 .rc-prev{background:var(--bg);border-radius:20px;padding:14px;text-align:center}.rc-prev img{max-width:100%;max-height:62vh;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.15)}
-/* ===== Impresión (ticket 80 mm) ===== */
+/* ===== Impresión (ticket 80 mm; 58 mm y carta se aplican con #st-papel, ver aplicarPapel) ===== */
 #print-area{display:none}
 @media print{
   @page{size:80mm auto;margin:3mm}
@@ -1882,7 +1882,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.117';
+const APP_VER = '1.9.118';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -2835,7 +2835,7 @@ function aplicarDatos(d) {
   if (d.rt) { S.rt = d.rt; setTimeout(() => rtConectar(S.rt), 0); }
   if (S.user && !S.enPanel) setTimeout(avReanudar, 800);
   if (S.user && avisosOn() && puede('admin', 'cajero') && LS.get('pushF_' + (S.negocioId || ''), '') !== hoy()) setTimeout(() => pushSuscribir(false).then(x => { if (x) LS.set('pushF_' + (S.negocioId || ''), hoy()); }), 1500);
-  aplicarTema(S.config.tema || LS.get('tema', TEMA_DEF));
+  aplicarTema(S.config.tema || LS.get('tema', TEMA_DEF)); aplicarPapel();
   document.title = (S.config.nombre || 'Mi Negocio') + ' · Gestión de Negocio VM';
   LS.set(mk('nombre'), S.config.nombre || '');
   if (S.config.logo) LS.set(mk('logo'), S.config.logo); else LS.del(mk('logo'));
@@ -10084,6 +10084,7 @@ R.ajustes = () => {
     <label class="fld"><span>Vender empieza en</span>${sel('venderInicio', [['catalogo', 'Catálogo con fotos (tocar productos)'], ['factura', 'Nueva factura (escanear o buscar)']])}</label>
     ${repMulti() ? `<label class="fld"><span>Caja con varias tiendas</span>${sel('cajaTienda', [['si', 'Una caja por tienda (cada una cuenta y cierra la suya)'], ['no', 'Una sola caja para todas']])}</label>` : ''}
     <label class="fld"><span>Mensaje al pie del comprobante</span><input data-k="mensajeRecibo" value="${v('mensajeRecibo')}" maxlength="120"></label>
+    <div class="fld"><span>Tamaño del papel para imprimir</span><div class="input-row"><select data-k="papel">${PAPELES.map(([val, t]) => `<option value="${val}" ${papelCfg() === val ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="btn" data-a="imprimirPrueba" type="button">${ic('print', 18)} Probar</button></div><small class="hint">Para la impresora térmica pequeña elige 58 mm; para una impresora de hojas, Carta.</small></div>
     <button class="btn pri" data-a="guardarAj" data-s="negocio">Guardar</button>`);
   if (adm && modOn('mascotas')) h += sec('vet', 'paw', 'Veterinaria: recetas y vacunas', `<p class="sm mut" style="margin:0 0 10px">Así salen tus recetas y los recordatorios de vacunas que mandas por WhatsApp.</p>
     <div class="f2"><label class="fld"><span>Veterinario que firma las recetas</span><input data-k="vetNombre" value="${v('vetNombre')}" maxlength="80" placeholder="Ej. Dra. Andrea Paz"></label><label class="fld"><span>Registro profesional</span><input data-k="vetRegistro" value="${v('vetRegistro')}" maxlength="40" placeholder="Opcional"></label></div>
@@ -10300,7 +10301,7 @@ ACC.guardarAj = async el => {
   }
   if (el.dataset.s === 'tienda' || el.dataset.s === 'entregas') { const p = $$('#aj-pagos input', s).filter(x => x.checked).map(x => x.value); if (!p.length) throw new Error('Elige al menos una forma de pago'); reg.tiendaPagos = p.join(','); }
   const c = await api('guardar', { entidad: 'Config', registro: reg });
-  S.config = c; guardarCache(); aplicarTema(c.tema); toast('Ajustes guardados', 'ok'); render();
+  S.config = c; guardarCache(); aplicarTema(c.tema); aplicarPapel(); toast('Ajustes guardados', 'ok'); render();
 };
 ACC.tema = async el => {
   aplicarTema(el.dataset.t);
@@ -10759,7 +10760,7 @@ function facturaHTML(v, det) {
     <div class="fac-m">${dato('Fecha', fNum(v.fecha) + ' ' + fHora(v.fecha))}${dato('Forma de pago', esc(v.metodo))}${dato('Cliente', esc(f.nombre || 'Consumidor Final'))}${dato('RTN del cliente', esc(fmtRtn(f.rtn)))}</div>
     <table class="fac-i"><thead><tr><th>Cant.</th><th>Descripción</th><th>P. unit.</th><th>Total</th></tr></thead><tbody>${det.map(i => `<tr><td>${cant(i.cantidad)}</td><td>${esc(i.descripcion)}</td><td>${fmtN(i.precio)}</td><td>${fmtN(i.total)}</td></tr>`).join('')}</tbody></table>
     <div class="fac-s">${filasFiscales(v, f).map(([a, b]) => `<div><span>${a}</span><span>${b < 0 ? '− ' + fmtN(-b) : fmtN(b || 0)}</span></div>`).join('')}
-      <div class="fac-tot"><span>TOTAL A PAGAR</span><b>${money(v.total)}</b></div>${num(v.anticipo) > 0 ? `<div class="fac-tot" style="font-size:12px"><span>Anticipo ya pagado · pagado hoy</span><b>−${money(v.anticipo)} · ${money(v.total - v.anticipo)}</b></div>` : ''}</div>
+      <div class="fac-tot"><span>TOTAL A PAGAR</span><b>${money(v.total)}</b></div>${num(v.anticipo) > 0 ? `<div class="fac-tot" style="font-size:12px"><span>${recAplTxt(v) || 'Anticipo ya pagado'} · pagado hoy</span><b>−${money(v.anticipo)} · ${money(v.total - v.anticipo)}</b></div>` : ''}</div>
     <p class="fac-l">SON: ${esc(f.letras || '')}</p>
     ${v.metodo === 'Efectivo' ? `<p class="fac-x">Recibido ${money(v.recibido)} · cambio ${money(v.cambio)}</p>` : ''}${v.metodo === 'Crédito' ? `<p class="fac-x">Anticipo ${money(v.recibido)} · saldo ${money(v.saldo)}</p>` : ''}
     <div class="fac-e"><div><span>N.º correlativo de orden de compra exenta</span><span>${esc(f.oce || '')}</span></div><div><span>N.º correlativo de constancia de registro de exonerado</span><span>${esc(f.cre || '')}</span></div><div><span>N.º identificativo del registro de la SAG</span><span>${esc(f.sag || '')}</span></div></div>
@@ -10773,7 +10774,7 @@ function ticketFacturaHTML(v, det, copia) {
     <div class="ps pc"><b>FACTURA</b><div>N.º ${esc(v.factura)}</div><div>CAI: ${esc(f.cai)}</div></div>
     <div class="ps">${L('Fecha', fNum(v.fecha) + ' ' + fHora(v.fecha))}${L('Cliente', esc(f.nombre || 'Consumidor Final'))}${L('RTN', esc(fmtRtn(f.rtn)) || '—')}${L('Atendió', esc(nomUsuario(v.usuarioId)))}</div>
     <div class="ps">${det.map(i => `<div>${esc(i.descripcion)}</div>${L('&nbsp;&nbsp;' + cant(i.cantidad) + ' × ' + fmtN(i.precio), fmtN(i.total))}`).join('')}</div>
-    <div class="ps">${filasFiscales(v, f).map(([a, b]) => L(a, b < 0 ? '−' + fmtN(-b) : fmtN(b || 0))).join('')}<div class="pl pt"><span>TOTAL</span><span>${money(v.total)}</span></div>${num(v.anticipo) > 0 ? L('Anticipo ya pagado', '−' + money(v.anticipo)) + L('Pagado hoy', money(v.total - v.anticipo)) : ''}${L('Pago', esc(v.metodo))}${v.metodo === 'Efectivo' ? L('Recibido', money(v.recibido)) + L('Cambio', money(v.cambio)) : ''}${v.metodo === 'Crédito' ? L('Anticipo', money(v.recibido)) + L('Saldo', money(v.saldo)) : ''}</div>
+    <div class="ps">${filasFiscales(v, f).map(([a, b]) => L(a, b < 0 ? '−' + fmtN(-b) : fmtN(b || 0))).join('')}<div class="pl pt"><span>TOTAL</span><span>${money(v.total)}</span></div>${num(v.anticipo) > 0 ? L(recAplTxt(v) || 'Anticipo ya pagado', '−' + money(v.anticipo)) + L('Pagado hoy', money(v.total - v.anticipo)) : ''}${L('Pago', esc(v.metodo))}${v.metodo === 'Efectivo' ? L('Recibido', money(v.recibido)) + L('Cambio', money(v.cambio)) : ''}${v.metodo === 'Crédito' ? L('Anticipo', money(v.recibido)) + L('Saldo', money(v.saldo)) : ''}</div>
     <div class="ps"><div>SON: ${esc(f.letras || '')}</div></div>
     <div class="ps"><div>N.º correlativo orden de compra exenta: ${esc(f.oce || '')}</div><div>N.º correlativo constancia de registro de exonerado: ${esc(f.cre || '')}</div><div>N.º identificativo registro SAG: ${esc(f.sag || '')}</div></div>
     <div class="ps"><div>Rango autorizado: ${esc(f.desde)} al ${esc(f.hasta)}</div><div>Fecha límite de emisión: ${esc(fNum(f.limite))}</div></div>
@@ -13886,6 +13887,9 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.118', fecha: '2026-12-04', items: [
+    { i: 'print', t: 'Elige el tamaño del papel para imprimir', d: 'En Ajustes › Mi negocio ahora escoges 80 mm, 58 mm o Carta, según tu impresora. Con «Probar» imprimes un ticket de prueba antes de guardar.' }
+  ] },
   { v: '1.9.117', fecha: '2026-12-04', items: [
     { i: 'doc', t: 'Recibo: cobra sin elegir productos', d: 'Toca «Recibo» en Inicio o en la ficha del cliente: escribes el valor y el concepto, eliges cómo te pagó y listo, sin ISV. Si marcas «Queda disponible para una factura», cuando le hagas una factura a ese cliente puedes usar el recibo para pagarla.' }
   ] },
@@ -14484,7 +14488,7 @@ function textoVenta(v, det) {
   l.push('');
   if (v.descuento) l.push('Descuento: −' + money(v.descuento));
   l.push(`*Total: ${money(v.total)}*`);
-  if (v.anticipo > 0) l.push(`Anticipo ya pagado: −${money(v.anticipo)} · pagado hoy: ${money(v.total - v.anticipo)}`);
+  if (v.anticipo > 0) l.push(`${recAplTxt(v) || 'Anticipo ya pagado'}: −${money(v.anticipo)} · pagado hoy: ${money(v.total - v.anticipo)}`);
   l.push('Pago: ' + v.metodo + (v.metodo === 'Crédito' ? ` · saldo ${money(v.saldo)}` : ''));
   if (S.config.mensajeRecibo) l.push('', S.config.mensajeRecibo);
   return l.join('\n');
@@ -14569,14 +14573,32 @@ async function compartirArchivo(blob, nombre, texto) {
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: S.config.nombre || '', text: texto || '' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   descargar(blob, nombre); toast('Imagen descargada. Ahora puedes enviarla por WhatsApp.', 'ok');
 }
-function imprimirTicket(v, det) {
+/* Tamaño del papel (1.9.118): 80 mm por defecto, 58 mm o carta desde Ajustes › Mi negocio */
+const PAPELES = [['80', '80 mm (la más común)'], ['58', '58 mm (térmica pequeña)'], ['carta', 'Carta (impresora de hojas)']];
+const papelCfg = () => { const p = String((S.config || {}).papel || '80'); return PAPELES.some(x => x[0] === p) ? p : '80'; };
+function aplicarPapel(p) {
+  p = p || papelCfg();
+  let st = document.getElementById('st-papel');
+  if (!st) { st = document.createElement('style'); st.id = 'st-papel'; document.head.appendChild(st); }
+  // En térmicas el largo lo pone la impresora: solo se ajusta el ancho del contenido. Carta sí fija la hoja.
+  st.textContent = p === '58' ? `@media print{@page{margin:1.5mm 2mm}body:not(.imp-hoja) #print-area{width:48mm;font-size:10px;line-height:1.3}body:not(.imp-hoja) .ticket .pc b{font-size:12.5px}body:not(.imp-hoja) .ticket .pt{font-size:12px}body:not(.imp-hoja) .ticket .pc img{max-width:30mm;max-height:14mm}}`
+    : p === 'carta' ? `@media print{@page{size:letter;margin:15mm}body:not(.imp-hoja) #print-area{width:120mm;margin:0 auto;font-size:14px;line-height:1.45}body:not(.imp-hoja) .ticket .pc b{font-size:19px}body:not(.imp-hoja) .ticket .pt{font-size:17px}body:not(.imp-hoja) .ticket .pc img{max-width:55mm;max-height:26mm}}`
+    : '';
+}
+ACC.imprimirPrueba = () => {
+  const s = $('#aj-negocio select[data-k=papel]'); aplicarPapel(s ? s.value : '');
+  const v = { numero: 'PRUEBA', fecha: new Date().toISOString(), clienteNombre: 'Cliente de prueba', usuarioId: S.user && S.user.id, subtotal: 150, descuento: 0, isv: 0, total: 150, metodo: 'Efectivo', recibido: 200, cambio: 50, saldo: 0, anticipo: 0 };
+  imprimirTicket(v, [{ descripcion: 'Producto de prueba', cantidad: 1, precio: 100, total: 100 }, { descripcion: 'Otro producto con nombre largo para ver el corte', cantidad: 2, precio: 25, total: 50 }], true);
+};
+function imprimirTicket(v, det, prueba) {
+  if (!prueba) aplicarPapel();
   if (v.factura) { $('#print-area').innerHTML = ticketFacturaHTML(v, det); if (window.AndroidApp && AndroidApp.imprimir) { AndroidApp.imprimir(); return; } setTimeout(() => window.print(), 80); return; }
   const c = S.config, cli = v.clienteId ? byId(S.clientes, v.clienteId) : null;
   const L = (a, b) => `<div class="pl"><span>${a}</span><span>${b}</span></div>`;
   $('#print-area').innerHTML = `<div class="ticket"><div class="pc">${c.logo ? `<img src="${esc(c.logo)}" alt="">` : ''}<b>${esc(c.nombre || '')}</b>${c.rtn ? `<div>RTN ${esc(c.rtn)}</div>` : ''}${c.direccion ? `<div>${esc(c.direccion)}</div>` : ''}${c.telefono ? `<div>Tel. ${esc(c.telefono)}</div>` : ''}</div>
     <div class="ps">${L(v.recibo ? 'Recibo' : 'Comprobante', esc(v.numero))}${L('Fecha', esc(fFechaC(v.fecha)) + ' ' + fHora(v.fecha))}${L('Cliente', esc(cli ? cli.nombre : v.clienteNombre || 'Consumidor final'))}${L('Atendió', esc(nomUsuario(v.usuarioId)))}</div>
     <div class="ps">${det.map(i => `<div>${esc(i.descripcion)}</div>${i.serie ? `<div>&nbsp;&nbsp;Serie ${esc(i.serie)}</div>` : ''}${i.garantia ? `<div>&nbsp;&nbsp;Garantía hasta ${fFechaC(garantiaHasta(v.fecha, i.garantia))}</div>` : ''}${L('&nbsp;&nbsp;' + cant(i.cantidad) + ' × ' + money(i.precio), money(i.total))}`).join('')}</div>${v.servicio ? `<div class="ps">${L('Servicio', v.servicio === 'mesa' ? 'Mesa ' + esc(v.mesa || '') : v.servicio === 'llevar' ? 'Para llevar' : 'Domicilio')}</div>` : ''}
-    <div class="ps">${L('Subtotal', money(v.subtotal))}${v.descuento ? L('Descuento', '−' + money(v.descuento)) : ''}${v.recibo || !num(v.isv) ? '' : L('ISV', money(v.isv))}<div class="pl pt"><span>TOTAL</span><span>${money(v.total)}</span></div>${num(v.anticipo) > 0 ? L('Anticipo ya pagado', '−' + money(v.anticipo)) + L('Pagado hoy', money(v.total - v.anticipo)) : ''}${L('Pago', esc(v.metodo))}${v.metodo === 'Efectivo' ? L('Recibido', money(v.recibido)) + L('Cambio', money(v.cambio)) : ''}${v.metodo === 'Crédito' ? L('Anticipo', money(v.recibido)) + L('Saldo', money(v.saldo)) : ''}</div>
+    <div class="ps">${L('Subtotal', money(v.subtotal))}${v.descuento ? L('Descuento', '−' + money(v.descuento)) : ''}${v.recibo || !num(v.isv) ? '' : L('ISV', money(v.isv))}<div class="pl pt"><span>TOTAL</span><span>${money(v.total)}</span></div>${num(v.anticipo) > 0 ? L(recAplTxt(v) || 'Anticipo ya pagado', '−' + money(v.anticipo)) + L('Pagado hoy', money(v.total - v.anticipo)) : ''}${L('Pago', esc(v.metodo))}${v.metodo === 'Efectivo' ? L('Recibido', money(v.recibido)) + L('Cambio', money(v.cambio)) : ''}${v.metodo === 'Crédito' ? L('Anticipo', money(v.recibido)) + L('Saldo', money(v.saldo)) : ''}</div>
     <div class="pc"><div>${esc(c.mensajeRecibo || '¡Gracias por su compra!')}</div><small>${v.prov ? 'Comprobante provisional (sin conexión). ' : ''}Este comprobante no sustituye la factura fiscal</small></div></div>`;
   if (window.AndroidApp && AndroidApp.imprimir) { AndroidApp.imprimir(); return; }
   setTimeout(() => window.print(), 80);

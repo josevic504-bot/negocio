@@ -129,7 +129,7 @@ const EST_RAMO = ['cotizar','cotizado'];
 
 const CONFIG_DEF = {
   nombre: 'Mi Negocio', giro: 'otro', eslogan: '', rtn: '', telefono: '', direccion: '', correo: '',
-  moneda: 'L', isv: '0', preciosConISV: 'si', venderSinStock: 'no',
+  moneda: 'L', isv: '0', preciosConISV: 'si', venderSinStock: 'no', papel: '80', // papel para imprimir: '80' | '58' | 'carta' (1.9.118)
   mensajeRecibo: '¡Gracias por su compra!', tema: 'fucsia', logo: '', fondoCaja: '0', cajaTienda: 'si',
   tienda: 'no', tiendaMensaje: '', tiendaEntrega: 'ambos', tiendaEnvio: '0', tiendaMinimo: '0', tiendaHorario: '',
   tiendaPagos: 'Efectivo,Transferencia', tiendaDatosPago: '', tiendaEnlacePago: '', tiendaTigo: '', tiendaMostrarStock: 'no', tiendaSinStock: 'no',
