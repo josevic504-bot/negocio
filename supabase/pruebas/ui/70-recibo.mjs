@@ -200,4 +200,10 @@ await pg.fill('#cb-cli', 'Ana Martínez · 98765432'); await pg.locator('#cb-cli
 await pg.locator('.rb-rec').first().click(); await pg.waitForTimeout(400);
 cbt = (await pg.locator('#cb').innerText()).replace(/\s+/g, ' ');
 ok('Factura de 600 con recibo de 400 disponibles: falta 200', /Falta por pagar L 200\.00/.test(cbt), cbt.slice(cbt.indexOf('Total'), cbt.indexOf('Total') + 160));
+// Al volver a abrir el cobro, los recibos se piden de nuevo (otro teléfono pudo usarlos mientras tanto)
+await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
+const otro = await venta({ items: [{ productoId: prod2.id, descripcion: prod2.nombre, cantidad: 1, precio: 600 }], clienteId: ana, usarRecibos: [{ id: v1.id, monto: 400 }] });
+ok('Otro teléfono usó los 400 del recibo', otro.ok, otro.error);
+await pg.accion('abrirCobro'); await pg.waitForTimeout(1200);
+ok('Cobro reabierto: ya no ofrece el recibo usado y cobra L 600', (await pg.locator('.rb-recs').count()) === 0 && (await pg.locator('button', { hasText: 'Cobrar L 600.00' }).count()) === 1, (await pg.locator('#cb').innerText()).replace(/\s+/g, ' ').slice(0, 300));
 await cerrar();

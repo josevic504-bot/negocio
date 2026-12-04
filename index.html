@@ -1875,7 +1875,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.116';
+const APP_VER = '1.9.117';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -6726,12 +6726,13 @@ function recibosBloque(cli, uso) {
   if (!cli || !l.length) return '';
   const um = {}; uso.forEach(x => { um[x.id] = x.m; });
   return `<div class="rb-recs"><div class="rb-recs-h">${ic('doc', 17)}<b>Recibos de ${esc(cli.nombre.split(' ')[0])}</b><small>disponibles para pagar</small></div>
-    ${l.map(r => `<label class="rb-rec" data-a="cbRec" data-id="${esc(r.id)}"><input type="checkbox" ${(S.ticket.usarRec || {})[r.id] ? 'checked' : ''} tabindex="-1"><div><b>${esc(r.numero)} · ${esc(r.concepto)}</b><small>${esc(fFechaC(r.fecha))} · disponible ${money(r.disp)}</small></div><b class="n">${um[r.id] ? '− ' + money(um[r.id]) : money(r.disp)}</b></label>`).join('')}</div>`;
+    ${l.map(r => `<label class="rb-rec" data-a="cbRecibo" data-id="${esc(r.id)}"><input type="checkbox" ${(S.ticket.usarRec || {})[r.id] ? 'checked' : ''} tabindex="-1"><div><b>${esc(r.numero)} · ${esc(r.concepto)}</b><small>${esc(fFechaC(r.fecha))} · disponible ${money(r.disp)}</small></div><b class="n">${um[r.id] ? '− ' + money(um[r.id]) : money(r.disp)}</b></label>`).join('')}</div>`;
 }
 function abrirCobro() {
   if (!S.ticket.items.length) { toast('Agrega productos al ticket', 'error'); return; }
   const t0 = S.ticket;
   let metodo = t0.metodo || 'Efectivo';
+  S.ticket.recCli = ''; S.ticket.recDisp = []; S.ticket.recPidiendo = ''; // los recibos se piden otra vez: otro teléfono pudo usarlos
   const h = hoja({ titulo: 'Cobrar', cls: 'cobro', html: `<div id="cb"></div>` });
   const pagos = [['Efectivo', 'cash'], ['Tarjeta', 'card'], ['Transferencia', 'transfer'], ['Crédito', 'cal']];
   const pinta = () => {
@@ -6803,7 +6804,7 @@ function abrirCobro() {
   S.hCobro = h;
   h.onClose = () => { guardarTicket(); S.hCobro = null; volverTicketPrev(); if (S.vista === 'vender') pintarGridVenta(); };
   ACC.cbMet = el => { metodo = el.dataset.m; S.ticket.metodo = metodo; pinta(); };
-  ACC.cbRec = el => { const u = S.ticket.usarRec || (S.ticket.usarRec = {}); if (u[el.dataset.id]) delete u[el.dataset.id]; else u[el.dataset.id] = 1; S.ticket.recibido = ''; guardarTicket(); pinta(); };
+  ACC.cbRecibo = el => { const u = S.ticket.usarRec || (S.ticket.usarRec = {}); if (u[el.dataset.id]) delete u[el.dataset.id]; else u[el.dataset.id] = 1; S.ticket.recibido = ''; guardarTicket(); pinta(); };
   ACC.cbLav = async el => { const cw = S.ticket.cw || (S.ticket.cw = {}); let n = el.dataset.n;
     if (n === '+') { n = await pedirTexto('¿Quién lo lavó?', { label: 'Nombre del lavador', si: 'Listo' }); if (!n || !n.trim()) return; n = n.trim(); lavRecordar(n); }
     cw.lavador = cw.lavador === n ? '' : n; guardarTicket(); pinta(); };
@@ -13858,6 +13859,9 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.117', fecha: '2026-12-04', items: [
+    { i: 'doc', t: 'Recibo: cobra sin elegir productos', d: 'Toca «Recibo» en Inicio o en la ficha del cliente: escribes el valor y el concepto, eliges cómo te pagó y listo, sin ISV. Si marcas «Queda disponible para una factura», cuando le hagas una factura a ese cliente puedes usar el recibo para pagarla.' }
+  ] },
   { v: '1.9.116', fecha: '2026-12-03', items: [
     { i: 'cal', t: 'Cobranza de ventas a plazos', d: 'En la ficha del cliente ves cada venta a plazos con sus cuotas pagadas, atrasadas y pendientes, el historial de pagos y el estado de cuenta para imprimir o mandar. Al abonar eliges la venta, cobras la mora de las cuotas atrasadas y ves cómo se aplica el pago. En Reportes › Cartera ves quién está atrasado y le recuerdas por WhatsApp.' }
   ] },
