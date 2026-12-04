@@ -60,7 +60,9 @@ await pg.emulateMedia({ media: 'print' }); await pg.pdf({ path: (process.env.OUT
     return execFileSync('pdftotext', ['-layout', f, '-']).toString().split('\f').filter(x => x.trim()); };
   const junto = pp => { const i = pp.findIndex(x => /Subtotal/.test(x)); return i >= 0 && /TOTAL/.test(pp[i].replace(/Subtotal/g, '')) && /FORMA DE PAGO/i.test(pp[i]) && /Gracias/.test(pp[i]) && i === pp.length - 1; };
   for (const n of [37, 45]) { const pp = await paginas(n); ok(`Carta con ${n} productos: el bloque final sale completo en una sola hoja (${pp.length} hojas)`, junto(pp), pp.map(x => x.slice(-300))); }
-  const pp = await paginas(2); ok('Carta con 2 productos: todo en una hoja', pp.length === 1 && junto(pp), pp.length); }
+  const pp = await paginas(2); ok('Carta con 2 productos: todo en una hoja', pp.length === 1 && junto(pp), pp.length);
+  ok('Carta de 1 hoja: dice «Página 1 de 1»', /P[áa]gina 1 de 1/.test(pp[0]), pp[0].slice(-200));
+  const p3 = await paginas(45); ok('Carta de 3 hojas: «Página 1 de 3», «Página 2 de 3» y «Página 3 de 3»', p3.length === 3 && p3.every((x, k) => new RegExp('P[áa]gina ' + (k + 1) + ' de 3').test(x)), p3.map(x => x.slice(-120))); }
 // Vuelve a 80 mm
 await pg.ir('ajustes'); await pg.waitForTimeout(400);
 await pg.selectOption('#aj-negocio select[data-k=papel]', '80'); await pg.locator('#aj-negocio [data-a=guardarAj]').click(); await pg.waitForTimeout(1200);
