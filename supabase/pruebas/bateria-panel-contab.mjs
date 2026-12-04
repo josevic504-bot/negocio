@@ -16,7 +16,7 @@ const FOTO = 'data:image/png;base64,' + 'A'.repeat(400);
 /* ========== Datos ========== */
 sec('Preparar negocios');
 await db.aplicar({ props: { PANEL_CLAVE: 'clave-vic', TAREAS_CLAVE: 'tt', VAPID_PUBLICA: 'a', VAPID_PRIVADA: 'b' } });
-const reg = async (negocio, nombre, giro, wa, pin, extra) => { const r = await api('registrar', Object.assign({ negocio, nombre, giro, ciudad: 'San Pedro Sula', whatsapp: wa, pin }, extra || {})); ok('registrar ' + negocio, r.ok, r.error); const tok = r.data.token; const b = await api('bootstrap', {}, tok); return { tok, id: b.data.negocioId, boot: b.data }; };
+const reg = async (negocio, nombre, giro, wa, pin, extra) => { const r = await api('registrar', Object.assign({ negocio, nombre, giro, ciudad: 'San Pedro Sula', whatsapp: wa, pin }, extra || {})); ok('registrar ' + negocio, r.ok, r.error); const tok = r.data.token; await api('guardar', { entidad: 'Config', registro: { isv: '0.15' } }, tok); /* negocios nuevos arrancan con «No cobro ISV» (dic-2026); aquí se revisa el ISV 15 % */ const b = await api('bootstrap', {}, tok); return { tok, id: b.data.negocioId, boot: b.data }; };
 const A = await reg('Pulpería La Bendición', 'Vic', 'tienda', '33130265', '1234');
 const B = await reg('Norey Beauty', 'Noemí', 'catalogo', '31111111', '1111');
 const C = await reg('Ferretería El Tornillo', 'Carlos', 'ferreteria', '32222222', '2222');

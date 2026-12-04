@@ -19,6 +19,7 @@ let clave = 0; const K = () => 'K' + (++clave);
 await db.aplicar({ props: { PANEL_CLAVE: 'c', RT_SECRETO: 's', VAPID_PUBLICA: 'a', VAPID_PRIVADA: 'b' } });
 const reg = okRes('registrar', await api('registrar', { ciudad: 'San Pedro Sula',  ciudad: 'San Pedro Sula', negocio: 'Pulpería Prueba', nombre: 'Vic', giro: 'tienda', whatsapp: '33130265', pin: '1234' }));
 const tok = reg.token;
+await api('guardar', { entidad: 'Config', registro: { isv: '0.15' } }, tok); // desde dic-2026 los negocios nuevos arrancan con «No cobro ISV»: esta batería revisa el ISV 15 %
 const boot0 = okRes('bootstrap', await api('bootstrap', {}, tok));
 const neg = boot0.negocioId;
 await db.aplicar({ ops: [{ t: 'Licencias', op: 'upd', k: { id: neg }, row: { plus: 'si', estado: 'Activa' } }] });
