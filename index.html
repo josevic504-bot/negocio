@@ -194,6 +194,13 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 .qa button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:6px;font:500 12.5px var(--font);color:var(--ink);cursor:pointer;padding:2px 0}
 .qa i{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--q1),var(--q2));box-shadow:0 6px 14px color-mix(in srgb,var(--q1) 35%,transparent)}
 .qa.q5{grid-template-columns:repeat(5,1fr);gap:4px}.qa.q5 i{width:44px;height:44px;border-radius:15px}.qa.q5 button{font-size:12px}
+/* Elegir cliente compacto (1.9.117) */
+.cli-sel{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 10px;min-height:40px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.cli-sel .av{width:26px;height:26px;font-size:11px;border-radius:8px;flex:none}.cli-sel .tx{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px}.cli-sel .tx b{font-weight:500;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cli-sel .tx small{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cli-sel>.ic{color:var(--mut)}.cli-sel.vacio .tx b{color:var(--mut)}
+.pk-l{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.pk-i{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);cursor:pointer}.pk-i:first-child{border-top:0}
+.pk-i .av{width:28px;height:28px;font-size:11px;border-radius:9px;flex:none}.pk-i .tx{flex:1;min-width:0;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.pk-i b{font-weight:500;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pk-i small{color:var(--mut);font-size:12px;white-space:nowrap}.pk-i small.d{color:var(--warn)}.pk-i.on{background:var(--pri2)}.pk-i.libre{color:var(--pri);border:1.5px dashed var(--pri);border-radius:12px;margin:4px}.pk-v{padding:14px;color:var(--mut);font-size:13px;text-align:center}
 /* Recibo (1.9.117) */
 .rb-val{font:600 30px var(--font)!important;text-align:right;padding:14px 16px!important}
 .rb-tot{display:flex;justify-content:space-between;align-items:center;background:var(--pri2);border-radius:14px;padding:12px 16px;margin:0 0 12px}.rb-tot b{font-size:20px}.rb-tot small{display:block;color:var(--mut);font-size:12px}
@@ -6542,13 +6549,7 @@ ACC.fxBuscar = () => {
   });
   h.b.addEventListener('click', e => { const x = e.target.closest('[data-fx]'); if (x) elegir(byId(S.productos, x.dataset.fx)); });
 };
-ACC.fxCliente = () => {
-  const h = hoja({ titulo: 'Cliente de la factura', html: `<div class="srch" style="margin-bottom:10px">${ic('search', 18)}<input id="fxc-q" placeholder="Buscar cliente…" autocomplete="off"></div><div class="list" id="fxc-l"></div>`, foco: '#fxc-q' });
-  const pinta = () => { const q = norm($('#fxc-q', h.el).value), l = S.clientes.filter(c => c.activo && (!q || norm(c.nombre + ' ' + (c.telefono || '')).includes(q))).slice(0, 40); $('#fxc-l', h.el).innerHTML = `<div class="li" data-fxc=""><div class="av t-mut" style="background:var(--line);color:var(--mut)">${ic('user', 18)}</div><div class="tx"><b>Consumidor final</b><small>Sin cliente</small></div></div>` + l.map(c => `<div class="li" data-fxc="${c.id}"><div class="av ${colorDe(c.nombre)}">${esc(iniciales(c.nombre))}</div><div class="tx"><b>${esc(c.nombre)}</b><small>${esc(c.telefono || '')}${c.saldo > 0 ? ' · debe ' + money(c.saldo) : ''}</small></div></div>`).join(''); };
-  $('#fxc-q', h.el).addEventListener('input', debounce(pinta, 100)); pinta();
-  h.botones([{ t: `${ic('userplus', 18)} Nuevo cliente`, fn: () => { h.cerrar(); formCliente(null, c => { S.ticket.clienteId = c.id; guardarTicket(); S.hFact && S.hFact.pinta(); }); } }]);
-  h.b.addEventListener('click', e => { const x = e.target.closest('[data-fxc]'); if (!x) return; S.ticket.clienteId = x.dataset.fxc; S.ticket.fiscal = {}; guardarTicket(); h.cerrar(); S.hFact && S.hFact.pinta(); });
-};
+ACC.fxCliente = () => elegirCliente({ titulo: 'Cliente de la factura', selId: S.ticket.clienteId, alElegir: r => { S.ticket.clienteId = r.id || ''; S.ticket.clienteNombre = ''; S.ticket.fiscal = {}; guardarTicket(); S.hFact && S.hFact.pinta(); } }); // 1.9.117: la misma lista compacta
 function filtrarVenta() {
   const q = norm(S.f.vq || ''), veh = vehOn() && S.f.veh && (S.f.veh.t || S.f.veh.marca) ? S.f.veh : null;
   return S.productos.filter(p => p.activo && enTiendaP(p) && (!S.f.vcat || p.categoria === S.f.vcat) && (!q || norm(p.nombre).includes(q) || norm(p.codigo).includes(q) || norm(p.categoria).includes(q) || norm(p.parte).includes(q) || norm(p.alterno).includes(q) || norm(p.marcaRep).includes(q))
@@ -6582,14 +6583,45 @@ ACC.vcat = el => { S.f.vcat = el.dataset.c; $$('#v-cats .chip').forEach(c => c.c
 ACC.vadd = async el => { const p = byId(S.productos, el.dataset.id); if (!p) return; let v = ''; if ((modOn('variantes') || varsDe(p)) && p.opciones) { v = await elegirVariante(p); if (v === null) return; } if (agregarAlTicket(p, 1, v)) pintarGridVenta(); };
 ACC.limpiarTicket = async () => { if (!S.ticket.items.length || await confirmar('¿Vaciar el ticket?', { si: 'Vaciar' })) { S.ticket = { items: [], clienteId: '', pedidoId: '', descuento: 0 }; guardarTicket(); if (S.vista === 'vender') R.vender(); } };
 ACC.abrirCobro = () => abrirCobro();
+/* ===================== ELEGIR CLIENTE (1.9.117) =====================
+ * Campo compacto + lista con buscador. libre: permite «Usar "…" sin guardarlo» (solo ventas pagadas). */
+function campoCli(act, cliId, nombre) {
+  const c = cliId ? byId(S.clientes, cliId) : null;
+  if (c) return `<button type="button" class="cli-sel" data-a="${act}"><div class="av ${colorDe(c.nombre)}">${esc(iniciales(c.nombre))}</div><div class="tx"><b>${esc(c.nombre)}</b><small>${esc(c.telefono || '')}</small></div>${ic('down', 16)}</button>`;
+  if (nombre) return `<button type="button" class="cli-sel" data-a="${act}"><div class="av" style="background:var(--pri2);color:var(--pri)">${ic('edit', 13)}</div><div class="tx"><b>${esc(nombre)}</b><small>sin guardar</small></div>${ic('down', 16)}</button>`;
+  return `<button type="button" class="cli-sel vacio" data-a="${act}"><div class="av" style="background:var(--line);color:var(--mut)">${ic('user', 13)}</div><div class="tx"><b>Consumidor final</b><small>· toca para buscar</small></div>${ic('down', 16)}</button>`;
+}
+// alElegir({ id } | { nombre } | {}) — {} = consumidor final
+function elegirCliente(o) {
+  o = o || {};
+  const h = hoja({ titulo: o.titulo || 'Elegir cliente', cls: 'chica', foco: '#pk-q', html: `<div class="srch" style="margin-bottom:8px">${ic('search', 18)}<input id="pk-q" placeholder="Buscar por nombre o teléfono…" autocomplete="off" maxlength="60"></div><div class="pk-l" id="pk-l"></div>` });
+  const fila = (id, av, nom, der, cls) => `<div class="pk-i ${cls || ''}" data-id="${esc(id)}">${av}<div class="tx"><b>${nom}</b>${der}</div></div>`;
+  const pinta = () => {
+    const q = $('#pk-q', h.el).value.trim(), nq = norm(q);
+    const l = S.clientes.filter(c => c.activo && (!nq || norm(c.nombre + ' ' + (c.telefono || '')).includes(nq))).slice(0, 60);
+    const exacto = l.some(c => norm(c.nombre) === nq);
+    const libre = o.libre && /\p{L}/u.test(q) && !exacto; // un número de teléfono no se ofrece como nombre
+    $('#pk-l', h.el).innerHTML = (nq ? '' : fila('', `<div class="av" style="background:var(--line);color:var(--mut)">${ic('user', 13)}</div>`, 'Consumidor final', '', o.selId || o.nombre ? '' : 'on'))
+      + l.map(c => fila(c.id, `<div class="av ${colorDe(c.nombre)}">${esc(iniciales(c.nombre))}</div>`, esc(c.nombre), c.saldo > 0 ? `<small class="d">debe ${money(c.saldo)}</small>` : `<small>${esc(c.telefono || '')}</small>`, c.id === o.selId ? 'on' : '')).join('')
+      + (libre ? fila('', `<div class="av" style="background:var(--pri2);color:var(--pri)">${ic('edit', 13)}</div>`, 'Usar «' + esc(q) + '» sin guardarlo', '<small>venta pagada</small>', 'libre') : '')
+      + (nq && !l.length && !libre ? `<div class="pk-v">No hay clientes con «${esc(q)}»</div>` : '');
+  };
+  $('#pk-q', h.el).addEventListener('input', debounce(pinta, 80)); pinta();
+  $('#pk-l', h.el).addEventListener('click', e => {
+    const x = e.target.closest('.pk-i'); if (!x) return;
+    const r = x.classList.contains('libre') ? { nombre: $('#pk-q', h.el).value.trim().replace(/\s+/g, ' ').slice(0, 60) } : x.dataset.id ? { id: x.dataset.id } : {};
+    h.cerrar(); o.alElegir && o.alElegir(r);
+  });
+  h.botones([{ t: `${ic('userplus', 18)} Nuevo cliente`, fn: () => { const n = $('#pk-q', h.el).value.trim(); h.cerrar(); formCliente(null, c => o.alElegir && o.alElegir({ id: c.id }), n ? { nombre: n } : null); } }]);
+  return h;
+}
 /* ===================== RECIBO (1.9.117) =====================
  * Ingreso sin productos del inventario, sin ISV ni costo (se guarda como una venta de una sola línea).
  * Con cliente se puede marcar «Queda disponible para una factura»: después paga una factura de ese cliente (ver abrirCobro). */
 ACC.recibo = () => abrirRecibo('');
 ACC.reciboCli = el => abrirRecibo(el.dataset.id);
 function abrirRecibo(clienteId) {
-  const R = { modo: 'pagado', metodo: 'Efectivo', clienteId: clienteId || '', disp: false };
-  const cli0 = R.clienteId ? byId(S.clientes, R.clienteId) : null, ctx = c => c.nombre + (c.telefono ? ' · ' + c.telefono : '');
+  const R = { modo: 'pagado', metodo: 'Efectivo', clienteId: clienteId || '', nombre: '', disp: false };
   const h = hoja({ titulo: 'Recibo', cls: 'cobro', foco: '#rb-val', html: `
     <div class="seg full" id="rb-modo" style="margin-bottom:14px"><button class="on" data-a="rbModo" data-m="pagado">${ic('check', 16)} Pagado</button><button data-a="rbModo" data-m="debe">${ic('cal', 16)} Queda debiendo</button></div>
     <label class="fld"><span>Valor *</span><input id="rb-val" class="rb-val" inputmode="decimal" placeholder="0.00"></label>
@@ -6598,15 +6630,15 @@ function abrirRecibo(clienteId) {
     <div class="fld" id="rb-pago"><span>Forma de pago</span><div class="pays" style="grid-template-columns:repeat(3,1fr)">${[['Efectivo', 'cash'], ['Tarjeta', 'card'], ['Transferencia', 'transfer']].map(([m, i]) => `<button class="pay ${m === 'Efectivo' ? 'on' : ''}" data-a="rbMet" data-m="${m}">${ic(i)}${m === 'Transferencia' ? 'Transfer.' : m}</button>`).join('')}</div></div>
     <div class="rb-desc"><label class="fld"><span>Descuento</span><input id="rb-dp" inputmode="decimal" placeholder="0 %"></label><b>=</b><label class="fld"><span>&nbsp;</span><input id="rb-dl" inputmode="decimal" placeholder="L 0.00"></label></div>
     <div class="rb-tot"><span>Total del recibo<small>Sin ISV</small></span><b class="n" id="rb-tot">${money(0)}</b></div>
-    <label class="fld"><span id="rb-cli-l">Cliente (opcional)</span><input id="rb-cli" list="dl-rbcli" placeholder="Consumidor final" maxlength="60" autocomplete="off" value="${esc(cli0 ? ctx(cli0) : '')}"></label>
-    <datalist id="dl-rbcli">${S.clientes.filter(c => c.activo).map(c => `<option value="${esc(ctx(c))}">`).join('')}</datalist>
+    <div class="fld"><span id="rb-cli-l">Cliente (opcional)</span><div id="rb-cli-w"></div></div>
     <div id="rb-x"></div>
     <label class="fld"><span>Nota (opcional)</span><input id="rb-nota" maxlength="200"></label>` });
   const $h = q => $(q, h.el);
   const valor = () => r2(num($h('#rb-val').value)), desc = () => Math.min(r2(num($h('#rb-dl').value)), valor()), total = () => r2(valor() - desc());
   const pintaTot = () => { $h('#rb-tot').textContent = money(total()); h.botones([{ t: `${ic('check')} Guardar recibo ${money(total())}`, cls: 'pri big', fn: guardar }]); };
-  const pintaX = () => { // casilla «disponible» (solo con cliente) y aviso de lo que queda debiendo
+  const pintaX = () => { // campo cliente, casilla «disponible» (solo con cliente) y aviso de lo que queda debiendo
     const c = R.clienteId ? byId(S.clientes, R.clienteId) : null;
+    $h('#rb-cli-w').innerHTML = campoCli('rbCli', R.clienteId, R.nombre);
     $h('#rb-cli-l').textContent = R.modo === 'debe' ? 'Cliente *' : 'Cliente (opcional)';
     $h('#rb-x').innerHTML = (R.modo === 'debe' ? `<div class="cambio warn"><span>Queda debiendo</span><b class="n">${money(total())}</b></div>` : '')
       + (c ? `<label class="rb-disp ${R.disp ? 'on' : ''}"><input type="checkbox" id="rb-disp" ${R.disp ? 'checked' : ''}><div><b>Queda disponible para una factura</b><small>Si después le haces una factura a ${esc(c.nombre.split(' ')[0])}, podrás usar este recibo para pagarla.</small></div></label>` : '');
@@ -6615,15 +6647,11 @@ function abrirRecibo(clienteId) {
   $h('#rb-val').addEventListener('input', () => { const p = num($h('#rb-dp').value); if (p > 0) $h('#rb-dl').value = fmtN(Math.min(r2(valor() * p / 100), valor())).replace(/,/g, ''); pintaTot(); if (R.modo === 'debe') pintaX(); });
   $h('#rb-dp').addEventListener('input', () => { const p = num($h('#rb-dp').value); $h('#rb-dl').value = p > 0 ? fmtN(Math.min(r2(valor() * p / 100), valor())).replace(/,/g, '') : ''; pintaTot(); if (R.modo === 'debe') pintaX(); });
   $h('#rb-dl').addEventListener('input', () => { $h('#rb-dp').value = ''; pintaTot(); if (R.modo === 'debe') pintaX(); });
-  $h('#rb-cli').addEventListener('change', () => {
-    const v = $h('#rb-cli').value.trim();
-    const c = v ? S.clientes.find(x => ctx(x) === v) || S.clientes.find(x => norm(x.nombre) === norm(v)) : null;
-    R.clienteId = c ? c.id : ''; if (!c) R.disp = false; pintaX();
-  });
+  ACC.rbCli = () => elegirCliente({ selId: R.clienteId, nombre: R.nombre, libre: R.modo !== 'debe', alElegir: r => { R.clienteId = r.id || ''; R.nombre = r.nombre || ''; if (!r.id) R.disp = false; pintaX(); } });
   ACC.rbModo = el => { R.modo = el.dataset.m; $$('#rb-modo button', h.el).forEach(b => b.classList.toggle('on', b === el)); $h('#rb-pago').hidden = R.modo === 'debe'; pintaX(); };
   ACC.rbMet = el => { R.metodo = el.dataset.m; $$('[data-a=rbMet]', h.el).forEach(b => b.classList.toggle('on', b === el)); };
   const guardar = async () => {
-    const v = valor(), con = $h('#rb-con').value.trim().replace(/\s+/g, ' ').slice(0, 80), nomL = $h('#rb-cli').value.trim();
+    const v = valor(), con = $h('#rb-con').value.trim().replace(/\s+/g, ' ').slice(0, 80), nomL = R.clienteId ? '' : R.nombre;
     if (!(v > 0)) throw new Error('Escribe el valor del recibo');
     if (R.modo === 'debe' && !R.clienteId) throw new Error(nomL ? 'Para que quede debiendo, guarda primero a ese cliente (Clientes › Nuevo) o elige el cliente de la lista' : 'Para que quede debiendo, elige el cliente');
     const datos = { items: [{ productoId: '', descripcion: con || 'Recibo', cantidad: 1, precio: v }], recibo: R.clienteId && R.disp ? 'disp' : 'si',
@@ -6716,7 +6744,7 @@ async function escanearCodigo(cb, una) {
 /* Hoja de cobro */
 // Recibos del cliente marcados para pagar esta venta (1.9.117): [{id, n, m}] sin pasar de lo que falta por pagar
 function recUsoTicket(total, ant) {
-  const sel = S.ticket.usarRec || {}, l = (S.ticket.recDisp || []).filter(r => sel[r.id]);
+  const sel = S.ticket.usarRec || {}, l = S.ticket.recCli === S.ticket.clienteId ? (S.ticket.recDisp || []).filter(r => sel[r.id]) : [];
   let queda = r2(total - ant); const out = [];
   l.forEach(r => { const m = r2(Math.min(r.disp, queda)); if (m > 0) { out.push({ id: r.id, n: r.numero, m }); queda = r2(queda - m); } });
   return out;
@@ -6742,11 +6770,13 @@ function abrirCobro() {
     const exo = sarOn() && fz.exonerado, t = exo ? calcTotales(S.ticket, true) : t0;
     const antL = (S.ticket.ordenId || S.ticket.agendaId || S.ticket.pedidoId || S.ticket.cotizacionId) ? Math.min(num(S.ticket.anticipo), t.total) : 0;
     // Recibos del cliente (1.9.117): se cargan al elegir cliente y lo marcado se descuenta como anticipo
-    if (cli && S.ticket.recCli !== cli.id && !S.sinRed && !S.ticket.recPidiendo) { S.ticket.recPidiendo = cli.id; api('recibosCliente', { clienteId: cli.id }, true).then(l => { if (S.ticket.recPidiendo !== cli.id) return; S.ticket.recPidiendo = ''; S.ticket.recCli = cli.id; S.ticket.recDisp = l || []; if (S.hCobro === h && (l || []).length) pinta(); }).catch(() => { S.ticket.recPidiendo = ''; }); }
+    // La respuesta solo se usa si ese cliente sigue elegido (si cambian de cliente rápido, se piden los del nuevo)
+    if (cli && S.ticket.recCli !== cli.id && !S.sinRed && S.ticket.recPidiendo !== cli.id) { const id = cli.id; S.ticket.recPidiendo = id;
+      api('recibosCliente', { clienteId: id }, true).then(l => { if (S.ticket.recPidiendo === id) S.ticket.recPidiendo = ''; if (S.ticket.clienteId !== id) return; S.ticket.recCli = id; S.ticket.recDisp = l || []; if (S.hCobro === h) pinta(); })
+        .catch(() => { if (S.ticket.recPidiendo === id) S.ticket.recPidiendo = ''; }); }
     const usoR = cli ? recUsoTicket(t.total, antL) : [], recT = r2(usoR.reduce((a, x) => a + x.m, 0)), ant = r2(antL + recT), porPagar = r2(t.total - ant);
     $('#cb', h.el).innerHTML = `
-      <div class="fld"><span>Cliente</span><div class="input-row"><input id="cb-cli" list="dl-cli" placeholder="Consumidor final" maxlength="60" value="${esc(cli ? cli.nombre + (cli.telefono ? ' · ' + cli.telefono : '') : S.ticket.clienteNombre || '')}" autocomplete="off"><button class="btn icon" data-a="nuevoClienteRapido" title="Nuevo cliente">${ic('userplus')}</button></div>
-      <datalist id="dl-cli">${S.clientes.filter(c => c.activo).map(c => `<option value="${esc(c.nombre + (c.telefono ? ' · ' + c.telefono : ''))}">`).join('')}</datalist>
+      <div class="fld"><span>Cliente</span>${campoCli('cbCli', S.ticket.clienteId, S.ticket.clienteNombre)}
       ${cli && cli.saldo > 0 ? `<small class="hint">Saldo pendiente: <b>${money(cli.saldo)}</b>${cli.limite ? ' · límite ' + money(cli.limite) : ''}</small>` : ''}</div>
       ${recibosBloque(cli, usoR)}
       ${sarOn() ? `<div class="sar-box"><div class="sar-h">${ic('doc', 17)}<b>Factura ${esc(S.sar && S.sar.siguiente || '')}</b>${S.sar && S.sar.estado !== 'ok' ? `<span class="badge ${(EST_SAR[S.sar.estado] || EST_SAR.incompleto)[0]}">${(EST_SAR[S.sar.estado] || EST_SAR.incompleto)[1]}</span>` : ''}</div>
@@ -6766,7 +6796,7 @@ function abrirCobro() {
       <div class="fld"><span>Forma de pago</span><div class="pays">${pagos.map(([m, i]) => `<button class="pay ${metodo === m ? 'on' : ''}" data-a="cbMet" data-m="${m}">${ic(i)}${m === 'Transferencia' ? 'Transfer.' : m}</button>`).join('')}</div></div>
       ${metodo === 'Efectivo' ? `<div class="f2"><label class="fld"><span>Recibido</span><input id="cb-rec" inputmode="decimal" placeholder="${fmtN(porPagar)}" value="${esc(S.ticket.recibido || '')}"></label><div class="fld"><span>&nbsp;</span><div class="rapidos">${billetes(porPagar).map(b => `<button class="chip" data-a="cbRec" data-v="${b}">${b === porPagar ? 'Exacto' : fmtN(b, 0)}</button>`).join('')}</div></div></div>
         <div class="cambio" id="cb-cambio"></div>` : ''}
-      ${metodo === 'Crédito' ? `${!cli ? `<div class="aviso warn sm">${ic('alert', 18)}<div>${S.ticket.clienteNombre ? `Para vender al crédito, <b>${esc(S.ticket.clienteNombre)}</b> debe estar guardado como cliente: tócalo en la lista o guárdalo con el botón +.` : 'Para vender al crédito elige un cliente registrado.'}</div></div>` : ''}${plzOn(cli) ? plzBloque(cli) : ''}${plzActivo(cli) ? '' : `<label class="fld"><span>Abono inicial (opcional)</span><input id="cb-ant" inputmode="decimal" placeholder="0.00" value="${esc(S.ticket.anticipoCred || '')}"></label>`}
+      ${metodo === 'Crédito' ? `${!cli ? `<div class="aviso warn sm">${ic('alert', 18)}<div>${S.ticket.clienteNombre ? `Para vender al crédito, <b>${esc(S.ticket.clienteNombre)}</b> debe estar guardado como cliente. <button class="btn sm" data-a="nuevoClienteRapido" style="margin-top:6px">${ic('userplus', 16)} Guardar cliente</button>` : 'Para vender al crédito elige un cliente registrado.'}</div></div>` : ''}${plzOn(cli) ? plzBloque(cli) : ''}${plzActivo(cli) ? '' : `<label class="fld"><span>Abono inicial (opcional)</span><input id="cb-ant" inputmode="decimal" placeholder="0.00" value="${esc(S.ticket.anticipoCred || '')}"></label>`}
         ${plzActivo(cli) ? '' : '<div class="cambio warn" id="cb-cred"></div>'}` : ''}
       <label class="fld"><span>Nota (opcional)</span><input id="cb-nota" maxlength="200" value="${esc(S.ticket.nota || '')}"></label>`;
     const rec = $('#cb-rec', h.el), antI = $('#cb-ant', h.el);
@@ -6777,15 +6807,6 @@ function abrirCobro() {
     if (rec) rec.addEventListener('input', upd);
     if (antI) antI.addEventListener('input', upd);
     upd();
-    const ci = $('#cb-cli', h.el);
-    ci.addEventListener('change', () => {
-      const v = ci.value.trim();
-      const c = v ? S.clientes.find(x => (x.nombre + (x.telefono ? ' · ' + x.telefono : '')) === v) || S.clientes.find(x => norm(x.nombre) === norm(v)) : null;
-      // Venta pagada: se acepta un nombre escrito sin guardarlo como cliente. Al crédito el cliente debe estar registrado (se le lleva la cuenta).
-      S.ticket.clienteNombre = v && !c ? v.replace(/\s+/g, ' ').slice(0, 60) : '';
-      if (v && !c && metodo === 'Crédito') toast('Para vender al crédito guarda a ese cliente con el botón +', 'error');
-      S.ticket.clienteId = c ? c.id : ''; S.ticket.fiscal = { exonerado: (S.ticket.fiscal || {}).exonerado }; S.ticket.usarRec = {}; guardarTicket(); pinta();
-    });
     if (sarOn()) {
       [['#cb-rtn', 'rtn'], ['#cb-nf', 'nombre'], ['#cb-oce', 'oce'], ['#cb-cre', 'cre'], ['#cb-sag', 'sag']].forEach(([s, k]) => { const i = $(s, h.el); if (i) i.addEventListener('input', () => { S.ticket.fiscal[k] = i.value; }); });
       $('#cb-exo', h.el).addEventListener('change', e => { S.ticket.fiscal.exonerado = e.target.checked; guardarTicket(); pinta(); });
@@ -6804,6 +6825,12 @@ function abrirCobro() {
   S.hCobro = h;
   h.onClose = () => { guardarTicket(); S.hCobro = null; volverTicketPrev(); if (S.vista === 'vender') pintarGridVenta(); };
   ACC.cbMet = el => { metodo = el.dataset.m; S.ticket.metodo = metodo; pinta(); };
+  // Cliente (1.9.117): lista compacta con buscador. Venta pagada: se acepta un nombre sin guardarlo. Al crédito el cliente debe estar registrado.
+  ACC.cbCli = () => elegirCliente({ selId: S.ticket.clienteId, nombre: S.ticket.clienteNombre, libre: true, alElegir: r => {
+    S.ticket.clienteId = r.id || ''; S.ticket.clienteNombre = r.nombre || '';
+    if (r.nombre && metodo === 'Crédito') toast('Para vender al crédito guarda a ese cliente: toca «Guardar cliente»', 'error');
+    S.ticket.fiscal = { exonerado: (S.ticket.fiscal || {}).exonerado }; S.ticket.usarRec = {}; guardarTicket(); if (S.hCobro === h) pinta();
+  } });
   ACC.cbRecibo = el => { const u = S.ticket.usarRec || (S.ticket.usarRec = {}); if (u[el.dataset.id]) delete u[el.dataset.id]; else u[el.dataset.id] = 1; S.ticket.recibido = ''; guardarTicket(); pinta(); };
   ACC.cbLav = async el => { const cw = S.ticket.cw || (S.ticket.cw = {}); let n = el.dataset.n;
     if (n === '+') { n = await pedirTexto('¿Quién lo lavó?', { label: 'Nombre del lavador', si: 'Listo' }); if (!n || !n.trim()) return; n = n.trim(); lavRecordar(n); }
