@@ -1,0 +1,84 @@
+// 1.9.117: Recibo — ingreso sin productos (sin ISV ni costo). Si queda «disponible para una factura», se usa después
+// para pagar una factura del mismo cliente: la factura cuenta completa y el recibo deja de contar por lo usado.
+// Ejecutar: cd supabase/pruebas && OUT=/ruta/capturas TZ=America/Tegucigalpa node ui/70-recibo.mjs [servidor]
+import { nuevaPagina, ok, cerrar, esperar, api, OUT } from './base.mjs';
+const soloServidor = process.argv.includes('servidor');
+const r = await api('registrar', { ciudad: 'San Pedro Sula', negocio: 'Uniformes Ana', nombre: 'Rosa', giro: 'variedades', whatsapp: '99112233', pin: '1234' });
+const tok = r.data.token;
+const prod = (await api('guardar', { entidad: 'Productos', registro: { nombre: 'Uniforme escolar', categoria: 'Uniformes', precio: 1540, costo: 900, stock: 20, tipo: 'producto', activo: true } }, tok)).data;
+const prod2 = (await api('guardar', { entidad: 'Productos', registro: { nombre: 'Camisa blanca', categoria: 'Uniformes', precio: 600, costo: 350, stock: 20, tipo: 'producto', activo: true } }, tok)).data;
+const ana = (await api('guardar', { entidad: 'Clientes', registro: { nombre: 'Ana Martínez', telefono: '98765432' } }, tok)).data.id;
+const luis = (await api('guardar', { entidad: 'Clientes', registro: { nombre: 'Luis Paz', telefono: '97654321' } }, tok)).data.id;
+const linea = (v, c) => ({ productoId: '', descripcion: c || 'Recibo', cantidad: 1, precio: v });
+const venta = (d) => api('venta', Object.assign({ metodo: 'Efectivo', descuento: 0 }, d), tok);
+const ventaDe = async id => (await api('cuentaCliente', { id: ana }, tok)).data.ventas.find(x => x.id === id);
+const cajaHoy = async () => (await api('caja', {}, tok)).data.k;
+
+// ---------- Crear recibos ----------
+const rc1 = await venta({ items: [linea(1000, 'Abono a encargo de uniforme')], clienteId: ana, recibo: 'disp' });
+ok('Recibo: se guarda', rc1.ok, rc1.error);
+const v1 = rc1.data && rc1.data.venta;
+ok('Recibo: sin ISV ni costo, total 1,000', v1 && v1.isv === 0 && v1.costo === 0 && v1.total === 1000, v1 && [v1.isv, v1.costo, v1.total]);
+ok('Recibo: queda marcado «disp»', v1 && v1.recibo === 'disp' && Number(v1.usado) === 0);
+const cajaAntes = await cajaHoy();
+let e = await venta({ items: [{ productoId: prod.id, descripcion: prod.nombre, cantidad: 1, precio: 1540 }], clienteId: ana, recibo: 'si' });
+ok('Recibo con producto del inventario → error', !e.ok && /solo el valor y el concepto/.test(e.error), e.error);
+e = await venta({ items: [linea(100), linea(200)], clienteId: ana, recibo: 'si' });
+ok('Recibo con 2 líneas → error', !e.ok && /solo el valor y el concepto/.test(e.error), e.error);
+e = await venta({ items: [linea(100)], recibo: 'disp' });
+ok('Recibo disponible sin cliente → error', !e.ok && /cliente/.test(e.error), e.error);
+const rcSi = (await venta({ items: [linea(300, 'Arreglo de ruedo')], clienteId: ana, recibo: 'si' })).data.venta;
+const rcAnul = (await venta({ items: [linea(400)], clienteId: ana, recibo: 'disp' })).data.venta;
+await api('anularVenta', { id: rcAnul.id, motivo: 'prueba' }, tok);
+const rcDebe = (await venta({ items: [linea(500)], clienteId: ana, recibo: 'disp', metodo: 'Crédito', recibido: 0 })).data.venta;
+ok('Recibo «queda debiendo»: saldo 500', rcDebe && rcDebe.saldo === 500);
+let rd = await api('recibosCliente', { clienteId: ana }, tok);
+ok('recibosCliente: solo el disponible pagado (no «si», anulado ni debiendo)', rd.ok && rd.data.length === 1 && rd.data[0].id === v1.id && rd.data[0].disp === 1000 && rd.data[0].concepto === 'Abono a encargo de uniforme', JSON.stringify(rd.data || rd.error));
+
+// ---------- Usar un recibo al cobrar una factura ----------
+e = await venta({ items: [{ productoId: prod.id, descripcion: prod.nombre, cantidad: 1, precio: 1540 }], clienteId: ana, usarRecibos: [{ id: v1.id, monto: 1200 }] });
+ok('Usar más del disponible → error y nada guardado', !e.ok && /disponible/.test(e.error) && Number((await ventaDe(v1.id)).usado) === 0, e.error);
+e = await venta({ items: [{ productoId: prod.id, descripcion: prod.nombre, cantidad: 1, precio: 1540 }], clienteId: luis, usarRecibos: [{ id: v1.id, monto: 1000 }] });
+ok('Usar recibo de otro cliente → error', !e.ok && /otro cliente|no es de/.test(e.error), e.error);
+e = await venta({ items: [{ productoId: prod.id, descripcion: prod.nombre, cantidad: 1, precio: 1540 }], clienteId: ana, usarRecibos: [{ id: rcSi.id, monto: 300 }] });
+ok('Usar recibo no disponible → error', !e.ok && /disponible/.test(e.error), e.error);
+const fac = await venta({ items: [{ productoId: prod.id, descripcion: prod.nombre, cantidad: 1, precio: 1540 }], clienteId: ana, usarRecibos: [{ id: v1.id, monto: 1000 }] });
+ok('Factura con recibo: se guarda', fac.ok, fac.error);
+const f1 = fac.data && fac.data.venta;
+ok('Factura: total 1,540 con ISV, anticipo 1,000, recibido 540', f1 && f1.total === 1540 && f1.isv > 0 && f1.anticipo === 1000 && f1.recibido === 540 && f1.cambio === 0, f1 && [f1.total, f1.isv, f1.anticipo, f1.recibido]);
+ok('Factura: pagoRec con el recibo', f1 && JSON.parse(f1.pagoRec || '[]').some(x => x.id === v1.id && x.m === 1000 && x.n === v1.numero));
+ok('Recibo: usado 1,000 y ya no sale disponible', Number((await ventaDe(v1.id)).usado) === 1000 && (await api('recibosCliente', { clienteId: ana }, tok)).data.length === 0);
+const cajaDesp = await cajaHoy();
+ok('Caja: la factura solo suma lo que faltaba (540)', r2(cajaDesp.ventas - cajaAntes.ventas) === 1540 - 1000 + 300 + 0, [cajaAntes.ventas, cajaDesp.ventas]);
+e = await api('anularVenta', { id: v1.id, motivo: 'x' }, tok);
+ok('Anular recibo usado → error', !e.ok && new RegExp('ya se usó en la factura ' + f1.numero).test(e.error), e.error);
+e = await api('editarVenta', { id: v1.id, motivo: 'x', items: [linea(900)], clienteId: ana, metodo: 'Efectivo' }, tok);
+ok('Editar un recibo → error', !e.ok && /no se editan/.test(e.error), e.error);
+e = await api('reciboDisp', { id: v1.id, disp: false }, tok);
+ok('reciboDisp con lo usado → error', !e.ok && /ya se usó/.test(e.error), e.error);
+const an = await api('anularVenta', { id: f1.id, motivo: 'prueba' }, tok);
+ok('Anular la factura: el recibo vuelve a estar disponible', an.ok && Number((await ventaDe(v1.id)).usado) === 0 && (await api('recibosCliente', { clienteId: ana }, tok)).data[0].disp === 1000, an.error);
+// Factura menor que el recibo: el sobrante queda
+const f2 = (await venta({ items: [{ productoId: prod2.id, descripcion: prod2.nombre, cantidad: 1, precio: 600 }], clienteId: ana, usarRecibos: [{ id: v1.id, monto: 600 }] })).data.venta;
+ok('Factura de 600 con recibo de 1,000: anticipo 600, nada por pagar', f2 && f2.anticipo === 600 && f2.recibido === 0 && f2.cambio === 0, f2 && [f2.anticipo, f2.recibido, f2.cambio]);
+rd = (await api('recibosCliente', { clienteId: ana }, tok)).data;
+ok('Quedan 400 disponibles del recibo', rd.length === 1 && rd[0].disp === 400, JSON.stringify(rd));
+// Marcar / desmarcar disponible
+let dd = await api('reciboDisp', { id: rcSi.id, disp: true }, tok);
+ok('reciboDisp: «si» → «disp»', dd.ok && dd.data.recibo === 'disp', dd.error);
+dd = await api('reciboDisp', { id: rcSi.id, disp: false }, tok);
+ok('reciboDisp: «disp» → «si»', dd.ok && dd.data.recibo === 'si', dd.error);
+e = await api('reciboDisp', { id: f2.id, disp: true }, tok);
+ok('reciboDisp de una venta normal → error', !e.ok, e.error);
+
+// Con facturación SAR: el recibo no gasta número de factura
+{ const t2 = (await api('registrar', { ciudad: 'Tegucigalpa', negocio: 'Papelería SAR', nombre: 'Mario', giro: 'variedades', whatsapp: '99445566', pin: '1234' })).data.token;
+  const gs = await api('guardarSAR', { registro: { activo: true, razon: 'Papelería SAR', rtn: '08011999123456', direccion: 'Col. Kennedy, Tegucigalpa', cai: 'ABC123-DEF456-789012-345678-901234-56', est: '000', punto: '001', desde: '1', hasta: '500', limite: '2030-12-31' } }, t2);
+  ok('SAR activado para la prueba', gs.ok, gs.error);
+  const rs = await api('venta', { items: [linea(250, 'Servicio de copias')], metodo: 'Efectivo', recibo: 'si' }, t2);
+  const vs = await api('venta', { items: [linea(100, 'Copias')], metodo: 'Efectivo' }, t2);
+  ok('SAR: el recibo no lleva factura y la venta normal sí (la primera del rango)', rs.ok && rs.data.venta.factura === '' && vs.ok && /0{7}1$/.test(vs.data.venta.factura), [rs.error || rs.data.venta.factura, vs.error || vs.data.venta.factura]); }
+
+function r2(n) { return Math.round(n * 100) / 100; }
+if (soloServidor) { await cerrar(); process.exit(0); }
+await cerrar();
