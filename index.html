@@ -6714,6 +6714,20 @@ async function escanearCodigo(cb, una) {
 }
 
 /* Hoja de cobro */
+// Recibos del cliente marcados para pagar esta venta (1.9.117): [{id, n, m}] sin pasar de lo que falta por pagar
+function recUsoTicket(total, ant) {
+  const sel = S.ticket.usarRec || {}, l = (S.ticket.recDisp || []).filter(r => sel[r.id]);
+  let queda = r2(total - ant); const out = [];
+  l.forEach(r => { const m = r2(Math.min(r.disp, queda)); if (m > 0) { out.push({ id: r.id, n: r.numero, m }); queda = r2(queda - m); } });
+  return out;
+}
+function recibosBloque(cli, uso) {
+  const l = S.ticket.recCli === (cli && cli.id) ? S.ticket.recDisp || [] : [];
+  if (!cli || !l.length) return '';
+  const um = {}; uso.forEach(x => { um[x.id] = x.m; });
+  return `<div class="rb-recs"><div class="rb-recs-h">${ic('doc', 17)}<b>Recibos de ${esc(cli.nombre.split(' ')[0])}</b><small>disponibles para pagar</small></div>
+    ${l.map(r => `<label class="rb-rec" data-a="cbRec" data-id="${esc(r.id)}"><input type="checkbox" ${(S.ticket.usarRec || {})[r.id] ? 'checked' : ''} tabindex="-1"><div><b>${esc(r.numero)} · ${esc(r.concepto)}</b><small>${esc(fFechaC(r.fecha))} · disponible ${money(r.disp)}</small></div><b class="n">${um[r.id] ? '− ' + money(um[r.id]) : money(r.disp)}</b></label>`).join('')}</div>`;
+}
 function abrirCobro() {
   if (!S.ticket.items.length) { toast('Agrega productos al ticket', 'error'); return; }
   const t0 = S.ticket;
@@ -6725,11 +6739,15 @@ function abrirCobro() {
     const t0 = calcTotales(S.ticket), cli = S.ticket.clienteId ? byId(S.clientes, S.ticket.clienteId) : null;
     const admin = puede('admin'), fz = S.ticket.fiscal || (S.ticket.fiscal = {});
     const exo = sarOn() && fz.exonerado, t = exo ? calcTotales(S.ticket, true) : t0;
-    const ant = (S.ticket.ordenId || S.ticket.agendaId || S.ticket.pedidoId || S.ticket.cotizacionId) ? Math.min(num(S.ticket.anticipo), t.total) : 0, porPagar = r2(t.total - ant);
+    const antL = (S.ticket.ordenId || S.ticket.agendaId || S.ticket.pedidoId || S.ticket.cotizacionId) ? Math.min(num(S.ticket.anticipo), t.total) : 0;
+    // Recibos del cliente (1.9.117): se cargan al elegir cliente y lo marcado se descuenta como anticipo
+    if (cli && S.ticket.recCli !== cli.id && !S.sinRed && !S.ticket.recPidiendo) { S.ticket.recPidiendo = cli.id; api('recibosCliente', { clienteId: cli.id }, true).then(l => { if (S.ticket.recPidiendo !== cli.id) return; S.ticket.recPidiendo = ''; S.ticket.recCli = cli.id; S.ticket.recDisp = l || []; if (S.hCobro === h && (l || []).length) pinta(); }).catch(() => { S.ticket.recPidiendo = ''; }); }
+    const usoR = cli ? recUsoTicket(t.total, antL) : [], recT = r2(usoR.reduce((a, x) => a + x.m, 0)), ant = r2(antL + recT), porPagar = r2(t.total - ant);
     $('#cb', h.el).innerHTML = `
       <div class="fld"><span>Cliente</span><div class="input-row"><input id="cb-cli" list="dl-cli" placeholder="Consumidor final" maxlength="60" value="${esc(cli ? cli.nombre + (cli.telefono ? ' · ' + cli.telefono : '') : S.ticket.clienteNombre || '')}" autocomplete="off"><button class="btn icon" data-a="nuevoClienteRapido" title="Nuevo cliente">${ic('userplus')}</button></div>
       <datalist id="dl-cli">${S.clientes.filter(c => c.activo).map(c => `<option value="${esc(c.nombre + (c.telefono ? ' · ' + c.telefono : ''))}">`).join('')}</datalist>
       ${cli && cli.saldo > 0 ? `<small class="hint">Saldo pendiente: <b>${money(cli.saldo)}</b>${cli.limite ? ' · límite ' + money(cli.limite) : ''}</small>` : ''}</div>
+      ${recibosBloque(cli, usoR)}
       ${sarOn() ? `<div class="sar-box"><div class="sar-h">${ic('doc', 17)}<b>Factura ${esc(S.sar && S.sar.siguiente || '')}</b>${S.sar && S.sar.estado !== 'ok' ? `<span class="badge ${(EST_SAR[S.sar.estado] || EST_SAR.incompleto)[0]}">${(EST_SAR[S.sar.estado] || EST_SAR.incompleto)[1]}</span>` : ''}</div>
         <div class="f2"><label class="fld"><span>RTN del cliente</span><input id="cb-rtn" inputmode="numeric" maxlength="17" value="${esc(fz.rtn !== undefined ? fz.rtn : fmtRtn(cli && cli.rtn))}" placeholder="Opcional"></label>
         <label class="fld"><span>Nombre en la factura</span><input id="cb-nf" maxlength="100" value="${esc(fz.nombre !== undefined ? fz.nombre : (cli ? cli.nombre : ''))}" placeholder="Consumidor Final"></label></div>
@@ -6743,7 +6761,7 @@ function abrirCobro() {
       <div class="tots"><div class="tot"><span>Subtotal</span><b class="n">${money(t.subtotal)}</b></div>
         ${t.descuento ? `<div class="tot desc-t"><span>Descuento${num(S.ticket.descPct) > 0 ? ' (' + cant(num(S.ticket.descPct)) + ' %)' : ''}</span><b class="n">− ${money(t.descuento)}</b></div>` : ''}
         <div class="tot"><span>${exo ? 'ISV (cliente exonerado)' : `ISV ${S.config.preciosConISV !== 'no' ? 'incluido' : ''} (${Math.round(num(S.config.isv) * 100)}%)`}</span><b class="n">${money(t.isv)}</b></div>
-        <div class="tot g"><span>Total</span><b class="n">${money(t.total)}</b></div>${ant ? `<div class="tot"><span>Anticipo ya pagado</span><b class="n">− ${money(ant)}</b></div><div class="tot g"><span>Falta por pagar</span><b class="n">${money(porPagar)}</b></div>` : ''}</div>
+        <div class="tot g"><span>Total</span><b class="n">${money(t.total)}</b></div>${antL ? `<div class="tot"><span>Anticipo ya pagado</span><b class="n">− ${money(antL)}</b></div>` : ''}${usoR.map(x => `<div class="tot desc-t"><span>Recibo ${esc(x.n)}</span><b class="n">− ${money(x.m)}</b></div>`).join('')}${ant ? `<div class="tot g"><span>Falta por pagar</span><b class="n">${money(porPagar)}</b></div>` : ''}</div>
       <div class="fld"><span>Forma de pago</span><div class="pays">${pagos.map(([m, i]) => `<button class="pay ${metodo === m ? 'on' : ''}" data-a="cbMet" data-m="${m}">${ic(i)}${m === 'Transferencia' ? 'Transfer.' : m}</button>`).join('')}</div></div>
       ${metodo === 'Efectivo' ? `<div class="f2"><label class="fld"><span>Recibido</span><input id="cb-rec" inputmode="decimal" placeholder="${fmtN(porPagar)}" value="${esc(S.ticket.recibido || '')}"></label><div class="fld"><span>&nbsp;</span><div class="rapidos">${billetes(porPagar).map(b => `<button class="chip" data-a="cbRec" data-v="${b}">${b === porPagar ? 'Exacto' : fmtN(b, 0)}</button>`).join('')}</div></div></div>
         <div class="cambio" id="cb-cambio"></div>` : ''}
@@ -6765,7 +6783,7 @@ function abrirCobro() {
       // Venta pagada: se acepta un nombre escrito sin guardarlo como cliente. Al crédito el cliente debe estar registrado (se le lleva la cuenta).
       S.ticket.clienteNombre = v && !c ? v.replace(/\s+/g, ' ').slice(0, 60) : '';
       if (v && !c && metodo === 'Crédito') toast('Para vender al crédito guarda a ese cliente con el botón +', 'error');
-      S.ticket.clienteId = c ? c.id : ''; S.ticket.fiscal = { exonerado: (S.ticket.fiscal || {}).exonerado }; guardarTicket(); pinta();
+      S.ticket.clienteId = c ? c.id : ''; S.ticket.fiscal = { exonerado: (S.ticket.fiscal || {}).exonerado }; S.ticket.usarRec = {}; guardarTicket(); pinta();
     });
     if (sarOn()) {
       [['#cb-rtn', 'rtn'], ['#cb-nf', 'nombre'], ['#cb-oce', 'oce'], ['#cb-cre', 'cre'], ['#cb-sag', 'sag']].forEach(([s, k]) => { const i = $(s, h.el); if (i) i.addEventListener('input', () => { S.ticket.fiscal[k] = i.value; }); });
@@ -6785,6 +6803,7 @@ function abrirCobro() {
   S.hCobro = h;
   h.onClose = () => { guardarTicket(); S.hCobro = null; volverTicketPrev(); if (S.vista === 'vender') pintarGridVenta(); };
   ACC.cbMet = el => { metodo = el.dataset.m; S.ticket.metodo = metodo; pinta(); };
+  ACC.cbRec = el => { const u = S.ticket.usarRec || (S.ticket.usarRec = {}); if (u[el.dataset.id]) delete u[el.dataset.id]; else u[el.dataset.id] = 1; S.ticket.recibido = ''; guardarTicket(); pinta(); };
   ACC.cbLav = async el => { const cw = S.ticket.cw || (S.ticket.cw = {}); let n = el.dataset.n;
     if (n === '+') { n = await pedirTexto('¿Quién lo lavó?', { label: 'Nombre del lavador', si: 'Listo' }); if (!n || !n.trim()) return; n = n.trim(); lavRecordar(n); }
     cw.lavador = cw.lavador === n ? '' : n; guardarTicket(); pinta(); };
@@ -6801,7 +6820,9 @@ function abrirCobro() {
     if (susOn()) { const sd = susDatosVenta(); if (sd.length) datos.sus = sd; }
     if (cwCobroOn() && S.ticket.cw && S.ticket.cw.lavador) { datos.cw = { lavador: S.ticket.cw.lavador, placa: S.ticket.cw.placa || '', tipoVeh: S.ticket.cw.tipoVeh || '' }; lavRecordar(S.ticket.cw.lavador); }
     if (!S.ticket.clave) { S.ticket.clave = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); guardarTicket(); }
-    const antC = (S.ticket.ordenId || S.ticket.agendaId || S.ticket.pedidoId || S.ticket.cotizacionId) ? Math.min(num(S.ticket.anticipo), t.total) : 0;
+    const antL = (S.ticket.ordenId || S.ticket.agendaId || S.ticket.pedidoId || S.ticket.cotizacionId) ? Math.min(num(S.ticket.anticipo), t.total) : 0;
+    const usoR = S.ticket.clienteId ? recUsoTicket(t.total, antL) : [], antC = r2(antL + usoR.reduce((a, x) => a + x.m, 0));
+    if (usoR.length) { if (offOn() && (S.sinRed || navigator.onLine === false)) throw new Error('Para usar un recibo necesitas internet'); datos.usarRecibos = usoR.map(x => ({ id: x.id, monto: x.m })); }
     if (metodo === 'Efectivo') datos.recibido = S.ticket.recibido && String(S.ticket.recibido).trim() ? num(S.ticket.recibido) : r2(t.total - antC);
     if (metodo === 'Crédito') { if (!S.ticket.clienteId) throw new Error('Elige un cliente para vender al crédito'); datos.recibido = num(S.ticket.anticipoCred); }
     if (metodo === 'Crédito' && plzActivo(byId(S.clientes, S.ticket.clienteId))) datos.plazo = plzDatosVenta(byId(S.clientes, S.ticket.clienteId), t.total - antC);
@@ -6825,10 +6846,10 @@ function abrirCobro() {
       pintarBarraRed();
       ventaLista(it.v, it.det, []);
     };
-    if (offOn() && cobroSimple() && !datos.plazo && (S.sinRed || navigator.onLine === false)) return guardarSinRed();
+    if (offOn() && cobroSimple() && !datos.plazo && !datos.usarRecibos && (S.sinRed || navigator.onLine === false)) return guardarSinRed();
     let r;
     try { r = await api('venta', datos); }
-    catch (e) { if (e && e.sinRed && offOn() && cobroSimple() && !datos.plazo) return guardarSinRed(); throw e; }
+    catch (e) { if (e && e.sinRed && offOn() && cobroSimple() && !datos.plazo && !datos.usarRecibos) return guardarSinRed(); throw e; }
     try { navigator.vibrate && navigator.vibrate([35, 50, 70]); } catch (e) {}
     if (r.sar) S.sar = r.sar;
     S.productos = r.productos; if (colaV().length) ajustarPorCola();

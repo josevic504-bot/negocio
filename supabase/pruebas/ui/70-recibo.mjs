@@ -161,4 +161,43 @@ await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
 await pg.evaluate(async () => { S.sinRed = false; await colaEnviar(true); }); await pg.waitForTimeout(2000);
 const vsr = db.T.Ventas.find(x => x.total === 120);
 ok('Al volver la señal: llega al servidor como recibo sin ISV', vsr && vsr.recibo === 'si' && vsr.isv === 0, JSON.stringify(vsr || null));
+
+// ---------- Usar recibos al cobrar ----------
+const rc3 = (await venta({ items: [linea(1000, 'Abono a encargo de uniforme')], clienteId: ana, recibo: 'disp' })).data.venta;
+await pg.evaluate(() => { cerrarHojas(); S.ticket = { items: [], clienteId: '', pedidoId: '', descuento: 0 }; guardarTicket(); });
+await pg.ir('vender'); await pg.evaluate(id => document.querySelector(`[data-a="vadd"][data-id="${id}"]`).click(), prod.id); await pg.waitForTimeout(400);
+await pg.accion('abrirCobro'); await pg.waitForTimeout(500);
+await pg.fill('#cb-cli', 'Luis Paz · 97654321'); await pg.locator('#cb-cli').dispatchEvent('change'); await pg.waitForTimeout(800);
+ok('Cobro: cliente sin recibos → no sale el cuadro', (await pg.locator('.rb-recs').count()) === 0);
+await pg.fill('#cb-cli', 'Ana Martínez · 98765432'); await pg.locator('#cb-cli').dispatchEvent('change'); await pg.waitForTimeout(900);
+ok('Cobro: sale «Recibos de Ana» con sus 2 recibos', (await pg.locator('.rb-recs').count()) === 1 && /Recibos de Ana/.test(await pg.locator('.rb-recs').innerText()) && (await pg.locator('.rb-rec').count()) === 2, await pg.locator('.rb-recs').innerText().catch(() => ''));
+await pg.locator(`.rb-rec[data-id="${rc3.id}"]`).click(); await pg.waitForTimeout(500);
+let cbt = (await pg.locator('#cb').innerText()).replace(/\s+/g, ' ');
+ok('Cobro: «Recibo ' + rc3.numero + ' − L 1,000.00» y «Falta por pagar L 540.00»', new RegExp('Recibo ' + rc3.numero + ' − L 1,000\\.00').test(cbt) && /Falta por pagar L 540\.00/.test(cbt), cbt.slice(cbt.indexOf('Total'), cbt.indexOf('Total') + 160));
+ok('Cobro: botón «Cobrar L 540.00»', (await pg.locator('button', { hasText: 'Cobrar L 540.00' }).count()) === 1);
+await pg.cap('cobro-con-recibo');
+// Cambiar de cliente limpia la selección
+await pg.fill('#cb-cli', 'Luis Paz · 97654321'); await pg.locator('#cb-cli').dispatchEvent('change'); await pg.waitForTimeout(700);
+ok('Cobro: al cambiar de cliente se quitan los recibos', (await pg.locator('button', { hasText: 'Cobrar L 1,540.00' }).count()) === 1 && (await pg.evaluate(() => Object.keys(S.ticket.usarRec || {}).length)) === 0);
+await pg.fill('#cb-cli', 'Ana Martínez · 98765432'); await pg.locator('#cb-cli').dispatchEvent('change'); await pg.waitForTimeout(900);
+await pg.locator(`.rb-rec[data-id="${rc3.id}"]`).click(); await pg.waitForTimeout(400);
+// Sin señal con un recibo marcado → aviso
+await pg.evaluate(() => { S.sinRed = true; }); await pg.locator('button', { hasText: 'Cobrar L 540.00' }).click(); await pg.waitForTimeout(700);
+ok('Sin señal con recibo → «Para usar un recibo necesitas internet»', /necesitas internet/.test(await pg.locator('body').innerText()) && (await pg.evaluate(() => colaV().length)) === 0);
+await pg.evaluate(() => { S.sinRed = false; });
+await pg.locator('button', { hasText: 'Cobrar L 540.00' }).click(); await pg.waitForTimeout(1800);
+const fv = await pg.evaluate(() => S.ultVenta && S.ultVenta.v);
+ok('Factura cobrada: anticipo 1,000 del recibo y recibido 540', fv && fv.anticipo === 1000 && fv.recibido === 540 && JSON.parse(fv.pagoRec || '[]')[0].id === rc3.id, JSON.stringify(fv && [fv.anticipo, fv.recibido, fv.pagoRec]));
+ok('Pantalla final: «Recibo ' + rc3.numero + ' · cobrado hoy»', new RegExp('Recibo ' + rc3.numero + ' · cobrado hoy').test(await pg.locator('.sheet').last().innerText()));
+await pg.cap('factura-con-recibo');
+const ccF = (await api('cuentaCliente', { id: ana }, tok)).data.ventas.find(x => x.id === rc3.id);
+ok('El recibo quedó usado 1,000', Number(ccF.usado) === 1000);
+// Factura menor que lo disponible: se usa solo lo necesario
+await pg.evaluate(() => cerrarHojas());
+await pg.ir('vender'); await pg.evaluate(id => document.querySelector(`[data-a="vadd"][data-id="${id}"]`).click(), prod2.id); await pg.waitForTimeout(400);
+await pg.accion('abrirCobro'); await pg.waitForTimeout(400);
+await pg.fill('#cb-cli', 'Ana Martínez · 98765432'); await pg.locator('#cb-cli').dispatchEvent('change'); await pg.waitForTimeout(900);
+await pg.locator('.rb-rec').first().click(); await pg.waitForTimeout(400);
+cbt = (await pg.locator('#cb').innerText()).replace(/\s+/g, ' ');
+ok('Factura de 600 con recibo de 400 disponibles: falta 200', /Falta por pagar L 200\.00/.test(cbt), cbt.slice(cbt.indexOf('Total'), cbt.indexOf('Total') + 160));
 await cerrar();
