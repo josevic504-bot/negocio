@@ -5,10 +5,12 @@ import { nuevaPagina, ok, cerrar, esperar, api } from './base.mjs';
 const r = await api('registrar', { ciudad: 'San Pedro Sula', negocio: 'Papelería Lupita', nombre: 'Lupita', giro: 'variedades', whatsapp: '99223344', pin: '1234' });
 const tok = r.data.token;
 await api('guardar', { entidad: 'Config', registro: { isv: '0.15' } }, tok);
-const p = (await api('guardar', { entidad: 'Productos', registro: { nombre: 'Mochila escolar', categoria: 'Escolar', precio: 1540, costo: 900, stock: 20, tipo: 'producto', activo: true } }, tok)).data;
-const ana = (await api('guardar', { entidad: 'Clientes', registro: { nombre: 'Ana Martínez', telefono: '98765432' } }, tok)).data.id;
+const p = (await api('guardar', { entidad: 'Productos', registro: { codigo: 'MOC-001', nombre: 'Mochila escolar', categoria: 'Escolar', precio: 1540, costo: 900, stock: 20, tipo: 'producto', activo: true } }, tok)).data;
+const ana = (await api('guardar', { entidad: 'Clientes', registro: { nombre: 'Ana Martínez', telefono: '98765432', rtn: '05011990123456', direccion: 'Col. Trejo, 5 calle, casa 12, San Pedro Sula' } }, tok)).data.id;
 const vR = (await api('venta', { items: [{ productoId: '', descripcion: 'Abono', cantidad: 1, precio: 1000 }], clienteId: ana, metodo: 'Efectivo', recibo: 'disp' }, tok)).data;
-const vF = (await api('venta', { items: [{ productoId: p.id, descripcion: p.nombre, cantidad: 1, precio: 1540 }], clienteId: ana, metodo: 'Efectivo', usarRecibos: [{ id: vR.venta.id, monto: 1000 }] }, tok)).data;
+const q = (await api('guardar', { entidad: 'Productos', registro: { codigo: 'CUA-100', nombre: 'Cuaderno 100 hojas', categoria: 'Escolar', precio: 45, costo: 25, stock: 50, tipo: 'producto', activo: true } }, tok)).data;
+await api('guardar', { entidad: 'Config', registro: { rtn: '05019005123456', direccion: 'Barrio Guamilito, 3 avenida, San Pedro Sula', telefono: '9922-3344', correo: 'ventas@lupita.hn', logo: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Ccircle cx='60' cy='60' r='56' fill='%231b4fd8'/%3E%3Cpath d='M38 34h12v40h22v12H38z' fill='%23fff'/%3E%3Ccircle cx='82' cy='40' r='8' fill='%23f5b301'/%3E%3C/svg%3E" } }, tok);
+const vF = (await api('venta', { items: [{ productoId: p.id, descripcion: p.nombre, cantidad: 1, precio: 1540 }, { productoId: q.id, descripcion: q.nombre, cantidad: 4, precio: 45 }], clienteId: ana, metodo: 'Efectivo', descuento: 86, recibido: 700, usarRecibos: [{ id: vR.venta.id, monto: 1000 }] }, tok)).data;
 
 const pg = await nuevaPagina({ token: tok });
 await pg.goto('http://localhost:8765/'); await esperar(pg, 8000); await pg.waitForTimeout(600);
@@ -43,6 +45,12 @@ await pg.cap('ticket-58');
 await pg.ir('ajustes'); await pg.waitForTimeout(400);
 await pg.selectOption('#aj-negocio select[data-k=papel]', 'carta'); await pg.locator('#aj-negocio [data-a=guardarAj]').click(); await pg.waitForTimeout(1200);
 await pg.evaluate(([v, d]) => imprimirTicket(v, d), [vF.venta, vF.detalle]); await pg.waitForTimeout(300);
+{ await pg.emulateMedia({ media: 'print' }); const h = await pg.evaluate(() => { const a = document.querySelector('#print-area'), t = s => (a.querySelector(s) || {}).innerText || ''; return { emp: t('.hd-emp'), doc: t('.hd-doc'), cli: t('.hd-cli'), th: [...a.querySelectorAll('.hd-it th')].map(x => x.innerText.trim()), fila: [...a.querySelectorAll('.hd-it tbody tr:first-child td')].map(x => x.innerText.trim()), tot: t('.hd-tot'), izq: a.querySelector('.hd-emp') && a.querySelector('.hd-doc') && a.querySelector('.hd-emp').getBoundingClientRect().left < a.querySelector('.hd-doc').getBoundingClientRect().left }; }); await pg.emulateMedia({ media: 'screen' });
+  ok('Carta: empresa a la izquierda (nombre, RTN, dirección) y documento con número a la derecha', h.izq && /Papelería Lupita/.test(h.emp) && /RTN 0501-9005-123456/.test(h.emp) && /Guamilito/.test(h.emp) && /COMPROBANTE/.test(h.doc) && h.doc.includes(vF.venta.numero), h);
+  ok('Carta: datos del cliente (nombre, RTN, dirección)', /Ana Martínez/.test(h.cli) && /0501-1990-123456/.test(h.cli) && /Col\. Trejo/.test(h.cli), h.cli);
+  ok('Carta: columnas Código, Descripción, Cantidad, Precio neto, Descuento, Total', h.th.join('|').toLowerCase() === 'código|descripción|cantidad|precio neto|descuento|total', h.th);
+  ok('Carta: primera línea con código, descuento repartido y total', h.fila[0] === 'MOC-001' && /Mochila/.test(h.fila[1]) && h.fila[4] !== '—' && h.fila.length === 6, h.fila);
+  ok('Carta: abajo los totales con el recibo aplicado', /TOTAL/.test(h.tot) && h.tot.includes('Recibo ' + vR.venta.numero), h.tot); }
 { const w = await contenido(), vw = Math.round(await pg.evaluate(() => document.body.getBoundingClientRect().width * 25.4 / 96)), h = await ancho('carta'); ok('Ticket con Carta: hoja carta (216 mm) usada completa, no angosta como ticket', h === 216 && w === vw && w > 74, [h, w, vw]); }
 await pg.emulateMedia({ media: 'print' }); await pg.pdf({ path: (process.env.OUT || '/tmp') + '/carta.pdf', preferCSSPageSize: true }); await pg.emulateMedia({ media: 'screen' });
 // Vuelve a 80 mm

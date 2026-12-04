@@ -1123,6 +1123,22 @@ body.en-tienda{padding-bottom:110px}
   .ticket .pc{text-align:center;margin-bottom:6px;display:block;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible;padding:0}.ticket .pc img{max-width:40mm;max-height:18mm;display:block;margin:0 auto 4px}.ticket .pc b{font-size:15px;display:block}
   .ticket .ps{border-top:1px dashed #000;padding:5px 0}.ticket .pl{display:flex;justify-content:space-between;gap:6px}.ticket .pt{font-weight:bold;font-size:14px}
   body.imp-hoja #print-area{width:auto!important;font:13px/1.45 Arial,sans-serif!important} /* reportes de Contabilidad: hoja completa, no ticket */
+  /* Documento en hoja carta (papel «Carta» en Ajustes, 1.9.118) */
+  .hdoc{font:12.5px/1.45 Arial,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact;position:relative}
+  .hd-top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding-bottom:12px;border-bottom:2.5px solid #111}
+  .hd-emp{display:flex;gap:14px;align-items:flex-start;min-width:0;flex:1}.hd-emp>div:last-child{flex:1;min-width:0}.hd-emp img{max-width:40mm;max-height:24mm;object-fit:contain}
+  .hd-mono{width:19mm;height:19mm;flex:none;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}
+  .hd-emp b{font-size:19px;display:block;margin-bottom:2px}.hd-emp div div{color:#333}
+  .hd-doc{text-align:right;flex:none}.hd-doc .t{font-size:25px;font-weight:800;letter-spacing:.08em}.hd-doc .n{font-size:15px;font-weight:700;margin:1px 0 6px}.hd-doc div{color:#333}
+  .hd-cli{margin:14px 0;border:1px solid #bbb;border-radius:6px;padding:9px 12px;display:grid;grid-template-columns:2fr 1fr;gap:6px 24px}.hd-cli .w{grid-column:1/-1}
+  .hdoc small{display:block;color:#666;text-transform:uppercase;font-size:9.5px;letter-spacing:.06em;font-weight:700}
+  table.hd-it{width:100%;border-collapse:collapse}.hd-it th{background:#e9ecef;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;text-align:left;padding:7px 8px;border-bottom:1.5px solid #111}
+  .hd-it td{padding:7px 8px;border-bottom:1px solid #ddd;vertical-align:top}.hd-it .r{text-align:right;white-space:nowrap}.hd-it .c{white-space:nowrap;color:#444}.hd-it td em{display:block;font-style:normal;color:#555;font-size:11px}
+  .hd-bot{display:flex;justify-content:space-between;gap:28px;margin-top:14px;align-items:flex-start}.hd-inf{flex:1;display:grid;gap:8px}
+  .hd-tot{width:78mm;flex:none}.hd-tot div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.hd-tot .tt{border-top:2px solid #111;margin-top:4px;padding-top:7px;font-size:17px;font-weight:800}
+  .hd-sar{margin-top:16px;border-top:1px solid #bbb;padding-top:8px;font-size:11px;color:#333;display:grid;grid-template-columns:1fr 1fr;gap:2px 24px}
+  .hd-pie{margin-top:22px;text-align:center;font-size:11px;color:#444;border-top:1px solid #bbb;padding-top:8px}.hd-pie b{display:block;color:#111;font-size:12px}
+  .hd-anul{position:absolute;top:70mm;left:0;right:0;text-align:center;font-size:64px;font-weight:800;color:rgba(200,0,0,.18);transform:rotate(-18deg)}
 }
 /* ===== Proyectos ===== */
 .pj-ley{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--mut);margin:2px 2px 12px}
@@ -14576,13 +14592,14 @@ async function compartirArchivo(blob, nombre, texto) {
 /* Tamaño del papel (1.9.118): 80 mm por defecto, 58 mm o carta desde Ajustes › Mi negocio */
 const PAPELES = [['80', '80 mm (la más común)'], ['58', '58 mm (térmica pequeña)'], ['carta', 'Carta (impresora de hojas)']];
 const papelCfg = () => { const p = String((S.config || {}).papel || '80'); return PAPELES.some(x => x[0] === p) ? p : '80'; };
+let papelAct = '80';
 function aplicarPapel(p) {
-  p = p || papelCfg();
+  p = p || papelCfg(); papelAct = p;
   let st = document.getElementById('st-papel');
   if (!st) { st = document.createElement('style'); st.id = 'st-papel'; document.head.appendChild(st); }
   // En térmicas el largo lo pone la impresora: solo se ajusta el ancho del contenido. Carta usa la hoja completa.
   st.textContent = p === '58' ? `@media print{@page{margin:1.5mm 2mm}body:not(.imp-hoja) #print-area{width:48mm;font-size:10px;line-height:1.3}body:not(.imp-hoja) .ticket .pc b{font-size:12.5px}body:not(.imp-hoja) .ticket .pt{font-size:12px}body:not(.imp-hoja) .ticket .pc img{max-width:30mm;max-height:14mm}}`
-    : p === 'carta' ? `@media print{@page{size:letter;margin:15mm}body:not(.imp-hoja) #print-area{width:auto;font:14px/1.5 Arial,sans-serif}body:not(.imp-hoja) .ticket .pc{margin-bottom:12px}body:not(.imp-hoja) .ticket .pc b{font-size:22px}body:not(.imp-hoja) .ticket .pt{font-size:18px}body:not(.imp-hoja) .ticket .ps{padding:8px 0}body:not(.imp-hoja) .ticket .pc img{max-width:60mm;max-height:28mm}}`
+    : p === 'carta' ? `@media print{@page{size:letter;margin:13mm}body:not(.imp-hoja) #print-area{width:auto;font:12.5px/1.45 Arial,sans-serif}}`
     : '';
 }
 ACC.imprimirPrueba = () => {
@@ -14590,8 +14607,35 @@ ACC.imprimirPrueba = () => {
   const v = { numero: 'PRUEBA', fecha: new Date().toISOString(), clienteNombre: 'Cliente de prueba', usuarioId: S.user && S.user.id, subtotal: 150, descuento: 0, isv: 0, total: 150, metodo: 'Efectivo', recibido: 200, cambio: 50, saldo: 0, anticipo: 0 };
   imprimirTicket(v, [{ descripcion: 'Producto de prueba', cantidad: 1, precio: 100, total: 100 }, { descripcion: 'Otro producto con nombre largo para ver el corte', cantidad: 2, precio: 25, total: 50 }], true);
 };
+// Factura, comprobante o recibo en hoja carta: empresa a la izquierda, documento a la derecha, cliente, detalle y totales (1.9.118)
+function hojaHTML(v, det) {
+  const c = S.config, fac = !!v.factura, f = fac ? (fiscalDe(v) || {}) : {}, cli = v.clienteId ? byId(S.clientes, v.clienteId) : null;
+  const fila = (a, b, cl) => `<div${cl ? ` class="${cl}"` : ''}><span>${a}</span><span>${b}</span></div>`;
+  const dato = (a, b, cl) => `<div${cl ? ` class="${cl}"` : ''}><small>${a}</small>${b || '—'}</div>`;
+  const nomE = fac ? (f.razon || c.nombre) : c.nombre, rtnE = fac ? f.rtnE : c.rtn, dirE = fac ? (f.dir || c.direccion) : c.direccion;
+  const tit = fac ? 'FACTURA' : v.recibo ? 'RECIBO' : 'COMPROBANTE';
+  // El descuento de la venta se reparte entre las líneas, en proporción a su importe
+  const sumT = det.reduce((a, i) => a + num(i.total), 0), dTot = num(v.descuento); let resto = dTot;
+  const filas = det.map((i, k) => { const d = k === det.length - 1 ? Math.round(resto * 100) / 100 : (sumT ? Math.round(dTot * num(i.total) / sumT * 100) / 100 : 0); resto -= d;
+    const p = i.productoId ? byId(S.productos, i.productoId) : null, extra = [i.serie ? 'Serie ' + esc(i.serie) : '', i.garantia ? 'Garantía hasta ' + fFechaC(garantiaHasta(v.fecha, i.garantia)) : ''].filter(Boolean).join(' · ');
+    return `<tr><td class="c">${esc((p && p.codigo) || '')}</td><td>${esc(i.descripcion)}${extra ? `<em>${extra}</em>` : ''}</td><td class="r">${cant(i.cantidad)}</td><td class="r">${fmtN(i.precio)}</td><td class="r">${d ? fmtN(d) : '—'}</td><td class="r">${fmtN(num(i.total) - d)}</td></tr>`; }).join('');
+  const tots = (fac ? filasFiscales(v, f).map(([a, b]) => fila(a, b < 0 ? '−' + fmtN(-b) : fmtN(b || 0)))
+    : [fila('Subtotal', money(v.subtotal))].concat(dTot ? [fila('Descuento', '−' + money(dTot))] : [], v.recibo || !num(v.isv) ? [] : [fila('ISV', money(v.isv))])).join('')
+    + fila(fac ? 'TOTAL A PAGAR' : 'TOTAL', money(v.total), 'tt') + (num(v.anticipo) > 0 ? fila(recAplTxt(v) || 'Anticipo ya pagado', '−' + money(v.anticipo)) + fila('Pagado hoy', money(v.total - v.anticipo)) : '');
+  const pago = esc(v.metodo) + (v.metodo === 'Efectivo' && num(v.recibido) ? ` · recibido ${money(v.recibido)} · cambio ${money(v.cambio)}` : '') + (v.metodo === 'Crédito' ? ` · anticipo ${money(v.recibido)} · saldo ${money(v.saldo)}` : '');
+  return `<div class="hdoc">${v.anulada ? '<div class="hd-anul">ANULADA</div>' : ''}
+    <div class="hd-top"><div class="hd-emp">${c.logo ? `<img src="${esc(c.logo)}" alt="">` : `<div class="hd-mono">${esc(iniciales(nomE))}</div>`}
+      <div><b>${esc(nomE || '')}</b>${fac && f.razon && f.razon !== c.nombre ? `<div>${esc(c.nombre)}</div>` : ''}${rtnE ? `<div>RTN ${esc(fmtRtn(rtnE))}</div>` : ''}${dirE ? `<div>${esc(dirE)}</div>` : ''}${c.telefono || c.correo ? `<div>${esc([c.telefono ? 'Tel. ' + c.telefono : '', c.correo || ''].filter(Boolean).join(' · '))}</div>` : ''}</div></div>
+      <div class="hd-doc"><div class="t">${tit}</div><div class="n">N.º ${esc(fac ? v.factura : v.numero)}</div>${fac ? `<div>CAI: ${esc(f.cai || '')}</div>` : ''}<div>Fecha: ${esc(fNum(v.fecha))} ${fHora(v.fecha)}</div><div>Atendió: ${esc(nomUsuario(v.usuarioId))}</div></div></div>
+    <div class="hd-cli">${dato('Cliente', esc(fac ? (f.nombre || 'Consumidor Final') : (cli ? cli.nombre : v.clienteNombre || 'Consumidor final')))}${dato('RTN', esc(fmtRtn(fac ? f.rtn : cli && cli.rtn)))}${dato('Dirección', esc(cli && cli.direccion), 'w')}</div>
+    <table class="hd-it"><thead><tr><th>Código</th><th>Descripción</th><th class="r">Cantidad</th><th class="r">Precio neto</th><th class="r">Descuento</th><th class="r">Total</th></tr></thead><tbody>${filas}</tbody></table>
+    <div class="hd-bot"><div class="hd-inf">${dato('Forma de pago', pago)}${fac ? dato('Son', esc(f.letras || '')) : ''}${v.servicio ? dato('Servicio', v.servicio === 'mesa' ? 'Mesa ' + esc(v.mesa || '') : v.servicio === 'llevar' ? 'Para llevar' : 'Domicilio') : ''}${v.nota ? dato('Nota', esc(v.nota)) : ''}</div><div class="hd-tot">${tots}</div></div>
+    ${fac ? `<div class="hd-sar"><div>N.º correlativo orden de compra exenta: ${esc(f.oce || '')}</div><div>Rango autorizado: ${esc(f.desde)} al ${esc(f.hasta)}</div><div>N.º correlativo constancia de registro de exonerado: ${esc(f.cre || '')}</div><div>Fecha límite de emisión: ${esc(fNum(f.limite))}</div><div>N.º identificativo registro SAG: ${esc(f.sag || '')}</div></div>` : ''}
+    <div class="hd-pie">${fac ? '<b>Original: Cliente · Copia: Emisor</b>La factura es beneficio de todos. ¡Exíjala!' : `<b>${esc(c.mensajeRecibo || '¡Gracias por su compra!')}</b>${v.prov ? 'Comprobante provisional (sin conexión). ' : ''}Este comprobante no sustituye la factura fiscal`}${fac && c.mensajeRecibo ? `<div>${esc(c.mensajeRecibo)}</div>` : ''}</div></div>`;
+}
 function imprimirTicket(v, det, prueba) {
   if (!prueba) aplicarPapel();
+  if (papelAct === 'carta') { $('#print-area').innerHTML = hojaHTML(v, det); if (window.AndroidApp && AndroidApp.imprimir) { AndroidApp.imprimir(); return; } setTimeout(() => window.print(), 80); return; }
   if (v.factura) { $('#print-area').innerHTML = ticketFacturaHTML(v, det); if (window.AndroidApp && AndroidApp.imprimir) { AndroidApp.imprimir(); return; } setTimeout(() => window.print(), 80); return; }
   const c = S.config, cli = v.clienteId ? byId(S.clientes, v.clienteId) : null;
   const L = (a, b) => `<div class="pl"><span>${a}</span><span>${b}</span></div>`;
