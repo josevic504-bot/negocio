@@ -40,7 +40,10 @@ r = await A('anularAbono', { id: T('Abonos')[0].id }); ok('anular el abono', r.o
 r = await A('editarVenta', { id: v2, items: it, clienteId: cid, metodo: 'Efectivo', recibido: 500, motivo: 'ya pagó' });
 ok('editar a pagada', r.ok && r.data.venta.saldo === 0, r.error);
 const di = (await A('diario', {})).data.movimientos.filter(m => !m.anulado);
-const cob = di.filter(m => m.deVenta), ve = di.filter(m => m.tipo === 'venta');
+// El diario es por mes: la venta de «hace 3 días» puede caer en el mes anterior (días 1 a 3 del mes); se busca en el mes de la venta
+const mesV = (T('Ventas').find(v => !v.anulada && v.corrige) || {}).fecha.slice(0, 7);
+const diV = mesV === hoy.slice(0, 7) ? di : (await A('diario', { mes: mesV })).data.movimientos.filter(m => !m.anulado);
+const cob = di.filter(m => m.deVenta), ve = diV.filter(m => m.tipo === 'venta');
 ok('diario: el cobro al editar sale HOY', cob.length === 1 && cob[0].fecha.slice(0, 10) === hoy && cob[0].cobrado === 500 && cob[0].tipo === 'cobro', cob);
 ok('diario: la venta conserva su día y no cuenta el cobro dos veces', ve.length === 1 && ve[0].fecha.slice(0, 10) < hoy && ve[0].monto === 500 && ve[0].cobrado === 0, ve);
 
