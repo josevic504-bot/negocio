@@ -104,4 +104,61 @@ ok('Contabilidad: factura debita Ventas por el recibo usado (600) y no a Cuentas
 
 function r2(n) { return Math.round(n * 100) / 100; }
 if (soloServidor) { await cerrar(); process.exit(0); }
+
+// ================= Pantalla =================
+const pg = await nuevaPagina({ token: tok });
+await pg.goto('http://localhost:8765/'); await esperar(pg, 8000); await pg.waitForTimeout(500); await pg.texto('Omitir').catch(() => {});
+const qa = await pg.locator('.qa button').allInnerTexts();
+ok('Inicio: botón «Recibo» después de Vender (5 botones)', qa.length === 5 && /Recibo/.test(qa[1]), qa.join('|'));
+await pg.cap('inicio-recibo');
+await pg.accion('recibo'); await pg.waitForTimeout(500);
+ok('Recibo: se abre la hoja «Recibo»', /^Recibo/.test(await pg.hojaTxt()) && (await pg.locator('#rb-val').count()) === 1);
+ok('Recibo: sin cliente no aparece la casilla «disponible»', (await pg.locator('#rb-disp').count()) === 0);
+await pg.fill('#rb-val', '850'); await pg.fill('#rb-con', 'Reparación de celular'); await pg.waitForTimeout(200);
+ok('Recibo: total sin ISV en vivo', /850\.00/.test(await pg.locator('#rb-tot').innerText()) && /Sin ISV/.test(await pg.locator('.rb-tot').innerText()));
+await pg.fill('#rb-dp', '10'); await pg.locator('#rb-dp').dispatchEvent('input'); await pg.waitForTimeout(200);
+ok('Recibo: descuento 10 % = L 85 y total L 765', (await pg.inputValue('#rb-dl')) === '85.00' && /765\.00/.test(await pg.locator('#rb-tot').innerText()), await pg.inputValue('#rb-dl'));
+await pg.fill('#rb-dp', ''); await pg.locator('#rb-dp').dispatchEvent('input'); await pg.fill('#rb-dl', ''); await pg.locator('#rb-dl').dispatchEvent('input');
+await pg.fill('#rb-cli', 'Ana Martínez · 98765432'); await pg.locator('#rb-cli').dispatchEvent('change'); await pg.waitForTimeout(300);
+ok('Recibo: con cliente aparece la casilla, desmarcada', (await pg.locator('#rb-disp').count()) === 1 && !(await pg.locator('#rb-disp').isChecked()));
+await pg.cap('recibo-pagado');
+await pg.locator('#rb-disp').check(); await pg.clic('[data-a=rbMet][data-m="Transferencia"]'); await pg.waitForTimeout(200);
+await pg.locator('button', { hasText: 'Guardar recibo' }).last().click(); await pg.waitForTimeout(1500);
+let lt = (await pg.locator('.sheet').last().innerText()).replace(/\s+/g, ' ');
+ok('Recibo guardado: «¡Recibo registrado!» por L 850', /Recibo registrado/.test(lt) && /850\.00/.test(lt), lt.slice(0, 200));
+const rv = await pg.evaluate(() => S.ultVenta && S.ultVenta.v);
+ok('Recibo guardado en el servidor: disp, transferencia, sin ISV', rv && rv.recibo === 'disp' && rv.metodo === 'Transferencia' && rv.isv === 0 && rv.total === 850, JSON.stringify(rv && [rv.recibo, rv.metodo, rv.isv, rv.total]));
+const htmlR = await pg.evaluate(() => reciboHTML('venta', S.ultVenta));
+ok('Comprobante: título «Recibo», concepto y sin fila de ISV', /<b>Recibo<\/b>/.test(htmlR) && /Reparación de celular/.test(htmlR) && !/<span>ISV<\/span>/.test(htmlR));
+await pg.cap('recibo-listo');
+await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
+// Queda debiendo sin cliente → error
+await pg.accion('recibo'); await pg.waitForTimeout(400);
+await pg.clic('[data-a=rbModo][data-m="debe"]'); await pg.fill('#rb-val', '300');
+await pg.locator('button', { hasText: 'Guardar recibo' }).last().click(); await pg.waitForTimeout(700);
+ok('Queda debiendo sin cliente → pide el cliente', /elige el cliente/i.test(await pg.locator('body').innerText()));
+await pg.cap('recibo-debe');
+await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
+// Desde la ficha del cliente
+await pg.evaluate(id => ACC.verCliente({ dataset: { id } }), ana); await pg.waitForTimeout(1500);
+ok('Ficha del cliente: botón «Recibo»', (await pg.locator('[data-a=reciboCli]').count()) === 1);
+await pg.accion('reciboCli'); await pg.waitForTimeout(500);
+ok('Desde la ficha: el recibo ya trae al cliente', /Ana Martínez/.test(await pg.inputValue('#rb-cli')) && (await pg.locator('#rb-disp').count()) === 1);
+await pg.keyboard.press('Escape'); await pg.waitForTimeout(300); await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+// Detalle del recibo: marcar / desmarcar disponible
+await pg.evaluate(v => detalleVenta(Object.assign({}, v, { detalle: [] })), rv); await pg.waitForTimeout(600);
+ok('Detalle del recibo: casilla «Queda disponible» marcada', (await pg.locator('#rbd-disp').count()) === 1 && await pg.locator('#rbd-disp').isChecked());
+await pg.locator('#rbd-disp').uncheck(); await pg.waitForTimeout(1000);
+ok('Detalle: al desmarcar queda «si» en el servidor', (await api('cuentaCliente', { id: ana }, tok)).data.ventas.find(x => x.id === rv.id).recibo === 'si');
+await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+// Sin señal: el recibo queda en la cola y al volver llega con su marca
+await pg.evaluate(() => { S.sinRed = true; });
+await pg.accion('recibo'); await pg.waitForTimeout(400);
+await pg.fill('#rb-val', '120'); await pg.fill('#rb-con', 'Recibo sin señal');
+await pg.locator('button', { hasText: 'Guardar recibo' }).last().click(); await pg.waitForTimeout(1000);
+ok('Sin señal: queda guardado en el teléfono', /Sin conexión/.test(await pg.locator('.sheet').last().innerText()) && (await pg.evaluate(() => colaV().length)) === 1);
+await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+await pg.evaluate(async () => { S.sinRed = false; await colaEnviar(true); }); await pg.waitForTimeout(2000);
+const vsr = db.T.Ventas.find(x => x.total === 120);
+ok('Al volver la señal: llega al servidor como recibo sin ISV', vsr && vsr.recibo === 'si' && vsr.isv === 0, JSON.stringify(vsr || null));
 await cerrar();
