@@ -53,6 +53,14 @@ await pg.evaluate(([v, d]) => imprimirTicket(v, d), [vF.venta, vF.detalle]); awa
   ok('Carta: abajo los totales con el recibo aplicado', /TOTAL/.test(h.tot) && h.tot.includes('Recibo ' + vR.venta.numero), h.tot); }
 { const w = await contenido(), vw = Math.round(await pg.evaluate(() => document.body.getBoundingClientRect().width * 25.4 / 96)), h = await ancho('carta'); ok('Ticket con Carta: hoja carta (216 mm) usada completa, no angosta como ticket', h === 216 && w === vw && w > 74, [h, w, vw]); }
 await pg.emulateMedia({ media: 'print' }); await pg.pdf({ path: (process.env.OUT || '/tmp') + '/carta.pdf', preferCSSPageSize: true }); await pg.emulateMedia({ media: 'screen' });
+// Carta con muchos productos: el bloque final (forma de pago, totales y pie) nunca se parte entre dos hojas
+{ const { execFileSync } = await import('node:child_process');
+  const paginas = async n => { await pg.evaluate(([v, d, n]) => imprimirTicket(v, Array.from({ length: n }, (_, k) => Object.assign({}, d[0], { descripcion: 'Producto de prueba ' + (k + 1) }))), [vF.venta, vF.detalle, n]); await pg.waitForTimeout(300);
+    await pg.emulateMedia({ media: 'print' }); const f = `/tmp/papel-largo-${n}.pdf`; await pg.pdf({ path: f, preferCSSPageSize: true }); await pg.emulateMedia({ media: 'screen' });
+    return execFileSync('pdftotext', ['-layout', f, '-']).toString().split('\f').filter(x => x.trim()); };
+  const junto = pp => { const i = pp.findIndex(x => /Subtotal/.test(x)); return i >= 0 && /TOTAL/.test(pp[i].replace(/Subtotal/g, '')) && /FORMA DE PAGO/i.test(pp[i]) && /Gracias/.test(pp[i]) && i === pp.length - 1; };
+  for (const n of [37, 45]) { const pp = await paginas(n); ok(`Carta con ${n} productos: el bloque final sale completo en una sola hoja (${pp.length} hojas)`, junto(pp), pp.map(x => x.slice(-300))); }
+  const pp = await paginas(2); ok('Carta con 2 productos: todo en una hoja', pp.length === 1 && junto(pp), pp.length); }
 // Vuelve a 80 mm
 await pg.ir('ajustes'); await pg.waitForTimeout(400);
 await pg.selectOption('#aj-negocio select[data-k=papel]', '80'); await pg.locator('#aj-negocio [data-a=guardarAj]').click(); await pg.waitForTimeout(1200);
