@@ -29,7 +29,7 @@ const URL_APP = 'https://app.molinasoluciones.com/'; // dirección pública de l
 const CARPETA_DATOS = 'Gestión de Negocio VM – Datos';
 const VERSION = '1.9.116';
 // Revisión de las hojas: cuando cambia, cada negocio agrega solo las columnas nuevas (giro, anticipo…) la próxima vez que abre el programa
-const ESQUEMA = '1.9.115-p1'; // fijo: solo se cambia cuando cambian las columnas (al cambiarlo, cada negocio revisa sus encabezados una vez)
+const ESQUEMA = '1.9.117-r1'; // fijo: solo se cambia cuando cambian las columnas (al cambiarlo, cada negocio revisa sus encabezados una vez)
 const DIAS_FOTO = 90;               // las fotos de productos agotados y sin movimiento por más de estos días se borran solas
 /* PLAN PLUS (tienda en línea + fotos de productos)
  * Se activa aparte de la licencia: en la hoja «Licencias» pon «Sí» en la columna «plus»,
@@ -81,7 +81,7 @@ const SCHEMA = {
   Suscripciones:  ['id','ventaId','clienteId','cliente','telefono','productoId','producto','plataforma','cuentaId','perfil','pin','inicio','vence','meses','precio','estado','nota','creado','renueva'],
   Clientes:       ['id','nombre','telefono','rtn','direccion','correo','limite','notas','activo','creado','equipo','dni','trabajo','referencias','aval'],
   Proveedores:    ['id','nombre','telefono','contacto','rtn','direccion','notas','activo','creado'],
-  Ventas:         ['id','numero','fecha','clienteId','usuarioId','subtotal','descuento','isv','total','costo','metodo','recibido','cambio','saldo','pedidoId','anulada','nota','factura','fiscal','anulacion','servicio','mesa','cocina','anticipo','corrige','corregida','edicion','sucursal','cotizacionId','mesero','clienteNombre','clave','interes','plazo'],
+  Ventas:         ['id','numero','fecha','clienteId','usuarioId','subtotal','descuento','isv','total','costo','metodo','recibido','cambio','saldo','pedidoId','anulada','nota','factura','fiscal','anulacion','servicio','mesa','cocina','anticipo','corrige','corregida','edicion','sucursal','cotizacionId','mesero','clienteNombre','clave','interes','plazo','recibo','usado','pagoRec'],
   VentaDetalle:   ['id','ventaId','productoId','descripcion','cantidad','precio','costo','total','serie','garantia','giro'],
   Ordenes:        ['id','numero','clienteId','cliente','telefono','equipo','placa','falla','diagnostico','estado','promesa','anticipo','presupuesto','ventaId','nota','lavador','usuarioId','creado','actualizado','citaId','items','tipoVeh'],
   Agenda:         ['id','tipo','clienteId','cliente','telefono','dia','hora','detalle','productoId','monto','anticipo','atiende','estado','ventaId','nota','usuarioId','creado','actualizado','mascotaId','mascota','dura','tipoVeh','placa','horaOrig','horaNueva','adelanto'],
@@ -116,11 +116,11 @@ const SCHEMA = {
 };
 const PREFIJO = { Usuarios:'U', Productos:'R', Clientes:'C', Proveedores:'B', Ventas:'V', VentaDetalle:'D', Abonos:'A', Compras:'K', CompraDetalle:'E',
   Pagos:'G', Gastos:'X', Inventario:'I', Pedidos:'P', Cierres:'Z', Distribuciones:'Q', Proyectos:'J', ProyectoGastos:'Y', ProyectoProductos:'W', Chats:'H', Mensajes:'M', Ordenes:'O', Agenda:'T', Cuentas:'N', Suscripciones:'S', PlanCuentas:'F', Asientos:'L', Mascotas:'A', Consultas:'Q', Vacunas:'Y', Cotizaciones:'Z', MesaCuentas:'MC', Comandas:'CM', Lavadores:'LV', LavMovs:'LM', Asistencia:'AS' };
-const NUMS = new Set(['interes','paquete','recetaExtra','sinLeer','margen','precio','costo','stock','stockMin','limite','subtotal','descuento','isv','total','recibido','cambio','saldo','cantidad','monto',
+const NUMS = new Set(['interes','usado','paquete','recetaExtra','sinLeer','margen','precio','costo','stock','stockMin','limite','subtotal','descuento','isv','total','recibido','cambio','saldo','cantidad','monto',
   'envio','fondo','ventas','cobros','gastos','pagos','esperado','contado','diferencia','costoUnit','peso','presupuesto','precioAnt','anticipo','garantia','temperatura','validez','precioEsp','minEsp','rinde','personas']);
 const BOOLS = new Set(['activo','anulada','anulado','tienda','caja','deCliente']);
 const SOLO_FECHA = new Set(['fechaGasto','dia','inicio','fin','inventario','vence','caduca','promesa','nacimiento','control','proxima','avisado','entrega']);
-const TEXTO = new Set(['dni','plazo','referencias','aval','variantes','variante','marcados','lineas','padre','naturaleza','fotoFecha','tasaIsv','codigo','telefono','rtn','fecha','fechaGasto','creado','valor','mes','desde','hasta','actualizado','isv','numero','factura','usuario','clave','dia','inicio','fin','inventario','factura','fiscal','anulacion','marca','opciones','clave','ultimo','vence','pin','perfil','correo','incluye','caduca','promesa','cita','hora','serie','placa','equipo','mesa','cocina','servicio','nacimiento','control','proxima','avisado','chip','lote','entrega','aceptadaEl','contratoEl','actaEl','items','planPagos','condiciones','contrato','acta','lotes','mesero','zona','abierta','cerrada','ventaIds','creada','lista','pedidoId']);
+const TEXTO = new Set(['dni','plazo','recibo','pagoRec','referencias','aval','variantes','variante','marcados','lineas','padre','naturaleza','fotoFecha','tasaIsv','codigo','telefono','rtn','fecha','fechaGasto','creado','valor','mes','desde','hasta','actualizado','isv','numero','factura','usuario','clave','dia','inicio','fin','inventario','factura','fiscal','anulacion','marca','opciones','clave','ultimo','vence','pin','perfil','correo','incluye','caduca','promesa','cita','hora','serie','placa','equipo','mesa','cocina','servicio','nacimiento','control','proxima','avisado','chip','lote','entrega','aceptadaEl','contratoEl','actaEl','items','planPagos','condiciones','contrato','acta','lotes','mesero','zona','abierta','cerrada','ventaIds','creada','lista','pedidoId']);
 const ROLES = ['admin','cajero','bodega','mesero','cocina'];
 const METODOS = ['Efectivo','Tarjeta','Transferencia','Crédito'];
 const EST_PEDIDO = ['nuevo','confirmado','listo','entregado','cancelado'];
@@ -405,6 +405,8 @@ function rutaUsuario_(a, u, d, req) {
     case 'comandaAccion':   return lock_(() => comandaAccion_(u, d));
     case 'ventas':          return ventas_(u, d);
     case 'anularVenta':     return lock_(() => anularVenta_(u, d));
+    case 'recibosCliente':  return recibosCliente_(u, d);
+    case 'reciboDisp':      return lock_(() => reciboDisp_(u, d));
     case 'editarVenta':     return lock_(() => editarVenta_(u, d));
     case 'abono':           return lock_(() => unaVez_('ab', d, () => abono_(u, d)));
     case 'anularAbono':     return lock_(() => anularAbono_(u, d));
@@ -3341,7 +3343,7 @@ function panelNegocio_(d) {
   try {
     Object.keys(MEMO).forEach(k => { if (k.indexOf('_m_') !== 0 && k.indexOf('_hm_') !== 0) delete MEMO[k]; });
     setNegocio_(l);
-    const lim = Date.now() - 30 * 86400000, v30 = rowsDesde_('Ventas', lim).filter(v => !v.anulada && msDeLocal_(v.fecha) >= lim);
+    const lim = Date.now() - 30 * 86400000, v30 = ventasNetas_(rowsDesde_('Ventas', lim).filter(v => !v.anulada && msDeLocal_(v.fecha) >= lim));
     const cfg = config_();
     f.giroId = own_(GIROS, cfg.giro) ? cfg.giro : f.giroId;
     f.datos = { rtn: cfg.sarRtn || cfg.rtn || '', direccion: cfg.sarDireccion || cfg.direccion || '', razon: cfg.sarRazon || '', telefono: cfg.telefono || '', correo: cfg.correo || '' }; // para rellenar el contrato
@@ -4422,6 +4424,16 @@ function conteoDetalle_(u, d) {
 
 /* ===================== VENTAS ===================== */
 
+// Recibos (1.9.117): lo usado para pagar facturas ya cuenta en esas facturas. Para sumar ventas y ganancia, cada recibo vale
+// total − usado (un recibo usado por completo no se cuenta). La Caja, el SAR y los listados siguen con el total del documento.
+function vNeta_(v) { return v && v.recibo ? r2_(v.total - (Number(v.usado) || 0)) : v.total; }
+function ventasNetas_(l) {
+  return l.filter(v => !(v.recibo && Number(v.usado) > 0.004 && vNeta_(v) <= 0.004)).map(v => {
+    if (!v.recibo || !(Number(v.usado) > 0.004)) return v;
+    const f = v.total > 0 ? vNeta_(v) / v.total : 0;
+    return Object.assign({}, v, { total: vNeta_(v), subtotal: r2_(v.subtotal * f), descuento: r2_(v.descuento * f) });
+  });
+}
 function tasaLinea_(p, cfg) {
   if (p && p.tasaIsv !== '' && p.tasaIsv !== undefined && p.tasaIsv !== null) return Number(p.tasaIsv) / 100;
   return Number(cfg.isv) || 0;
@@ -4503,6 +4515,15 @@ function venta_(u, d, interno) {
     return { p: p, vk: vk, productoId: p ? p.id : '', descripcion: vk && i.variante === undefined && p ? p.nombre + ' · ' + vk.split(', ').map(x => x.split(': ')[1]).join(' · ') : desc, cantidad: cant, precio: precio, costo: p ? costoP : costosPedido[desc] !== undefined ? r4_(costosPedido[desc].length > 1 ? costosPedido[desc].shift() : costosPedido[desc][0]) : r4_(Math.max(0, Number(i.costo) || 0)), serie: txt_(i.serie, 60), garantia: p && p.garantia ? Number(p.garantia) : (parseInt(i.garantia, 10) || 0) };
   });
   if (!items.length) throw new Error('El ticket está vacío');
+  // Recibo (1.9.117): ingreso sin productos, sin ISV ni costo. 'disp' = queda disponible para pagar una factura del mismo cliente
+  const esRec = d.recibo === 'si' || d.recibo === 'disp' ? d.recibo : '';
+  if (esRec) {
+    if (ed) throw new Error('Los recibos no se editan: anúlalo y hazlo de nuevo');
+    if (items.length !== 1 || items[0].p) throw new Error('Un recibo lleva solo el valor y el concepto');
+    if (d.plazo || d.pedidoId || d.ordenId || d.agendaId || d.consultaId || d.cotizacionId || d.cuentaId || (Array.isArray(d.sus) && d.sus.length) || (Array.isArray(d.usarRecibos) && d.usarRecibos.length)) throw new Error('Un recibo lleva solo el valor y el concepto');
+    if (esRec === 'disp' && !(d.clienteId && rows_('Clientes').some(c => c.id === d.clienteId))) throw new Error('Para dejar el recibo disponible para una factura, elige el cliente');
+    items[0].costo = 0;
+  }
   // Existencias
   const pedido = {}, pedidoK = {};
   items.forEach(i => { if (i.p && i.p.tipo === 'producto') { pedido[i.productoId] = r3_((pedido[i.productoId] || 0) + i.cantidad); const k = i.productoId + (i.vk ? SEPV + i.vk : ''); pedidoK[k] = r3_((pedidoK[k] || 0) + i.cantidad); } });
@@ -4514,7 +4535,7 @@ function venta_(u, d, interno) {
   }
   const metodo = METODOS.indexOf(d.metodo) >= 0 ? d.metodo : 'Efectivo';
   // Facturación SAR (solo si el negocio la activó en Ajustes)
-  const sar = cfg.sarActivo === 'si', fd = d.fiscal || {};
+  const sar = cfg.sarActivo === 'si' && !esRec, fd = d.fiscal || {}; // un recibo no es factura: no gasta número SAR
   if (sar) {
     const est = estadoSAR_(cfg);
     if (est.estado === 'incompleto') throw new Error('Faltan los datos de facturación SAR. Complétalos en Ajustes › Facturación SAR.');
@@ -4530,7 +4551,7 @@ function venta_(u, d, interno) {
   const factor = subtotal ? (subtotal - descuento) / subtotal : 1;
   const F = { exento: 0, exonerado: 0, g15: 0, g18: 0, i15: 0, i18: 0 }, B = { 15: 0, 18: 0 };
   items.forEach(i => {
-    const base = r2_(i.cantidad * i.precio) * factor, t = tasaLinea_(i.p, cfg);
+    const base = r2_(i.cantidad * i.precio) * factor, t = esRec ? 0 : tasaLinea_(i.p, cfg);
     const neto = incl && t ? base / (1 + t) : base, imp = incl ? base - neto : base * t;
     if (!t) F.exento += neto;
     else if (exo) F.exonerado += neto;
@@ -4550,6 +4571,26 @@ function venta_(u, d, interno) {
   // Anticipo ya pagado (orden de trabajo, cita o encargo): se descuenta de lo que falta por pagar, no del total de la venta
   let antTot = anticipoDe_(d.ordenId || d.agendaId || d.pedidoId || d.cotizacionId);
   if (d.ordenId && !d.agendaId && !d.pedidoId) antTot = r2_(antTot + antCitaOrden_(rows_('Ordenes').find(x => x.id === d.ordenId))); // carwash: lo que pagó al apartar en la tienda
+  // Recibos del cliente usados como pago (1.9.117): se suman al anticipo, que la Caja ya descuenta de la venta
+  const usoRec = [];
+  if (!esRec && Array.isArray(d.usarRecibos) && d.usarRecibos.length) {
+    if (off) throw new Error('Para usar un recibo necesitas internet');
+    if (!clienteId) throw new Error('Elige el cliente para usar sus recibos');
+    const vm = porId_(rows_('Ventas'));
+    let tope = r2_(total - Math.min(antTot, total));
+    d.usarRecibos.forEach(x => {
+      const rc = x && vm[x.id], m = r2_(x && x.monto);
+      if (!rc || !rc.recibo || rc.anulada || rc.corregida) throw new Error('Un recibo ya no existe o se anuló. Vuelve a abrir el cobro.');
+      if (rc.clienteId !== clienteId) throw new Error('El recibo ' + rc.numero + ' es de otro cliente');
+      if (rc.recibo !== 'disp' || Number(rc.saldo) > 0.004) throw new Error('El recibo ' + rc.numero + ' no está disponible para facturas');
+      if (usoRec.some(y => y.id === rc.id)) throw new Error('El recibo ' + rc.numero + ' está repetido');
+      const disp = r2_(rc.total - (Number(rc.usado) || 0));
+      if (!(m > 0) || m > disp + 0.004) throw new Error('Del recibo ' + rc.numero + ' solo hay ' + money_(disp, cfg) + ' disponible');
+      if (m > tope + 0.004) throw new Error('Los recibos suman más que el total de la venta');
+      tope = r2_(tope - m); usoRec.push({ id: rc.id, n: rc.numero, m: m });
+    });
+    antTot = r2_(antTot + usoRec.reduce((a, y) => a + y.m, 0));
+  }
   if (antTot > total + 0.004) throw new Error('El anticipo ya pagado (' + money_(antTot, cfg) + ') es mayor que el total (' + money_(total, cfg) + '). Revisa el total: si vas a devolver la diferencia, regístrala como gasto «Devolución de anticipo».');
   const anticipo = r2_(Math.min(antTot, total));
   const porPagar = r2_(total - anticipo);
@@ -4603,7 +4644,8 @@ function venta_(u, d, interno) {
     recibido: recibido, cambio: cambio, saldo: saldo, pedidoId: d.pedidoId || '', cotizacionId: txt_(d.cotizacionId, 24), anulada: false, nota: txt_(d.nota, 200),
     factura: factura, fiscal: fiscal, servicio: ['mesa', 'llevar', 'domicilio'].indexOf(d.servicio) >= 0 && (d.servicio !== 'mesa' || d.mesa || d.cocina) ? d.servicio : '', mesa: txt_(d.mesa, 20), cocina: txt_(d.cocina, 200), anticipo: anticipo,
     mesero: ed ? ed.mesero || '' : cta ? cta.meseroId || '' : '', clave: clave,
-    interes: plan ? plan.interes : 0, plazo: plan ? JSON.stringify(plan) : ''
+    interes: plan ? plan.interes : 0, plazo: plan ? JSON.stringify(plan) : '',
+    recibo: esRec, usado: 0, pagoRec: usoRec.length ? JSON.stringify(usoRec) : ''
   };
   if (cta) { const ll = cta.tipo === 'llevar' || cta.tipo === 'domicilio'; venta.servicio = ll ? cta.tipo : 'mesa'; venta.mesa = ll ? '' : txt_(cta.mesa, 20); }
   // Sección (giro) de cada línea: queda guardada para que los reportes por sección no cambien si después mueves el producto
@@ -4617,6 +4659,7 @@ function venta_(u, d, interno) {
   if (girosActivos_(cfg).length > 1) venta.sucursal = ed && ed.tienda ? ed.tienda : tiendaReq_(u, d) || gDom;
   appendRows_('Ventas', [venta]);
   appendRows_('VentaDetalle', detalle);
+  usoRec.forEach(y => { const rc = rows_('Ventas').find(x => x.id === y.id); upsert_('Ventas', { id: y.id, usado: r2_((Number(rc.usado) || 0) + y.m) }); });
   const cambios = {};
   Object.keys(pedidoK).forEach(k => { cambios[k] = -pedidoK[k]; });
   // Platos con receta: salen sus piezas (no frenan la venta: si faltan, la existencia queda en negativo y se ve en el inventario)
@@ -4675,10 +4718,10 @@ function ventas_(u, d) {
   // Ventas editadas: la versión anterior va dentro de la corregida y no se lista aparte
   v.forEach(x => { if (x.corrige && ids[x.corrige]) x.anterior = Object.assign({}, ids[x.corrige], { anterior: undefined }); });
   v = v.filter(x => !x.corregida);
-  const act = v.filter(x => !x.anulada);
+  const act = v.filter(x => !x.anulada), actN = ventasNetas_(act);
   const lista = desc_(v, 'fecha');
   return { lista: lista.slice(0, 500), n: v.length, recortada: lista.length > 500,
-    resumen: { total: r2_(act.reduce((a, x) => a + x.total, 0)), n: act.length, anuladas: v.length - act.length,
+    resumen: { total: r2_(actN.reduce((a, x) => a + x.total, 0)), n: actN.length, anuladas: v.length - act.length,
       credito: r2_(act.filter(x => x.metodo === 'Crédito').reduce((a, x) => a + x.saldo, 0)) } };
 }
 
@@ -4687,6 +4730,7 @@ function anularVenta_(u, d) {
   const v = rows_('Ventas').find(x => x.id === d.id);
   if (!v) throw new Error('La venta no existe');
   if (v.anulada) throw new Error('La venta ya está anulada');
+  if (v.recibo && Number(v.usado) > 0.004) { const f = rows_('Ventas').find(x => !x.anulada && parseJ_(x.pagoRec, []).some(y => y.id === v.id)); throw new Error('Este recibo ya se usó en la factura ' + (f ? f.numero : '') + '. Anula primero esa factura.'); }
   if (rows_('Abonos').some(a => !a.anulado && parseJ_(a.aplicado, []).some(x => x.id === v.id))) throw new Error('Esta venta tiene abonos. Anula primero los abonos del cliente.');
   noMuyViejo_(v, v.metodo === 'Efectivo' || (v.metodo === 'Crédito' && Number(v.recibido) > 0), 'Esta venta');
   moverStock_(salidoDe_(v), 'anulación', v.id, u, 'Anulación ' + v.numero);
@@ -4694,10 +4738,33 @@ function anularVenta_(u, d) {
   if (v.pedidoId) { const pe = rows_('Pedidos').find(x => x.id === v.pedidoId && x.ventaId === v.id); const rl = pe ? reciboDe_(pe) : null; // liberado: no vuelve a apartado
     if (pe) upsert_('Pedidos', rl && rl.liberado ? { id: pe.id, ventaId: '', actualizado: ahora_() } : { id: pe.id, estado: 'listo', ventaId: '', actualizado: ahora_() }); }
   try { susDeshacer_(rows_('Suscripciones').filter(x => x.ventaId === d.id), 'Venta anulada'); } catch (e) {}
+  // Recibos que pagaron esta venta: lo usado vuelve a quedar disponible
+  parseJ_(v.pagoRec, []).forEach(y => { const rc = rows_('Ventas').find(x => x.id === y.id); if (rc) upsert_('Ventas', { id: rc.id, usado: r2_(Math.max(0, (Number(rc.usado) || 0) - (Number(y.m) || 0))) }); });
   // La orden o cita que se cobró con esta venta vuelve a quedar por cobrar (con su anticipo)
   rows_('Ordenes').filter(o => o.ventaId === v.id).forEach(o => upsert_('Ordenes', { id: o.id, estado: 'listo', ventaId: '', actualizado: ahora_() }));
   rows_('Agenda').filter(a => a.ventaId === v.id).forEach(a => upsert_('Agenda', { id: a.id, estado: 'pendiente', ventaId: '', actualizado: ahora_() }));
   return { productos: rows_('Productos') };
+}
+
+// Recibos de un cliente que se pueden usar para pagar una factura: marcados «disponible», pagados y con saldo por usar
+function recibosCliente_(u, d) {
+  req_(u, ['admin','cajero']);
+  const l = rows_('Ventas').filter(v => d.clienteId && v.clienteId === d.clienteId && v.recibo === 'disp' && !v.anulada && !v.corregida && !(Number(v.saldo) > 0.004) && r2_(v.total - (Number(v.usado) || 0)) > 0.004)
+    .sort((a, b) => String(a.fecha) < String(b.fecha) ? -1 : 1);
+  const ids = {}; l.forEach(v => { ids[v.id] = 1; });
+  const det = {}; rows_('VentaDetalle').forEach(x => { if (ids[x.ventaId] && !det[x.ventaId]) det[x.ventaId] = x.descripcion; });
+  return l.map(v => ({ id: v.id, numero: v.numero, fecha: v.fecha, concepto: det[v.id] || 'Recibo', total: v.total, usado: Number(v.usado) || 0, disp: r2_(v.total - (Number(v.usado) || 0)) }));
+}
+// Marcar o desmarcar «Queda disponible para una factura» (solo mientras no se haya usado nada)
+function reciboDisp_(u, d) {
+  req_(u, ['admin','cajero']);
+  const v = rows_('Ventas').find(x => x.id === d.id);
+  if (!v || !v.recibo) throw new Error('Ese documento no es un recibo');
+  if (v.anulada) throw new Error('El recibo está anulado');
+  if (Number(v.usado) > 0.004) throw new Error('Este recibo ya se usó en una factura: no se puede cambiar');
+  if (d.disp && !v.clienteId) throw new Error('Para dejar el recibo disponible para una factura, el recibo debe tener cliente');
+  upsert_('Ventas', { id: v.id, recibo: d.disp ? 'disp' : 'si' });
+  return rows_('Ventas').find(x => x.id === d.id);
 }
 
 /* ===================== EDITAR UNA VENTA =====================
@@ -4714,6 +4781,7 @@ function editarVenta_(u, d) {
   const v = rows_('Ventas').find(x => x.id === d.id);
   if (!v) throw new Error('La venta no existe');
   if (v.corregida) throw new Error('Esta venta ya se editó. Abre la versión corregida para cambiarla otra vez.');
+  if (v.recibo) throw new Error('Los recibos no se editan: anúlalo y hazlo de nuevo');
   if (v.anulada) throw new Error('No se puede editar una venta anulada');
   if (v.plazo) throw new Error('Esta venta es a plazos: para cambiarla, anúlala y vuelve a hacerla.');
   if (Number(v.anticipo) > 0) throw new Error('Esta venta se cobró con un anticipo (orden, cita, encargo o pedido). Para cambiarla, anúlala y vuelve a cobrarla desde ahí.');
@@ -4909,7 +4977,7 @@ function cuentaCliente_(u, d) {
   const abonos = desc_(rows_('Abonos').filter(a => a.clienteId === cli.id), 'fecha');
   const act = ventas.filter(v => !v.anulada);
   return { ventas: ventas.slice(0, 200), abonos: abonos.slice(0, 200), saldo: saldosClientes_()[cli.id] || 0,
-    totalComprado: r2_(act.reduce((a, v) => a + v.total, 0)), compras: act.length, ultima: act.length ? act[0].fecha : '' };
+    totalComprado: r2_(act.reduce((a, v) => a + vNeta_(v), 0)), compras: act.length, ultima: act.length ? act[0].fecha : '' };
 }
 
 /* ===================== COMPRAS Y PROVEEDORES ===================== */
@@ -5915,7 +5983,7 @@ function inicio_(u, d) {
     } catch (e) {}
   }
   if (u.rol === 'admin' || u.rol === 'cajero') {
-    const ventas = rowsDesde_('Ventas', vent).filter(v => !v.anulada && deT(v, 'Ventas'));
+    const ventas = ventasNetas_(rowsDesde_('Ventas', vent).filter(v => !v.anulada && deT(v, 'Ventas')));
     const vh = ventas.filter(v => v.fecha.slice(0, 10) === h && (u.rol === 'admin' || v.usuarioId === u.id));
     out.hoy = { ventas: r2_(vh.reduce((a, v) => a + v.total, 0)), n: vh.length };
     // Ventas de hoy separadas: al contado (efectivo, tarjeta, transferencia) y al crédito (con lo que dieron de abono inicial)
@@ -5945,7 +6013,7 @@ function inicio_(u, d) {
     out.caja = r2_(cajasI.reduce((tot, tc) => { const k = tc ? cajaCalc_(ventanaCaja_(tc), tc) : ((cajaMixta_() || {}).k || cajaCalc_(ventanaCaja_(''), '')); return tot + (Number(config_().fondoCaja) || 0) + k.ventas + k.cobros - k.gastos - k.pagos - k.compras; }, 0));
   }
   if (u.rol === 'admin') {
-    const ventasMes = rowsDesde_('Ventas', vent).filter(v => !v.anulada && v.fecha.slice(0, 7) === mes && deT(v, 'Ventas'));
+    const ventasMes = ventasNetas_(rowsDesde_('Ventas', vent).filter(v => !v.anulada && v.fecha.slice(0, 7) === mes && deT(v, 'Ventas')));
     const gastosMes = rowsDesde_('Gastos', vent).filter(g => !g.anulado && g.fechaGasto.slice(0, 7) === mes && deT(g));
     const vs = ventasMes.reduce((a, v) => a + v.total, 0), gb = ventasMes.reduce((a, v) => a + v.total - v.isv - v.costo, 0), gs = gastosMes.reduce((a, g) => a + g.monto, 0);
     out.mes = { ventas: r2_(vs), ganancia: r2_(gb - gs), gastos: r2_(gs), n: ventasMes.length };
@@ -6035,7 +6103,7 @@ function pasoMarca_(u, d) {
 function reporte_(u, d) {
   req_(u, ['admin']);
   const r = rango_({ desde: d.desde || hoy_(), hasta: d.hasta || hoy_() });
-  const ventas = rows_('Ventas').filter(v => !v.anulada && v.fecha >= r.desde && v.fecha <= r.hasta);
+  const ventas = ventasNetas_(rows_('Ventas').filter(v => !v.anulada && v.fecha >= r.desde && v.fecha <= r.hasta));
   const ids = new Set(ventas.map(v => v.id));
   const det = rows_('VentaDetalle').filter(x => ids.has(x.ventaId));
   // Factor de cada venta: lo que de verdad entró sin ISV, repartido entre sus líneas
@@ -6161,7 +6229,7 @@ function resumenMeses_(fresco) {
 function resumenMesesCalc_() {
   const m = {};
   const mes = k => m[k] || (m[k] = { mes: k, ventas: 0, isv: 0, costo: 0, gastos: 0, n: 0, nGastos: 0, asignado: 0, cuentas: 0, pagos: 0 });
-  rows_('Ventas').forEach(v => { if (v.anulada || !v.fecha) return; const x = mes(v.fecha.slice(0, 7)); x.ventas += v.total; x.isv += v.isv; x.costo += v.costo; x.n++; });
+  ventasNetas_(rows_('Ventas')).forEach(v => { if (v.anulada || !v.fecha) return; const x = mes(v.fecha.slice(0, 7)); x.ventas += v.total; x.isv += v.isv; x.costo += v.costo; x.n++; });
   rows_('Gastos').forEach(g => { if (g.anulado || !g.fechaGasto) return; const x = mes(g.fechaGasto.slice(0, 7)); x.gastos += g.monto; x.nGastos++; });
   rows_('Distribuciones').forEach(d => { if (d.anulado) return; const x = mes(d.mes); x.asignado += d.monto; if (d.tipo === 'pago') x.pagos += d.monto; else x.cuentas += d.monto; });
   const actual = hoy_().slice(0, 7);
@@ -8162,6 +8230,8 @@ function asientosDerivados_(desde, hasta) {
     const neto = r2_(v.total - (v.isv || 0));
     // El anticipo (orden, cita o encargo) ya entró como cobro contra Cuentas por cobrar: aquí se aplica y solo el resto entra a caja o banco
     const ant = r2_(Math.min(Number(v.anticipo) || 0, v.total)), resto = r2_(v.total - ant);
+    // Recibos usados como pago (1.9.117): ya entraron como venta el día del recibo; aquí esa parte se rebaja de Ventas
+    const antRec = r2_(Math.min(ant, parseJ_(v.pagoRec, []).reduce((a, y) => a + (Number(y.m) || 0), 0))), antOtro = r2_(ant - antRec);
     const cobrado = v.metodo === 'Crédito' ? r2_(Math.min(v.recibido || 0, resto)) : resto;
     const credito = v.metodo === 'Crédito' ? r2_(resto - cobrado) : 0;
     const L = [];
@@ -8169,7 +8239,8 @@ function asientosDerivados_(desde, hasta) {
     if (credito > 0) L.push(lin_(m.cxc, credito, 0, cm[v.clienteId] ? cm[v.clienteId].nombre : 'Cliente'));
     const intr = v.metodo === 'Crédito' ? r2_(Number(v.interes) || 0) : 0; // venta a plazos: los intereses también se cobran al cliente
     if (intr > 0) { L.push(lin_(m.cxc, intr, 0, 'Intereses · plazos')); L.push(lin_(m.otrosIngresos, 0, intr, 'Intereses venta a plazos ' + v.numero)); }
-    if (ant > 0) L.push(lin_(m.cxc, ant, 0, 'Anticipo aplicado'));
+    if (antOtro > 0) L.push(lin_(m.cxc, antOtro, 0, 'Anticipo aplicado'));
+    if (antRec > 0) L.push(lin_(m.ventas, antRec, 0, 'Recibo ' + parseJ_(v.pagoRec, []).map(y => y.n).join(', ') + ' aplicado'));
     L.push(lin_(m.ventas, 0, neto, 'Venta ' + v.numero));
     if (v.isv > 0) L.push(lin_(m.isvPagar, 0, v.isv, 'ISV 15 %'));
     if (cfg.inventario === 'perpetuo' && v.costo > 0) { L.push(lin_(m.costoVentas, v.costo, 0, 'Costo de lo vendido')); L.push(lin_(m.inventario, 0, v.costo, 'Salida de inventario')); }
