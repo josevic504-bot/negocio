@@ -43,7 +43,8 @@ await pg.cap('ticket-58');
 await pg.ir('ajustes'); await pg.waitForTimeout(400);
 await pg.selectOption('#aj-negocio select[data-k=papel]', 'carta'); await pg.locator('#aj-negocio [data-a=guardarAj]').click(); await pg.waitForTimeout(1200);
 await pg.evaluate(([v, d]) => imprimirTicket(v, d), [vF.venta, vF.detalle]); await pg.waitForTimeout(300);
-ok('Ticket con Carta: hoja carta (216 mm) y ticket de 120 mm', (await ancho('carta')) === 216 && (await contenido()) === 120, [await ancho('carta'), await contenido()]);
+{ const w = await contenido(), vw = Math.round(await pg.evaluate(() => document.body.getBoundingClientRect().width * 25.4 / 96)), h = await ancho('carta'); ok('Ticket con Carta: hoja carta (216 mm) usada completa, no angosta como ticket', h === 216 && w === vw && w > 74, [h, w, vw]); }
+await pg.emulateMedia({ media: 'print' }); await pg.pdf({ path: (process.env.OUT || '/tmp') + '/carta.pdf', preferCSSPageSize: true }); await pg.emulateMedia({ media: 'screen' });
 // Vuelve a 80 mm
 await pg.ir('ajustes'); await pg.waitForTimeout(400);
 await pg.selectOption('#aj-negocio select[data-k=papel]', '80'); await pg.locator('#aj-negocio [data-a=guardarAj]').click(); await pg.waitForTimeout(1200);
