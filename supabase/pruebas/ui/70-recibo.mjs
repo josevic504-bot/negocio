@@ -119,7 +119,14 @@ ok('Recibo: total sin ISV en vivo', /850\.00/.test(await pg.locator('#rb-tot').i
 await pg.fill('#rb-dp', '10'); await pg.locator('#rb-dp').dispatchEvent('input'); await pg.waitForTimeout(200);
 ok('Recibo: descuento 10 % = L 85 y total L 765', (await pg.inputValue('#rb-dl')) === '85.00' && /765\.00/.test(await pg.locator('#rb-tot').innerText()), await pg.inputValue('#rb-dl'));
 await pg.fill('#rb-dp', ''); await pg.locator('#rb-dp').dispatchEvent('input'); await pg.fill('#rb-dl', ''); await pg.locator('#rb-dl').dispatchEvent('input');
-await pg.fill('#rb-cli', 'Ana Martínez · 98765432'); await pg.locator('#rb-cli').dispatchEvent('change'); await pg.waitForTimeout(300);
+ok('Recibo: campo Cliente compacto «Consumidor final · toca para buscar»', (await pg.locator('.cli-sel').count()) === 1 && /Consumidor final/.test(await pg.locator('.cli-sel').innerText()));
+await pg.clic('.cli-sel', 400);
+ok('Elegir cliente: buscador y filas compactas (Consumidor final + clientes)', (await pg.locator('#pk-q').count()) === 1 && (await pg.locator('.pk-i').count()) === 3, await pg.locator('.pk-i').count());
+await pg.fill('#pk-q', '9876'); await pg.waitForTimeout(250);
+ok('Elegir cliente: busca por teléfono (sin ofrecer «Usar 9876 sin guardarlo»)', (await pg.locator('.pk-i.libre').count()) === 0 && (await pg.locator('.pk-i[data-id]:not([data-id=""])').count()) === 1 && /Ana Martínez/.test(await pg.locator('.pk-i[data-id]:not([data-id=""])').innerText()));
+await pg.cap('elegir-cliente');
+await pg.locator('.pk-i[data-id]:not([data-id=""])').first().click(); await pg.waitForTimeout(400);
+ok('Recibo: el campo muestra a Ana', /Ana Martínez/.test(await pg.locator('.cli-sel').innerText()));
 ok('Recibo: con cliente aparece la casilla, desmarcada', (await pg.locator('#rb-disp').count()) === 1 && !(await pg.locator('#rb-disp').isChecked()));
 await pg.cap('recibo-pagado');
 await pg.locator('#rb-disp').check(); await pg.clic('[data-a=rbMet][data-m="Transferencia"]'); await pg.waitForTimeout(200);
@@ -143,7 +150,7 @@ await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
 await pg.evaluate(id => ACC.verCliente({ dataset: { id } }), ana); await pg.waitForTimeout(1500);
 ok('Ficha del cliente: botón «Recibo»', (await pg.locator('[data-a=reciboCli]').count()) === 1);
 await pg.accion('reciboCli'); await pg.waitForTimeout(500);
-ok('Desde la ficha: el recibo ya trae al cliente', /Ana Martínez/.test(await pg.inputValue('#rb-cli')) && (await pg.locator('#rb-disp').count()) === 1);
+ok('Desde la ficha: el recibo ya trae al cliente', /Ana Martínez/.test(await pg.locator('.cli-sel').last().innerText()) && (await pg.locator('#rb-disp').count()) === 1);
 await pg.keyboard.press('Escape'); await pg.waitForTimeout(300); await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
 // Detalle del recibo: marcar / desmarcar disponible
 await pg.evaluate(v => detalleVenta(Object.assign({}, v, { detalle: [] })), rv); await pg.waitForTimeout(600);
@@ -167,9 +174,21 @@ const rc3 = (await venta({ items: [linea(1000, 'Abono a encargo de uniforme')], 
 await pg.evaluate(() => { cerrarHojas(); S.ticket = { items: [], clienteId: '', pedidoId: '', descuento: 0 }; guardarTicket(); });
 await pg.ir('vender'); await pg.evaluate(id => document.querySelector(`[data-a="vadd"][data-id="${id}"]`).click(), prod.id); await pg.waitForTimeout(400);
 await pg.accion('abrirCobro'); await pg.waitForTimeout(500);
-await pg.fill('#cb-cli', 'Luis Paz · 97654321'); await pg.locator('#cb-cli').dispatchEvent('change'); await pg.waitForTimeout(800);
+ok('Cobro: campo Cliente compacto y sin botón +', (await pg.locator('#cb .cli-sel').count()) === 1 && (await pg.locator('#cb [data-a=nuevoClienteRapido]').count()) === 0);
+await pg.clic('#cb .cli-sel', 400); await pg.fill('#pk-q', 'Pedro'); await pg.waitForTimeout(250);
+ok('Cobro: nombre que no existe → «Usar «Pedro» sin guardarlo»', /Usar «Pedro» sin guardarlo/.test(await pg.locator('.pk-i.libre').innerText().catch(() => '')));
+await pg.locator('.pk-i.libre').click(); await pg.waitForTimeout(400);
+ok('Cobro: queda el nombre sin guardar', (await pg.evaluate(() => S.ticket.clienteNombre)) === 'Pedro' && /Pedro/.test(await pg.locator('#cb .cli-sel').innerText()));
+await pg.elegirCliente('Luis');
 ok('Cobro: cliente sin recibos → no sale el cuadro', (await pg.locator('.rb-recs').count()) === 0);
-await pg.fill('#cb-cli', 'Ana Martínez · 98765432'); await pg.locator('#cb-cli').dispatchEvent('change'); await pg.waitForTimeout(900);
+await pg.elegirCliente('Ana'); await pg.waitForTimeout(500);
+// Cambiar de cliente rápido mientras llegan los recibos del anterior: deben quedar los del cliente elegido
+await pg.evaluate(() => { const a0 = api; window.__apiOrig = a0; api = async (ac, d, q) => { if (ac === 'recibosCliente') { (window.__rc = window.__rc || []).push(d.clienteId + '@' + (Date.now() % 100000)); await new Promise(r => setTimeout(r, 900)); } return a0(ac, d, q); }; });
+await pg.clic('#cb .cli-sel', 300); await pg.fill('#pk-q', 'Luis'); await pg.waitForTimeout(150); await pg.locator('.pk-i[data-id]:not([data-id=""])').first().click(); await pg.waitForTimeout(100);
+await pg.clic('#cb .cli-sel', 300); await pg.fill('#pk-q', 'Ana'); await pg.waitForTimeout(150); await pg.locator('.pk-i[data-id]:not([data-id=""])').first().click();
+await pg.waitForTimeout(2500);
+ok('Cambio rápido de cliente: salen los recibos del último elegido', await pg.evaluate(() => S.ticket.recCli === S.ticket.clienteId) && /Recibos de Ana/.test(await pg.locator('#cb').innerText()) && (await pg.locator('#cb .rb-rec').count()) === 2, JSON.stringify(await pg.evaluate(() => [window.__rc, S.ticket.clienteId, S.ticket.recCli])));
+await pg.evaluate(() => { api = window.__apiOrig; });
 ok('Cobro: sale «Recibos de Ana» con sus 2 recibos', (await pg.locator('.rb-recs').count()) === 1 && /Recibos de Ana/.test(await pg.locator('.rb-recs').innerText()) && (await pg.locator('.rb-rec').count()) === 2, await pg.locator('.rb-recs').innerText().catch(() => ''));
 await pg.locator(`.rb-rec[data-id="${rc3.id}"]`).click(); await pg.waitForTimeout(500);
 let cbt = (await pg.locator('#cb').innerText()).replace(/\s+/g, ' ');
@@ -177,9 +196,9 @@ ok('Cobro: «Recibo ' + rc3.numero + ' − L 1,000.00» y «Falta por pagar L 54
 ok('Cobro: botón «Cobrar L 540.00»', (await pg.locator('button', { hasText: 'Cobrar L 540.00' }).count()) === 1);
 await pg.cap('cobro-con-recibo');
 // Cambiar de cliente limpia la selección
-await pg.fill('#cb-cli', 'Luis Paz · 97654321'); await pg.locator('#cb-cli').dispatchEvent('change'); await pg.waitForTimeout(700);
+await pg.elegirCliente('Luis'); await pg.waitForTimeout(300);
 ok('Cobro: al cambiar de cliente se quitan los recibos', (await pg.locator('button', { hasText: 'Cobrar L 1,540.00' }).count()) === 1 && (await pg.evaluate(() => Object.keys(S.ticket.usarRec || {}).length)) === 0);
-await pg.fill('#cb-cli', 'Ana Martínez · 98765432'); await pg.locator('#cb-cli').dispatchEvent('change'); await pg.waitForTimeout(900);
+await pg.elegirCliente('Ana'); await pg.waitForTimeout(500);
 await pg.locator(`.rb-rec[data-id="${rc3.id}"]`).click(); await pg.waitForTimeout(400);
 // Sin señal con un recibo marcado → aviso
 await pg.evaluate(() => { S.sinRed = true; }); await pg.locator('button', { hasText: 'Cobrar L 540.00' }).click(); await pg.waitForTimeout(700);
@@ -196,7 +215,7 @@ ok('El recibo quedó usado 1,000', Number(ccF.usado) === 1000);
 await pg.evaluate(() => cerrarHojas());
 await pg.ir('vender'); await pg.evaluate(id => document.querySelector(`[data-a="vadd"][data-id="${id}"]`).click(), prod2.id); await pg.waitForTimeout(400);
 await pg.accion('abrirCobro'); await pg.waitForTimeout(400);
-await pg.fill('#cb-cli', 'Ana Martínez · 98765432'); await pg.locator('#cb-cli').dispatchEvent('change'); await pg.waitForTimeout(900);
+await pg.elegirCliente('Ana'); await pg.waitForTimeout(500);
 await pg.locator('.rb-rec').first().click(); await pg.waitForTimeout(400);
 cbt = (await pg.locator('#cb').innerText()).replace(/\s+/g, ' ');
 ok('Factura de 600 con recibo de 400 disponibles: falta 200', /Falta por pagar L 200\.00/.test(cbt), cbt.slice(cbt.indexOf('Total'), cbt.indexOf('Total') + 160));
@@ -206,4 +225,8 @@ const otro = await venta({ items: [{ productoId: prod2.id, descripcion: prod2.no
 ok('Otro teléfono usó los 400 del recibo', otro.ok, otro.error);
 await pg.accion('abrirCobro'); await pg.waitForTimeout(1200);
 ok('Cobro reabierto: ya no ofrece el recibo usado y cobra L 600', (await pg.locator('.rb-recs').count()) === 0 && (await pg.locator('button', { hasText: 'Cobrar L 600.00' }).count()) === 1, (await pg.locator('#cb').innerText()).replace(/\s+/g, ' ').slice(0, 300));
+// Pantalla «Nueva factura»: la misma lista compacta
+await pg.evaluate(() => cerrarHojas()); await pg.evaluate(() => { if (typeof abrirFactura === 'function') abrirFactura(); }); await pg.waitForTimeout(700);
+await pg.evaluate(() => ACC.fxCliente()); await pg.waitForTimeout(500);
+ok('Nueva factura: «Cliente de la factura» con filas compactas', (await pg.locator('.pk-i').count()) >= 3 && (await pg.locator('#fxc-l .li').count()) === 0);
 await cerrar();

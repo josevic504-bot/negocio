@@ -40,6 +40,10 @@ export async function nuevaPagina(opts = {}) {
   pg.texto = async (t, ms = 600) => { const r = await pg.evaluate(t => { const els = [...document.querySelectorAll('button, [data-a], .li, a, .chip')].filter(e => e.getBoundingClientRect().width > 0 && (e.innerText || '').includes(t)); if (!els.length) return false; els[0].click(); return true; }, t); if (!r) throw new Error('no hay elemento con texto ' + t); await pg.waitForTimeout(ms); };
   pg.accion = async (a, ms = 500) => pg.tocar(`[data-a="${a}"]`, ms);
   pg.clic = async (sel, ms = 500) => { const r = await pg.evaluate(s => { const els = [...document.querySelectorAll(s)].filter(e => e.getBoundingClientRect().width > 0); if (!els.length) return false; els[els.length - 1].click(); return true; }, sel); if (!r) throw new Error('no hay ' + sel); await pg.waitForTimeout(ms); };
+  // Elegir cliente (1.9.117): toca el campo compacto, busca y toca la fila (libre: «Usar … sin guardarlo»)
+  pg.elegirCliente = async (q, libre) => { await pg.clic('.cli-sel', 400); await pg.fill('#pk-q', q); await pg.waitForTimeout(250);
+    const r = await pg.evaluate(lb => { const e = [...document.querySelectorAll(lb ? '.pk-i.libre' : '.pk-i[data-id]')].filter(x => x.dataset.id !== '' || lb)[0]; if (!e) return false; e.click(); return true; }, !!libre);
+    if (!r) throw new Error('no hay cliente para «' + q + '»'); await pg.waitForTimeout(500); };
   pg.hojaTxt = async () => (await pg.locator('.hoja, .sheet, .modal').last().innerText().catch(() => '')).replace(/\s+/g, ' ');
   return pg;
 }

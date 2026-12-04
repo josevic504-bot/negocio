@@ -16,11 +16,11 @@ const agregar = async (nombre) => { await pg.fill('#v-q', nombre); await pg.wait
 await pg.ir('vender');
 await paso(pg, 'Crédito · cliente rápido desde el cobro y venta al crédito con límite', async () => {
   await agregar('Termo');
-  await pg.accion('abrirCobro'); await pg.accion('nuevoClienteRapido');
+  await pg.accion('abrirCobro'); await pg.clic('#cb .cli-sel', 400); await pg.locator('button', { hasText: 'Nuevo cliente' }).last().click(); await pg.waitForTimeout(500);
   await pg.fill('#cf-n', 'Juan Pérez'); await pg.fill('#cf-t', '3311-2233'); await pg.fill('#cf-l', '1000');
   await btn(pg, 'Guardar', 900);
   if (!db.T.Clientes.find(c => c.nombre === 'Juan Pérez')) throw new Error('el cliente no se creó');
-  if (!/Juan/.test(await pg.inputValue('#cb-cli'))) throw new Error('el cliente no quedó en el cobro');
+  if (!/Juan/.test(await pg.locator('#cb .cli-sel').innerText())) throw new Error('el cliente no quedó en el cobro');
   await pg.clic('[data-a=cbMet][data-m="Crédito"]');
   await pg.cap('cobro-credito');
   await btn(pg, /^Cobrar L/, 1500);
@@ -31,7 +31,7 @@ await paso(pg, 'Crédito · cliente rápido desde el cobro y venta al crédito c
 await pg.cap('credito-comprobante'); await vaciarTicket();
 await paso(pg, 'Crédito · al pasar el límite del cliente se rechaza', async () => {
   await pg.ir('vender'); await agregar('Audífonos'); await agregar('Audífonos');
-  await pg.accion('abrirCobro'); await pg.fill('#cb-cli', 'Juan Pérez'); await pg.locator('#cb-cli').dispatchEvent('change'); await pg.waitForTimeout(500);
+  await pg.accion('abrirCobro'); await pg.elegirCliente('Juan Pérez');
   if (!S_cli(await pg.evaluate(() => S.ticket.clienteId))) throw new Error('la lista de clientes no tomó a Juan Pérez');
   await pg.clic('[data-a=cbMet][data-m="Crédito"]'); await btn(pg, /^Cobrar L/, 1200);
   const t = await texto(pg); return /límite|Límite|excede|disponible/i.test(t);

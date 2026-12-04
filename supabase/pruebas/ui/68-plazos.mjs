@@ -32,7 +32,7 @@ await pg.locator('button', { hasText: /^Guardar$/ }).last().click(); await pg.wa
 ok('Cliente: DNI con guiones y referencias guardados', await pg.evaluate(id => { const c = byId(S.clientes, id); return c.dni === '0501-1990-01234' && /Maquila/.test(c.trabajo) && c.referencias.split('\n').length === 2; }, cliId));
 // Vender a plazos
 await pg.ir('vender'); await pg.fill('#v-q', 'Honda'); await pg.waitForTimeout(400); await pg.tocar('.pc[data-a=vadd]'); await pg.waitForTimeout(500);
-await pg.accion('abrirCobro'); await pg.fill('#cb-cli', 'Carlos Mejía · 98765432'); await pg.locator('#cb-cli').dispatchEvent('change'); await pg.waitForTimeout(500);
+await pg.accion('abrirCobro'); await pg.elegirCliente('Carlos');
 await pg.clic('[data-a=cbMet][data-m="Crédito"]'); await pg.waitForTimeout(400);
 ok('Cobro: aparece «Venta a plazos (con interés)»', (await pg.locator('#plz-on').count()) === 1);
 await pg.locator('.plz-sw').click(); await pg.waitForTimeout(400);

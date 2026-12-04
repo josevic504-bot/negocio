@@ -72,7 +72,7 @@ await pg.cap('vender-existencia');
 await pg.evaluate(() => cerrarHojas()); await pg.evaluate(() => { S.ticket = { items: [], clienteId: '', pedidoId: '', descuento: 0 }; guardarTicket(); }); await pg.waitForTimeout(400);
 await paso(pg, 'Vender al crédito · nuevo cliente rápido desde el cobro y venta a crédito', async () => {
   await pg.ir('vender'); await pg.fill('#v-q', 'Termo'); await pg.waitForTimeout(400); await pg.tocar('.pc[data-a=vadd]'); await pg.fill('#v-q', '');
-  await pg.accion('abrirCobro'); await pg.accion('nuevoClienteRapido');
+  await pg.accion('abrirCobro'); await pg.clic('#cb .cli-sel', 400); await pg.locator('button', { hasText: 'Nuevo cliente' }).last().click(); await pg.waitForTimeout(500);
   const d = await dump(pg); console.log('     [cliente rápido] ' + d.slice(0, 500));
   const nom = pg.locator('input').filter({ has: pg.locator('xpath=.') }).last();
   return true;

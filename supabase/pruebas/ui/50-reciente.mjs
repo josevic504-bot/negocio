@@ -19,13 +19,13 @@ await pg.evaluate(() => cerrarHojas());
 // Cobrar con nombre sin guardar
 await pg.ir('vender'); await pg.evaluate(id => document.querySelector(`[data-a="vadd"][data-id="${id}"]`).click(), p.id); await pg.waitForTimeout(700);
 await pg.accion('abrirCobro', 900);
-await pg.fill('#cb-cli', 'Don Luis Paz'); await pg.dispatchEvent('#cb-cli', 'change'); await pg.waitForTimeout(600);
+await pg.elegirCliente('Don Luis Paz', true);
 const toast = await pg.evaluate(() => [...document.querySelectorAll('.toast')].map(e => e.textContent).join('|'));
-ok('Cobrar: acepta un nombre sin guardar (sin aviso rojo)', (await pg.inputValue('#cb-cli')) === 'Don Luis Paz' && !/no está registrado/.test(toast), toast);
+ok('Cobrar: acepta un nombre sin guardar (sin aviso rojo)', /Don Luis Paz/.test(await pg.locator('#cb .cli-sel').innerText()) && !/no está registrado/.test(toast), toast);
 await pg.tocar('[data-a="cbMet"][data-m="Crédito"]', 700); t = await pg.hojaTxt();
 ok('Cobrar al crédito: pide guardar a ese cliente', /Para vender al crédito, Don Luis Paz debe estar guardado/.test(t), t.slice(0, 300));
 await pg.accion('nuevoClienteRapido', 800);
-ok('Botón +: abre «Nuevo cliente» con el nombre ya escrito', (await pg.inputValue('#cf-n').catch(() => '')) === 'Don Luis Paz');
+ok('Botón «Guardar cliente» del aviso: abre «Nuevo cliente» con el nombre ya escrito', (await pg.inputValue('#cf-n').catch(() => '')) === 'Don Luis Paz');
 await pg.evaluate(() => cerrarHojas()); await pg.evaluate(() => { S.ticket = { items: [], clienteId: '', pedidoId: '', descuento: 0 }; guardarTicket(); });
 // Reportes · Cobrado
 await pg.ir('reportes'); await pg.texto('Cobrado', 1500); await esperar(pg); t = await pg.txt();
