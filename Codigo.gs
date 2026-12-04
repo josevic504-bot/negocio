@@ -3343,7 +3343,7 @@ function panelNegocio_(d) {
   try {
     Object.keys(MEMO).forEach(k => { if (k.indexOf('_m_') !== 0 && k.indexOf('_hm_') !== 0) delete MEMO[k]; });
     setNegocio_(l);
-    const lim = Date.now() - 30 * 86400000, v30 = rowsDesde_('Ventas', lim).filter(v => !v.anulada && msDeLocal_(v.fecha) >= lim);
+    const lim = Date.now() - 30 * 86400000, v30 = ventasNetas_(rowsDesde_('Ventas', lim).filter(v => !v.anulada && msDeLocal_(v.fecha) >= lim));
     const cfg = config_();
     f.giroId = own_(GIROS, cfg.giro) ? cfg.giro : f.giroId;
     f.datos = { rtn: cfg.sarRtn || cfg.rtn || '', direccion: cfg.sarDireccion || cfg.direccion || '', razon: cfg.sarRazon || '', telefono: cfg.telefono || '', correo: cfg.correo || '' }; // para rellenar el contrato
@@ -4424,6 +4424,16 @@ function conteoDetalle_(u, d) {
 
 /* ===================== VENTAS ===================== */
 
+// Recibos (1.9.117): lo usado para pagar facturas ya cuenta en esas facturas. Para sumar ventas y ganancia, cada recibo vale
+// total − usado (un recibo usado por completo no se cuenta). La Caja, el SAR y los listados siguen con el total del documento.
+function vNeta_(v) { return v && v.recibo ? r2_(v.total - (Number(v.usado) || 0)) : v.total; }
+function ventasNetas_(l) {
+  return l.filter(v => !(v.recibo && Number(v.usado) > 0.004 && vNeta_(v) <= 0.004)).map(v => {
+    if (!v.recibo || !(Number(v.usado) > 0.004)) return v;
+    const f = v.total > 0 ? vNeta_(v) / v.total : 0;
+    return Object.assign({}, v, { total: vNeta_(v), subtotal: r2_(v.subtotal * f), descuento: r2_(v.descuento * f) });
+  });
+}
 function tasaLinea_(p, cfg) {
   if (p && p.tasaIsv !== '' && p.tasaIsv !== undefined && p.tasaIsv !== null) return Number(p.tasaIsv) / 100;
   return Number(cfg.isv) || 0;
@@ -4708,10 +4718,10 @@ function ventas_(u, d) {
   // Ventas editadas: la versión anterior va dentro de la corregida y no se lista aparte
   v.forEach(x => { if (x.corrige && ids[x.corrige]) x.anterior = Object.assign({}, ids[x.corrige], { anterior: undefined }); });
   v = v.filter(x => !x.corregida);
-  const act = v.filter(x => !x.anulada);
+  const act = v.filter(x => !x.anulada), actN = ventasNetas_(act);
   const lista = desc_(v, 'fecha');
   return { lista: lista.slice(0, 500), n: v.length, recortada: lista.length > 500,
-    resumen: { total: r2_(act.reduce((a, x) => a + x.total, 0)), n: act.length, anuladas: v.length - act.length,
+    resumen: { total: r2_(actN.reduce((a, x) => a + x.total, 0)), n: actN.length, anuladas: v.length - act.length,
       credito: r2_(act.filter(x => x.metodo === 'Crédito').reduce((a, x) => a + x.saldo, 0)) } };
 }
 
@@ -4967,7 +4977,7 @@ function cuentaCliente_(u, d) {
   const abonos = desc_(rows_('Abonos').filter(a => a.clienteId === cli.id), 'fecha');
   const act = ventas.filter(v => !v.anulada);
   return { ventas: ventas.slice(0, 200), abonos: abonos.slice(0, 200), saldo: saldosClientes_()[cli.id] || 0,
-    totalComprado: r2_(act.reduce((a, v) => a + v.total, 0)), compras: act.length, ultima: act.length ? act[0].fecha : '' };
+    totalComprado: r2_(act.reduce((a, v) => a + vNeta_(v), 0)), compras: act.length, ultima: act.length ? act[0].fecha : '' };
 }
 
 /* ===================== COMPRAS Y PROVEEDORES ===================== */
@@ -5973,7 +5983,7 @@ function inicio_(u, d) {
     } catch (e) {}
   }
   if (u.rol === 'admin' || u.rol === 'cajero') {
-    const ventas = rowsDesde_('Ventas', vent).filter(v => !v.anulada && deT(v, 'Ventas'));
+    const ventas = ventasNetas_(rowsDesde_('Ventas', vent).filter(v => !v.anulada && deT(v, 'Ventas')));
     const vh = ventas.filter(v => v.fecha.slice(0, 10) === h && (u.rol === 'admin' || v.usuarioId === u.id));
     out.hoy = { ventas: r2_(vh.reduce((a, v) => a + v.total, 0)), n: vh.length };
     // Ventas de hoy separadas: al contado (efectivo, tarjeta, transferencia) y al crédito (con lo que dieron de abono inicial)
@@ -6003,7 +6013,7 @@ function inicio_(u, d) {
     out.caja = r2_(cajasI.reduce((tot, tc) => { const k = tc ? cajaCalc_(ventanaCaja_(tc), tc) : ((cajaMixta_() || {}).k || cajaCalc_(ventanaCaja_(''), '')); return tot + (Number(config_().fondoCaja) || 0) + k.ventas + k.cobros - k.gastos - k.pagos - k.compras; }, 0));
   }
   if (u.rol === 'admin') {
-    const ventasMes = rowsDesde_('Ventas', vent).filter(v => !v.anulada && v.fecha.slice(0, 7) === mes && deT(v, 'Ventas'));
+    const ventasMes = ventasNetas_(rowsDesde_('Ventas', vent).filter(v => !v.anulada && v.fecha.slice(0, 7) === mes && deT(v, 'Ventas')));
     const gastosMes = rowsDesde_('Gastos', vent).filter(g => !g.anulado && g.fechaGasto.slice(0, 7) === mes && deT(g));
     const vs = ventasMes.reduce((a, v) => a + v.total, 0), gb = ventasMes.reduce((a, v) => a + v.total - v.isv - v.costo, 0), gs = gastosMes.reduce((a, g) => a + g.monto, 0);
     out.mes = { ventas: r2_(vs), ganancia: r2_(gb - gs), gastos: r2_(gs), n: ventasMes.length };
@@ -6093,7 +6103,7 @@ function pasoMarca_(u, d) {
 function reporte_(u, d) {
   req_(u, ['admin']);
   const r = rango_({ desde: d.desde || hoy_(), hasta: d.hasta || hoy_() });
-  const ventas = rows_('Ventas').filter(v => !v.anulada && v.fecha >= r.desde && v.fecha <= r.hasta);
+  const ventas = ventasNetas_(rows_('Ventas').filter(v => !v.anulada && v.fecha >= r.desde && v.fecha <= r.hasta));
   const ids = new Set(ventas.map(v => v.id));
   const det = rows_('VentaDetalle').filter(x => ids.has(x.ventaId));
   // Factor de cada venta: lo que de verdad entró sin ISV, repartido entre sus líneas
@@ -6219,7 +6229,7 @@ function resumenMeses_(fresco) {
 function resumenMesesCalc_() {
   const m = {};
   const mes = k => m[k] || (m[k] = { mes: k, ventas: 0, isv: 0, costo: 0, gastos: 0, n: 0, nGastos: 0, asignado: 0, cuentas: 0, pagos: 0 });
-  rows_('Ventas').forEach(v => { if (v.anulada || !v.fecha) return; const x = mes(v.fecha.slice(0, 7)); x.ventas += v.total; x.isv += v.isv; x.costo += v.costo; x.n++; });
+  ventasNetas_(rows_('Ventas')).forEach(v => { if (v.anulada || !v.fecha) return; const x = mes(v.fecha.slice(0, 7)); x.ventas += v.total; x.isv += v.isv; x.costo += v.costo; x.n++; });
   rows_('Gastos').forEach(g => { if (g.anulado || !g.fechaGasto) return; const x = mes(g.fechaGasto.slice(0, 7)); x.gastos += g.monto; x.nGastos++; });
   rows_('Distribuciones').forEach(d => { if (d.anulado) return; const x = mes(d.mes); x.asignado += d.monto; if (d.tipo === 'pago') x.pagos += d.monto; else x.cuentas += d.monto; });
   const actual = hoy_().slice(0, 7);
@@ -8220,6 +8230,8 @@ function asientosDerivados_(desde, hasta) {
     const neto = r2_(v.total - (v.isv || 0));
     // El anticipo (orden, cita o encargo) ya entró como cobro contra Cuentas por cobrar: aquí se aplica y solo el resto entra a caja o banco
     const ant = r2_(Math.min(Number(v.anticipo) || 0, v.total)), resto = r2_(v.total - ant);
+    // Recibos usados como pago (1.9.117): ya entraron como venta el día del recibo; aquí esa parte se rebaja de Ventas
+    const antRec = r2_(Math.min(ant, parseJ_(v.pagoRec, []).reduce((a, y) => a + (Number(y.m) || 0), 0))), antOtro = r2_(ant - antRec);
     const cobrado = v.metodo === 'Crédito' ? r2_(Math.min(v.recibido || 0, resto)) : resto;
     const credito = v.metodo === 'Crédito' ? r2_(resto - cobrado) : 0;
     const L = [];
@@ -8227,7 +8239,8 @@ function asientosDerivados_(desde, hasta) {
     if (credito > 0) L.push(lin_(m.cxc, credito, 0, cm[v.clienteId] ? cm[v.clienteId].nombre : 'Cliente'));
     const intr = v.metodo === 'Crédito' ? r2_(Number(v.interes) || 0) : 0; // venta a plazos: los intereses también se cobran al cliente
     if (intr > 0) { L.push(lin_(m.cxc, intr, 0, 'Intereses · plazos')); L.push(lin_(m.otrosIngresos, 0, intr, 'Intereses venta a plazos ' + v.numero)); }
-    if (ant > 0) L.push(lin_(m.cxc, ant, 0, 'Anticipo aplicado'));
+    if (antOtro > 0) L.push(lin_(m.cxc, antOtro, 0, 'Anticipo aplicado'));
+    if (antRec > 0) L.push(lin_(m.ventas, antRec, 0, 'Recibo ' + parseJ_(v.pagoRec, []).map(y => y.n).join(', ') + ' aplicado'));
     L.push(lin_(m.ventas, 0, neto, 'Venta ' + v.numero));
     if (v.isv > 0) L.push(lin_(m.isvPagar, 0, v.isv, 'ISV 15 %'));
     if (cfg.inventario === 'perpetuo' && v.costo > 0) { L.push(lin_(m.costoVentas, v.costo, 0, 'Costo de lo vendido')); L.push(lin_(m.inventario, 0, v.costo, 'Salida de inventario')); }

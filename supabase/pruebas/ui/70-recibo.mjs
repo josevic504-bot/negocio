@@ -1,7 +1,7 @@
 // 1.9.117: Recibo — ingreso sin productos (sin ISV ni costo). Si queda «disponible para una factura», se usa después
 // para pagar una factura del mismo cliente: la factura cuenta completa y el recibo deja de contar por lo usado.
 // Ejecutar: cd supabase/pruebas && OUT=/ruta/capturas TZ=America/Tegucigalpa node ui/70-recibo.mjs [servidor]
-import { nuevaPagina, ok, cerrar, esperar, api, OUT } from './base.mjs';
+import { nuevaPagina, ok, cerrar, esperar, api, db, OUT } from './base.mjs';
 const soloServidor = process.argv.includes('servidor');
 const r = await api('registrar', { ciudad: 'San Pedro Sula', negocio: 'Uniformes Ana', nombre: 'Rosa', giro: 'variedades', whatsapp: '99112233', pin: '1234' });
 const tok = r.data.token;
@@ -70,6 +70,29 @@ dd = await api('reciboDisp', { id: rcSi.id, disp: false }, tok);
 ok('reciboDisp: «disp» → «si»', dd.ok && dd.data.recibo === 'si', dd.error);
 e = await api('reciboDisp', { id: f2.id, disp: true }, tok);
 ok('reciboDisp de una venta normal → error', !e.ok, e.error);
+
+// ---------- Reportes: cada recibo cuenta total − usado (la factura cuenta completa) ----------
+// Quedan: recibo 1,000 (usado 600), recibo 300, recibo 500 a crédito y la factura de 600 (ISV incluido, costo 350)
+const hoyS = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Tegucigalpa' });
+const rep = (await api('reporte', { desde: hoyS, hasta: hoyS }, tok)).data;
+const isvF = f2.isv, ganEsp = r2(400 + 300 + 500 + (600 - isvF - 350));
+ok('Reporte: ventas 1,800 (no 2,400)', r2(rep.kpi.ventas) === 1800, rep.kpi.ventas);
+ok('Reporte: ganancia bruta = recibos netos + factura', r2(rep.kpi.bruta) === ganEsp, [rep.kpi.bruta, ganEsp]);
+const ini = (await api('inicio', {}, tok)).data;
+ok('Inicio: ventas de hoy 1,800', r2(ini.hoy.ventas) === 1800, ini.hoy.ventas);
+ok('Inicio: ganancia de hoy igual al reporte', r2(ini.hoy.ganancia) === ganEsp, ini.hoy.ganancia);
+const cc = (await api('cuentaCliente', { id: ana }, tok)).data;
+ok('Ficha del cliente: «ha comprado» sin contar doble', r2(cc.totalComprado) === 1800, cc.totalComprado);
+// Contabilidad: el recibo entra como venta sin ISV; en la factura, la parte pagada con recibo se debita a Ventas (no a Cuentas por cobrar)
+await db.aplicar({ props: { PANEL_CLAVE: 'clave-vic' } });
+const pt = (await api('panelLogin', { clave: 'clave-vic' }, undefined, { ip: '10.0.0.9' })).data.token;
+const lic = (await api('panelResumen', {}, undefined, { panel: pt })).data.negocios.find(x => x.negocio === 'Uniformes Ana');
+await api('panelAccion', { id: lic.id, accion: 'contab' }, undefined, { panel: pt });
+const cb = await api('contabilidad', { desde: hoyS.slice(0, 8) + '01', hasta: hoyS }, tok);
+const asR = cb.ok && cb.data.asientos.find(a => a.id === 'D' + v1.id), asF = cb.ok && cb.data.asientos.find(a => a.id === 'D' + f2.id);
+const cta = n => (cb.data.config && cb.data.config.mapeo && cb.data.config.mapeo[n]) || '';
+ok('Contabilidad: recibo sin ISV (solo Caja contra Ventas 1,000)', asR && !asR.lineas.some(l => /ISV/.test(l.detalle || l.desc || '')) && asR.lineas.some(l => l.haber === 1000), cb.error || (asR && JSON.stringify(asR.lineas)));
+ok('Contabilidad: factura debita Ventas por el recibo usado (600) y no a Cuentas por cobrar', asF && asF.lineas.some(l => l.debe === 600 && /[Rr]ecibo/.test(l.detalle || l.desc || '')) && !asF.lineas.some(l => /Anticipo aplicado/.test(l.detalle || l.desc || '')), asF && JSON.stringify(asF.lineas));
 
 // Con facturación SAR: el recibo no gasta número de factura
 { const t2 = (await api('registrar', { ciudad: 'Tegucigalpa', negocio: 'Papelería SAR', nombre: 'Mario', giro: 'variedades', whatsapp: '99445566', pin: '1234' })).data.token;
