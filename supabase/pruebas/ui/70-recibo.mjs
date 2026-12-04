@@ -5,6 +5,7 @@ import { nuevaPagina, ok, cerrar, esperar, api, db, OUT } from './base.mjs';
 const soloServidor = process.argv.includes('servidor');
 const r = await api('registrar', { ciudad: 'San Pedro Sula', negocio: 'Uniformes Ana', nombre: 'Rosa', giro: 'variedades', whatsapp: '99112233', pin: '1234' });
 const tok = r.data.token;
+await api('guardar', { entidad: 'Config', registro: { isv: '0.15' } }, tok); // desde dic-2026 los negocios nuevos arrancan con «No cobro ISV»: esta prueba usa ISV 15 %
 const prod = (await api('guardar', { entidad: 'Productos', registro: { nombre: 'Uniforme escolar', categoria: 'Uniformes', precio: 1540, costo: 900, stock: 20, tipo: 'producto', activo: true } }, tok)).data;
 const prod2 = (await api('guardar', { entidad: 'Productos', registro: { nombre: 'Camisa blanca', categoria: 'Uniformes', precio: 600, costo: 350, stock: 20, tipo: 'producto', activo: true } }, tok)).data;
 const ana = (await api('guardar', { entidad: 'Clientes', registro: { nombre: 'Ana Martínez', telefono: '98765432' } }, tok)).data.id;
