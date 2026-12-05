@@ -1930,6 +1930,8 @@ const SOPORTE = (() => { try { return new URLSearchParams(location.search).get('
 try { if (/[?&]app=play(&|$)/.test(location.search)) sessionStorage.setItem('gnvm_enPlay', '1'); } catch (e) {}
 const enPlay = () => { try { return sessionStorage.getItem('gnvm_enPlay') === '1'; } catch (e) { return false; } };
 const siCompra = (a, b) => enPlay() ? (b || '') : a; // texto que invita a comprar: fuera de la app de Play
+// En la app de Play, en lugar de «Activar por WhatsApp»: un contacto de soporte neutro (sin hablar de activar ni de pagar)
+const soportePlay = (tel, nombre) => enPlay() ? `<a class="btn wa big" href="${waLink(tel, 'Hola, necesito ayuda con la cuenta de ' + nombre + ' en Gestión de Negocio VM')}" target="_blank" rel="noopener">${ic('wa')} Hablar con soporte</a>` : '';
 if (enPlay()) document.documentElement.classList.add('en-play');
 const DEMO = { src: null, on: !SOPORTE && (modoSes() || LS.get('modo', (API_URL_DEFAULT || LS.get('api', '')) ? 'real' : 'demo')) === 'demo', route: null, db: null, cache: null, B: null };
 const mk = k => DEMO.on ? k + '_demo' : enSupabase() ? k + '_sb' : k; // marca y ticket separados entre el modo prueba, el servidor nuevo y el programa real
@@ -2940,7 +2942,7 @@ function mostrarVencida(info) {
       <div class="lg-card"><p class="lg-p">El acceso a <b>${esc(nombre)}</b> está en pausa porque hay un pago pendiente desde el <b>${esc(fFechaC(info.desde || hoy()))}</b>.</p>
       <div class="cobro-h" style="margin:4px 0 14px"><small>${esc(con)}</small><b class="n">${money(info.total || 0)}</b></div>
       <p class="lg-p sm">Tu información sigue guardada y segura. En cuanto se registre el pago, vuelves a entrar como siempre.</p>
-      <a class="btn wa big compra" href="${waLink(tel, 'Hola, ya pagué ' + con + ' de ' + nombre + ' (' + money(info.total || 0) + '). Te envío el comprobante.')}" target="_blank" rel="noopener">${ic('wa')} Ya pagué · enviar comprobante</a>
+      ${soportePlay(tel, nombre)}<a class="btn wa big compra" href="${waLink(tel, 'Hola, ya pagué ' + con + ' de ' + nombre + ' (' + money(info.total || 0) + '). Te envío el comprobante.')}" target="_blank" rel="noopener">${ic('wa')} Ya pagué · enviar comprobante</a>
       <button class="btn ghost big" type="button" onclick="location.reload()">Volver a intentar</button></div>${creditoHTML()}`;
     return;
   }
@@ -2953,7 +2955,7 @@ function mostrarVencida(info) {
   }
   $('#login').innerHTML = `<div class="lg-hero"><div class="mono">${ic('lock', 30)}</div><div class="hero-name">${bloq ? 'Cuenta suspendida' : 'Tu prueba terminó'}</div><div class="hero-tag">Gestión de Negocio VM</div></div>
     <div class="lg-card"><p class="lg-p">${bloq ? `El acceso a <b>${esc(nombre)}</b> está pausado. Tu información sigue guardada y segura.` : `Gracias por probar el sistema en <b>${esc(nombre)}</b> durante tu prueba gratis. Tu información está guardada${siCompra(': al activarlo, todo sigue tal como lo dejaste', '')}.`}</p>
-    <a class="btn wa big compra" href="${waLink(tel, (bloq ? 'Hola, quiero reactivar Gestión de Negocio VM para ' : 'Hola, quiero activar Gestión de Negocio VM para ') + nombre)}" target="_blank" rel="noopener">${ic('wa')} ${bloq ? 'Reactivar por WhatsApp' : 'Activar por WhatsApp'}</a>
+    ${soportePlay(tel, nombre)}<a class="btn wa big compra" href="${waLink(tel, (bloq ? 'Hola, quiero reactivar Gestión de Negocio VM para ' : 'Hola, quiero activar Gestión de Negocio VM para ') + nombre)}" target="_blank" rel="noopener">${ic('wa')} ${bloq ? 'Reactivar por WhatsApp' : 'Activar por WhatsApp'}</a>
     <p class="lg-p sm mut compra">Escríbenos y lo activamos el mismo día.</p>
     <button class="btn ghost big" type="button" onclick="location.reload()">Ingresar con otra cuenta</button></div>${creditoHTML()}`;
 }

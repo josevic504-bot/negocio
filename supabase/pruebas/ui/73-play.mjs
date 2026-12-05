@@ -22,10 +22,13 @@ const revisar = async (pg, play) => {
   await pg.evaluate(() => { S.cobroVM = null; mostrarVencida({ tipo: 'prueba', nombre: 'Pulpería Play' }); }); await pg.waitForTimeout(300);
   const wa = await visible(pg, '#login a.btn', 'Activar por WhatsApp'), txt = await pg.evaluate(() => document.querySelector('#login').innerText);
   ok('Prueba terminada: «Activar por WhatsApp» ' + (play ? 'oculto' : 'visible') + q, play ? (!wa && !/al activarlo/.test(txt) && /información está guardada/.test(txt)) : (wa && /al activarlo/.test(txt)), txt.slice(0, 200));
+  const sop = await visible(pg, '#login a.btn', 'Hablar con soporte'), sopHref = await pg.evaluate(() => { const a = [...document.querySelectorAll('#login a.btn')].find(e => e.textContent.includes('Hablar con soporte')); return a ? decodeURIComponent(a.href) : ''; });
+  ok('Prueba terminada: «Hablar con soporte» ' + (play ? 'visible, con mensaje que no habla de activar ni pagar' : 'no sale') + q, play ? (sop && /necesito ayuda con la cuenta de Pulpería Play/.test(sopHref) && !/activ|pag/i.test(sopHref)) : !sop, sopHref);
   await pg.cap('vencida' + (play ? '-play' : ''));
   await pg.evaluate(() => mostrarVencida({ tipo: 'pago', nombre: 'Pulpería Play', total: 500, conceptos: ['Cuota 1'] })); await pg.waitForTimeout(300);
   const pago = await visible(pg, '#login a.btn', 'Ya pagué');
   ok('Programa en pausa: «Ya pagué · enviar comprobante» ' + (play ? 'oculto' : 'visible') + q, play ? !pago : pago);
+  ok('Programa en pausa: «Hablar con soporte» ' + (play ? 'visible' : 'no sale') + q, play === (await visible(pg, '#login a.btn', 'Hablar con soporte')));
 };
 let pg = await nuevaPagina({ token: tok }); await pg.goto('http://localhost:8765/'); await esperar(pg, 8000); await pg.waitForTimeout(1200);
 ok('Navegador: no queda marcado como app de Play', !(await pg.evaluate(() => enPlay())));
