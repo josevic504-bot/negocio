@@ -1899,7 +1899,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.118';
+const APP_VER = '1.9.119';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -10140,6 +10140,9 @@ R.ajustes = () => {
     <button class="btn pri" data-a="guardarAj" data-s="mensajes">Guardar</button>`);
   if (adm) h += sec('sar', 'doc', 'Facturación SAR', sarAjustesHTML(), sarOn() ? '<span class="badge b-ok">Activa</span>' : 'Apagada · tus ventas salen como comprobante');
   if (adm) h += sec('plus', 'sparkle', 'Plan Plus', S.plus ? (S.plusIncluido ? `<p class="sm"><span class="plus-b">PLUS</span> Incluido en tu prueba gratis: tienda en línea y fotos de productos.</p><p class="xs mut">Cuando actives tu licencia, el plan Plus se activa por separado. Escríbenos y lo dejamos listo.</p>${plusCard(1)}` : `<p class="sm"><span class="plus-b">PLUS</span> Activo: tienda en línea y fotos de productos.</p>`) : plusCard(1));
+  if (!enAppInstalada() && !esIOS()) h += sec('apk', 'save', 'App para Android', `<p class="sm mut" style="margin:0 0 12px">Instala el sistema en el teléfono o la tablet Android y ábrelo con un toque desde la pantalla de inicio. Tus datos son los mismos en la app y en el navegador.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${esAndroid() ? `<button class="btn pri" data-a="apkVer">${ic('save', 18)} Descargar APK</button>` : ''}<button class="btn" data-a="apkCopiar">${ic('copy', 18)} Copiar enlace</button></div>
+    <small class="hint">${esAndroid() ? 'Si no se descarga, copia el enlace y ábrelo en Chrome.' : 'Copia el enlace y ábrelo en Chrome desde la tablet o el teléfono Android.'}</small>`);
   h += sec('cuenta', 'user', 'Mi cuenta', `<div class="me-row"><div class="av t-pri">${esc(iniciales(S.user.nombre))}</div><div class="tx"><b>${esc(S.user.nombre)}</b><small>${rolTxt()} · ${esc(S.multi ? fmtWA(S.user.usuario) : S.user.usuario)}</small></div></div>
     ${adm && L.estado ? `<p class="sm">${L.estado === 'prueba' ? `Prueba gratis: ${L.diasRestantes === 1 ? 'queda 1 día' : 'quedan ' + L.diasRestantes + ' días'} (vence ${esc(fFechaC(L.vence))}).` : 'Licencia activa de por vida ✓'}</p>` : ''}
     ${adm && S.contratoVM ? `<p class="sm" style="margin:6px 0 4px"><b>Mi contrato</b> <span class="mut">· con Molina Soluciones Digitales</span></p><div class="list" style="margin:2px 0 10px">${[S.contratoVM.pendiente].concat(S.contratoVM.firmados || []).filter(Boolean).map(k => `<div class="li" data-a="verContrato" data-id="${esc(k.id)}"><div class="av ${k.estado === 'firmado' ? 't-verde' : 't-naranja'}">${ic('doc', 18)}</div><div class="tx"><b>${esc(k.titulo)}</b><small>${k.estado === 'firmado' ? 'Firmado el ' + esc(fFechaC(String(k.firmadoEl).slice(0, 10))) : 'Pendiente de firma · ' + esc(fFechaC(k.fecha))}</small></div><span class="badge ${k.estado === 'firmado' ? 'b-ok' : 'b-warn'}">${k.estado === 'firmado' ? 'Firmado' : 'Firmar'}</span></div>`).join('')}</div>` : ''}
@@ -13904,6 +13907,9 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.119', fecha: '2026-12-04', items: [
+    { i: 'save', t: 'La app para Android, también en tablets', d: 'En Ajustes › App para Android puedes descargarla cuando quieras, o copiar el enlace para abrirlo en otro teléfono o tablet. Ahora las tablets también reciben el aviso para descargarla.' }
+  ] },
   { v: '1.9.118', fecha: '2026-12-04', items: [
     { i: 'print', t: 'Elige el tamaño del papel para imprimir', d: 'En Ajustes › Mi negocio ahora escoges 80 mm, 58 mm o Carta, según tu impresora. Con «Probar» imprimes un ticket de prueba antes de guardar.' }
   ] },
@@ -14475,9 +14481,12 @@ function enAppInstalada() {
   let s = false; try { s = sessionStorage.getItem('enApk') === '1'; } catch (e) {}
   return s || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: minimal-ui)').matches)) || navigator.standalone === true;
 }
+// Android, también la tablet con Chrome en «modo escritorio»: ahí dice «Linux» (no «Android») pero tiene pantalla táctil (1.9.119)
+function esAndroid() { const u = navigator.userAgent || ''; return /Android/i.test(u) || (/Linux/i.test(u) && !/CrOS|Windows|Macintosh/i.test(u) && (navigator.maxTouchPoints || 0) > 0); }
+const esIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (/Macintosh/i.test(navigator.userAgent || '') && (navigator.maxTouchPoints || 0) > 1);
 let APK_OK = null;
 async function ofrecerApk() {
-  if (!/Android/i.test(navigator.userAgent) || enAppInstalada() || S.enTienda || DEMO.on || $('#apk-bar')) return; // en el negocio de ejemplo la invitación es a crear la cuenta, no a descargar
+  if (!esAndroid() || enAppInstalada() || S.enTienda || DEMO.on || $('#apk-bar')) return; // en el negocio de ejemplo la invitación es a crear la cuenta, no a descargar
   if (!/^https?:$/.test(location.protocol)) return;
   if (Date.now() - num(LS.get('apkNo', '0')) < APK_PAUSA) return;
   if (APK_OK === null) {
@@ -14496,6 +14505,7 @@ ACC.apkVer = () => {
     <p class="xs mut" style="margin:10px 0 0;text-align:center">Android puede avisar que el archivo viene de fuera de la Play Store: es normal. Tus datos son los mismos en la app y en el navegador.</p>` });
   h.botones([{ t: 'Seguir en el navegador', fn: () => h.cerrar() }]);
 };
+ACC.apkCopiar = async () => { const u = new URL(APK_URL, document.baseURI).href; try { await navigator.clipboard.writeText(u); toast('Enlace copiado: mándalo a la tablet o al teléfono y ábrelo en Chrome', 'ok', 5000); } catch (e) { pedirTexto('Enlace de la app para Android', { valor: u }); } };
 ACC.apkBajo = el => { LS.set('apkNo', String(Date.now())); const d = $('#apk-bar'); if (d) d.remove(); toast('Descargando… ábrelo cuando termine', 'ok', 5000); window.location.href = el.getAttribute('href'); };
 
 /* ===================== COMPROBANTES (imagen, impresión, WhatsApp) ===================== */
