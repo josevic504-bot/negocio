@@ -16,7 +16,7 @@ export const resultados = []; // [nombre, ok, detalle]
 export const ok = (n, c, det) => { resultados.push([n, !!c, det || '']); console.log((c ? '✓ ' : '✗ ') + n + (det && !c ? ' — ' + det : '')); return !!c; };
 let nCap = 0;
 export async function nuevaPagina(opts = {}) {
-  const ctx = await br.newContext({ ...(opts.tactil ? { hasTouch: true, isMobile: true } : {}), viewport: opts.pc ? { width: 1280, height: 860 } : { width: 390, height: 844 }, deviceScaleFactor: opts.pc ? 1 : 2, locale: 'es-HN', timezoneId: 'America/Tegucigalpa', permissions: [] });
+  const ctx = await br.newContext({ ...(opts.tactil ? { hasTouch: true, isMobile: true } : {}), ...(opts.ua ? { userAgent: opts.ua, hasTouch: !!opts.toque } : {}), viewport: opts.tablet ? { width: 1340, height: 800 } : opts.pc ? { width: 1280, height: 860 } : { width: 390, height: 844 }, deviceScaleFactor: opts.pc ? 1 : 2, locale: 'es-HN', timezoneId: 'America/Tegucigalpa', permissions: [] });
   const pg = await ctx.newPage(); pg.setDefaultTimeout(5000);
   pg.on('console', m => { if (m.type() === 'error') fallas.push({ t: 'console', v: pg.url(), m: m.text().slice(0, 300) }); });
   pg.on('pageerror', e => fallas.push({ t: 'pageerror', v: pg.url(), m: String(e).slice(0, 300) }));
