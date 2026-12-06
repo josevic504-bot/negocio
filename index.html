@@ -4054,7 +4054,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 26; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 27; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -6072,7 +6072,7 @@ async function panelFicha(id) {
       </div>
       <small class="hint" style="margin:-6px 2px 12px;display:block">«Ver su app» muestra lo mismo que el cliente, sin su PIN: no se puede guardar nada, vence en 2 horas y queda anotado.</small>
       <div class="fx-g${ab[1] ? '' : ' cerrado'}"><button type="button" class="fx-gh" data-gf="1"><span class="fx-n">1</span><b>Resumen</b><small>${esc(e[1]) + (n.estado === 'prueba' ? ' · día ' + n.dia : '') + (n.pasos && !n.colab ? ' · ' + pasosLista(n).filter(x => n.pasos[x[0]]).length + ' de ' + pasosLista(n).length + ' pasos' : '')}</small>${ic('right', 16)}</button><div class="fx-gb">
-      <div class="kpis"><div class="kpi" style="--k:${n.estado === 'activa' ? '#00b56e' : n.estado === 'prueba' ? 'var(--warn)' : 'var(--bad)'}"><small>Estado</small><b>${e[1]}</b><i>${n.estado === 'prueba' ? `día ${n.dia} · vence ${esc(fFechaC(n.vencePrueba))}` : n.estado === 'vencida' ? 'venció el ' + esc(fFechaC(n.vencePrueba)) : n.plus ? 'con Plus' : 'sin Plus'}</i></div><div class="kpi"><small>Última conexión</small><b>${n.sinEntrar === 0 ? 'Hoy' : n.sinEntrar === 1 ? 'Ayer' : 'Hace ' + n.sinEntrar + ' días'}</b><i>${esc(String(n.ultimaConexion).slice(11))}${n.version ? ' · app ' + esc(n.version) + (P.d && P.d.appVer && cmpVer(n.version, P.d.appVer) < 0 ? ' <span style="color:var(--bad)">(desactualizada)</span>' : '') : ''}</i></div>
+      <div class="kpis"><div class="kpi" style="--k:${n.estado === 'activa' ? '#00b56e' : n.estado === 'prueba' ? 'var(--warn)' : 'var(--bad)'}"><small>Estado</small><b>${e[1]}</b><i>${n.estado === 'prueba' ? `día ${n.dia} · vence ${esc(fFechaC(n.vencePrueba))}` : n.estado === 'vencida' ? 'venció el ' + esc(fFechaC(n.vencePrueba)) : n.plus ? 'con Plus' : 'sin Plus'}</i></div><div class="kpi"><small>Última conexión</small><b>${n.sinEntrar === 0 ? 'Hoy' : n.sinEntrar === 1 ? 'Ayer' : 'Hace ' + n.sinEntrar + ' días'}</b><i>${esc(String(n.ultimaConexion).slice(11))}${n.version ? ' · app ' + esc(n.version) + (cmpVer(n.version, APP_VER) < 0 ? ' <span style="color:var(--bad)">(desactualizada)</span>' : '') : ''}</i></div>
       <div class="kpi" style="--k:${n.ventas7 ? '#00b56e' : 'var(--mut)'}"><small>Última venta</small><b>${n.ultimaVenta ? (n.sinVender === 0 ? 'Hoy' : n.sinVender === 1 ? 'Ayer' : 'Hace ' + n.sinVender + ' días') : 'Ninguna'}</b><i>${n.ventas7} venta${n.ventas7 === 1 ? '' : 's'} en 7 días</i></div>
       ${u ? `<div class="kpi"><small>Uso en 30 días</small><b>${u.ventas30} venta${u.ventas30 === 1 ? '' : 's'}</b><i>${u.productos} productos · ${u.clientes} clientes · ${u.pedidos} pedidos</i></div>` : `<div class="kpi"><small>Uso</small><b>—</b><i>${esc(n.usoError || 'sin datos')}</i></div>`}${u && u.propios !== undefined ? (() => { const dd = u.ultimoPropio ? Math.max(0, Math.round((parseLocal(hoy()) - parseLocal(String(u.ultimoPropio).slice(0, 10))) / 86400000)) : -1, hace = dd < 0 ? '' : dd === 0 ? 'hoy' : dd === 1 ? 'ayer' : 'hace ' + dd + ' días';
         return u.propios ? `<div class="kpi" style="--k:#00b56e"><small>Productos propios</small><b>${u.propios} creado${u.propios === 1 ? '' : 's'}</b><i>${hace ? 'el último ' + hace + ' · ' : ''}${u.ejemplos ? u.ejemplos + ' de ejemplo' : 'sin ejemplos'}</i></div>`
@@ -15291,7 +15291,7 @@ const citaOn = () => tGiros().some(g => g.id === 'carwash');
 function horasTienda(dia) {
   const n = T.info.negocio, a = /^\d{2}:\d{2}$/.test(n.abre || '') ? n.abre : '08:00', c = /^\d{2}:\d{2}$/.test(n.cierra || '') ? n.cierra : '17:00';
   const m0 = Number(a.slice(0, 2)) * 60 + Number(a.slice(3)), m1 = Number(c.slice(0, 2)) * 60 + Number(c.slice(3));
-  const l = []; for (let m = m0; m <= m1 - 30 && l.length < 40; m += 30) l.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+  const l = []; for (let m = m0; m <= m1 - 30 && l.length < 48; m += 30) l.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
   const todas = l.length ? l : ['08:00', '09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00'];
   if (!dia || dia !== (T.info.hoy || hoy())) return todas;
   const ya = toLocal(new Date()).slice(11, 16); return todas.filter(x => x > ya); // hoy: solo las horas que todavía no pasan
