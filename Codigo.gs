@@ -38,7 +38,7 @@ const DIAS_FOTO = 90;               // las fotos de productos agotados y sin mov
  */
 
 const SCHEMA_M = {
-  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio'],
+  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos'],
   Accesos:     ['whatsapp','negocioId','usuarioId','activo'],
   // Panel Molina (súper admin): soporte, seguimiento y pagos de licencias
   Soporte:     ['id','negocioId','negocio','dueno','whatsapp','motivo','modulo','estado','version','diaPrueba','ultimo','ultimoTexto','deCliente','sinLeerAdm','sinLeerCli','creado'],
@@ -380,7 +380,7 @@ function sinCostos_(x) {
 function rutaUsuario_(a, u, d, req) {
   switch (a) {
     case 'logout':          CacheService.getScriptCache().remove('S_' + req.token); return true;
-    case 'bootstrap':       return bootstrap_(u, d);
+    case 'bootstrap':       if (d) d._dev = String(req.dev || '').replace(/[^a-z0-9]/gi, '').slice(0, 16); return bootstrap_(u, d);
     case 'inicio':          return inicio_(u, d);
     case 'tiendas':         return tiendas_(u);
     case 'tiendaVisitas':   return tiendaVisitas_(u, d);
@@ -1178,7 +1178,7 @@ function bootstrap_(u, d) {
   };
   if (u.rol === 'admin' || u.rol === 'bodega') { const hc = parseJ_(r.config.sysConteos, []); r.ultimoConteo = Array.isArray(hc) && hc[0] ? hc[0] : null; } // para el botón «Contar inventario»
   sinInternos_(r.config);
-  if (MULTI_NEGOCIO && NEG) { try { const dsf = licDesfase_(r.config), upd = Object.assign({ ultimaConexion: ahora_().replace('T', ' ') }, dsf); if (d && d.app) upd.version = String(d.app).slice(0, 12); if (d && d.vid && !NEG.lic.vid && u.rol === 'admin') upd.vid = String(d.vid).replace(/[^A-Za-z0-9]/g, '').slice(0, 24); mSet_('Licencias', NEG.lic, Object.assign(upd, usoLic_())); if (Object.keys(dsf).length) CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {} }
+  if (MULTI_NEGOCIO && NEG) { try { const dsf = licDesfase_(r.config), upd = Object.assign({ ultimaConexion: ahora_().replace('T', ' ') }, dsf); if (d && d.app) upd.version = String(d.app).slice(0, 12); if (d && d.ins) { const eq = equiposAct_(NEG.lic, u, d); if (eq !== null) upd.equipos = eq; } if (d && d.vid && !NEG.lic.vid && u.rol === 'admin') upd.vid = String(d.vid).replace(/[^A-Za-z0-9]/g, '').slice(0, 24); mSet_('Licencias', NEG.lic, Object.assign(upd, usoLic_())); if (Object.keys(dsf).length) CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {} }
   if (MULTI_NEGOCIO && NEG) { try { r.enlace = enlaceAsegurar_(NEG.lic); } catch (e) { r.enlace = ''; } }
   if (MULTI_NEGOCIO && NEG && d && d.inicio) { try { ingresoCliente_(u, d); } catch (e) {} }
   if (u.rol === 'admin' && !encargado_(u)) { try { const lz = limpiezaEstado_(r.licencia); if (lz) r.limpieza = lz; } catch (e) {} }
@@ -2996,6 +2996,21 @@ function plantillasGuardar_(d) {
 function diasCal_(f) { const d = String(f || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return 9999; return Math.max(0, Math.round((Date.parse(hoy_() + 'T00:00:00Z') - Date.parse(d + 'T00:00:00Z')) / 86400000)); }
 function diasDesde_(f) { const ms = msDeLocal_(String(f || '').replace(' ', 'T')); return ms ? (Date.now() - ms) / 86400000 : 9999; }
 // Ficha resumida de un negocio para el panel
+/* ---- Dónde usa el programa cada negocio (Panel › ficha «Dónde lo usa» y filtros «Instaló») ----
+ * Cada vez que alguien abre el programa, la app dice con qué lo abrió: play (app de Play Store), apk (app descargada),
+ * app (instalada desde el navegador), web (navegador del celular) o pc (computadora). Se guarda en Licencias.equipos
+ * una lista corta por equipo (dev): origen, sistema, quién y cuándo. Lo de más de 30 días sin abrir se quita. */
+const INS_OK = ['play', 'apk', 'app', 'web', 'pc'];
+function equiposLista_(l) { const x = parseJ_(l && l.equipos, []); return Array.isArray(x) ? x : []; }
+function equiposVivos_(l) { const lim = diaMenos_(30); return equiposLista_(l).filter(e => e && String(e.t || '').slice(0, 10) >= lim); }
+// null = no hace falta guardar (nada cambió y se anotó hace menos de 6 horas)
+function equiposAct_(l, u, d) {
+  const o = INS_OK.indexOf(d.ins) >= 0 ? d.ins : '', dev = String(d._dev || ''); if (!o || !dev) return null;
+  const so = txt_(d.so, 24), ahora = ahora_().replace('T', ' '), l0 = equiposVivos_(l), x = l0.find(e => e.d === dev);
+  if (x && x.o === o && x.u === u.id && x.so === so && msDeLocal_(String(x.t).replace(' ', 'T')) > Date.now() - 6 * 3600000) return null;
+  const nuevo = { d: dev, o: o, so: so, u: u.id, n: txt_(u.nombre || u.usuario, 30), r: u.rol, t: ahora };
+  return JSON.stringify([nuevo].concat(l0.filter(e => e.d !== dev)).slice(0, 10));
+}
 function panelFicha_(l, segs) {
   const lic = licNegocio_(l), mis = segs.filter(x => x.negocioId === l.id);
   const hecho = tipo => mis.filter(x => x.tipo === tipo).map(x => x.fecha).sort().pop() || '';
@@ -3008,6 +3023,7 @@ function panelFicha_(l, segs) {
   if (o.colab) { o.plus = true; o.contab = true; }
   o.salud = saludDe_(o, l.nProductos, l.nClientes); o.respaldo = l.respaldo || '';
   o.pasos = pasosDe_(l); // primeros pasos guardados la última vez que entró (1.9.83)
+  o.ins = equiposVivos_(l).map(e => e.o).filter((v, i, a) => a.indexOf(v) === i); // con qué lo abren (Play, APK, navegador…)
   // ¿Toca contactarlo hoy?
   if (est === 'prueba' && dia >= 3 && !hecho('dia3')) o.contactar = 'dia3';
   else if (est === 'prueba' && lic.diasRestantes <= 1 && !hecho('vence')) o.contactar = 'vence';
@@ -3335,6 +3351,7 @@ function panelNegocio_(d) {
   if (f.otraPub) f.otraPub = { nombre: f.otraPub.plataforma + ' · «' + f.otraPub.nombre + '»' };
   f.campanas = camps.map(x => ({ id: x.id, nombre: x.plataforma + ' · «' + x.nombre + '»', desde: x.desde, hasta: x.hasta }));
   f.seguimiento = mRows_('Seguimiento').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
+  f.equipos = equiposVivos_(l).map(e => ({ o: e.o, so: e.so, n: e.n, r: e.r, t: e.t })); // «Dónde lo usa»
   f.pagos = mRows_('PagosLic').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
   f.contratos = contratosDe_(l.id).map(contratoPublico_);
   f.cuotas = cuotasDe_(l.id).map(c => ({ id: c.id, fecha: String(c.fecha).slice(0, 10), monto: Number(c.monto) || 0, concepto: c.concepto, gracia: esNum_(c.gracia) ? Number(c.gracia) : GRACIA_DEF, estado: c.estado, pagadaEl: c.pagadaEl, nota: c.nota }));

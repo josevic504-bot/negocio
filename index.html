@@ -1584,6 +1584,7 @@ html.av-on body{padding-top:calc(34px + env(safe-area-inset-top))}html.av-on .ba
 .imp-col .de{min-width:0}.imp-col .de b{display:block;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.imp-col .de small{display:block;font-size:11.5px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .imp-col .fl{color:var(--mut)}.imp-col select{width:100%;font:500 14px var(--font);padding:7px 8px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}.imp-col select.ok{border-color:color-mix(in srgb,var(--ok) 55%,transparent)}.imp-col select.no{color:var(--mut);border-style:dashed}
 .in-demo{margin:14px 0 2px;font-weight:600}
+.ins-c{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;margin-right:3px;vertical-align:1px}
 </style>
 <script src="visitas.js?v=3" defer></script>
 </head>
@@ -1929,6 +1930,17 @@ const SOPORTE = (() => { try { return new URLSearchParams(location.search).get('
 // (política de pagos de Google Play: la app es «solo uso» y el cobro sigue por fuera, por WhatsApp)
 try { if (/[?&]app=play(&|$)/.test(location.search)) sessionStorage.setItem('gnvm_enPlay', '1'); } catch (e) {}
 const enPlay = () => { try { return sessionStorage.getItem('gnvm_enPlay') === '1'; } catch (e) { return false; } };
+// Con qué abrió el programa (para el Panel › «Dónde lo usa»): play, apk (app descargada), app (instalada desde el navegador), web o pc
+try { if (String(document.referrer).indexOf('android-app://') === 0 && !enPlay()) sessionStorage.setItem('enApk', '1'); } catch (e) {}
+function instOrigen() {
+  if (enPlay()) return 'play';
+  let apk = false; try { apk = sessionStorage.getItem('enApk') === '1'; } catch (e) {}
+  if (apk) return 'apk';
+  const u = navigator.userAgent || '', cel = /Mobi|Android|iPhone|iPad/i.test(u) || (/Linux/i.test(u) && !/CrOS|Windows|Macintosh/i.test(u) && (navigator.maxTouchPoints || 0) > 0);
+  if (!cel) return 'pc';
+  return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true ? 'app' : 'web';
+}
+const instSO = () => { const u = navigator.userAgent || ''; return ((u.match(/Android [\d]+/) || u.match(/iPhone OS \d+/) || [/Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'Mac' : /CrOS/.test(u) ? 'Chromebook' : /Linux/.test(u) ? 'Linux' : ''])[0] || '').replace(/_/g, '.'); };
 const siCompra = (a, b) => enPlay() ? (b || '') : a; // texto que invita a comprar: fuera de la app de Play
 // En la app de Play, en lugar de «Activar por WhatsApp»: un contacto de soporte neutro (sin hablar de activar ni de pagar)
 const soportePlay = (tel, nombre) => enPlay() ? `<a class="btn wa big" href="${waLink(tel, 'Hola, necesito ayuda con la cuenta de ' + nombre + ' en Gestión de Negocio VM')}" target="_blank" rel="noopener">${ic('wa')} Hablar con soporte</a>` : '';
@@ -2889,7 +2901,7 @@ async function arrancar() {
   if (cache && cache.usuario) { aplicarDatos(cache); S.cobroVM = null; S.contratoVM = null; mostrarApp(); } else cache = null; // el pago pendiente se toma del dato fresco
   try {
     const tReq = S.tienda || '';
-    const d = await api('bootstrap', { inicio: true, app: APP_VER, vid: DEMO.on ? '' : miOrigen().v || '', disp: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'cel' : 'pc' }, !!cache);
+    const d = await api('bootstrap', { inicio: true, app: APP_VER, ins: instOrigen(), so: instSO(), vid: DEMO.on ? '' : miOrigen().v || '', disp: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'cel' : 'pc' }, !!cache);
     const ini = d.inicio || null; delete d.inicio;
     aplicarDatos(d); S.limpiezaFresca = true;
     // D7: el Inicio que trae el arranque solo sirve si es de la tienda en la que se quedó (pudo elegir otra mientras cargaba)
@@ -2940,7 +2952,7 @@ function guardarCache() {
   } catch (e) {}
 }
 async function recargar(silent) {
-  const d = await api('bootstrap', { app: APP_VER }, silent);
+  const d = await api('bootstrap', { app: APP_VER, ins: instOrigen(), so: instSO() }, silent);
   aplicarDatos(d);
   try { LS.set(cacheKey(), JSON.stringify(d)); LS.set('copiaT', String(Date.now())); } catch (e) {}
   if (colaV().length) { ajustarPorCola(); guardarCache(); }
@@ -4013,7 +4025,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 19; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 20; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4401,10 +4413,17 @@ ACC.panelOrden = () => { P.orden = !P.orden ? 'pend' : P.orden === 'pend' ? 'sal
 ACC.panelOrdenInv = () => { P.inv = !P.inv; ordGuarda(); panelPinta(); };
 ACC.panelIrComp = () => { const el = $('#pn-comp'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 const PN_FILTROS = d => [['', 'Todos', d.negocios.length], ['riesgo', '🔴 En riesgo', d.negocios.filter(enRiesgo).length], ['atender', 'Por atender', d.negocios.filter(n => n.contactar || n.sop).length], ['prueba', 'En prueba', d.kpis.prueba], ['activa', 'Activos', d.kpis.activos], ['vencida', 'Vencidos', d.kpis.vencidos], ['bloqueada', 'Pausados', d.kpis.bloqueados], ['sin', 'Sin vender 7 días', d.kpis.sinVender7 || 0]].concat(d.colaboradores ? [['colaborador', 'Colaboradores', d.colaboradores]] : []).concat((d.eliminadas || []).length ? [['eliminada', 'Eliminadas', d.eliminadas.length]] : []);
+function pnInsFiltro(d) {
+  const c = {}; d.negocios.forEach(n => (n.ins || []).forEach(k => { c[k] = (c[k] || 0) + 1; }));
+  const ks = Object.keys(INS_P).filter(k => c[k]); if (!ks.length) return '';
+  return `<div class="chips pn-chips"><small style="align-self:center;color:var(--mut);font-weight:600;margin-right:2px;white-space:nowrap">Instaló:</small>${ks.map(k => `<button class="chip ${P.f.ins === k ? 'on' : ''}" data-a="panelFiltroIns" data-k="${k}">${INS_P[k][1]} ${k === 'play' ? 'Play Store' : INS_P[k][0]} · ${c[k]}</button>`).join('')}</div>`;
+}
+ACC.panelFiltroIns = el => { P.f.ins = P.f.ins === el.dataset.k ? '' : el.dataset.k; panelPinta(); };
 function pnClientes(d) {
   const f = P.f;
   return `<div class="srch" style="margin-bottom:10px">${ic('search', 18)}<input id="pn-q" placeholder="Buscar negocio, dueño o WhatsApp…" value="${esc(f.q || '')}"></div>
     <div class="chips pn-chips">${PN_FILTROS(d).map(x => `<button class="chip ${(f.est || '') === x[0] ? 'on' : ''}" data-a="panelFiltro" data-k="${x[0]}">${x[1]}${x[2] ? ' · ' + x[2] : ''}</button>`).join('')}</div>
+    ${pnInsFiltro(d)}
     ${(d.etiquetas || []).length ? `<div class="chips pn-chips">${[['', 'Toda etiqueta']].concat(d.etiquetas.map(e => [e, e])).map(x => `<button class="chip ${(f.etq || '') === x[0] ? 'on' : ''}" data-a="panelFiltroEtq" data-k="${x[0]}">${x[1]}</button>`).join('')}</div>` : ''}
     <div class="pn-h"><span id="pn-cuenta"></span><span style="display:flex;gap:14px">${(d.duplicados || []).length ? `<a data-a="panelDuplicados">Repetidos (${d.duplicados.length})</a>` : ''}<span class="pn-ord"><a class="pn-chip" data-a="panelOrden" aria-label="Cambiar el orden">${cap((ORD_P[P.orden || ''] || ORD_P[''])[0])} ▾</a><button class="pn-dir" data-a="panelOrdenInv" aria-label="Voltear el orden">${P.inv ? '↑' : '↓'} ${(ORD_P[P.orden || ''] || ORD_P[''])[P.inv ? 2 : 1]}</button></span></span></div>
     <div class="list" id="pn-list"></div>
@@ -4412,7 +4431,7 @@ function pnClientes(d) {
 }
 function pnClientesListo(d) {
   const f = P.f;
-  const pinta = () => { const q = norm(f.q || ''); let l = (f.est === 'eliminada' ? d.eliminadas || [] : d.negocios).filter(n => f.est === 'eliminada' || (!f.est || (f.est === 'atender' ? !!(n.contactar || n.sop) : f.est === 'riesgo' ? enRiesgo(n) : f.est === 'sin' ? (n.sinVender >= 7 && n.estado !== 'vencida' && n.estado !== 'bloqueada') : n.estado === f.est)) && (!f.etq || n.etiqueta === f.etq) && (!q || norm(n.negocio + ' ' + n.dueno + ' ' + n.whatsapp).includes(q))); l = l.map((n, i) => [n, i]).sort((a, b) => P.orden === 'salud' ? ((a[0].salud || {}).n - (b[0].salud || {}).n) || (a[1] - b[1]) : P.orden === 'pend' ? (pendCli(b[0]) - pendCli(a[0])) || (a[1] - b[1]) : (String(b[0].registro || '').localeCompare(String(a[0].registro || ''))) || (a[1] - b[1])).map(x => x[0]); if (P.inv) l.reverse(); $('#pn-list').innerHTML = l.map(tarjetaCli).join('') || '<div class="empty">Sin resultados</div>'; $('#pn-cuenta').textContent = l.length + ' negocio' + (l.length === 1 ? '' : 's'); };
+  const pinta = () => { const q = norm(f.q || ''); let l = (f.est === 'eliminada' ? d.eliminadas || [] : d.negocios).filter(n => f.est === 'eliminada' || (!f.est || (f.est === 'atender' ? !!(n.contactar || n.sop) : f.est === 'riesgo' ? enRiesgo(n) : f.est === 'sin' ? (n.sinVender >= 7 && n.estado !== 'vencida' && n.estado !== 'bloqueada') : n.estado === f.est)) && (!f.etq || n.etiqueta === f.etq) && (!f.ins || (n.ins || []).indexOf(f.ins) >= 0) && (!q || norm(n.negocio + ' ' + n.dueno + ' ' + n.whatsapp).includes(q))); l = l.map((n, i) => [n, i]).sort((a, b) => P.orden === 'salud' ? ((a[0].salud || {}).n - (b[0].salud || {}).n) || (a[1] - b[1]) : P.orden === 'pend' ? (pendCli(b[0]) - pendCli(a[0])) || (a[1] - b[1]) : (String(b[0].registro || '').localeCompare(String(a[0].registro || ''))) || (a[1] - b[1])).map(x => x[0]); if (P.inv) l.reverse(); $('#pn-list').innerHTML = l.map(tarjetaCli).join('') || '<div class="empty">Sin resultados</div>'; $('#pn-cuenta').textContent = l.length + ' negocio' + (l.length === 1 ? '' : 's'); };
   $('#pn-q').addEventListener('input', debounce(e => { f.q = e.target.value; pinta(); }, 150)); P.pinta = pinta; pinta();
 }
 function pnMarketing(d) {
@@ -4835,12 +4854,15 @@ async function panelCopiar(id, n) {
     toast(`${r.copiados} producto${r.copiados === 1 ? '' : 's'} copiado${r.copiados === 1 ? '' : 's'}${r.omitidos ? ` · ${r.omitidos} ya los tenía` : ''}`, 'ok', 5000); h.cerrar();
   } }]);
 }
+// Panel › con qué abre el programa cada negocio
+const INS_P = { play: ['Play', '▶', '#0f9d58', '#e6f6ee', 'App de Play Store'], apk: ['APK', '⬇', '#7c3aed', '#f1eafe', 'App APK (descargada)'], app: ['App', '📱', '#c2185b', '#fde7f1', 'Instalada desde el navegador'], web: ['Navegador', '🌐', '#5f6672', '#eef0f3', 'Navegador del celular'], pc: ['Compu', '💻', '#2563eb', '#e8f0fe', 'Computadora'] };
+const insChip = k => { const x = INS_P[k]; return x ? `<span class="ins-c" style="background:${x[3]};color:${x[2]}">${x[1]} ${x[0]}</span>` : ''; };
 function tarjetaCli(n) {
   const e = EST_L[n.estado] || ['', n.estado], t = n.contactar && CONTACTAR_T[n.contactar], s = n.salud || { n: 0 }, ab = P.abierta === n.id;
   const cls = n.colab ? 'colab' : n.sop || n.contactar === 'vence' ? 'ur' : t ? 'at' : '';
   const venc = n.cobro && n.cobro.vencidas && n.cobro.vencidas.length;
   const res = n.sop ? `<span style="color:var(--info)">💬 ${n.sop.sin} mensaje${n.sop.sin === 1 ? '' : 's'} sin responder</span>` : venc ? '<span style="color:var(--bad)">Pago de licencia vencido</span>' : n.estado === 'eliminada' ? (n.inactivo ? `<span style="color:var(--bad)">Eliminado por inactividad el ${esc(fCorta(n.fecha))}</span>` : `<span style="color:var(--bad)">Eliminó el ${esc(fCorta(n.fecha))}</span>${n.motivo ? ' · «' + esc(n.motivo) + '»' : ''}`) + ` · ${n.purgado ? 'datos ya borrados' : 'se borra el ' + esc(fCorta(n.borraEl))}` : t ? `<span style="color:${n.contactar === 'vence' ? 'var(--bad)' : 'var(--warn)'}">${t[0]}</span>` : esc(ventasTxt(n));
-  return `<div class="cc cc2 ${cls} ${ab ? 'ab' : ''}" data-a="panelCliAbrir" data-id="${n.id}"><div class="cc-h">${pasosAro(n) || `<div class="av ${n.colab ? 't-morado' : colorDe(n.negocio)}">${esc(iniciales(n.negocio))}</div>`}<div class="tx"><b>${esc(n.negocio)}${n.colab ? ' <span class="colab-b">COLAB</span>' : n.plus ? ' <span class="plus-b" style="font-size:9px;padding:2px 6px">PLUS</span>' : ''}</b><small${n.estado === 'eliminada' ? ' style="white-space:normal"' : ''}>${n.estado === 'eliminada' ? res : `${n.registro ? '<span style="font-weight:600;color:var(--pri)">' + esc(parseLocal(String(n.registro).slice(0, 10)).toLocaleDateString('es-HN', { day: 'numeric', month: 'short' })) + '</span> · ' : ''}${esc(n.giro)} · ${res}`}</small></div><div class="cc-r">${n.estado === 'prueba' && pasosAro(n) ? '' : `<span class="badge ${e[0] || 'b-mut'}">${esc(e[1])}${n.estado === 'prueba' ? ' ' + n.diasRestantes + 'd' : ''}</span>`}${n.colab || n.estado === 'eliminada' ? '' : `<span class="sal ${salCls(s.n)}">● ${s.n}</span>`}</div></div>
+  return `<div class="cc cc2 ${cls} ${ab ? 'ab' : ''}" data-a="panelCliAbrir" data-id="${n.id}"><div class="cc-h">${pasosAro(n) || `<div class="av ${n.colab ? 't-morado' : colorDe(n.negocio)}">${esc(iniciales(n.negocio))}</div>`}<div class="tx"><b>${esc(n.negocio)}${n.colab ? ' <span class="colab-b">COLAB</span>' : n.plus ? ' <span class="plus-b" style="font-size:9px;padding:2px 6px">PLUS</span>' : ''}</b><small${n.estado === 'eliminada' ? ' style="white-space:normal"' : ''}>${n.estado === 'eliminada' ? res : `${n.registro ? '<span style="font-weight:600;color:var(--pri)">' + esc(parseLocal(String(n.registro).slice(0, 10)).toLocaleDateString('es-HN', { day: 'numeric', month: 'short' })) + '</span> · ' : ''}${(n.ins || []).map(insChip).join('')}${esc(n.giro)} · ${res}`}</small></div><div class="cc-r">${n.estado === 'prueba' && pasosAro(n) ? '' : `<span class="badge ${e[0] || 'b-mut'}">${esc(e[1])}${n.estado === 'prueba' ? ' ' + n.diasRestantes + 'd' : ''}</span>`}${n.colab || n.estado === 'eliminada' ? '' : `<span class="sal ${salCls(s.n)}">● ${s.n}</span>`}</div></div>
     ${ab ? `<div class="cc-x">${tarjetaCliDetalle(n)}<div class="cc-bt"><a class="btn sm wa" href="${waLink(n.whatsapp, '')}" target="_blank" rel="noopener" data-a="panelWA">${ic('wa', 15)} WhatsApp</a><button class="btn sm pri" data-a="panelVer" data-id="${n.id}">${ic('doc', 15)} Ficha</button></div></div>` : ''}</div>`;
 }
 ACC.panelCliAbrir = el => { P.abierta = P.abierta === el.dataset.id ? '' : el.dataset.id; if (P.pinta) P.pinta(); };
@@ -5692,6 +5714,16 @@ function pasosAro(n) {
   const g = 360 / l.length, st = l.map((x, i) => `${i < h ? '#00b56e' : 'var(--line)'} ${i * g + 3}deg ${(i + 1) * g - 3}deg, var(--card) ${(i + 1) * g - 3}deg ${(i + 1) * g + 3}deg`).join(', ');
   return `<div class="pp-aro${n.diasRestantes <= 1 ? ' ur' : ''}" style="background:conic-gradient(from -3deg, ${st})" title="Día ${n.dia} de prueba · ${h}/${l.length} pasos"><span>${Number(n.dia) || 1}D</span></div>`;
 }
+// Ficha › «Dónde lo usa»: cada teléfono o computadora que abrió el programa en los últimos 30 días
+const ROL_T = { admin: 'administrador', cajero: 'cajero', bodega: 'bodega', mesero: 'mesero', cocina: 'cocina' };
+function panelEquipos(n) {
+  const l = n.equipos || []; if (!l.length) return '';
+  const solo = l.every(e => e.o === 'play');
+  return `<div class="sec-t"><h3>Dónde lo usa</h3></div><div class="list">${l.map(e => { const x = INS_P[e.o] || ['', '•', '#888', '#eee', e.o]; const t = String(e.t || ''), dia = t.slice(0, 10);
+    return `<div class="li"><div class="av" style="background:${x[2]};color:#fff;font-size:17px">${x[1]}</div><div class="tx"><b>${esc(x[4])}</b><small>${[e.so, e.n ? e.n + (ROL_T[e.r] ? ' (' + ROL_T[e.r] + ')' : '') : ''].filter(Boolean).map(esc).join(' · ')}</small></div><small style="color:var(--mut);text-align:right;white-space:nowrap">${dia === hoy() ? 'hoy<br>' + esc(fHora(t.replace(' ', 'T'))) : esc(cuandoP(t))}</small></div>`; }).join('')}</div>
+    ${solo ? `<div class="aviso" style="margin-top:10px">${ic('info', 20)}<div><b>Solo usa la app de Play Store</b><small>Dentro de esa app no ve botones para comprar ni pagar la licencia. Cóbrale por WhatsApp y actívala desde aquí.</small></div></div>` : ''}
+    <small class="hint">Se anota solo cada vez que alguien del negocio abre el programa. Si un equipo lleva 30 días sin abrirlo, se quita de la lista.</small>`;
+}
 function panelPasos(n) {
   const p = n.pasos; if (!p) return '';
   const l = pasosLista(n), h = l.filter(x => p[x[0]]).length, f = l.find(x => !p[x[0]]);
@@ -5739,6 +5771,7 @@ async function panelFicha(id) {
       ${n.tiendaVis && ((u && u.tienda) || n.tiendaVis.semana) ? `<div class="kpi" style="--k:${n.tiendaVis.semana ? '#00b56e' : 'var(--bad)'}"><small>Visitas a su tienda</small><b>${n.tiendaVis.semana} en 7 días</b><i>${n.tiendaVis.semana ? `hoy ${n.tiendaVis.hoy} · ${n.tiendaVis.unicos} persona${n.tiendaVis.unicos === 1 ? '' : 's'}${n.tiendaVis.origen.length ? ' · más por ' + esc(tdOri(n.tiendaVis.origen[0].k)[0]) : ''}` : 'no está compartiendo su enlace'}</i></div>` : ''}</div>
       ${n.errores && n.errores.total ? `<button type="button" class="kpi" data-a="panelErrores" data-neg="${esc(n.id)}" style="--k:${n.errores.nuevos ? 'var(--bad)' : 'var(--ok)'};text-align:left;width:100%;margin-bottom:12px"><small>Errores de la app</small><b>${n.errores.veces7 ? n.errores.veces7 + ' en 7 días' : 'Ninguno en 7 días'}</b><i>${n.errores.nuevos ? n.errores.nuevos + ' sin revisar · toca para verlos' : 'toca para ver el historial'}</i></button>` : ''}
       ${panelPasos(n)}
+      ${panelEquipos(n)}
       ${n.eliminada ? `<div class="aviso warn" style="border-color:var(--bad)">${ic('trash', 20)}<div><b>${n.eliminada.inactivo ? 'Eliminada por inactividad' : 'Cuenta eliminada por el cliente'} · ${esc(fCorta(n.eliminada.fecha))}</b><small>${n.eliminada.inactivo ? esc(n.eliminada.motivo) + '. Su WhatsApp quedó libre para registrarse de nuevo. ' : n.eliminada.motivo ? 'Motivo: «' + esc(n.eliminada.motivo) + '». ' : ''}${n.eliminada.purgado ? 'Sus datos ya se borraron definitivamente.' : `Sus datos y respaldos se borran definitivamente el ${esc(fFechaC(n.eliminada.borraEl))}. Hasta entonces puedes recuperarla; una copia queda en Respaldos, abajo.`}</small></div>${n.eliminada.purgado ? '' : `<button class="btn sm pri" data-x="recuperar">${ic('undo', 15)} Recuperar</button>`}</div>` : ''}${panelSecSalud(n)}${n.colab ? `<div class="aviso colab">${ic('star', 20)}<div><b>Colaborador · todo activo sin cobro</b><small>Licencia, Plus y Contabilidad sin vencimiento; cambia de tipo de negocio cuando quiera y los giros extra se le activan sin cobro. No cuenta en conversión ni ingresos del panel.</small></div></div>` : ''}
       </div></div>
       <div class="fx-g${ab[2] ? '' : ' cerrado'}"><button type="button" class="fx-gh" data-gf="2"><span class="fx-n">2</span><b>Licencia y pagos</b><small>${n.pagos.length ? n.pagos.length + ' pago' + (n.pagos.length === 1 ? '' : 's') + ' recibido' + (n.pagos.length === 1 ? '' : 's') : 'Sin pagos todavía'}</small>${ic('right', 16)}</button><div class="fx-gb">
