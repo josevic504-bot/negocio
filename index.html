@@ -4047,7 +4047,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 23; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 24; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4465,6 +4465,7 @@ function pnMarketing(d) {
   return `<button class="pn-cta" data-a="panelMensajes">${ic('bell', 22)}<div><b>Enviar mensaje a los negocios</b><small>Aviso al teléfono o banner en su app: novedades, mantenimiento, promociones</small></div></button>
     <button class="pn-cta" data-a="panelOpiniones">${ic('star', 22)}<div><b>Opiniones de tus clientes</b><small>${(() => { const l = (d.opiniones && d.opiniones.lista) || []; return l.length ? `Promedio ${(l.reduce((a, x) => a + x.n, 0) / l.length).toFixed(1)} ★ · ${l.length} respuesta${l.length === 1 ? '' : 's'}` : 'La encuesta del día 5 de prueba y del mes de licencia'; })()}</small></div></button>
     <button class="pn-cta" data-a="panelFuncionesTodos">${ic('check', 22)}<div><b>Qué se usa del programa</b><small>Cuántos negocios usan cada función y a quién enseñarle lo que no usa</small></div></button>
+    <button class="pn-cta" data-a="panelTCRevisar">${ic('store', 22)}<div><b>Revisar Tiendas Catrachas</b><small>Destacar tiendas, ocultar una tienda o un producto del directorio y revisar las fotos nuevas</small></div></button>
     <button class="pn-cta" data-a="panelCatrachas">${ic('chart', 22)}<div><b>Análisis de Tiendas Catrachas</b><small>Visitas al directorio, clics a las tiendas, lo que buscan y el interés de los negocios</small></div></button>
     <button class="pn-cta" data-a="panelSolicitudes">${ic('store', 22)}<div><b>Solicitudes de Tiendas Catrachas <span class="badge" id="pn-sol-n" hidden></span></b><small>Negocios con tienda propia que quieren aparecer en el directorio (L 150 al mes)</small></div></button>
     <div class="pn-h">Visitas <a data-a="panelVisitas">Ver detalle</a></div>
@@ -5741,6 +5742,45 @@ function pasosAro(n) {
   const g = 360 / l.length, st = l.map((x, i) => `${i < h ? '#00b56e' : 'var(--line)'} ${i * g + 3}deg ${(i + 1) * g - 3}deg, var(--card) ${(i + 1) * g - 3}deg ${(i + 1) * g + 3}deg`).join(', ');
   return `<div class="pp-aro${n.diasRestantes <= 1 ? ' ur' : ''}" style="background:conic-gradient(from -3deg, ${st})" title="Día ${n.dia} de prueba · ${h}/${l.length} pasos"><span>${Number(n.dia) || 1}D</span></div>`;
 }
+/* ---- Panel › Revisar Tiendas Catrachas: destacar, ocultar tienda u ocultar productos solo del directorio (molinasoluciones.com) ---- */
+ACC.panelTCRevisar = async () => {
+  let l = [], tab = 'tiendas', tienda = null;
+  const h = hoja({ titulo: 'Revisar Tiendas Catrachas', ancho: 1, html: '<div class="empty">Revisando las tiendas…</div>' });
+  const lim7 = addDias(hoy(), -7);
+  const marca = (t, txt, bg, c) => `<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:${bg};color:${c};white-space:nowrap">${txt}</span>`;
+  const prod = (t, p) => `<div style="border-radius:14px;overflow:hidden;border:1px solid var(--line, #eee);background:var(--card, #fff);position:relative;${p.oculto ? 'opacity:.45' : ''}"><div style="height:92px;background:var(--card2, #f6f6f8)"><img src="${esc(p.foto)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover"></div>${p.creado >= lim7 ? '<span style="position:absolute;top:6px;left:6px;font-size:9px;font-weight:800;padding:2px 6px;border-radius:999px;background:var(--pri);color:#fff">NUEVO</span>' : ''}<button type="button" data-px="${esc(t.id)}|${esc(p.id)}" aria-label="${p.oculto ? 'Mostrar' : 'Ocultar'}" style="position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;border:0;background:${p.oculto ? 'var(--ok)' : 'rgba(0,0,0,.6)'};color:#fff;font-size:13px;cursor:pointer">${p.oculto ? '👁' : '✕'}</button><div style="padding:6px 8px"><b style="font-size:12px;display:block;line-height:1.25">${esc(p.nombre)}</b><small style="color:var(--mut);font-size:11px">${p.precio ? money(p.precio) : '<span style="color:var(--bad)">sin precio · no sale</span>'}${tab === 'fotos' ? ' · ' + esc(t.negocio) : ''}${p.oculto ? ' · oculto' : ''}</small></div></div>`;
+  const pinta = () => {
+    if (tienda) {
+      const t = l.find(x => x.id === tienda);
+      h.b.innerHTML = `<button class="btn sm" data-x="atras" style="margin-bottom:10px">${ic('left', 15)} Todas las tiendas</button><div class="sec-t"><h3>${esc(t.negocio)} · ${t.productos.length} con foto</h3></div>
+        ${t.productos.length ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${t.productos.map(p => prod(t, p)).join('')}</div>` : '<div class="empty">No tiene productos con foto en su tienda</div>'}
+        <small class="hint">✕ saca el producto solo de molinasoluciones.com: en su tienda sigue igual. Los productos sin precio no salen en el directorio.</small>`;
+      return;
+    }
+    const nuevas = []; l.forEach(t => t.productos.forEach(p => { if (p.creado >= lim7) nuevas.push([t, p]); }));
+    const vis = tab === 'dest' ? l.filter(t => t.destacada) : tab === 'ocu' ? l.filter(t => t.oculta) : l;
+    const chips = [['tiendas', 'En el directorio', l.filter(t => !t.oculta).length], ['dest', '⭐ Destacadas', l.filter(t => t.destacada).length], ['ocu', '🚫 Ocultas', l.filter(t => t.oculta).length], ['fotos', '📷 Fotos nuevas', nuevas.length]];
+    h.b.innerHTML = `<div class="aviso">${ic('info', 20)}<div><b>Lo que ocultes aquí solo sale de molinasoluciones.com</b><small>La tienda del cliente sigue igual en su enlace. Las destacadas salen primero en el directorio y en su ciudad. El sitio se actualiza solo cada 30 minutos.</small></div></div>
+      <div class="chips" style="margin:10px 0">${chips.map(([k, t, n]) => `<button class="chip ${k === tab ? 'on' : ''}" data-t="${k}">${t} · ${n}</button>`).join('')}</div>
+      ${tab === 'fotos' ? (nuevas.length ? `<p class="h" style="margin:0 0 10px">Productos con foto que entraron esta semana. Toca ✕ para sacar uno del directorio.</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${nuevas.map(([t, p]) => prod(t, p)).join('')}</div>` : '<div class="empty">No hay fotos nuevas esta semana</div>')
+        : vis.length ? `<div class="list">${vis.map(t => `<div class="li" style="align-items:flex-start;${t.oculta ? 'opacity:.6;' : ''}"><div class="av ${colorDe(t.negocio)}">${esc(iniciales(t.negocio))}</div><div class="tx"><b>${esc(t.negocio)} ${t.destacada ? marca(t, '⭐ Destacada', '#fff4d6', '#a16207') : ''} ${t.oculta ? marca(t, 'Oculta', 'var(--badb)', 'var(--bad)') : ''}</b><small>${esc(t.giro || '')}${t.ciudad ? ' · ' + esc(t.ciudad) : ''} · ${t.visitas} visita${t.visitas === 1 ? '' : 's'} en 30 días · ${t.productos.length} con foto</small>
+          <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-d="${esc(t.id)}">${t.destacada ? '★ Quitar destacada' : '☆ Destacar'}</button><button class="btn sm" data-o="${esc(t.id)}">${t.oculta ? '👁 Mostrar' : '🚫 Ocultar'}</button><button class="btn sm" data-p="${esc(t.id)}">Productos</button></div></div></div>`).join('')}</div>` : `<div class="empty">${tab === 'tiendas' ? 'Ningún negocio ha encendido Tiendas Catrachas' : 'Ninguna'}</div>`}`;
+  };
+  h.b.addEventListener('click', async e => {
+    const c = e.target.closest('[data-t]'); if (c) { tab = c.dataset.t; pinta(); return; }
+    if (e.target.closest('[data-x="atras"]')) { tienda = null; pinta(); return; }
+    const pp = e.target.closest('[data-p]'); if (pp) { tienda = pp.dataset.p; pinta(); return; }
+    const d = e.target.closest('[data-d]'), o = e.target.closest('[data-o]'), px = e.target.closest('[data-px]');
+    try {
+      if (d) { const t = l.find(x => x.id === d.dataset.d); const r = await api('panelTCMarcar', { id: t.id, d: !t.destacada }); t.destacada = r.destacada; toast(t.destacada ? 'Destacada: sale primero en el directorio' : 'Ya no está destacada', 'ok'); }
+      else if (o) { const t = l.find(x => x.id === o.dataset.o); if (!t.oculta && !(await confirmar(`¿Ocultar <b>${esc(t.negocio)}</b> de Tiendas Catrachas? Su tienda en línea sigue funcionando igual.`, { si: 'Ocultar' }))) return; const r = await api('panelTCMarcar', { id: t.id, o: !t.oculta }); t.oculta = r.oculta; toast(t.oculta ? 'Oculta del directorio' : 'Vuelve a salir en el directorio', 'ok'); }
+      else if (px) { const [tid, pid] = px.dataset.px.split('|'), t = l.find(x => x.id === tid), r = await api('panelTCMarcar', { id: tid, x: pid }); t.productos.forEach(p => { p.oculto = r.ocultos.indexOf(p.id) >= 0; }); }
+      else return;
+      pinta();
+    } catch (x) { err(x); }
+  });
+  try { l = await api('panelTC', {}, true); pinta(); } catch (x) { h.b.innerHTML = `<div class="empty">${esc(x.message || 'No se pudo cargar')}</div>`; }
+};
 /* ---- Panel › Opiniones de tus clientes (encuesta) ---- */
 const opBajas = d => { const lim = addDias(hoy(), -7); return ((d.opiniones && d.opiniones.lista) || []).filter(o => o.n <= 2 && String(o.f).slice(0, 10) >= lim); };
 ACC.panelOpiniones = () => {

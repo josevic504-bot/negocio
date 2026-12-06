@@ -1,3 +1,5 @@
+@font-face{font-family:Inter;src:url(/fuentes/inter.woff2) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:'Playfair Display';src:url(/fuentes/playfair-700.woff2) format('woff2');font-weight:600 700;font-style:normal;font-display:swap}
 /* Tiendas Catrachas · Molina Soluciones Digitales */
 :root{--vino:#6B1437;--magenta:#B5174F;--oro:#C9A24B;--crema:#FBF6EE;--tinta:#2A1A20;--gris:#6B5560;--linea:#E4D8CC;--rosa:#F6E3EA}
 *{box-sizing:border-box}
@@ -89,3 +91,177 @@ h1,h2,h3{margin:0}
 .caja-l h2{font-size:15px}
 .hecho{margin:22px 0 0;font-size:13px;color:var(--gris);text-align:center}
 @media (max-width:520px){.cta-top{display:none}.rejilla{grid-template-columns:1fr}.prods{grid-template-columns:1fr 1fr}}
+/* Inicio del dominio */
+.tit{font-family:'Playfair Display',serif;font-size:clamp(22px,3.6vw,28px);margin-top:28px}
+.negocios{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:16px}
+.neg{background:#fff;border:1px solid var(--linea);border-radius:16px;padding:16px;text-decoration:none;color:var(--tinta);display:block}
+.neg:hover{border-color:var(--magenta);color:var(--tinta)}
+.neg h3{font-size:16px;color:var(--vino)}
+.neg p,.pto p{margin:6px 0 0;font-size:14px;color:var(--gris)}
+.todos{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:16px}
+.pto{background:var(--rosa);border-radius:16px;padding:16px}
+.pto h3{font-size:16px}
+.pto p{color:var(--tinta)}
+.invita .dos{display:flex;gap:10px;flex-wrap:wrap;margin:0}
+.invita p{max-width:820px}
+.faq{margin-top:14px;display:flex;flex-direction:column;gap:8px;max-width:820px}
+.faq details{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:0 16px}
+.faq summary{cursor:pointer;font-weight:600;min-height:48px;display:flex;align-items:center;list-style:none}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:'+';margin-left:auto;font-size:20px;color:var(--magenta)}
+.faq details[open] summary::after{content:'–'}
+.faq p{margin:0 0 14px;color:var(--gris)}
+.pto.dest{background:var(--vino)}.pto.dest h3{color:var(--crema)}.pto.dest p{color:#F3E6DC}
+.invita a:not(.btn){color:#E8CF9A}
+.guia{max-width:820px}
+.pasos{margin:22px 0;padding:0;list-style:none;counter-reset:p;display:flex;flex-direction:column;gap:14px}
+.pasos li{counter-increment:p;background:#fff;border:1px solid var(--linea);border-radius:16px;padding:16px 16px 16px 64px;position:relative}
+.pasos li::before{content:counter(p);position:absolute;left:16px;top:16px;width:34px;height:34px;border-radius:50%;background:var(--magenta);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.pasos h2{font-size:17px}
+.pasos p{margin:6px 0 0;color:var(--gris)}
+.guia .intro{margin-top:14px}
+.menu{display:flex;gap:6px}
+.menu a{min-height:44px;padding:0 14px;border-radius:22px;color:#F3E6DC;text-decoration:none;font-size:14px;font-weight:600;display:flex;align-items:center}
+.menu a:hover{color:#fff;background:rgba(255,255,255,.1)}
+.menu a.on{background:var(--oro);color:var(--tinta)}
+@media (max-width:520px){.top{padding:12px 14px}.menu{width:100%}.menu a{flex:1;justify-content:center;background:rgba(255,255,255,.08)}.menu a.on{background:var(--oro)}}
+.pantallas{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:16px}
+.pantallas figure{margin:0;display:flex;flex-direction:column;gap:8px}
+.marco{border:1px solid var(--linea);border-radius:22px;overflow:hidden;background:#fff;aspect-ratio:39/76;box-shadow:0 6px 18px rgba(107,20,55,.08)}
+.marco img{width:100%;height:100%;object-fit:cover;object-position:top}
+.marco.corta{background:#fdf6f9}.marco.corta img{height:auto;object-fit:contain}
+.pantallas figcaption{font-size:14px;font-weight:600;text-align:center}
+@media (max-width:860px){.pantallas{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:62%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;margin-right:-20px;padding-right:20px}.pantallas figure{scroll-snap-align:start}}
+.esquina{position:fixed;right:12px;bottom:12px;z-index:5;min-height:44px;padding:0 16px;border-radius:22px;background:var(--tinta);color:#fff;font-size:13px;font-weight:600;text-decoration:none;display:flex;align-items:center;box-shadow:0 6px 18px rgba(42,26,32,.28)}
+.esquina:hover{background:var(--vino);color:#fff}
+.pie{padding-bottom:76px}
+.precio{margin-top:16px;background:var(--vino);color:#F3E6DC;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:6px}
+.precio b{font-family:'Playfair Display',serif;font-size:30px;color:var(--crema)}
+.formu{margin:16px 0 26px;display:flex;flex-direction:column;gap:14px}
+.formu label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.formu input,.formu select,.formu textarea{min-height:48px;border:1px solid var(--linea);border-radius:12px;padding:10px 14px;font:inherit;font-weight:400;color:var(--tinta);background:#fff}
+.formu [aria-invalid="true"]{border-color:#B00020;background:#FFF5F6}
+.aviso-f{margin:0;color:#B00020;font-weight:600}
+.aviso-f[hidden]{display:none}
+.nota-f{margin:0;font-size:13px;color:var(--gris)}
+.formu[hidden],.listo[hidden]{display:none}
+.listo{margin:16px 0 26px;background:#E8F5EC;border:1px solid #9CCFAB;border-radius:16px;padding:20px}
+.listo h2{font-family:'Playfair Display',serif;font-size:24px;color:#14532D}
+.listo p{margin:8px 0 0}
+.formu button[disabled]{opacity:.6}
+/* Fondo de dibujos de la cultura hondureña detrás del contenido */
+body{background:#FBF8F2}
+/* una sola imagen fija detrás de todo (sin repetir, para que no se noten uniones) */
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:url(/fondo.webp) center/cover no-repeat;pointer-events:none}
+.cuenta,.migas,.intro,.sobre,.vacio{background:rgba(251,248,242,.88);border-radius:8px;padding:2px 8px;margin-left:-8px;display:table}
+.vacio{margin-left:auto;margin-right:auto}.vacio[hidden]{display:none}
+.cont>h1,.cont>.tit,.cont>.sub{background:rgba(251,248,242,.88);border-radius:10px;padding:2px 10px;margin-left:-10px;display:table}
+.pie{background:rgba(251,248,242,.92)}
+/* Portada del inicio: marco ilustrado con el título en el centro blanco (admite varias imágenes en carrusel) */
+.hero.portada{background:transparent;padding:16px 16px 4px;display:block;height:auto;min-height:0}
+.hero.portada>.marco{position:relative;width:100%;max-width:1160px;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 6px 24px rgba(60,10,30,.14);container-type:inline-size}
+.portadas,.pt{position:absolute;inset:0}
+.pt{opacity:0;transition:opacity .9s ease}
+.pt img{display:block;width:100%;height:100%;object-fit:cover}
+.pt.on{opacity:1}
+.hero.portada .hero-t{position:absolute;left:27%;right:27%;top:22%;bottom:20%;display:flex;flex-direction:column;justify-content:center;text-align:center}
+.hero.portada .ceja{font-size:max(11px,1.15cqw);letter-spacing:.25em;text-transform:uppercase;color:var(--magenta);font-weight:700}
+.hero.portada h1{color:var(--vino);font-size:max(20px,3.1cqw);margin:.2em 0 0}
+.hero.portada p{font-family:Inter,system-ui,sans-serif;font-weight:400;color:var(--tinta);font-size:max(13px,1.4cqw);margin:.5em 0 0}
+.pt-dots{display:flex;gap:6px;justify-content:center;margin-top:8px}
+.pt-dots button{width:44px;height:28px;border:0;background:transparent;padding:0;cursor:pointer;display:flex;align-items:center}
+.pt-dots button::before{content:'';width:100%;height:4px;border-radius:2px;background:rgba(107,20,55,.25)}
+.pt-dots button.on::before{background:var(--magenta)}
+@media (prefers-reduced-motion:reduce){.pt{transition:none}}
+.hero.portada .hero-t{top:20%;bottom:17%}
+.pt-busca{display:flex;gap:6px;margin:1.6cqw auto 0;width:100%;max-width:520px;background:#fff;border:1.5px solid rgba(107,20,55,.28);border-radius:999px;padding:4px;box-shadow:0 4px 14px rgba(60,10,30,.10)}
+.pt-busca label{flex:1;display:flex}
+.pt-busca input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:15px;padding:0 14px;color:var(--tinta);outline:none}
+.pt-busca button{border:0;border-radius:999px;background:var(--magenta);color:#fff;font:inherit;font-weight:700;font-size:15px;padding:0 20px;height:42px;cursor:pointer}
+.pt-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:1.1cqw}
+.pt-chips a{font-size:13px;padding:5px 12px;border-radius:999px;background:#FBF1F4;color:var(--vino);text-decoration:none;border:1px solid rgba(107,20,55,.15)}
+.pt-chips a:hover{background:#F6E2E9}
+.pt-dato{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);display:none}
+@media (max-width:640px){
+  .hero.portada{padding:12px 12px 0}
+  .hero.portada>.marco{aspect-ratio:auto;display:flex;flex-direction:column;border-radius:12px}
+  .hero.portada .portadas{position:relative;aspect-ratio:16/9}
+  .hero.portada .hero-t{position:static;padding:14px 16px 18px}
+  .hero.portada h1{font-size:25px;margin-top:0}.hero.portada p{font-size:15px}
+  /* en celular solo el nombre va dentro del centro blanco del marco */
+  .pt-busca{margin-top:14px}.pt-busca input{font-size:16px}
+  .pt-chips{margin-top:10px}
+  /* debajo del nombre, dentro del marco: cuántas tiendas y ciudades */
+  .pt-dato{display:block;top:calc(100cqw * 9 / 16 * .5 + 15cqw);bottom:auto;font-size:13px;color:var(--magenta);font-weight:600;white-space:nowrap;letter-spacing:.02em}
+  .hero.portada .ceja .sl{display:block}
+  .hero.portada .ceja{position:absolute;left:50%;top:calc(100cqw * 9 / 16 * .47);transform:translate(-50%,-50%);width:46cqw;text-align:center;font-family:'Playfair Display',serif;font-size:max(22px,7.2cqw);line-height:1.05;letter-spacing:0;text-transform:none;color:var(--vino)}
+}
+.pt-busca,.pt-busca input,.pt-busca button,.pt-chips a,.pt-dato{font-family:Inter,system-ui,sans-serif}
+.pt-busca input{font-weight:400}.pt-chips a{font-weight:500}
+@media (max-width:640px){.pt-dato{top:calc(100cqw * 9 / 16 * .47 + 12cqw)}}
+.pt-busca{box-sizing:border-box}.pt-busca label{min-width:0}.pt-busca input{width:100%}.pt-busca button{flex-shrink:0}
+/* buscador del directorio dentro de la portada */
+.hero.portada .buscar{margin:1.4cqw auto 0;width:100%;max-width:560px;gap:8px;flex-wrap:nowrap}
+.hero.portada .buscar .caja{flex:1 1 auto}
+.hero.portada .buscar .sel{flex:0 0 190px}
+.hero.portada .buscar input,.hero.portada .buscar select{border:1.5px solid rgba(107,20,55,.28);border-radius:999px;box-shadow:0 4px 14px rgba(60,10,30,.10);font-family:Inter,system-ui,sans-serif;height:46px;box-sizing:border-box}
+@media (max-width:640px){.hero.portada .buscar{flex-wrap:wrap;margin-top:14px}.hero.portada .buscar .sel{flex:1 1 100%}}
+.hero.portada .buscar input,.hero.portada .buscar select{font-size:15px;padding:0 16px}@media (max-width:640px){.hero.portada .buscar input,.hero.portada .buscar select{font-size:16px}}
+/* Contraste: el contenido va sobre un panel crema casi sólido; los dibujos del fondo quedan solo a los lados */
+.cont{background:#FBF8F2;border-radius:18px;box-shadow:0 4px 24px rgba(60,10,30,.08);margin-top:16px;margin-bottom:24px}
+.cont+.cont{margin-top:0}
+.cuenta,.migas,.intro,.sobre,.vacio,.cont>h1,.cont>.tit,.cont>.sub{background:transparent;padding:0;margin-left:0;border-radius:0}
+@media (max-width:640px){.cont{margin:10px 8px 16px;border-radius:14px;padding:16px}}
+
+.ej{margin-top:14px;background:#fff;border:1px solid var(--linea);border-radius:16px;padding:6px 16px}
+.ej div{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid var(--linea)}.ej div:first-child{border-top:0}
+.ej span{color:var(--gris)}.ej b{white-space:nowrap}.ej div:last-child b{color:var(--magenta)}
+.errs{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.errs li{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:12px 16px;color:var(--gris)}.errs b{color:var(--tinta)}
+
+.pp{display:grid;gap:18px;margin-top:14px}@media(min-width:720px){.pp{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.pp-f{position:relative;aspect-ratio:1;border-radius:16px;overflow:hidden;background:#EAD9C8}.pp-f img{width:100%;height:100%;object-fit:cover}
+.pp-f .nw{position:absolute;left:10px;top:10px;background:var(--magenta);color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px}
+.pprod h1{margin-top:4px}.pp-d .cat{font-size:12px;color:var(--gris);text-transform:uppercase;letter-spacing:.5px}
+.pp-pr{font-size:28px;font-weight:700;color:var(--vino);margin:6px 0 8px}.pp-pr small{font-size:15px;font-weight:500}
+/* Plantillas gratis */
+.neg.pago{border-color:var(--oro);background:#FFFBF0}.neg.pago .tag{background:var(--oro);color:var(--tinta)}
+.bajar .btn+.btn{margin-top:2px}
+.lados{display:grid;grid-template-columns:1fr 1fr;gap:14px}.lados .hoja{margin-top:6px}.lado-n{margin:10px 0 0;font-weight:700;font-size:14px;color:var(--magenta)}
+@media (max-width:760px){.lados{grid-template-columns:1fr}}
+.neg .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--magenta);background:var(--rosa);border-radius:999px;padding:3px 10px;margin-bottom:8px}
+.neg.prox{opacity:.72;border-style:dashed}.neg.prox .tag{color:var(--gris);background:#EFE7DD}
+.bajar{margin:18px 0 0;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.bajar small{color:var(--gris);font-size:13px}
+.hoja{margin-top:14px;overflow-x:auto;border:1px solid var(--linea);border-radius:12px;background:#fff}
+.hoja table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+.hoja th{background:var(--magenta);color:#fff;text-align:center;padding:9px 10px;font-weight:700}
+.hoja td{padding:8px 10px;border-top:1px solid var(--linea);text-align:center}
+.hoja .iz{text-align:left}.hoja td.iz{font-weight:600}
+.hoja-n{display:flex;align-items:center;gap:8px;font-size:15px;margin:18px 0 0;color:var(--vino)}.hoja-n small{font-weight:500;color:var(--gris);font-size:13px}.hoja-n span{width:24px;height:24px;border-radius:50%;background:var(--vino);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center}
+.hoja td.llena{background:#FFF8D6}.mu{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--linea);vertical-align:-1px;margin-right:5px}.mu.llena{background:#FFF8D6}.mu.calc{background:var(--rosa);margin-left:8px}
+.hoja td.calc{background:var(--rosa);font-weight:700}.hoja td.am{color:#9A6700}.hoja td.ve{color:#1E6B3A}.hoja td.ro{color:#B00020}
+.nota-h{margin:8px 0 0;font-size:13px;color:var(--gris)}
+.pasos h3{font-size:17px}
+@media (max-width:640px){.bajar .btn{width:100%}.hoja .m-oc{display:none}.hoja table{white-space:normal}}
+
+/* Programas (catálogo de Molina Soluciones Digitales) */
+.prgs{display:grid;gap:16px;margin-top:16px}
+.prg{display:grid;grid-template-columns:minmax(0,340px) 1fr;gap:22px;background:#fff;border:1px solid var(--linea);border-radius:16px;padding:16px;align-items:center}
+.prg .img{background:var(--rosa);border-radius:12px;padding:14px;display:flex;justify-content:center;align-items:center;min-height:100%}
+.prg .img img{height:auto}
+.prg .img.cel img{max-height:320px;width:auto;border-radius:16px;box-shadow:0 6px 18px rgba(107,20,55,.12)}
+.prg .img.pc img{width:100%;border-radius:8px;box-shadow:0 6px 18px rgba(107,20,55,.12)}
+.prg .para{margin:0;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--magenta)}
+.prg h2{font-family:'Playfair Display',serif;font-size:26px;color:var(--vino);margin-top:4px}
+.prg .nuevo{font-family:Inter,system-ui,sans-serif;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--oro);color:var(--tinta);border-radius:999px;padding:3px 10px;vertical-align:middle}
+.prg .txt>p{margin:8px 0 0;color:var(--tinta)}
+.prg ul{margin:10px 0 0;padding-left:18px;columns:2;column-gap:24px;font-size:14px;color:var(--gris)}
+.prg li{margin:3px 0;break-inside:avoid}
+.prg .dos{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.prg-medida{margin-top:16px}.prg-medida p:last-child{margin-top:12px}
+.otros-prg{margin-top:24px;font-size:15px}
+@media (max-width:700px){.prg{grid-template-columns:1fr}.prg ul{columns:1}.prg .dos .btn{flex:1 1 200px}}
+
+/* Tiendas destacadas desde el Panel Molina */
+.tarjeta.dest{border:2px solid #e8b100;position:relative}
+.tarjeta .dest-b{position:absolute;top:10px;left:10px;z-index:2;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#ffcf33;color:#5a4300;box-shadow:0 2px 6px rgba(0,0,0,.12)}

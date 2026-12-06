@@ -38,7 +38,7 @@ const DIAS_FOTO = 90;               // las fotos de productos agotados y sin mov
  */
 
 const SCHEMA_M = {
-  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta'],
+  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas'],
   Accesos:     ['whatsapp','negocioId','usuarioId','activo'],
   // Panel Molina (súper admin): soporte, seguimiento y pagos de licencias
   Soporte:     ['id','negocioId','negocio','dueno','whatsapp','motivo','modulo','estado','version','diaPrueba','ultimo','ultimoTexto','deCliente','sinLeerAdm','sinLeerCli','creado'],
@@ -2945,6 +2945,7 @@ function rutaPanel_(a, d) {
     case 'panelVendedorGuardar':   return panelVendedorGuardar_(d);
     case 'panelVendedorQuitar':    return panelVendedorQuitar_(d);
     case 'panelVendedorLigar':     return panelVendedorLigar_(d);
+    case 'panelTCMarcar':          return panelTCMarcar_(d);
     case 'panelErrores':           return panelErrores_();
     case 'panelErrorEstado':       return panelErrorEstado_(d);
     case 'panelSalir':             { try { if (d && d._tok) CacheService.getScriptCache().remove('P_' + d._tok); } catch (e) {} return true; }
@@ -3034,6 +3035,16 @@ function opinionesTodas_(lics) {
     if (e.r.length || Object.keys(e.s).length) preg[x.id] = 1;
     e.r.forEach(r => out.push({ id: x.id, negocio: x.negocio, dueno: x.dueno, whatsapp: x.whatsapp, t: r.t, n: r.n, c: r.c, f: r.f })); });
   return { lista: out.sort((a, b) => a.f < b.f ? 1 : -1), preguntados: Object.keys(preg).length };
+}
+/* ---- Panel › Revisar Tiendas Catrachas: lo que Vic marca para el directorio (no cambia la tienda del negocio) ----
+ * Licencias.catrachas = { o: 1 (oculta), d: 1 (destacada), x: [ids de productos ocultos] }. Lo lee directorio_tiendas2 (Supabase). */
+function panelTCMarcar_(d) {
+  const l = licDe_(d.id), m = parseJ_(l.catrachas, {}) || {};
+  if (d.d !== undefined) { if (d.d) m.d = 1; else delete m.d; }
+  if (d.o !== undefined) { if (d.o) m.o = 1; else delete m.o; }
+  if (d.x) { const id = String(d.x).slice(0, 40), x = Array.isArray(m.x) ? m.x.map(String) : []; m.x = x.indexOf(id) >= 0 ? x.filter(y => y !== id) : x.concat(id); if (!m.x.length) delete m.x; }
+  mSet_('Licencias', l, { catrachas: Object.keys(m).length ? JSON.stringify(m) : '' });
+  return { destacada: m.d === 1, oculta: m.o === 1, ocultos: m.x || [] };
 }
 /* ---- Panel › Cartera de licencias: los pagos programados pendientes de todos los clientes y los recibidos este mes ----
  * Lo que debe cada cliente en total (precio acordado o cuotas) ya viene en porCobrar. Sin colaboradores ni eliminados. */
