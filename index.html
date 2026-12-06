@@ -2137,7 +2137,66 @@ function toast(msg, tipo, ms) {
   setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, ms || 3600);
   return t;
 }
-function err(e) { console.error(e); if (S.vencidaVista) return; toast(e && e.message ? e.message : String(e), 'error', 5000); }
+function err(e) { console.error(e); if (esBug(e)) reportarError(e); if (S.vencidaVista) return; toast(e && e.message ? e.message : String(e), 'error', 5000); }
+/* ===================== ERRORES DE LA APP → Panel Molina =====================
+   Cuando algo se traba por un error del programa (no por falta de internet ni por un aviso normal como «no hay existencia»),
+   la app lo manda al Panel con la pantalla, la versión, el teléfono y los últimos pasos que dio la persona.
+   Los pasos solo dicen qué abrió y qué botón tocó: nunca lo que escribió. Tope: 15 por día en cada teléfono. */
+const RASTRO = [];
+function rastro(t) {
+  t = String(t || '').replace(/<[^>]*>/g, '').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!t || RASTRO[RASTRO.length - 1] === t) return;
+  RASTRO.push(t); if (RASTRO.length > 8) RASTRO.shift();
+}
+const ERR_BUG = /Cannot read propert|Cannot set propert|is not a function|is not defined|is not iterable|is not a constructor|Invalid time value|Invalid array length|Maximum call stack|undefined is not|null is not|Unexpected token|Unexpected end of|of empty array|before initialization|Assignment to constant|Cannot convert undefined|has no properties|is undefined|is null/i;
+const ERR_RED = /Failed to fetch|Load failed|NetworkError|network|aborted|Sin conexión|no respondió/i;
+function esBug(e) {
+  if (!e || e.sinRed || e.name === 'AbortError') return false;
+  const m = String(e.message || e);
+  if (ERR_RED.test(m)) return false;
+  return /^(TypeError|ReferenceError|RangeError|SyntaxError|URIError|EvalError)$/.test(e.name || '') || ERR_BUG.test(m);
+}
+function errDonde() {
+  const top = typeof PILA !== 'undefined' && PILA.length ? $('.sheet-h h3', PILA[PILA.length - 1].el) : null, ht = top ? top.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+  const base = S.enPanel ? 'Panel' : S.enTienda || S.tienda && !S.user ? 'Tienda en línea' : !S.user ? (DEMO.on ? 'Modo prueba' : 'Ingreso') : (VISTAS[S.vista] || {}).t || S.vista || 'Inicio';
+  return ht && ht !== base ? base + ' › ' + ht : base;
+}
+function errEquipo() {
+  const u = navigator.userAgent || '', so = (u.match(/Android [\d.]+/) || u.match(/iPhone OS [\d_]+/) || [/Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'Otro'])[0].replace(/_/g, '.').replace(/(Android \d+)\.[\d.]+/, '$1');
+  const nav = (u.match(/(Chrome|Firefox|Version)\/(\d+)/) || []), n = nav[1] ? (nav[1] === 'Version' ? 'Safari ' : nav[1] + ' ') + nav[2] : '';
+  return so + (enPlay() ? ' · app Play' : appInstalada() ? ' · app' : n ? ' · ' + n : '');
+}
+const ERR_ENV = {};
+function reportarError(e) {
+  try {
+    if (!e || SOPORTE || navigator.onLine === false) return;
+    const msg = String(e.message || e).replace(/\s+/g, ' ').trim().slice(0, 220); if (!msg) return;
+    const donde = errDonde(), k = msg + '|' + donde;
+    if (ERR_ENV[k] && Date.now() - ERR_ENV[k] < 600000) return; // el mismo error en la misma pantalla: una vez cada 10 minutos
+    ERR_ENV[k] = Date.now();
+    const c = LS.json('errCnt', {}) || {}, dia = hoy(); if (c.d !== dia) { c.d = dia; c.n = 0; }
+    if (c.n >= 15) return;
+    c.n++; LS.set('errCnt', JSON.stringify(c));
+    const st = String(e.stack || ''), m = st.split('\n').slice(0, 3).join('\n').match(/at (?:async )?([\w$.]+) \(|^([\w$.]+)@/m);
+    const url = DEMO.on ? API_URL_DEFAULT : apiUrl(); if (!/supabase\.co/.test(url)) return;
+    const data = { mensaje: (e.srv ? 'Servidor: ' : '') + msg, donde, contexto: S.enPanel ? 'panel' : S.enTienda || (S.tienda && !S.user) ? 'tienda' : DEMO.on ? 'prueba' : 'app',
+      tienda: S.tienda || '', lugar: m ? m[1] || m[2] : '', detalle: st.slice(0, 1500), pasos: RASTRO.slice(), version: APP_VER, equipo: errEquipo() };
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'errorApp', token: DEMO.on ? undefined : S.token || undefined, data }), keepalive: true }).catch(() => {});
+  } catch (x) {}
+}
+window.addEventListener('error', ev => {
+  const m = String(ev.message || '');
+  if (!m || m === 'Script error.' || /ResizeObserver/.test(m)) return; // errores de otras páginas o extensiones del navegador: no son nuestros
+  try { if (ev.filename && new URL(ev.filename, location.href).origin !== location.origin) return; } catch (x) { return; }
+  reportarError(ev.error || new Error(m));
+});
+window.addEventListener('unhandledrejection', ev => { if (esBug(ev.reason)) reportarError(ev.reason); });
+// Rastro: qué botón tocó (texto del botón, no lo que escribió)
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('button, a, [data-a], [data-x]'); if (!b) return;
+  const t = (b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g, ' ').trim();
+  if (t && t.length <= 40) rastro('Tocó «' + t + '»');
+}, true);
 // Identifica este equipo: los avisos de «algo cambió» no se le mandan al mismo equipo que hizo el cambio
 const DEV_ID = (() => { let v = ''; try { v = LS.get('dev', ''); if (!v) { v = Math.random().toString(36).slice(2, 12); LS.set('dev', v); } } catch (e) {} return v; })();
 const srvSB = () => !DEMO.on && /supabase\.co/.test(apiUrl());
@@ -2306,7 +2365,7 @@ function manejarError(m) {
   if (m === 'SESION') { if (!S.enTienda && !S.vencidaVista) salir(true); throw new Error('Tu sesión expiró. Ingresa de nuevo.'); } // con la pantalla de pausa a la vista, no se cambia por la de ingreso
   if (m === 'PANEL') { if (S.enPanel) { cerrarHojas(); panelLogin(); } throw new Error('Tu sesión del panel expiró. Entra de nuevo.'); }
   if (m.indexOf('Acción no válida') === 0) throw new Error('Esta función necesita la versión nueva del servidor. Escríbenos por WhatsApp al +504 3313-0265 para activarla.');
-  throw new Error(m);
+  const x = new Error(m); x.srv = true; throw x; // srv: si es un error de código del servidor, el Panel lo anota como «Servidor»
 }
 async function demoApi(action, data, silent) {
   if (!silent) loader(true);
@@ -2366,6 +2425,7 @@ if (mqOscuro && mqOscuro.addEventListener) mqOscuro.addEventListener('change', (
 /* ===================== HOJAS (ventanas) ===================== */
 const PILA = [];
 function hoja(o) {
+  rastro('Abrió «' + String(o.titulo || '').replace(/<[^>]*>/g, '').slice(0, 40) + '»');
   const bg = document.createElement('div');
   bg.className = 'sheet-bg' + (o.full ? ' full' : '');
   bg.innerHTML = `<div class="sheet ${o.ancho ? 'ancha' : ''} ${o.cls || ''}" role="dialog" aria-modal="true"><div class="grab"></div>
@@ -2595,6 +2655,7 @@ function ir(v, params, sinHist) {
   const cambio = S.vista !== v;
   S.vista = v; S.params = params || {};
   if (cambio) demoContarVista();
+  if (cambio) rastro('Abrió ' + ((VISTAS[v] || {}).t || v));
   try { if (!sinHist && location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); } catch (e) {}
   if (cambio) { const m = $('#main'); if (m) m.innerHTML = '<div class="empty">Cargando…</div>'; } // nunca queda a la vista la pantalla anterior
   render();
@@ -3756,6 +3817,74 @@ function panelMensajeA(id, n) {
     $('#ma-x', h.el).value = ''; toast('Mensaje enviado a ' + n.negocio, 'ok');
   } }]);
 }
+/* ---- Panel: errores de la app (los manda solo la app de cada negocio; ver reportarError) ---- */
+const ERR_EST = { nuevo: 'Nuevos', visto: 'Vistos', resuelto: 'Resueltos' };
+const ERR_CTX = { tienda: 'tienda en línea', prueba: 'modo prueba', panel: 'Panel' };
+const errNegReal = id => !/^(PANEL|PRUEBA|SIN)$/.test(id);
+const errVeces = n => n + (n === 1 ? ' vez' : ' veces');
+ACC.panelErrores = el => panelErroresHoja(el && el.dataset && el.dataset.neg || '');
+async function panelErroresHoja(neg) {
+  let lista = [], est = 'nuevo';
+  const h = hoja({ titulo: 'Errores de la app', ancho: 1, html: '<div class="empty">Cargando…</div>', onClose: () => { if (S.enPanel && !PILA.length) panelResumen().catch(() => {}); } });
+  const deNeg = g => !neg || g.negocios.some(x => x.id === neg);
+  const pinta = () => {
+    const ls = lista.filter(deNeg), cuenta = k => ls.filter(g => g.estado === k).length, ver = ls.filter(g => g.estado === est), nomNeg = neg && (ls.find(g => g.negocios.some(x => x.id === neg)) || { negocios: [] }).negocios.find(x => x.id === neg);
+    h.b.innerHTML = `${neg ? `<div class="aviso">${ic('store', 20)}<div><b>Solo de ${esc(nomNeg ? nomNeg.negocio : 'este negocio')}</b><small><a data-x="todos" style="color:var(--pri);cursor:pointer">Ver los de todos los negocios</a></small></div></div>` : ''}
+      <div class="chips" style="margin-bottom:12px">${Object.keys(ERR_EST).map(k => `<button class="chip ${k === est ? 'on' : ''}" data-e="${k}">${ERR_EST[k]} · ${cuenta(k)}</button>`).join('')}</div>
+      ${est === 'nuevo' && !neg ? `<div class="aviso">${ic('info', 20)}<div><b>Se anotan solos</b><small>Cuando a un negocio se le traba algo, la app lo manda aquí con la pantalla, la versión y el teléfono. No se anotan los «sin internet» ni los avisos normales del programa (como «no hay existencia»).</small></div></div>` : ''}
+      ${ver.length ? `<div class="list">${ver.map(g => { const nn = g.negocios.length, viejo = g.version && cmpVer(g.version, APP_VER) < 0;
+        return `<div class="li" data-g="${esc(g.grupo)}" style="align-items:flex-start;cursor:pointer;${g.estado === 'nuevo' ? 'border-left:4px solid var(--bad);' : ''}"><div class="av ${g.estado === 'resuelto' ? 't-verde' : 't-rojo'}">${ic(g.estado === 'resuelto' ? 'check' : 'alert', 18)}</div><div class="tx"><b>${esc(g.donde)}</b>
+        <small style="white-space:normal;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:${g.estado === 'resuelto' ? 'var(--mut)' : 'var(--bad)'}">${esc(g.mensaje)}</small>
+        <small style="white-space:normal">${nn} negocio${nn === 1 ? '' : 's'} · ${errVeces(g.veces)}${g.version ? ' · versión ' + esc(g.version) : ''}${viejo ? ' <span style="color:var(--warn)">(versión vieja)</span>' : ''}${ERR_CTX[g.contexto] ? ' · ' + ERR_CTX[g.contexto] : ''} · ${esc(cuandoP(g.ultimo))}</small></div>${ic('right', 16)}</div>`; }).join('')}</div>
+        <small class="hint">Si un error se repite en varios negocios, sale una sola vez con el total. Los de versiones viejas se marcan para que sepas si ya está corregido. Los vistos y resueltos se borran solos a los 60 días sin repetirse.</small>`
+        : `<div class="empty">${est === 'nuevo' ? ic('check', 28) + '<br>Ningún error nuevo' : 'Nada por aquí'}</div>`}`;
+  };
+  const cargar = async () => { lista = await api('panelErrores', {}, true); pinta(); };
+  h.b.addEventListener('click', e => {
+    const c = e.target.closest('[data-e]'); if (c) { est = c.dataset.e; pinta(); return; }
+    if (e.target.closest('[data-x="todos"]')) { neg = ''; pinta(); return; }
+    const g = e.target.closest('[data-g]'); if (g) { const x = lista.find(y => y.grupo === g.dataset.g); if (x) panelErrorVer(x, l => { lista = l; pinta(); }); }
+  });
+  try { await cargar(); } catch (x) { h.b.innerHTML = `<div class="empty">${esc(x.message || 'No se pudo cargar')}</div>`; }
+}
+function panelErrorVer(g, listo) {
+  const nn = g.negocios.length, reales = g.negocios.filter(x => errNegReal(x.id)), pasos = String(g.pasos || '').split('\n').filter(Boolean);
+  const h = hoja({ titulo: esc(g.donde), ancho: 1, html: `
+    <div class="kpis"><div class="kpi" style="--k:var(--bad)"><small>Veces</small><b>${g.veces}</b><i>desde ${esc(fFechaC(String(g.primero).slice(0, 10)))} ${esc(String(g.primero).slice(11, 16))}</i></div><div class="kpi" style="--k:var(--warn)"><small>Negocios</small><b>${nn}</b><i>${g.version ? 'versión ' + esc(g.version) : 'versión desconocida'}${g.estado === 'resuelto' && g.verResuelto ? ' · resuelto en ' + esc(g.verResuelto) : ''}</i></div></div>
+    <div class="pn-card" style="padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--bad);margin-bottom:6px;white-space:pre-wrap">${esc(g.mensaje)}</div>
+    <div class="sec-t"><h3>A quién le pasó</h3></div>
+    <div class="list">${g.negocios.map(x => `<div class="li"><div class="av ${colorDe(x.negocio)}">${esc(iniciales(x.negocio))}</div><div class="tx"><b>${esc(x.negocio)}</b><small>${errVeces(Number(x.veces) || 0)} · ${esc(cuandoP(x.ultimo))}${x.equipo ? ' · ' + esc(x.equipo) : ''}${x.version ? ' · ' + esc(x.version) : ''}</small></div>${errNegReal(x.id) ? `<button class="btn sm" data-f="${esc(x.id)}">Ficha</button>` : ''}</div>`).join('')}</div>
+    ${pasos.length ? `<div class="sec-t"><h3>Qué estaba haciendo</h3></div><div class="pn-card" style="padding:12px 14px;font-size:13.5px;line-height:1.7">${pasos.map((p, i) => `${i + 1}. ${esc(p)}`).join('<br>')}<br><span style="color:var(--bad)"><b>${pasos.length + 1}. Aquí se trabó</b></span></div><small class="hint">Es el último negocio al que le pasó. Solo se anota qué abrió y qué botón tocó, nunca lo que escribió.</small>` : ''}
+    ${g.detalle ? `<div class="sec-t"><h3>Detalle técnico</h3></div><div class="pn-card" style="padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.5;color:var(--mut);white-space:pre-wrap;word-break:break-word">${esc(g.detalle)}</div>` : ''}` });
+  h.b.addEventListener('click', e => { const f = e.target.closest('[data-f]'); if (f) panelFicha(f.dataset.f); });
+  const estado = async e => { const l = await api('panelErrorEstado', { grupo: g.grupo, estado: e }); g.estado = e; if (listo) listo(l); return l; };
+  if (g.estado === 'nuevo') estado('visto').catch(() => {}); // al abrirlo ya cuenta como visto
+  const texto = () => ['Error de Gestión de Negocio VM (Panel › Errores de la app)', 'Dónde: ' + g.donde, 'Mensaje: ' + g.mensaje,
+    'Versión: ' + (g.version || '¿?') + ' · ' + errVeces(g.veces) + ' · ' + nn + ' negocio' + (nn === 1 ? '' : 's') + (ERR_CTX[g.contexto] ? ' · ' + ERR_CTX[g.contexto] : ''),
+    'Equipos: ' + g.negocios.map(x => x.equipo).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(', '),
+    pasos.length ? 'Pasos antes del error:\n' + pasos.map((p, i) => (i + 1) + '. ' + p).join('\n') : '', g.detalle ? 'Detalle técnico:\n' + g.detalle : ''].filter(Boolean).join('\n');
+  h.botones([
+    { t: `${ic('copy', 16)} Copiar para Claude`, fn: async () => { try { await navigator.clipboard.writeText(texto()); toast('Copiado: pégamelo en el chat y lo corrijo', 'ok', 4000); } catch (x) { pedirTexto('Error para Claude', { valor: texto() }); } } },
+    ...(reales.length ? [{ t: `${ic('chat', 16)} Avisar a ${reales.length === 1 ? esc(reales[0].negocio.split(' ')[0]) : 'los ' + reales.length}`, fn: () => panelErrorAvisar(g, reales) }] : []),
+    g.estado === 'resuelto' ? { t: `${ic('refresh', 16)} Volver a abrir`, fn: async () => { await estado('nuevo'); toast('Quedó otra vez en Nuevos', 'ok'); h.cerrar(); } }
+      : { t: `${ic('check', 16)} Resuelto`, cls: 'pri', fn: async () => { await estado('resuelto'); toast('Marcado como resuelto. Si vuelve a pasar en una versión más nueva, sale otra vez.', 'ok', 4500); h.cerrar(); } }
+  ]);
+}
+function panelErrorAvisar(g, reales) {
+  const st = { push: true, banner: true }, def = `Hola, vimos que el programa te falló en «${g.donde}» y ya lo corregimos. Si te vuelve a pasar, cierra la app y ábrela de nuevo para que tome la versión nueva. ¡Gracias por tu paciencia!`;
+  const h = hoja({ titulo: 'Avisar a ' + (reales.length === 1 ? esc(reales[0].negocio) : reales.length + ' negocios'), html: `<p class="h" style="margin:0 0 10px">Le sale${reales.length === 1 ? '' : ' a cada uno'} al abrir su programa, con un botón para responderte por el chat de soporte.</p>
+    <div class="chips" style="flex-wrap:wrap" id="ea-c"><button type="button" class="chip on" data-c="banner">📣 Mensaje en su app</button><button type="button" class="chip on" data-c="push">${ic('bell', 14)} Aviso al teléfono</button></div>
+    <label class="fld" style="margin-top:12px"><span>Título</span><input id="ea-t" maxlength="60" value="Ya lo corregimos"></label>
+    <label class="fld"><span>Mensaje</span><textarea id="ea-x" rows="5" maxlength="400">${esc(def)}</textarea></label>
+    <small class="hint">Para: ${reales.map(x => esc(x.negocio)).join(', ')}. Se le muestra 7 días o hasta que toque «Entendido».</small>` });
+  h.el.addEventListener('click', e => { const cb = e.target.closest('[data-c]'); if (cb) { st[cb.dataset.c] = !st[cb.dataset.c]; cb.classList.toggle('on', st[cb.dataset.c]); } });
+  h.botones([{ t: `${ic('send', 18)} Enviar`, cls: 'pri big', fn: async () => {
+    const texto = $('#ea-x', h.el).value.trim(); if (texto.length < 3) throw new Error('Escribe el mensaje');
+    if (!st.push && !st.banner) throw new Error('Elige cómo enviarlo');
+    await api('panelAnunciar', { filtro: 'ids', ids: reales.map(x => x.id), push: st.push, banner: st.banner, titulo: $('#ea-t', h.el).value.trim(), texto, dias: 7 });
+    toast('Aviso enviado', 'ok'); h.cerrar();
+  } }]);
+}
 /* ---- Panel: mensajes a los negocios ---- */
 // Tiendas Catrachas: análisis del sitio (visitas, clics a tiendas, búsquedas, interés de dueños) para ver si el directorio es viable
 ACC.panelCatrachas = async () => {
@@ -3867,7 +3996,7 @@ ACC.panelMensajes = async () => {
 const PN_TABS = [['dash', 'Dashboard', 'chart'], ['cli', 'Clientes', 'users'], ['mkt', 'Marketing', 'trend'], ['resp', 'Respaldos', 'save'], ['sf', 'SarFact', 'receipt']];
 const diasDesdeF = f => { const t = Date.parse(String(f || '').slice(0, 10) + 'T00:00:00'); return isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : 999; };
 const pnInact7 = d => (d.eliminadas || []).filter(x => x.inactivo && !x.purgado && diasDesdeF(x.fecha) <= 7);
-const pnPendN = d => (d.comprobantes || []).length + (d.soporteSin || 0) + (d.sinPago || []).length + (d.porCobrar || []).filter(x => x.atrasado).length + (d.eliminadas || []).filter(x => !x.purgado && !x.inactivo).length + (pnInact7(d).length ? 1 : 0) + (d.avisosCli || []).filter(x => !/eliminó su cuenta/.test(x.nota)).length;
+const pnPendN = d => ((d.errores && d.errores.nuevos) || 0) + (d.comprobantes || []).length + (d.soporteSin || 0) + (d.sinPago || []).length + (d.porCobrar || []).filter(x => x.atrasado).length + (d.eliminadas || []).filter(x => !x.purgado && !x.inactivo).length + (pnInact7(d).length ? 1 : 0) + (d.avisosCli || []).filter(x => !/eliminó su cuenta/.test(x.nota)).length;
 function pnTabsHTML() {
   const t = P.tab || 'dash', n = P.d ? pnPendN(P.d) : 0;
   // Ícono arriba y nombre abajo: las 5 pestañas caben en el teléfono sin montarse (en computadora van en una línea)
@@ -3884,7 +4013,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 17; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 18; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4196,6 +4325,8 @@ function pnDashboard(d) {
   (d.eliminadas || []).filter(x => !x.purgado && !x.inactivo).forEach(x => pend.push(pnFila('panelVer', 'trash', 'var(--badb)', 'Eliminó su cuenta', `${esc(x.negocio)} · ${esc(fCorta(x.fecha))} · se borra el ${esc(fCorta(x.borraEl))}`, '', ` data-id="${esc(x.id)}"`)));
   (d.avisosCli || []).filter(x => !/eliminó su cuenta/.test(x.nota)).forEach(x => pend.push(pnFila('panelVer', 'alert', 'var(--warnb)', /todos sus datos/.test(x.nota) ? 'Borró todos sus datos' : 'Borró sus movimientos', `${esc(x.negocio)} · ${esc(cuandoP(x.fecha))} · copia guardada`, '', ` data-id="${esc(x.id)}"`)));
   const atender = d.negocios.filter(n => n.contactar || n.sop).length;
+  // Errores de la app: lo primero de Pendientes, en rojo
+  if (d.errores && d.errores.nuevos) { const er = d.errores; pend.unshift(`<button class="pn-it pn-err" data-a="panelErrores" style="background:#fff4f4;box-shadow:inset 4px 0 0 var(--bad)"><span class="pn-ico" style="background:var(--badb);color:var(--bad)">${ic('alert', 18)}</span><div><b>Errores de la app</b><small style="white-space:normal">${er.nuevos} error${er.nuevos === 1 ? '' : 'es'} nuevo${er.nuevos === 1 ? '' : 's'} · ${er.negocios} negocio${er.negocios === 1 ? '' : 's'} afectado${er.negocios === 1 ? '' : 's'} · el último ${esc(cuandoP(er.ultimo))}</small></div><span class="pn-n" style="background:var(--bad)">${er.nuevos}</span></button>`); }
   if (atender) pend.push(pnFila('panelTab', 'phone', 'var(--pri2)', 'Clientes por atender', 'A quién escribirle hoy', atender, ' data-k="cli" data-f="atender"'));
   if (k.sinVender7) pend.push(pnFila('panelTab', 'alert', 'var(--warnb)', 'Sin vender 7 días', 'Abren la app pero no cobran', k.sinVender7, ' data-k="cli" data-f="sin"'));
   const pm = d.porMes || [], mx = Math.max(1, ...pm.map(m => m.registros));
@@ -4212,6 +4343,7 @@ function pnDashboard(d) {
     ${pend.length ? `<div class="pn-card">${pend.join('')}</div>` : `<div class="pn-card pn-vacio">${ic('check', 18)} Todo al día: nada pendiente</div>`}
     ${(d.comprobantes || []).length ? `<div id="pn-comp">${panelComprobantesHTML(d.comprobantes)}</div>` : ''}
     <div id="pn-esp">${pnEspacioHTML(P.esp)}</div>
+    ${d.errores && !d.errores.nuevos ? `<div class="pn-card">${pnFila('panelErrores', 'check', 'var(--okb, #e6f7ef)', 'Errores de la app', 'Ninguno nuevo · toca para ver el historial')}</div>` : ''}
     ${pm.length > 1 ? `<div class="pn-h">Registros por mes <a style="color:var(--mut)">en color: activos</a></div><div class="pn-card pn-bars">${pm.map((m, i) => `<div class="${i === pm.length - 1 ? 'on' : ''}" title="${m.activos} activos de ${m.registros} registros"><em>${m.registros}</em><span style="height:${Math.round(m.registros * 64 / mx) + 4}px"><s style="height:${m.registros ? Math.round(m.activos * 100 / m.registros) : 0}%"></s></span>${esc(fMes(m.mes).split(' ')[0].slice(0, 3))}</div>`).join('')}</div>` : ''}`;
 }
 // Orden de la lista de clientes: recientes (fecha de registro, por defecto) → pendientes → salud
@@ -5558,6 +5690,7 @@ async function panelFicha(id) {
           : u.ejemplos ? `<div class="kpi" style="--k:var(--warn)"><small>Productos propios</small><b>Ninguno todavía</b><i>solo tiene los ${u.ejemplos} de ejemplo</i></div>`
           : `<div class="kpi" style="--k:var(--bad)"><small>Productos propios</small><b>Ninguno</b><i>no tiene productos, ni de ejemplo</i></div>`; })() : ''}<div class="kpi"><small>Plus · tienda</small><b>${n.plus ? 'Activo' : n.estado === 'prueba' ? 'Incluido' : 'No'}</b><i>${u && u.tienda ? 'tienda abierta' : 'tienda apagada'}</i></div>
       ${n.tiendaVis && ((u && u.tienda) || n.tiendaVis.semana) ? `<div class="kpi" style="--k:${n.tiendaVis.semana ? '#00b56e' : 'var(--bad)'}"><small>Visitas a su tienda</small><b>${n.tiendaVis.semana} en 7 días</b><i>${n.tiendaVis.semana ? `hoy ${n.tiendaVis.hoy} · ${n.tiendaVis.unicos} persona${n.tiendaVis.unicos === 1 ? '' : 's'}${n.tiendaVis.origen.length ? ' · más por ' + esc(tdOri(n.tiendaVis.origen[0].k)[0]) : ''}` : 'no está compartiendo su enlace'}</i></div>` : ''}</div>
+      ${n.errores && n.errores.total ? `<button type="button" class="kpi" data-a="panelErrores" data-neg="${esc(n.id)}" style="--k:${n.errores.nuevos ? 'var(--bad)' : 'var(--ok)'};text-align:left;width:100%;margin-bottom:12px"><small>Errores de la app</small><b>${n.errores.veces7 ? n.errores.veces7 + ' en 7 días' : 'Ninguno en 7 días'}</b><i>${n.errores.nuevos ? n.errores.nuevos + ' sin revisar · toca para verlos' : 'toca para ver el historial'}</i></button>` : ''}
       ${panelPasos(n)}
       ${n.eliminada ? `<div class="aviso warn" style="border-color:var(--bad)">${ic('trash', 20)}<div><b>${n.eliminada.inactivo ? 'Eliminada por inactividad' : 'Cuenta eliminada por el cliente'} · ${esc(fCorta(n.eliminada.fecha))}</b><small>${n.eliminada.inactivo ? esc(n.eliminada.motivo) + '. Su WhatsApp quedó libre para registrarse de nuevo. ' : n.eliminada.motivo ? 'Motivo: «' + esc(n.eliminada.motivo) + '». ' : ''}${n.eliminada.purgado ? 'Sus datos ya se borraron definitivamente.' : `Sus datos y respaldos se borran definitivamente el ${esc(fFechaC(n.eliminada.borraEl))}. Hasta entonces puedes recuperarla; una copia queda en Respaldos, abajo.`}</small></div>${n.eliminada.purgado ? '' : `<button class="btn sm pri" data-x="recuperar">${ic('undo', 15)} Recuperar</button>`}</div>` : ''}${panelSecSalud(n)}${n.colab ? `<div class="aviso colab">${ic('star', 20)}<div><b>Colaborador · todo activo sin cobro</b><small>Licencia, Plus y Contabilidad sin vencimiento; cambia de tipo de negocio cuando quiera y los giros extra se le activan sin cobro. No cuenta en conversión ni ingresos del panel.</small></div></div>` : ''}
       </div></div>

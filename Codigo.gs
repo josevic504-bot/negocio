@@ -59,7 +59,10 @@ const SCHEMA_M = {
   Solicitudes: ['id','fecha','negocio','nombre','whatsapp','tipo','ciudad','enlace','nota','estado','creado'],
   // Tiendas Catrachas: lo que escribieron en Google y Bing para llegar al sitio. La llena una vez al día la función «buscadores» de Supabase.
   // Una fila por día, buscador (google, bing) y búsqueda; consulta vacía = total del día. posicion: lugar promedio en la lista de resultados
-  Buscadores:  ['id','fecha','motor','consulta','impresiones','clics','posicion']
+  Buscadores:  ['id','fecha','motor','consulta','impresiones','clics','posicion'],
+  // Errores de la app: la app de cada negocio manda aquí lo que se le traba (Panel › Errores de la app). id = grupo|negocio.
+  // grupo = huella del mensaje y la pantalla (el mismo error en varios negocios se junta). estado: nuevo, visto, resuelto
+  ErroresApp:  ['id','grupo','negocioId','negocio','contexto','donde','mensaje','detalle','pasos','version','equipo','veces','primero','ultimo','estado','verResuelto']
 };
 const PANEL_SEG = 7776000; // 90 días sin usarlo (se renueva al entrar); en Supabase ya no aplica el límite de 6 horas de Google
 const GRACIA_DEF = 5; // días después de la fecha de pago antes de pausar el programa
@@ -335,6 +338,8 @@ function route_(req) {
   if (a === 'info') return { multi: MULTI_NEGOCIO, version: VERSION };
   // Contador de visitas (público, sin usuario)
   if (a === 'visita') return visita_(d, ipDe_(req));
+  // Errores de la app (público: también la tienda en línea y el modo prueba; con frenos por conexión)
+  if (a === 'errorApp') return errorApp_(d, req, ipDe_(req));
   // Cuenta de muestra de Vic (0000-0000): solo se revisa la clave; el negocio de muestra vive en su teléfono
   if (a === 'muestraEntrar') return muestraEntrar_(d, ipDe_(req));
   // Tiendas Catrachas: formulario público «Aparece aquí» (molinasoluciones.com/aparecer/)
@@ -363,7 +368,7 @@ function route_(req) {
 }
 
 // Acciones del Panel que solo leen: no esperan ni frenan el candado que usan las ventas de todos los negocios
-const PANEL_LECTURA = ['panelSolicitudes', 'panelCatrachas', 'panelResumen', 'panelNegocio', 'panelGastos', 'panelTasa', 'panelSoporte', 'panelPlantillas', 'panelVisitas', 'panelVendedores', 'panelSalir'];
+const PANEL_LECTURA = ['panelErrores', 'panelSolicitudes', 'panelCatrachas', 'panelResumen', 'panelNegocio', 'panelGastos', 'panelTasa', 'panelSoporte', 'panelPlantillas', 'panelVisitas', 'panelVendedores', 'panelSalir'];
 function sinCostos_(x) {
   if (Array.isArray(x)) return x.map(sinCostos_);
   if (!x || typeof x !== 'object') return x;
@@ -2938,6 +2943,8 @@ function rutaPanel_(a, d) {
     case 'panelVendedorGuardar':   return panelVendedorGuardar_(d);
     case 'panelVendedorQuitar':    return panelVendedorQuitar_(d);
     case 'panelVendedorLigar':     return panelVendedorLigar_(d);
+    case 'panelErrores':           return panelErrores_();
+    case 'panelErrorEstado':       return panelErrorEstado_(d);
     case 'panelSalir':             { try { if (d && d._tok) CacheService.getScriptCache().remove('P_' + d._tok); } catch (e) {} return true; }
   }
   throw new Error('Acción no válida: ' + a);
@@ -3083,7 +3090,7 @@ function panelResumen_() {
       invertidoPub: rc.invertido, recuperadoPub: rc.recuperado, registrosSemana: lics.filter(x => diasDesde_(x.registro) <= 7).length,
       terminadas: terminadas.length, compraron: compraron.length, conversion: terminadas.length ? Math.round(compraron.length * 100 / terminadas.length) : 0, ingresosTotal: r2_(todosPagos.reduce((a, p) => a + (Number(p.monto) || 0), 0)), sinVender7: lics.filter(x => x.estado !== 'vencida' && x.estado !== 'bloqueada' && x.sinVender >= 7).length },
     porMes: Object.keys(porMes).sort().slice(-6).map(k => porMes[k]), sinPago: sinPago, porCobrar: porCobrar, etiquetas: ETIQUETAS_LIC, appVer: VERSION, colaboradores: colabs.length,
-    visitas: visitasMini_(), vendedores: vendedores_().map(v => ({ codigo: v.codigo, nombre: v.nombre })),
+    visitas: visitasMini_(), errores: erroresMini_(), vendedores: vendedores_().map(v => ({ codigo: v.codigo, nombre: v.nombre })),
     // Las cuentas eliminadas quedan para siempre en el Panel: a los 30 días se borran sus datos (purgado), pero no el registro de que existió
     eliminadas: mRows_('Licencias').filter(l => esEliminada_(l) && l.eliminadoEl).map(l => { const p = String(l.eliminadoEl).split('|'); return { id: l.id, negocio: l.negocio, dueno: l.dueno, giro: l.giro, whatsapp: l.whatsapp, estado: 'eliminada', fecha: p[0], antes: p[1] || '', motivo: p[2] || '', inactivo: p[3] === 'inactividad', borraEl: addDiasIso_(p[0], 30), purgado: l.purgado === 'si', registro: l.registro, origen: l.origen || '', ultimaConexion: l.ultimaConexion, plus: false, giros: [], cobro: null }; }),
     avisosCli: segs.filter(x => x.tipo === 'cliente' && diasDesde_(x.fecha) <= 7).sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 10).map(x => { const l = vivas.concat(mRows_('Licencias').filter(esEliminada_)).find(k => k.id === x.negocioId) || {}; return { id: x.negocioId, negocio: l.negocio || '', fecha: x.fecha, nota: x.nota }; }),
@@ -3359,6 +3366,7 @@ function panelNegocio_(d) {
     if (Object.keys(dsf).length) { mSet_('Licencias', l, dsf); Object.assign(f, dsf); CacheService.getScriptCache().remove('L_' + l.id); }
   } catch (e) { f.usoError = String(e.message || e); }
   NEG = null; delete MEMO._ss;
+  try { const lim = diaMenos_(7), er = mRows_('ErroresApp').filter(x => x.negocioId === l.id); f.errores = { veces7: er.filter(x => String(x.ultimo).slice(0, 10) >= lim).reduce((a, x) => a + (Number(x.veces) || 0), 0), nuevos: er.filter(x => x.estado === 'nuevo').length, total: er.length }; } catch (e) { f.errores = null; }
   return f;
 }
 // Licencias de la misma persona: la principal (persona vacía) y las que la tienen anotada en «persona»
@@ -8670,6 +8678,101 @@ function visita_(d, ip) {
   mAppend_('Visitas', { id: mId_('VI'), fecha: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'), pagina: pagina, origen: slug_(d.o, 20) || 'directo',
     disp: d.d === 'pc' ? 'pc' : 'cel', vid: vid, ref: String(d.r || '').toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 60) });
   return true;
+}
+/* ---- Errores de la app (Panel Molina) ----
+ * La app del negocio (y la tienda en línea, el modo prueba y el mismo Panel) manda aquí los fallos del programa:
+ * errores de código, no los avisos normales («no hay existencia») ni la falta de internet (eso lo filtra la app).
+ * Una fila por error y negocio: si se repite se suma «veces». Si se marcó resuelto y vuelve a pasar en una versión
+ * más nueva que la de ese momento, vuelve a «nuevo»; en la misma versión (o más vieja) solo suma.
+ * Frenos: 30 por hora por conexión, 400 por día en total y máximo 3,000 filas. Se borran solos los vistos o resueltos
+ * que llevan más de 60 días sin repetirse. */
+const ERR_DIAS = 60, ERR_MAX = 3000;
+const limpiaErr_ = (v, max) => String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').replace(/^[=+\-@\s]+/, '').trim().slice(0, max);
+// ¿Versión a más nueva que b? (1.9.120 > 1.9.99)
+function vMayor_(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const p = x[i] || 0, q = y[i] || 0; if (p !== q) return p > q; } return false; }
+// Huella del error: el mensaje sin números (ids, cantidades) + la pantalla + la función donde pasó
+function huellaErr_(mensaje, donde, lugar) {
+  const t = String(mensaje).replace(/\d+/g, '#').toLowerCase() + '|' + String(donde).toLowerCase() + '|' + String(lugar || '').toLowerCase();
+  let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return 'E' + h.toString(36).toUpperCase();
+}
+function errorApp_(d, req, ip) {
+  if (!MULTI_NEGOCIO || !d) return false;
+  const c = CacheService.getScriptCache(), hora = Utilities.formatDate(new Date(), TZ, 'yyyyMMddHH');
+  const kIp = ip ? 'ERI_' + ip + '_' + hora : '', nIp = kIp ? Number(c.get(kIp) || 0) : 0;
+  if (kIp && nIp >= 30) return false;
+  const kD = 'ERD_' + hora.slice(0, 8), nD = Number(c.get(kD) || 0);
+  if (nD >= 400) return false;
+  const mensaje = limpiaErr_(d.mensaje, 220); if (!mensaje) return false;
+  const donde = limpiaErr_(d.donde, 80) || 'Sin pantalla', ctx = ['app', 'tienda', 'panel', 'prueba'].indexOf(d.contexto) >= 0 ? d.contexto : 'app';
+  // ¿De qué negocio? De la sesión del programa (solo para anotarlo, sin validarla a fondo) o de la tienda pública
+  let neg = null;
+  if (req && req.token) { const v = String(c.get('S_' + req.token) || ''); if (v) { const p = v.split('|'); if (p[3] === 'ver') return false; neg = negocioPorId_(p[0]); } } // Vic viendo la app de un cliente: no se anota
+  if (!neg && ctx === 'tienda' && d.tienda) neg = negocioPorId_(String(d.tienda).slice(0, 40));
+  const negId = neg ? neg.id : { panel: 'PANEL', prueba: 'PRUEBA' }[ctx] || 'SIN', negNom = neg ? neg.negocio : { panel: 'Panel Molina', prueba: 'Modo prueba (sin registrarse)' }[ctx] || 'Sin sesión';
+  const grupo = huellaErr_(mensaje, donde, limpiaErr_(d.lugar, 60)), id = grupo + '|' + negId, ahora = ahora_().replace('T', ' ');
+  const version = /^\d+(\.\d+)+$/.test(String(d.version || '')) ? String(d.version) : '';
+  const pasos = (Array.isArray(d.pasos) ? d.pasos : []).slice(-8).map(x => limpiaErr_(x, 60)).filter(Boolean).join('\n');
+  const datos = { negocio: negNom, contexto: ctx, donde: donde, mensaje: mensaje, detalle: limpiaErr_(d.detalle, 1500), pasos: pasos, equipo: limpiaErr_(d.equipo, 60), ultimo: ahora };
+  if (kIp) c.put(kIp, String(nIp + 1), 3700);
+  c.put(kD, String(nD + 1), 90000);
+  const filas = mRows_('ErroresApp'), x = filas.find(r => r.id === id);
+  if (x) {
+    const reabre = x.estado === 'resuelto' && version && vMayor_(version, x.verResuelto);
+    mSet_('ErroresApp', x, Object.assign(datos, { veces: (Number(x.veces) || 0) + 1, version: version && !vMayor_(x.version, version) ? version : x.version, estado: reabre ? 'nuevo' : x.estado }));
+    return true;
+  }
+  if (filas.length >= ERR_MAX) return false;
+  // Si el mismo error ya está resuelto en otros negocios y este negocio tiene una versión igual o más vieja, entra como resuelto
+  const res = filas.find(r => r.grupo === grupo && r.estado === 'resuelto');
+  const estado = res && version && !vMayor_(version, res.verResuelto) ? 'resuelto' : 'nuevo';
+  mAppend_('ErroresApp', Object.assign(datos, { id: id, grupo: grupo, negocioId: negId, version: version, veces: 1, primero: ahora, estado: estado, verResuelto: estado === 'resuelto' ? res.verResuelto : '' }));
+  return true;
+}
+// Para el Dashboard: cuántos errores nuevos (agrupados), a cuántos negocios y cuándo fue el último
+function erroresMini_() {
+  try {
+    const nv = mRows_('ErroresApp').filter(x => x.estado === 'nuevo');
+    if (!nv.length) return { nuevos: 0, negocios: 0, ultimo: '' };
+    const g = {}, n = {}; nv.forEach(x => { g[x.grupo] = 1; n[x.negocioId] = 1; });
+    return { nuevos: Object.keys(g).length, negocios: Object.keys(n).length, ultimo: nv.reduce((a, x) => x.ultimo > a ? x.ultimo : a, '') };
+  } catch (e) { return null; }
+}
+function panelErrores_() {
+  const g = {};
+  mRows_('ErroresApp').forEach(x => {
+    const o = g[x.grupo] || (g[x.grupo] = { grupo: x.grupo, donde: x.donde, mensaje: x.mensaje, contexto: x.contexto, detalle: '', pasos: '', estados: {}, veces: 0, version: '', primero: x.primero, ultimo: '', verResuelto: '', negocios: [] });
+    const veces = Number(x.veces) || 0;
+    o.veces += veces; o.estados[x.estado] = 1;
+    if (x.primero && x.primero < o.primero) o.primero = x.primero;
+    if (x.ultimo >= o.ultimo) { o.ultimo = x.ultimo; o.detalle = x.detalle; o.pasos = x.pasos; o.contexto = x.contexto; }
+    if (x.version && vMayor_(x.version, o.version)) o.version = x.version;
+    if (x.verResuelto && vMayor_(x.verResuelto, o.verResuelto)) o.verResuelto = x.verResuelto;
+    o.negocios.push({ id: x.negocioId, negocio: x.negocio, veces: veces, ultimo: x.ultimo, equipo: x.equipo, version: x.version, estado: x.estado });
+  });
+  return Object.keys(g).map(k => {
+    const o = g[k]; o.estado = o.estados.nuevo ? 'nuevo' : o.estados.visto ? 'visto' : 'resuelto'; delete o.estados;
+    o.negocios.sort((a, b) => a.ultimo < b.ultimo ? 1 : -1);
+    return o;
+  }).sort((a, b) => a.ultimo < b.ultimo ? 1 : -1);
+}
+// Marca todo el grupo como visto, resuelto o nuevo otra vez. Al marcar resuelto se guarda la versión más nueva en que pasó.
+function panelErrorEstado_(d) {
+  const est = ['nuevo', 'visto', 'resuelto'].indexOf(d.estado) >= 0 ? d.estado : '';
+  if (!est) throw new Error('Estado no válido');
+  const fs = mRows_('ErroresApp').filter(x => x.grupo === d.grupo);
+  if (!fs.length) throw new Error('Ese error ya no existe');
+  const ver = fs.reduce((a, x) => x.version && vMayor_(x.version, a) ? x.version : a, '');
+  fs.forEach(x => mSet_('ErroresApp', x, { estado: est, verResuelto: est === 'resuelto' ? ver : '' }));
+  erroresLimpiar_();
+  return panelErrores_();
+}
+function erroresLimpiar_() {
+  const lim = diaMenos_(ERR_DIAS), s = masterSheet_('ErroresApp');
+  const viejas = mRows_('ErroresApp').filter(x => x.estado !== 'nuevo' && String(x.ultimo).slice(0, 10) < lim).map(x => x._fila).sort((a, b) => b - a);
+  if (!viejas.length) return;
+  viejas.forEach(f => s.deleteRow(f));
+  delete MEMO['_m_ErroresApp'];
 }
 /* ---- Tiendas Catrachas: solicitudes de negocios con tienda propia que quieren aparecer (L 150 al mes) ----
  * La manda el formulario público del sitio: { action:'solicitudDir', data:{ negocio, nombre, whatsapp, tipo, ciudad, enlace, nota } }.
