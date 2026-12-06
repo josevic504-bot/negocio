@@ -587,6 +587,7 @@ sec('veterinaria');
 sec('cotizaciones (servicios)');
 {
   const S = await negocio('servicios', 'Servicios Pro');
+  await api('guardar', { entidad: 'Config', registro: { isv: '0.15' } }, S.tok); // desde dic-2026 los negocios nacen con «No cobro ISV»: esta sección prueba la cuenta con ISV
   const X = await negocio('tienda', 'Pulpe sin cot', { ejemplos: false, tienda: false });
   mal('cotizaciones: giro tienda sin módulo', await api('cotizaciones', {}, X.tok), /Activa «Cotizaciones/);
   mal('cotizacionGuardar: sin cliente', await api('cotizacionGuardar', { registro: { proyecto: 'Web', items: [{ n: 'Diseño', cant: 1, precio: 100 }] } }, S.tok), /nombre del cliente/);

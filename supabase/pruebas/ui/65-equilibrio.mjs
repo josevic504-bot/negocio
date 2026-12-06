@@ -43,6 +43,7 @@ await pg.locator('[data-a="rtab"][data-k="resumen"]').click(); await pg.waitForT
 ok('Resumen sigue funcionando', /Ventas/.test(await pg.locator('#rp').innerText()) && await pg.locator('.eq-l').count() === 0);
 // Automático con ventas y gastos reales
 const G = async (ent, rr) => (await api('guardar', { entidad: ent, registro: rr }, tok)).data;
+await G('Config', { isv: '0.15' }); // los negocios nacen con «No cobro ISV»: aquí se prueba la línea «con ISV»
 const pr = await G('Productos', { nombre: 'Mochila escolar', categoria: 'Útiles', precio: 100, costo: 70, stock: 900, tipo: 'producto', activo: true });
 let kk = 0; for (const c of [150, 120, 130]) await api('venta', { items: [{ productoId: pr.id, cantidad: c, precio: 100 }], metodo: 'Efectivo', recibido: c * 100, clave: 'Q' + (++kk) }, tok);
 for (const [cat, det, m] of [['Alquiler', 'Local', 6000], ['Sueldos', 'Empleada', 8500], ['Luz', 'Recibo', 1800]]) await api('guardarGasto', { registro: { categoria: cat, detalle: det, monto: m } }, tok);

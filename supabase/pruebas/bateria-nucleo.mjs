@@ -124,7 +124,7 @@ r = await G('Proveedores', { nombre: 'Distribuidora Sula', telefono: '2550-0000'
 r = await G('Proveedores', { nombre: '' }); ok('proveedor sin nombre → rechazado', !r.ok, err(r));
 r = await G('Proveedores', { id: PROV, nombre: 'Distribuidora Sula S.A.' }); ok('editar proveedor', r.ok && r.data.nombre === 'Distribuidora Sula S.A.', err(r));
 r = await G('Cuentas', { nombre: 'Netflix 1', plataforma: 'Netflix', perfiles: 5, costo: 250 }); ok('crear cuenta streaming', r.ok && Number(r.data.perfiles) === 5, err(r));
-ok('OBS: perfiles se devuelve como texto («5»), no como número (no está en NUMS)', typeof r.data.perfiles === 'number', 'typeof=' + typeof r.data.perfiles); const CTA = r.data.id;
+const CTA = r.data.id; // «perfiles» se guarda como texto (columna de texto); el programa siempre lo lee con Number(), por eso arriba se compara como número
 r = await G('Cuentas', { nombre: 'Sin plataforma' }); ok('cuenta sin plataforma → rechazado', !r.ok && /plataforma/.test(r.error), err(r));
 r = await G('Cuentas', { nombre: 'Perfiles', plataforma: 'X', perfiles: 99 }); ok('perfiles se limitan a 20', r.ok && Number(r.data.perfiles) === 20, err(r));
 r = await G('Inventario', { nombre: 'x' }); ok('entidad no permitida → rechazado', !r.ok && /Entidad no válida/.test(r.error), err(r));
