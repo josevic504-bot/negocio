@@ -399,7 +399,7 @@ function RECORDATORIOS_(ids) {
   /* ---------- Respaldos de cada negocio y copiar productos entre negocios (Panel) ----------
    * Respaldos (lista) y RespaldoDatos (la copia completa en JSON) son tablas por negocio que el Codigo.gs no usa.
    * Copia diaria automática (tarea respaldosDia, 2 a. m.): se guardan 7 diarias, 4 semanales y 4 manuales/«antes de restaurar». */
-  const HERR = ['panelRespaldos', 'panelRespaldoHacer', 'panelRespaldoRestaurar', 'panelRespaldoDatos', 'panelCopiarInfo', 'panelCopiarProductos', 'panelRespaldosResumen', 'panelRespaldarTodos', 'panelRespaldoConfig', 'panelEspacio', 'panelUso'];
+  const HERR = ['panelRespaldos', 'panelRespaldoHacer', 'panelRespaldoRestaurar', 'panelRespaldoDatos', 'panelCopiarInfo', 'panelCopiarProductos', 'panelRespaldosResumen', 'panelRespaldarTodos', 'panelRespaldoConfig', 'panelEspacio', 'panelUso', 'panelFunciones'];
   const GUARDA = { diario: 7, semanal: 4, manual: 4, antes: 4 };
   const guardaDe = Rq => { let g = {}; try { g = JSON.parse((Rq && Rq.props.RESP_GUARDA) || '{}') || {}; } catch (e) {} const o = {}; Object.keys(GUARDA).forEach(k => { const n = Number(g[k]); o[k] = n >= 1 && n <= 60 ? Math.floor(n) : GUARDA[k]; }); return o; };
   const jsonProp = (Rq, k, def) => { try { return JSON.parse(Rq.props[k] || '') || def; } catch (e) { return def; } };
@@ -572,6 +572,34 @@ function RECORDATORIOS_(ids) {
     return { ok: true, data: { hechos: n, sinCambio: sinC, pendientes: pend.length } };
   }
   const licsVivas = async () => ((await db.cargar({ m: ['Licencias'] })).m.Licencias || []).filter(l => negValido(l.id) && ['eliminada', 'duplicada'].indexOf(String(l.estado).toLowerCase()) < 0);
+  /* Panel › «Qué se usa del programa»: de los negocios activos y en prueba, qué funciones usaron en los últimos 30 días.
+     Misma regla que funcionesDe_ de Codigo.gs (la ficha): vender, crédito, abonos, cierre de caja, gastos, compras,
+     tienda en línea (pedidos o visitas a su tienda) y fotos (la mitad o más de sus productos propios con foto). */
+  async function funcionesTodos() {
+    const lim = fechaMenos(30).slice(0, 10), d10 = x => String(x || '').slice(0, 10), anul = x => x === true || ['true', 'sí', 'si', '1'].indexOf(String(x).toLowerCase()) >= 0;
+    const mm = (await db.cargar({ m: ['Licencias', 'Visitas'] })).m, vis = {};
+    (mm.Visitas || []).forEach(v => { if (String(v.pagina || '').indexOf('t-') === 0 && d10(v.fecha) >= lim) vis[v.pagina] = (vis[v.pagina] || 0) + 1; });
+    const hoyD = ahoraHN().slice(0, 10), estL = l => String(l.estado).trim().toLowerCase();
+    const lics = (mm.Licencias || []).filter(l => negValido(l.id) && !l.eliminadoEl && (estL(l) === 'activa' || (estL(l) === 'prueba' && String(l.vencePrueba || '').slice(0, 10) >= hoyD))); // activos y pruebas vigentes
+    const tabs = ['Ventas', 'Abonos', 'Cierres', 'Gastos', 'Compras', 'Pedidos', 'Productos'], out = [];
+    for (let i = 0; i < lics.length; i += 8) {
+      const lote = lics.slice(i, i + 8), r = await db.cargar({ n: Object.fromEntries(lote.map(l => [l.id, tabs])) });
+      lote.forEach(l => {
+        const x = r.n[l.id] || {}, v = (x.Ventas || []).filter(y => !anul(y.anulada) && d10(y.fecha) >= lim);
+        const pr = (x.Productos || []).filter(p => activoP(p) && !/^EJ\d/.test(String(p.codigo || ''))), foto = pr.filter(p => p.foto).length;
+        const f = {
+          vender: v.length > 0, credito: v.some(y => y.metodo === 'Crédito'),
+          abonos: (x.Abonos || []).some(y => !anul(y.anulado) && d10(y.fecha) >= lim),
+          cierre: (x.Cierres || []).some(y => d10(y.hasta || y.desde) >= lim),
+          gastos: (x.Gastos || []).some(y => !anul(y.anulado) && d10(y.fechaGasto || y.creado) >= lim),
+          compras: (x.Compras || []).some(y => !anul(y.anulada) && d10(y.fecha) >= lim),
+          tienda: (x.Pedidos || []).some(y => d10(y.fecha) >= lim) || (vis['t-' + String(l.id).toLowerCase()] || 0) > 0,
+          fotos: pr.length > 0 && foto * 2 >= pr.length };
+        out.push({ id: l.id, negocio: l.negocio, dueno: l.dueno, whatsapp: l.whatsapp, estado: String(l.estado).trim().toLowerCase(), enlace: l.enlace || '', f });
+      });
+    }
+    return out;
+  }
   // Módulo de Respaldos del Panel: cómo salió la noche, cuánto ocupa y el último respaldo de cada negocio
   async function resumenRespaldos(Rq) {
     const lics = await licsVivas(), hoy = ahoraHN().slice(0, 10);
@@ -611,6 +639,7 @@ function RECORDATORIOS_(ids) {
         if (e && db.uso) { try { e.uso = await db.uso({ rango: 'resumen' }); } catch (x) { log('uso: ' + x); } }
         return { ok: true, data: e };
       }
+      if (a === 'panelFunciones') return { ok: true, data: await funcionesTodos() };
       if (a === 'panelUso') { if (!db.uso) throw new Error('Falta actualizar la función del servidor'); return { ok: true, data: await db.uso({ rango: ['mes', '7', 'hoy'].indexOf(d.rango) >= 0 ? d.rango : 'mes' }) }; }
       if (a === 'panelRespaldoConfig') {
         const g = {}; Object.keys(GUARDA).forEach(k => { const n = Math.floor(Number(d[k])); if (!(n >= 1 && n <= 60)) throw new Error('Escribe de 1 a 60 copias'); g[k] = n; });
