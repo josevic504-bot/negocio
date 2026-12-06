@@ -2150,6 +2150,27 @@ function toast(msg, tipo, ms) {
   return t;
 }
 function err(e) { console.error(e); if (esBug(e)) reportarError(e); if (S.vencidaVista) return; toast(e && e.message ? e.message : String(e), 'error', 5000); }
+/* ===================== ENCUESTA (¿Cómo te va con el programa?) =====================
+   La pide el servidor al abrir (día 5 de la prueba o al mes del primer pago). Solo el dueño. «Ahora no» la aplaza 3 días (máximo dos veces). */
+const CARAS = ['😞', '😕', '😐', '🙂', '😍'];
+function encuestaMostrar(en, intento) {
+  if (!en || !S.user || DEMO.on || SOPORTE || S.vencidaVista || S.encuestaVista) return;
+  if (PILA.length || document.hidden) { if (intento < 3) setTimeout(() => encuestaMostrar(en, intento + 1), 20000); return; } // no interrumpe lo que está haciendo
+  S.encuestaVista = true;
+  let n = 0, listo = false;
+  const preg = en.t === 'mes' ? 'Ya llevas un mes con tu licencia de Gestión de Negocio VM. ¿Qué tan fácil te ha sido?' : `Ya llevas ${en.dia || 5} días usando Gestión de Negocio VM. ¿Qué tan fácil te ha sido?`;
+  const h = hoja({ titulo: '¿Cómo te va con el programa?', html: `<p class="h" style="margin:0 0 14px">${esc(preg)}</p>
+    <div style="display:flex;gap:8px;margin-bottom:6px" id="enc-c">${CARAS.map((c, i) => `<button type="button" data-n="${i + 1}" aria-label="${i + 1} de 5" style="flex:1;font-size:32px;padding:10px 0;border-radius:16px;border:2px solid transparent;background:var(--card2, #f6f6f8)">${c}</button>`).join('')}</div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-bottom:14px"><span>Muy difícil</span><span>Muy fácil</span></div>
+    <label class="fld"><span>¿Qué le mejorarías? (opcional)</span><textarea id="enc-x" rows="3" maxlength="300" placeholder="Ej. Me gustaría poder imprimir el ticket"></textarea></label>
+    <small class="hint">Lo lee directamente quien hizo el programa. Toma 10 segundos.</small>`,
+    onClose: () => { if (!listo) api('encuesta', { t: en.t, omitir: true }, true).catch(() => {}); } });
+  $('#enc-c', h.el).addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; n = Number(b.dataset.n); $$('#enc-c [data-n]', h.el).forEach(x => { const on = Number(x.dataset.n) === n; x.style.borderColor = on ? 'var(--pri)' : 'transparent'; x.style.background = on ? 'var(--pri2)' : 'var(--card2, #f6f6f8)'; }); });
+  h.botones([{ t: 'Ahora no', fn: () => h.cerrar() }, { t: 'Enviar', cls: 'pri', fn: async () => {
+    if (!n) throw new Error('Toca una carita');
+    await api('encuesta', { t: en.t, n, c: $('#enc-x', h.el).value.trim() }); listo = true; h.cerrar(); toast('¡Gracias! Tu opinión nos ayuda a mejorar el programa', 'ok', 4000);
+  } }]);
+}
 /* ===================== ERRORES DE LA APP → Panel Molina =====================
    Cuando algo se traba por un error del programa (no por falta de internet ni por un aviso normal como «no hay existencia»),
    la app lo manda al Panel con la pantalla, la versión, el teléfono y los últimos pasos que dio la persona.
@@ -2909,6 +2930,7 @@ async function arrancar() {
     try { LS.set(cacheKey(), JSON.stringify(d)); LS.set('copiaT', String(Date.now())); } catch (e) {}
     if (colaV().length) { ajustarPorCola(); guardarCache(); setTimeout(colaEnviar, 1500); }
     setTimeout(revisarProy, 3000); // negocios que ya usaban Proyectos en un giro que no lo trae
+    if (d.encuesta) setTimeout(() => encuestaMostrar(d.encuesta, 0), 8000); // ¿Cómo te va con el programa? (día 5 de prueba o al mes de la licencia)
     if (!cache) mostrarApp(); else { if (S.vista && !puedeVer(S.vista)) ir('inicio'); else render(); avisoCobroLuego(); avisoContratoLuego(); avisoLimpiezaLuego(); } // si cambió el usuario o su permiso, no se queda en una pantalla que ya no le toca
   } catch (e) {
     if (!cache || !S.token) throw e;
@@ -4008,7 +4030,7 @@ ACC.panelMensajes = async () => {
 const PN_TABS = [['dash', 'Dashboard', 'chart'], ['cli', 'Clientes', 'users'], ['mkt', 'Marketing', 'trend'], ['resp', 'Respaldos', 'save'], ['sf', 'SarFact', 'receipt']];
 const diasDesdeF = f => { const t = Date.parse(String(f || '').slice(0, 10) + 'T00:00:00'); return isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : 999; };
 const pnInact7 = d => (d.eliminadas || []).filter(x => x.inactivo && !x.purgado && diasDesdeF(x.fecha) <= 7);
-const pnPendN = d => ((d.errores && d.errores.nuevos) || 0) + (d.comprobantes || []).length + (d.soporteSin || 0) + (d.sinPago || []).length + (d.porCobrar || []).filter(x => x.atrasado).length + (d.eliminadas || []).filter(x => !x.purgado && !x.inactivo).length + (pnInact7(d).length ? 1 : 0) + (d.avisosCli || []).filter(x => !/eliminó su cuenta/.test(x.nota)).length;
+const pnPendN = d => opBajas(d).length + ((d.errores && d.errores.nuevos) || 0) + (d.comprobantes || []).length + (d.soporteSin || 0) + (d.sinPago || []).length + (d.porCobrar || []).filter(x => x.atrasado).length + (d.eliminadas || []).filter(x => !x.purgado && !x.inactivo).length + (pnInact7(d).length ? 1 : 0) + (d.avisosCli || []).filter(x => !/eliminó su cuenta/.test(x.nota)).length;
 function pnTabsHTML() {
   const t = P.tab || 'dash', n = P.d ? pnPendN(P.d) : 0;
   // Ícono arriba y nombre abajo: las 5 pestañas caben en el teléfono sin montarse (en computadora van en una línea)
@@ -4025,7 +4047,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 22; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 23; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4383,6 +4405,8 @@ function pnDashboard(d) {
   (d.eliminadas || []).filter(x => !x.purgado && !x.inactivo).forEach(x => pend.push(pnFila('panelVer', 'trash', 'var(--badb)', 'Eliminó su cuenta', `${esc(x.negocio)} · ${esc(fCorta(x.fecha))} · se borra el ${esc(fCorta(x.borraEl))}`, '', ` data-id="${esc(x.id)}"`)));
   (d.avisosCli || []).filter(x => !/eliminó su cuenta/.test(x.nota)).forEach(x => pend.push(pnFila('panelVer', 'alert', 'var(--warnb)', /todos sus datos/.test(x.nota) ? 'Borró todos sus datos' : 'Borró sus movimientos', `${esc(x.negocio)} · ${esc(cuandoP(x.fecha))} · copia guardada`, '', ` data-id="${esc(x.id)}"`)));
   const atender = d.negocios.filter(n => n.contactar || n.sop).length;
+  // Opiniones bajas (1 o 2) de los últimos 7 días: para escribirle ese mismo día
+  opBajas(d).slice().reverse().forEach(o => pend.unshift(`<button class="pn-it" data-a="panelVer" data-id="${esc(o.id)}" style="background:#fff4f4;box-shadow:inset 4px 0 0 var(--bad)"><span class="pn-ico" style="background:var(--badb);color:var(--bad);font-size:18px">${CARAS[o.n - 1]}</span><div><b>Opinión baja: ${esc(o.negocio)}</b><small style="white-space:normal">${o.n} de 5${o.c ? ' · «' + esc(o.c) + '»' : ''} · ${o.t === 'mes' ? '1 mes de licencia' : 'prueba'}</small></div>${ic('right', 16)}</button>`));
   // Errores de la app: lo primero de Pendientes, en rojo
   if (d.errores && d.errores.nuevos) { const er = d.errores; pend.unshift(`<button class="pn-it pn-err" data-a="panelErrores" style="background:#fff4f4;box-shadow:inset 4px 0 0 var(--bad)"><span class="pn-ico" style="background:var(--badb);color:var(--bad)">${ic('alert', 18)}</span><div><b>Errores de la app</b><small style="white-space:normal">${er.nuevos} error${er.nuevos === 1 ? '' : 'es'} nuevo${er.nuevos === 1 ? '' : 's'} · ${er.negocios} negocio${er.negocios === 1 ? '' : 's'} afectado${er.negocios === 1 ? '' : 's'} · el último ${esc(cuandoP(er.ultimo))}</small></div><span class="pn-n" style="background:var(--bad)">${er.nuevos}</span></button>`); }
   if (atender) pend.push(pnFila('panelTab', 'phone', 'var(--pri2)', 'Clientes por atender', 'A quién escribirle hoy', atender, ' data-k="cli" data-f="atender"'));
@@ -4439,6 +4463,7 @@ function pnMarketing(d) {
   const k = d.kpis, v = d.visitas || {}, ori = v.origen || [], mo = Math.max(1, ...ori.map(o => o.n));
   const pct = k.invertidoPub ? Math.round(k.recuperadoPub * 100 / k.invertidoPub) : 0;
   return `<button class="pn-cta" data-a="panelMensajes">${ic('bell', 22)}<div><b>Enviar mensaje a los negocios</b><small>Aviso al teléfono o banner en su app: novedades, mantenimiento, promociones</small></div></button>
+    <button class="pn-cta" data-a="panelOpiniones">${ic('star', 22)}<div><b>Opiniones de tus clientes</b><small>${(() => { const l = (d.opiniones && d.opiniones.lista) || []; return l.length ? `Promedio ${(l.reduce((a, x) => a + x.n, 0) / l.length).toFixed(1)} ★ · ${l.length} respuesta${l.length === 1 ? '' : 's'}` : 'La encuesta del día 5 de prueba y del mes de licencia'; })()}</small></div></button>
     <button class="pn-cta" data-a="panelFuncionesTodos">${ic('check', 22)}<div><b>Qué se usa del programa</b><small>Cuántos negocios usan cada función y a quién enseñarle lo que no usa</small></div></button>
     <button class="pn-cta" data-a="panelCatrachas">${ic('chart', 22)}<div><b>Análisis de Tiendas Catrachas</b><small>Visitas al directorio, clics a las tiendas, lo que buscan y el interés de los negocios</small></div></button>
     <button class="pn-cta" data-a="panelSolicitudes">${ic('store', 22)}<div><b>Solicitudes de Tiendas Catrachas <span class="badge" id="pn-sol-n" hidden></span></b><small>Negocios con tienda propia que quieren aparecer en el directorio (L 150 al mes)</small></div></button>
@@ -5716,6 +5741,23 @@ function pasosAro(n) {
   const g = 360 / l.length, st = l.map((x, i) => `${i < h ? '#00b56e' : 'var(--line)'} ${i * g + 3}deg ${(i + 1) * g - 3}deg, var(--card) ${(i + 1) * g - 3}deg ${(i + 1) * g + 3}deg`).join(', ');
   return `<div class="pp-aro${n.diasRestantes <= 1 ? ' ur' : ''}" style="background:conic-gradient(from -3deg, ${st})" title="Día ${n.dia} de prueba · ${h}/${l.length} pasos"><span>${Number(n.dia) || 1}D</span></div>`;
 }
+/* ---- Panel › Opiniones de tus clientes (encuesta) ---- */
+const opBajas = d => { const lim = addDias(hoy(), -7); return ((d.opiniones && d.opiniones.lista) || []).filter(o => o.n <= 2 && String(o.f).slice(0, 10) >= lim); };
+ACC.panelOpiniones = () => {
+  const op = (P.d && P.d.opiniones) || { lista: [], preguntados: 0 }, l = op.lista; let f = '';
+  const h = hoja({ titulo: 'Opiniones de tus clientes', ancho: 1, html: '' });
+  const pinta = () => {
+    const prom = l.length ? (l.reduce((a, x) => a + x.n, 0) / l.length).toFixed(1) : '—', cnt = k => l.filter(x => x.n === k).length, mx = Math.max(1, ...[1, 2, 3, 4, 5].map(cnt));
+    const fil = { '': () => true, c: x => !!x.c, b: x => x.n <= 2, prueba: x => x.t === 'prueba', mes: x => x.t === 'mes' }, ver = l.filter(fil[f]);
+    h.b.innerHTML = `<div class="kpis"><div class="kpi" style="--k:var(--ok)"><small>Promedio</small><b>${prom}${l.length ? ' ★' : ''}</b><i>de ${l.length} respuesta${l.length === 1 ? '' : 's'}</i></div><div class="kpi" style="--k:var(--warn)"><small>Respondieron</small><b>${op.preguntados ? Math.round(l.length * 100 / op.preguntados) + '%' : '—'}</b><i>${l.length} de ${op.preguntados} a los que se les preguntó</i></div></div>
+      ${l.length ? `<div class="pn-card" style="padding:12px 14px;margin-bottom:12px">${[5, 4, 3, 2, 1].map(k => `<div style="display:flex;align-items:center;gap:8px;font-size:13px;margin:3px 0"><span style="width:26px">${k} ★</span><div class="pn-prog" style="flex:1"><span style="width:${Math.round(cnt(k) * 100 / mx)}%;background:${k <= 2 ? 'var(--bad)' : k === 3 ? 'var(--warn)' : 'var(--ok)'}"></span></div><span style="width:16px;text-align:right">${cnt(k)}</span></div>`).join('')}</div>` : ''}
+      <div class="chips" style="margin-bottom:10px">${[['', 'Todas', l.length], ['c', 'Con comentario', l.filter(fil.c).length], ['b', '😞 Bajas', l.filter(fil.b).length], ['prueba', 'Prueba', l.filter(fil.prueba).length], ['mes', '1 mes de licencia', l.filter(fil.mes).length]].map(([k, t, n]) => `<button class="chip ${k === f ? 'on' : ''}" data-o="${k}">${t} · ${n}</button>`).join('')}</div>
+      ${ver.length ? `<div class="list">${ver.map(o => `<div class="li" data-v="${esc(o.id)}" style="align-items:flex-start;cursor:pointer"><div class="av ${o.n <= 2 ? 't-rojo' : o.n === 3 ? 't-naranja' : 't-verde'}" style="font-size:20px">${CARAS[o.n - 1]}</div><div class="tx"><b>${esc(o.negocio)}</b><small>${'★'.repeat(o.n)}${'☆'.repeat(5 - o.n)} · ${o.t === 'mes' ? '1 mes de licencia' : 'prueba'} · ${esc(cuandoP(o.f))}</small>${o.c ? `<small style="white-space:normal;margin-top:4px">«${esc(o.c)}»</small>` : ''}</div>${ic('right', 16)}</div>`).join('')}</div>`
+        : `<div class="empty">${l.length ? 'Nada con ese filtro' : 'Todavía nadie ha respondido. La pregunta les sale solos en el día 5 de la prueba y al mes de su primer pago.'}</div>`}`;
+  };
+  h.b.addEventListener('click', e => { const c = e.target.closest('[data-o]'); if (c) { f = c.dataset.o; pinta(); return; } const v = e.target.closest('[data-v]'); if (v) panelFicha(v.dataset.v); });
+  pinta();
+};
 /* ---- Panel › Cartera de licencias: cuánto te deben, cuánto esperas este mes y lo atrasado (pagos programados de las fichas) ---- */
 function carteraNums(d) {
   const pc = d.porCobrar || [], cu = d.cartera || [], h = hoy(), mes = h.slice(0, 7), pend = cu.filter(c => c.estado === 'pendiente');
@@ -5931,6 +5973,7 @@ async function panelFicha(id) {
       ${n.errores && n.errores.total ? `<button type="button" class="kpi" data-a="panelErrores" data-neg="${esc(n.id)}" style="--k:${n.errores.nuevos ? 'var(--bad)' : 'var(--ok)'};text-align:left;width:100%;margin-bottom:12px"><small>Errores de la app</small><b>${n.errores.veces7 ? n.errores.veces7 + ' en 7 días' : 'Ninguno en 7 días'}</b><i>${n.errores.nuevos ? n.errores.nuevos + ' sin revisar · toca para verlos' : 'toca para ver el historial'}</i></button>` : ''}
       ${panelPasos(n)}
       ${panelFuncionesHTML(n)}
+      ${(n.opiniones || []).length ? `<div class="sec-t"><h3>Su opinión</h3></div><div class="list">${n.opiniones.map(o => `<div class="li" style="align-items:flex-start"><div class="av ${o.n <= 2 ? 't-rojo' : o.n === 3 ? 't-naranja' : 't-verde'}" style="font-size:20px">${CARAS[o.n - 1]}</div><div class="tx"><b>${'★'.repeat(o.n)}${'☆'.repeat(5 - o.n)}</b><small>${o.t === 'mes' ? '1 mes de licencia' : 'día 5 de prueba'} · ${esc(cuandoP(o.f))}</small>${o.c ? `<small style="white-space:normal;margin-top:4px">«${esc(o.c)}»</small>` : ''}</div></div>`).join('')}</div>` : ''}
       ${panelEquipos(n)}
       ${n.eliminada ? `<div class="aviso warn" style="border-color:var(--bad)">${ic('trash', 20)}<div><b>${n.eliminada.inactivo ? 'Eliminada por inactividad' : 'Cuenta eliminada por el cliente'} · ${esc(fCorta(n.eliminada.fecha))}</b><small>${n.eliminada.inactivo ? esc(n.eliminada.motivo) + '. Su WhatsApp quedó libre para registrarse de nuevo. ' : n.eliminada.motivo ? 'Motivo: «' + esc(n.eliminada.motivo) + '». ' : ''}${n.eliminada.purgado ? 'Sus datos ya se borraron definitivamente.' : `Sus datos y respaldos se borran definitivamente el ${esc(fFechaC(n.eliminada.borraEl))}. Hasta entonces puedes recuperarla; una copia queda en Respaldos, abajo.`}</small></div>${n.eliminada.purgado ? '' : `<button class="btn sm pri" data-x="recuperar">${ic('undo', 15)} Recuperar</button>`}</div>` : ''}${panelSecSalud(n)}${n.colab ? `<div class="aviso colab">${ic('star', 20)}<div><b>Colaborador · todo activo sin cobro</b><small>Licencia, Plus y Contabilidad sin vencimiento; cambia de tipo de negocio cuando quiera y los giros extra se le activan sin cobro. No cuenta en conversión ni ingresos del panel.</small></div></div>` : ''}
       </div></div>

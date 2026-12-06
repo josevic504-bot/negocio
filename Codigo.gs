@@ -38,7 +38,7 @@ const DIAS_FOTO = 90;               // las fotos de productos agotados y sin mov
  */
 
 const SCHEMA_M = {
-  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos'],
+  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta'],
   Accesos:     ['whatsapp','negocioId','usuarioId','activo'],
   // Panel Molina (súper admin): soporte, seguimiento y pagos de licencias
   Soporte:     ['id','negocioId','negocio','dueno','whatsapp','motivo','modulo','estado','version','diaPrueba','ultimo','ultimoTexto','deCliente','sinLeerAdm','sinLeerCli','creado'],
@@ -380,6 +380,7 @@ function sinCostos_(x) {
 function rutaUsuario_(a, u, d, req) {
   switch (a) {
     case 'logout':          CacheService.getScriptCache().remove('S_' + req.token); return true;
+    case 'encuesta':        return lock_(() => encuestaGuardar_(u, d));
     case 'bootstrap':       if (d) d._dev = String(req.dev || '').replace(/[^a-z0-9]/gi, '').slice(0, 16); return bootstrap_(u, d);
     case 'inicio':          return inicio_(u, d);
     case 'tiendas':         return tiendas_(u);
@@ -1180,6 +1181,7 @@ function bootstrap_(u, d) {
   sinInternos_(r.config);
   if (MULTI_NEGOCIO && NEG) { try { const dsf = licDesfase_(r.config), upd = Object.assign({ ultimaConexion: ahora_().replace('T', ' ') }, dsf); if (d && d.app) upd.version = String(d.app).slice(0, 12); if (d && d.ins) { const eq = equiposAct_(NEG.lic, u, d); if (eq !== null) upd.equipos = eq; } if (d && d.vid && !NEG.lic.vid && u.rol === 'admin') upd.vid = String(d.vid).replace(/[^A-Za-z0-9]/g, '').slice(0, 24); mSet_('Licencias', NEG.lic, Object.assign(upd, usoLic_())); if (Object.keys(dsf).length) CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {} }
   if (MULTI_NEGOCIO && NEG) { try { r.enlace = enlaceAsegurar_(NEG.lic); } catch (e) { r.enlace = ''; } }
+  if (MULTI_NEGOCIO && NEG && !SOLO_VER && u.rol === 'admin' && !encargado_(u)) { try { const en = encuestaToca_(NEG.lic); if (en) r.encuesta = en; } catch (e) {} }
   if (MULTI_NEGOCIO && NEG && d && d.inicio) { try { ingresoCliente_(u, d); } catch (e) {} }
   if (u.rol === 'admin' && !encargado_(u)) { try { const lz = limpiezaEstado_(r.licencia); if (lz) r.limpieza = lz; } catch (e) {} }
   if (d && d.inicio) r.inicio = inicio_(u, d);
@@ -2996,6 +2998,43 @@ function plantillasGuardar_(d) {
 function diasCal_(f) { const d = String(f || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return 9999; return Math.max(0, Math.round((Date.parse(hoy_() + 'T00:00:00Z') - Date.parse(d + 'T00:00:00Z')) / 86400000)); }
 function diasDesde_(f) { const ms = msDeLocal_(String(f || '').replace(' ', 'T')); return ms ? (Date.now() - ms) / 86400000 : 9999; }
 // Ficha resumida de un negocio para el panel
+/* ---- Encuesta de satisfacción (Panel › «Opiniones de tus clientes») ----
+ * Se le pregunta al dueño (administrador sin tienda asignada) en el día 5 de la prueba y al mes del primer pago de licencia.
+ * «Ahora no» la aplaza 3 días; después de dos veces ya no se pregunta. Se guarda en Licencias.encuesta:
+ * { r: [{ t, n, c, f }], s: { prueba: { v, h }, mes: { v, h } } }  (t: prueba | mes · n: 1 a 5 · c: comentario · v: veces que dijo «ahora no» · h: no preguntar antes de)  */
+function encuestaDe_(l) { const x = parseJ_(l && l.encuesta, {}) || {}; return { r: Array.isArray(x.r) ? x.r : [], s: x.s && typeof x.s === 'object' ? x.s : {} }; }
+function encuestaToca_(l) {
+  if (esColab_(l)) return null;
+  const e = encuestaDe_(l), h = hoy_(), lic = licNegocio_(l), ya = t => e.r.some(x => x.t === t), pausa = t => { const s = e.s[t] || {}; return (Number(s.v) || 0) >= 2 || (s.h && s.h > h); };
+  if (lic.estado === 'prueba' && diaPrueba_(l) >= 5 && !ya('prueba') && !pausa('prueba')) return { t: 'prueba', dia: diaPrueba_(l) };
+  if (lic.estado === 'completa' && !ya('mes') && !pausa('mes')) {
+    const p1 = mRows_('PagosLic').filter(p => p.negocioId === l.id && Number(p.monto) > 0).map(p => fecha10_(p.fecha)).sort()[0];
+    if (p1 && addDiasIso_(p1, 30) <= h) return { t: 'mes' };
+  }
+  return null;
+}
+function encuestaGuardar_(u, d) {
+  if (!MULTI_NEGOCIO || !NEG) return true;
+  if (u.rol !== 'admin') throw new Error('Solo el administrador responde la encuesta');
+  const t = d.t === 'mes' ? 'mes' : 'prueba', l = NEG.lic, e = encuestaDe_(l);
+  if (d.omitir) { const s = e.s[t] || {}; e.s[t] = { v: (Number(s.v) || 0) + 1, h: addDiasIso_(hoy_(), 3) }; }
+  else {
+    const n = Math.round(Number(d.n)); if (!(n >= 1 && n <= 5)) throw new Error('Elige una carita');
+    e.r = e.r.filter(x => x.t !== t).concat([{ t: t, n: n, c: txt_(d.c, 300), f: ahora_().replace('T', ' ') }]);
+    mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Opinión: ' + n + ' de 5' + (d.c ? ' · «' + txt_(d.c, 120) + '»' : '') });
+  }
+  mSet_('Licencias', l, { encuesta: JSON.stringify(e) });
+  try { CacheService.getScriptCache().remove('L_' + l.id); } catch (x) {}
+  return true;
+}
+// Para el Panel: todas las respuestas y a cuántos se les preguntó (respondieron o dijeron «ahora no»)
+function opinionesTodas_(lics) {
+  const out = [], preg = {};
+  lics.forEach(x => { const l = mRows_('Licencias').find(k => k.id === x.id); if (!l || !l.encuesta) return; const e = encuestaDe_(l);
+    if (e.r.length || Object.keys(e.s).length) preg[x.id] = 1;
+    e.r.forEach(r => out.push({ id: x.id, negocio: x.negocio, dueno: x.dueno, whatsapp: x.whatsapp, t: r.t, n: r.n, c: r.c, f: r.f })); });
+  return { lista: out.sort((a, b) => a.f < b.f ? 1 : -1), preguntados: Object.keys(preg).length };
+}
 /* ---- Panel › Cartera de licencias: los pagos programados pendientes de todos los clientes y los recibidos este mes ----
  * Lo que debe cada cliente en total (precio acordado o cuotas) ya viene en porCobrar. Sin colaboradores ni eliminados. */
 function carteraLic_(lics, mes) {
@@ -3132,7 +3171,7 @@ function panelResumen_() {
       invertidoPub: rc.invertido, recuperadoPub: rc.recuperado, registrosSemana: lics.filter(x => diasDesde_(x.registro) <= 7).length,
       terminadas: terminadas.length, compraron: compraron.length, conversion: terminadas.length ? Math.round(compraron.length * 100 / terminadas.length) : 0, ingresosTotal: r2_(todosPagos.reduce((a, p) => a + (Number(p.monto) || 0), 0)), sinVender7: lics.filter(x => x.estado !== 'vencida' && x.estado !== 'bloqueada' && x.sinVender >= 7).length },
     porMes: Object.keys(porMes).sort().slice(-6).map(k => porMes[k]), sinPago: sinPago, porCobrar: porCobrar, etiquetas: ETIQUETAS_LIC, appVer: VERSION, colaboradores: colabs.length,
-    visitas: visitasMini_(), errores: erroresMini_(), cartera: carteraLic_(lics, mes), vendedores: vendedores_().map(v => ({ codigo: v.codigo, nombre: v.nombre })),
+    visitas: visitasMini_(), errores: erroresMini_(), cartera: carteraLic_(lics, mes), opiniones: opinionesTodas_(lics), vendedores: vendedores_().map(v => ({ codigo: v.codigo, nombre: v.nombre })),
     // Las cuentas eliminadas quedan para siempre en el Panel: a los 30 días se borran sus datos (purgado), pero no el registro de que existió
     eliminadas: mRows_('Licencias').filter(l => esEliminada_(l) && l.eliminadoEl).map(l => { const p = String(l.eliminadoEl).split('|'); return { id: l.id, negocio: l.negocio, dueno: l.dueno, giro: l.giro, whatsapp: l.whatsapp, estado: 'eliminada', fecha: p[0], antes: p[1] || '', motivo: p[2] || '', inactivo: p[3] === 'inactividad', borraEl: addDiasIso_(p[0], 30), purgado: l.purgado === 'si', registro: l.registro, origen: l.origen || '', ultimaConexion: l.ultimaConexion, plus: false, giros: [], cobro: null }; }),
     avisosCli: segs.filter(x => x.tipo === 'cliente' && diasDesde_(x.fecha) <= 7).sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 10).map(x => { const l = vivas.concat(mRows_('Licencias').filter(esEliminada_)).find(k => k.id === x.negocioId) || {}; return { id: x.negocioId, negocio: l.negocio || '', fecha: x.fecha, nota: x.nota }; }),
@@ -3377,6 +3416,7 @@ function panelNegocio_(d) {
   if (f.otraPub) f.otraPub = { nombre: f.otraPub.plataforma + ' · «' + f.otraPub.nombre + '»' };
   f.campanas = camps.map(x => ({ id: x.id, nombre: x.plataforma + ' · «' + x.nombre + '»', desde: x.desde, hasta: x.hasta }));
   f.seguimiento = mRows_('Seguimiento').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
+  f.opiniones = encuestaDe_(l).r.map(x => ({ t: x.t, n: x.n, c: x.c, f: x.f }));
   f.equipos = equiposVivos_(l).map(e => ({ o: e.o, so: e.so, n: e.n, r: e.r, t: e.t })); // «Dónde lo usa»
   f.pagos = mRows_('PagosLic').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
   f.contratos = contratosDe_(l.id).map(contratoPublico_);
