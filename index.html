@@ -3972,6 +3972,7 @@ ACC.panelCatrachas = async () => {
   const pinta = x => { st.x = x; const du = x.duenos, cambio = x.anterior ? Math.round((x.visitas - x.anterior) * 100 / x.anterior) : null, mb = Math.max(1, ...x.barras.map(b => b.n));
     // Lectura: solo lo que dicen los números, sin adivinar
     const L = [];
+    if (x.robots) L.push(`No se cuentan ${x.robots} ${x.robots === 1 ? 'visita' : 'visitas'} de robots en el período: buscadores que recorren el sitio página por página. Los números de arriba son solo de personas.`);
     if (x.visitas < 50) L.push('Todavía son pocas visitas para sacar conclusiones: con menos de 50, cualquier porcentaje cambia mucho de un día a otro.');
     else { L.push(x.tasa >= 30 ? `De cada 100 personas, ${x.tasa} tocan para entrar a una tienda: el directorio sí está mandando gente a los negocios.` : x.tasa >= 10 ? `De cada 100 personas, ${x.tasa} entran a una tienda. Es un interés medio; más tiendas y mejores fotos suelen subirlo.` : `Solo ${x.tasa} de cada 100 personas entran a una tienda. La gente llega pero no encuentra qué abrir.`);
       if (cambio !== null) L.push(cambio >= 0 ? `Las visitas subieron ${cambio} % frente al período anterior.` : `Las visitas bajaron ${Math.abs(cambio)} % frente al período anterior.`); }
@@ -3995,8 +3996,12 @@ ACC.panelCatrachas = async () => {
   const carga = () => api('panelCatrachas', st.dias ? { dias: st.dias } : { desde: st.desde, hasta: st.hasta }, true).then(pinta).catch(err);
   // Rango elegido: se abre con el período que se estaba viendo; «Ver» carga (si las fechas vienen al revés, se voltean)
   const fechas = on => { const f = $('#tc-f', h.el); f.hidden = !on; f.style.display = on ? 'flex' : 'none'; };
-  $('#tc-fv', h.el).addEventListener('click', () => { let a = $('#tc-f1', h.el).value, b = $('#tc-f2', h.el).value; if (!a || !b) return toast('Elige las dos fechas', 'warn'); if (a > b) { const t = a; a = b; b = t; $('#tc-f1', h.el).value = a; $('#tc-f2', h.el).value = b; }
-    st.dias = 0; st.desde = a; st.hasta = b; $('#tc-c', h.el).innerHTML = '<div class="empty">Cargando…</div>'; carga(); });
+  const verFechas = auto => { let a = $('#tc-f1', h.el).value, b = $('#tc-f2', h.el).value; if (!a || !b) { if (!auto) toast('Elige las dos fechas', 'warn'); return; }
+    if (auto && st.x && st.x.rango && a === st.x.desde && b === st.x.hasta) return; if (a > b) { const t = a; a = b; b = t; $('#tc-f1', h.el).value = a; $('#tc-f2', h.el).value = b; }
+    st.dias = 0; st.desde = a; st.hasta = b; $('#tc-c', h.el).innerHTML = '<div class="empty">Cargando…</div>'; carga(); };
+  $('#tc-fv', h.el).addEventListener('click', () => verFechas(false));
+  // Al cambiar una fecha se carga sola: antes los números seguían siendo del período anterior hasta tocar «Ver»
+  let tFechas = 0; ['#tc-f1', '#tc-f2'].forEach(k => $(k, h.el).addEventListener('change', () => { clearTimeout(tFechas); tFechas = setTimeout(() => verFechas(true), 400); }));
   h.el.addEventListener('click', e => { const m = e.target.closest('[data-bm]'); if (m && st.x) { st.motor = m.dataset.bm; $('#tc-b', h.el).innerHTML = busc(st.x.busc, st.motor); return; }
     const b = e.target.closest('[data-d]'); if (!b) return; const k = Number(b.dataset.d); $$('#tc-d .chip', h.el).forEach(x => x.classList.toggle('on', x === b)); fechas(!k);
     if (!k) { if (!$('#tc-f1', h.el).value && st.x) { $('#tc-f1', h.el).value = st.x.desde; $('#tc-f2', h.el).value = st.x.hasta || hoy(); } return; }
@@ -4061,7 +4066,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 28; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 29; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;

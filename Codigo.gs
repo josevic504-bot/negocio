@@ -8957,6 +8957,10 @@ function panelCatrachas_(d) {
   } else { dias = [7, 30, 90].indexOf(Number(d && d.dias)) >= 0 ? Number(d.dias) : 30; desde = diaMenos_(dias - 1); }
   const antes = masDias(desde, -dias);
   let todas = []; try { todas = visitasFilas_(60000, 'tc'); } catch (e) {}
+  // Robots ya guardados (antes de que el contador del sitio los ignorara): buscadores que recorren el sitio página por página.
+  // Cada página les sale con un número de navegador nuevo, así que cada una parecía una «persona». Se descartan los que vienen en ráfaga.
+  const robots = robotsTC_(todas); if (robots.n) todas = todas.filter(x => !robots.ids[x.vid]);
+  const robotsP = robots.filas.filter(x => { const k = x.fecha.slice(0, 10); return k >= desde && k <= hasta; }).length;
   const f = todas.filter(x => { const k = x.fecha.slice(0, 10); return k >= desde && k <= hasta; }), prev = todas.filter(x => { const k = x.fecha.slice(0, 10); return k >= antes && k < desde; });
   const tipo = p => p.indexOf('tc-ir-') === 0 ? 'ir' : p.indexOf('tc-b-') === 0 ? 'buscar' : p.indexOf('tc-bajar-') === 0 ? 'bajar' : 'vista';
   const unicos = l => { const u = {}; l.forEach(x => { u[x.vid || x.fecha + x.pagina] = 1; }); return Object.keys(u).length; };
@@ -8994,7 +8998,19 @@ function panelCatrachas_(d) {
     busquedas: contar(busq, x => x.pagina.slice(5).replace(/-/g, ' ')).slice(0, 15), nBusquedas: busq.length,
     duenos: { aparecer: vistas.filter(x => x.pagina === 'tc-aparecer').length, negocio: vistas.filter(x => seccion(x.pagina) === 'Para tu negocio').length, guias: vistas.filter(x => seccion(x.pagina) === 'Guías').length,
       solicitudes: solP.length, total: sol.length, nuevas: est('nueva'), contactadas: est('contactada'), aprobadas: est('aprobada'), descartadas: est('descartada') },
-    busc: buscadoresResumen_(desde, hasta), precio: 150, plantillas: plantillas };
+    busc: buscadoresResumen_(desde, hasta), precio: 150, plantillas: plantillas, robots: robotsP };
+}
+/* Robots en las visitas de Tiendas Catrachas: un número de navegador con una sola visita, desde computadora y sin sitio de origen,
+ * que llega con al menos otros 2 iguales a 5 minutos o menos. Así entran los buscadores: muchas páginas seguidas, cada una con número nuevo.
+ * Una persona que abre una página suelta sigue contando; con el contador nuevo del sitio, los robots ya ni se guardan. */
+function robotsTC_(filas) {
+  const n = {}; filas.forEach(x => { if (x.vid) n[x.vid] = (n[x.vid] || 0) + 1; });
+  const min = x => { const t = Date.parse(String(x.fecha).slice(0, 16).replace(' ', 'T') + ':00Z'); return isNaN(t) ? null : t / 60000; };
+  const c = filas.filter(x => x.vid && n[x.vid] === 1 && x.disp === 'pc' && (x.origen || 'directo') === 'directo' && x.pagina.indexOf('tc-ir-') !== 0 && x.pagina.indexOf('tc-b-') !== 0 && x.pagina.indexOf('tc-bajar-') !== 0)
+    .map(x => ({ x: x, m: min(x) })).filter(o => o.m !== null).sort((a, b) => a.m - b.m);
+  const ids = {}, out = [];
+  c.forEach((o, i) => { let k = 0; for (let j = i - 1; j >= 0 && o.m - c[j].m <= 5; j--) k++; for (let j = i + 1; j < c.length && c[j].m - o.m <= 5; j++) k++; if (k >= 2) { ids[o.x.vid] = 1; out.push(o.x); } });
+  return { ids: ids, filas: out, n: out.length };
 }
 /* ---- Tiendas Catrachas: cómo nos encuentran en Google y Bing (veces que salió el sitio, clics y lugar en la lista, por búsqueda) ----
  * Los buscadores no le dicen al sitio qué escribió la persona: ese dato solo lo dan Search Console y Bing Webmaster.
