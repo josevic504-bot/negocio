@@ -2180,7 +2180,7 @@ function reportarError(e) {
     const st = String(e.stack || ''), m = st.split('\n').slice(0, 3).join('\n').match(/at (?:async )?([\w$.]+) \(|^([\w$.]+)@/m);
     const url = DEMO.on ? API_URL_DEFAULT : apiUrl(); if (!/supabase\.co/.test(url)) return;
     const data = { mensaje: (e.srv ? 'Servidor: ' : '') + msg, donde, contexto: S.enPanel ? 'panel' : S.enTienda || (S.tienda && !S.user) ? 'tienda' : DEMO.on ? 'prueba' : 'app',
-      tienda: S.tienda || '', lugar: m ? m[1] || m[2] : '', detalle: st.slice(0, 1500), pasos: RASTRO.slice(), version: APP_VER, equipo: errEquipo() };
+      tienda: (S.enTienda && T.id) || S.tienda || '', lugar: m ? m[1] || m[2] : '', detalle: st.slice(0, 1500), pasos: RASTRO.slice(), version: APP_VER, equipo: errEquipo() };
     fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'errorApp', token: DEMO.on ? undefined : S.token || undefined, data }), keepalive: true }).catch(() => {});
   } catch (x) {}
 }
@@ -4013,7 +4013,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 18; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 19; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4025,7 +4025,7 @@ async function panelAuto() {
   try {
     if (vis) { await (P.visDia ? panelVisitasDia(P.visDia, true) : ACC.panelVisitas({ dataset: P.visRango ? { desde: P.visRango.desde, hasta: P.visRango.hasta } : { k: String(P.visDias || 7) } }, true)); P.auto = false; return; }
     const d = await api('panelResumen', {}, true);
-    if (JSON.stringify(d) !== JSON.stringify(P.d) && !pnOcupado()) { const y = window.scrollY; P.d = d; P.pl = d.plantillas || P.pl; panelPinta(); const e = $('#pn-esp'); if (e && P.esp) e.innerHTML = pnEspacioHTML(P.esp); window.scrollTo(0, y); }
+    if (JSON.stringify(d) !== JSON.stringify(P.d) && !pnOcupado()) { const y = window.scrollY; P.d = d; P.pl = d.plantillas || P.pl; panelPinta(); if (P.esp) pnEspPinta(); window.scrollTo(0, y); }
   } catch (e) {}
   P.auto = false;
 }
@@ -4033,7 +4033,7 @@ setInterval(panelAuto, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) panelAuto(); });
 // Espacio usado en Supabase: se pide aparte para no atrasar el Panel; si falla, la tarjeta simplemente no sale
 async function panelEspacio() {
-  try { P.esp = await api('panelEspacio', {}, true); const el = $('#pn-esp'); if (el) el.innerHTML = pnEspacioHTML(P.esp); } catch (e) { console.log('Espacio no disponible', e); }
+  try { P.esp = await api('panelEspacio', {}, true); pnEspPinta(); } catch (e) { console.log('Espacio no disponible', e); }
 }
 function panelPinta() {
   const d = P.d; if (!d) return;
@@ -4304,9 +4304,55 @@ const pnBytes = b => (b >= 1e9 ? (b / 1073741824).toFixed(2) + ' GB' : (b / 1048
 function pnEspacioHTML(e) {
   if (!e) return '';
   const fila = (t, u, m, nota) => { const pct = Math.round(u * 1000 / m) / 10, c = pct >= 90 ? 'var(--bad)' : pct >= 70 ? 'var(--warn)' : 'var(--ok)'; return `<div class="pn-esp-f"><div class="pn-esp-t"><b>${t}</b><span>${pnBytes(u)} de ${pnBytes(m)}</span></div><div class="pn-prog"><span style="width:${Math.min(100, pct)}%;background:${c}"></span></div><small>${pct}% usado · ${nota}</small></div>`; };
-  const db = Number(e.db) || 0, arch = Number(e.arch) || 0, n = Number(e.archN) || 0;
-  return `<div class="pn-h">Espacio en Supabase <a style="color:var(--mut)">plan gratis</a></div><div class="pn-card pn-esp">${fila('Base de datos', db, ESP_MAX.db, db < ESP_MAX.db ? 'quedan ' + pnBytes(ESP_MAX.db - db) : 'límite alcanzado')}${fila('Archivos y fotos', arch, ESP_MAX.arch, n + ' archivo' + (n === 1 ? '' : 's'))}</div>`;
+  const db = Number(e.db) || 0, arch = Number(e.arch) || 0, n = Number(e.archN) || 0, u = e.uso;
+  return `<div class="pn-h">Uso de Supabase <a style="color:var(--mut)">plan gratis${u ? ' · ' + esc(fMes(u.mes).split(' ')[0].toLowerCase()) : ''}</a></div><div class="pn-card pn-esp">${fila('Base de datos', db, ESP_MAX.db, db < ESP_MAX.db ? 'quedan ' + pnBytes(ESP_MAX.db - db) : 'límite alcanzado')}${fila('Archivos y fotos', arch, ESP_MAX.arch, n + ' archivo' + (n === 1 ? '' : 's'))}${u ? pnUsoFilas(u) : ''}</div>`;
 }
+/* ---- Uso de Supabase: llamadas y datos que respondió el servidor en el mes (los cuenta la función «api», tabla UsoServidor) ----
+   La raya marca dónde se llegaría a fin de mes a este ritmo. Alerta: a partir de 3 días contando, si el mes va a pasar del 80 %. */
+const pnNum = n => Math.round(Number(n) || 0).toLocaleString('en-US');
+const pnUsoPct = (u, k) => { const lim = k === 'b' ? Number(u.limBytes) : Number(u.limLlamadas), act = Number(k === 'b' ? u.bytes : u.llamadas) || 0, pr = Number(k === 'b' ? u.proyBytes : u.proyLlamadas) || 0; return { act: act * 100 / lim, proy: pr * 100 / lim, actN: act, prN: pr, lim }; };
+const pnUsoAlerta = u => !!u && Number(u.transc) >= 3 && ['l', 'b'].some(k => { const x = pnUsoPct(u, k); return x.proy >= 80 || x.act >= 80; });
+function pnUsoFilas(u) {
+  const barra = (t, k, txtAct, txtLim, txtPr) => {
+    const x = pnUsoPct(u, k), al = (x.proy >= 80 || x.act >= 80) && Number(u.transc) >= 3, c = x.act >= 80 || al ? 'var(--bad)' : x.act >= 60 || x.proy >= 60 ? 'var(--warn)' : 'var(--ok)', pp = Math.min(100, x.proy);
+    const pocos = Number(u.transc) < 1; // con menos de un día contando la proyección no dice mucho
+    return `<div class="pn-esp-f"><div class="pn-esp-t"><b>${t}</b><span>${txtAct} de ${txtLim}</span></div><div class="pn-prog" style="position:relative"><span style="width:${Math.max(0.5, Math.min(100, x.act))}%;background:${c}"></span>${pocos ? '' : `<i title="A este ritmo, a fin de mes" style="position:absolute;top:-3px;bottom:-3px;left:calc(${pp}% - 1px);width:2px;background:var(--txt, #222);opacity:.55;border-radius:2px"></i>`}</div>
+      <small>${(Math.round(x.act * 10) / 10)}% usado${pocos ? ' · la proyección sale después del primer día' : ` · ${al ? '<span style="color:var(--bad)"><b>' : ''}a este ritmo: ${txtPr} a fin de mes (${Math.round(x.proy)}%)${al ? '</b></span>' : ''}`}</small></div>`;
+  };
+  const gb = b => (Number(b) / 1073741824).toFixed(2) + ' GB', inicioMes = u.mes + '-01';
+  return barra('Llamadas al servidor', 'l', pnNum(u.llamadas), '500,000', pnNum(u.proyLlamadas)) + barra('Datos enviados', 'b', gb(u.bytes), '5 GB', gb(u.proyBytes)) +
+    `<button class="pn-it" data-a="panelUso" style="border:0;margin-top:2px;padding-left:0;background:none"><span class="pn-ico" style="background:var(--pri2)">${ic('chart', 18)}</span><div><b>Ver qué gasta más</b><small>Por día, por función y por negocio</small></div>${ic('right', 16)}</button>
+    <small class="hint" style="display:block;margin-top:6px">${u.desde > inicioMes ? `Se cuenta desde el ${esc(fCorta(u.desde))}. ` : ''}La raya marca dónde llegarías a fin de mes a este ritmo. Llamadas y datos los cuenta el servidor de Negocio VM (sin las fotos que se ven en las tiendas); el cupo es de toda la organización y SarFact también lo usa.</small>`;
+}
+function pnUsoAlertaHTML(e) {
+  const u = e && e.uso; if (!pnUsoAlerta(u)) return '';
+  const l = pnUsoPct(u, 'l'), b = pnUsoPct(u, 'b'), x = l.proy >= b.proy ? l : b, que = x === l ? 'Llamadas al servidor' : 'Datos enviados';
+  // ¿Qué día se acabaría? (a este ritmo)
+  const porDia = x.actN / Number(u.transc), faltan = porDia > 0 ? (x.lim - x.actN) / porDia : 0, dia = new Date(Date.now() + faltan * 864e5);
+  const cuando = x.act >= 100 ? 'ya pasó el plan gratis' : x.proy >= 100 ? 'a este ritmo se acaba el plan gratis el ' + dia.getDate() + ' de ' + fMes(u.mes).split(' ')[0].toLowerCase() : `a este ritmo llega al ${Math.round(x.proy)}% del plan gratis a fin de mes`;
+  return `<div class="pn-card" style="margin-bottom:10px"><button class="pn-it" data-a="panelUso" style="background:#fff4f4;box-shadow:inset 4px 0 0 var(--bad)"><span class="pn-ico" style="background:var(--badb);color:var(--bad)">${ic('alert', 18)}</span><div><b>Supabase cerca del límite</b><small style="white-space:normal">${que}: ${cuando}</small></div><span class="pn-n" style="background:var(--bad)">!</span></button></div>`;
+}
+function pnEspPinta() { const el = $('#pn-esp'); if (el) el.innerHTML = pnEspacioHTML(P.esp); const al = $('#pn-uso-al'); if (al) al.innerHTML = pnUsoAlertaHTML(P.esp); }
+const USO_NOM = { pendientes: 'Revisar pedidos y mensajes nuevos', bootstrap: 'Abrir el programa', inicio: 'Pantalla de Inicio', panelResumen: 'Panel: resumen (se actualiza solo)', venta: 'Vender', guardar: 'Guardar', tiendaInfo: 'Tiendas en línea (visitas)', visita: 'Contador de visitas', errorApp: 'Errores de la app', login: 'Entrar', panelEspacio: 'Panel: uso de Supabase', panelVisitas: 'Panel: visitas', chat: 'Chat de la tienda', chatVer: 'Chat de la tienda', soporteVer: 'Chat de soporte', panelSoporteVer: 'Panel: chat de soporte', panelNegocio: 'Panel: ficha del cliente', reporte: 'Reportes', GET: 'Revisión del servidor', mesas: 'Mesas', cocina: 'Cocina', misPedidos: 'Tienda: mis pedidos', pedir: 'Tienda: pedidos' };
+ACC.panelUso = async () => {
+  let rango = 'mes', d = null;
+  const h = hoja({ titulo: 'Qué gasta más', ancho: 1, html: '<div class="empty">Cargando…</div>' });
+  const lista = (l, total, nom) => l.length ? `<div class="list">${l.map(x => { const pct = total ? Math.round(x.llamadas * 100 / total) : 0; return `<div class="li"><div class="tx"><b>${esc(nom(x))}</b><small>${pnNum(x.llamadas)} llamadas · ${(Number(x.bytes) / 1048576).toFixed(1)} MB</small><div class="pn-prog" style="margin-top:6px"><span style="width:${Math.max(1, pct)}%;background:var(--pri)"></span></div></div><b style="font-size:14px">${pct}%</b></div>`; }).join('')}</div>` : '<div class="empty">Sin datos todavía</div>';
+  const nomNeg = x => x.k === 'PANEL' ? 'Panel Molina (tú)' : x.k === 'SIN' ? 'Sin sesión (tiendas, registro, visitas)' : x.k === 'TAREAS' ? 'Tareas automáticas (respaldos, resumen)' : x.nombre || x.k;
+  const nomAcc = x => USO_NOM[x.k] || x.k;
+  const pinta = () => {
+    const dias = d.dias || [], mx = Math.max(1, ...dias.map(x => Number(x.llamadas)));
+    h.b.innerHTML = `<div class="chips" style="margin-bottom:12px">${[['mes', 'Este mes'], ['7', '7 días'], ['hoy', 'Hoy']].map(([k, t]) => `<button class="chip ${k === rango ? 'on' : ''}" data-r="${k}">${t}</button>`).join('')}</div>
+      <div class="sec-t"><h3>Llamadas por día</h3></div>
+      ${dias.length ? `<div class="pn-card" style="height:130px;display:flex;align-items:flex-end;gap:4px;padding:14px 12px 10px">${dias.map(x => `<div title="${esc(fCorta(x.dia))}: ${pnNum(x.llamadas)} llamadas" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0"><small style="font-size:9px;color:var(--mut)">${Number(x.llamadas) >= 1000 ? Math.round(x.llamadas / 100) / 10 + 'k' : x.llamadas}</small><span style="width:100%;border-radius:4px 4px 0 0;height:${Math.max(2, Math.round(Number(x.llamadas) * 84 / mx))}px;background:var(--pri)"></span><small style="font-size:9px;color:var(--mut)">${Number(x.dia.slice(8))}</small></div>`).join('')}</div>` : '<div class="empty">Sin datos todavía</div>'}
+      <div class="sec-t"><h3>Por negocio</h3></div>${lista(d.negocios || [], Number(d.total), nomNeg)}
+      <div class="sec-t"><h3>Por función</h3></div>${lista(d.acciones || [], Number(d.total), nomAcc)}
+      <small class="hint">${rango === 'hoy' ? 'Hoy' : rango === '7' ? 'Últimos 7 días' : 'Este mes'}: ${pnNum(d.total)} llamadas en total. Cada teléfono con el programa abierto pregunta cada 30 segundos si hay pedidos o mensajes nuevos: un negocio con varios teléfonos abiertos todo el día gasta más.</small>`;
+  };
+  const cargar = async () => { d = await api('panelUso', { rango }, true); pinta(); };
+  h.b.addEventListener('click', async e => { const c = e.target.closest('[data-r]'); if (!c || c.dataset.r === rango) return; rango = c.dataset.r; h.b.innerHTML = '<div class="empty">Cargando…</div>'; try { await cargar(); } catch (x) { err(x); } });
+  try { await cargar(); } catch (x) { h.b.innerHTML = `<div class="empty">${esc(x.message || 'No se pudo cargar')}</div>`; }
+};
 function pnDashboard(d) {
   const k = d.kpis, res = k.resultadoMes || 0;
   const pend = [];
@@ -4340,6 +4386,7 @@ function pnDashboard(d) {
       <div class="pn-k"><small><span class="pn-dot" style="background:var(--pri)"></span>Conversión</small><b>${k.terminadas ? k.conversion + '%' : '—'}</b><i>${k.terminadas ? `${k.compraron} de ${k.terminadas} compraron` : 'ninguna prueba ha terminado'}</i></div>
     </div>
     <div class="pn-h">Pendientes ${pend.length ? `<a>${pnPendN(d) + atender + (k.sinVender7 || 0)}</a>` : ''}</div>
+    <div id="pn-uso-al">${pnUsoAlertaHTML(P.esp)}</div>
     ${pend.length ? `<div class="pn-card">${pend.join('')}</div>` : `<div class="pn-card pn-vacio">${ic('check', 18)} Todo al día: nada pendiente</div>`}
     ${(d.comprobantes || []).length ? `<div id="pn-comp">${panelComprobantesHTML(d.comprobantes)}</div>` : ''}
     <div id="pn-esp">${pnEspacioHTML(P.esp)}</div>
