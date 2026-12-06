@@ -8947,9 +8947,17 @@ function plantillaTC_(r) {
   return i + 1;
 }
 function panelCatrachas_(d) {
-  const dias = [7, 30, 90].indexOf(Number(d && d.dias)) >= 0 ? Number(d.dias) : 30, desde = diaMenos_(dias - 1), antes = diaMenos_(2 * dias - 1);
+  // Período: los últimos 7, 30 o 90 días, o un rango de fechas elegido (desde–hasta, máximo un año y nunca después de hoy)
+  const esDia = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')), masDias = (k, n) => { const t = new Date(k + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const hoyK = diaMenos_(0); let dias, desde, hasta = hoyK, rango = false;
+  if (d && esDia(d.desde) && esDia(d.hasta)) {
+    desde = d.desde; hasta = d.hasta; if (hasta > hoyK) hasta = hoyK; if (desde > hasta) desde = hasta;
+    dias = Math.round((new Date(hasta + 'T12:00:00Z') - new Date(desde + 'T12:00:00Z')) / 86400000) + 1;
+    if (dias > 366) { dias = 366; desde = masDias(hasta, -365); } rango = true;
+  } else { dias = [7, 30, 90].indexOf(Number(d && d.dias)) >= 0 ? Number(d.dias) : 30; desde = diaMenos_(dias - 1); }
+  const antes = masDias(desde, -dias);
   let todas = []; try { todas = visitasFilas_(60000, 'tc'); } catch (e) {}
-  const f = todas.filter(x => x.fecha.slice(0, 10) >= desde), prev = todas.filter(x => { const k = x.fecha.slice(0, 10); return k >= antes && k < desde; });
+  const f = todas.filter(x => { const k = x.fecha.slice(0, 10); return k >= desde && k <= hasta; }), prev = todas.filter(x => { const k = x.fecha.slice(0, 10); return k >= antes && k < desde; });
   const tipo = p => p.indexOf('tc-ir-') === 0 ? 'ir' : p.indexOf('tc-b-') === 0 ? 'buscar' : p.indexOf('tc-bajar-') === 0 ? 'bajar' : 'vista';
   const unicos = l => { const u = {}; l.forEach(x => { u[x.vid || x.fecha + x.pagina] = 1; }); return Object.keys(u).length; };
   const vistas = f.filter(x => tipo(x.pagina) === 'vista'), clics = f.filter(x => tipo(x.pagina) === 'ir'), busq = f.filter(x => tipo(x.pagina) === 'buscar');
@@ -8962,9 +8970,10 @@ function panelCatrachas_(d) {
   vistas.forEach(x => { if (x.pagina.indexOf('tc-t-') === 0) tt(x.pagina.slice(5)).vistas++; });
   clics.forEach(x => { tt(x.pagina.slice(6)).clics++; });
   const barras = [];
-  if (dias <= 30) { for (let i = dias - 1; i >= 0; i--) { const k = diaMenos_(i); barras.push({ k: k, n: vistas.filter(x => x.fecha.slice(0, 10) === k).length }); } }
-  else { for (let w = 12; w >= 0; w--) { const a = diaMenos_(w * 7 + 6), b = diaMenos_(w * 7); if (b >= desde) barras.push({ k: a < desde ? desde : a, n: vistas.filter(x => { const k = x.fecha.slice(0, 10); return k >= a && k <= b; }).length, semana: true }); } }
-  const sol = mRows_('Solicitudes'), solP = sol.filter(s => String(s.fecha).slice(0, 10) >= desde), est = e => sol.filter(s => s.estado === e).length;
+  const porDia = {}; vistas.forEach(x => { const k = x.fecha.slice(0, 10); porDia[k] = (porDia[k] || 0) + 1; });
+  if (dias <= 31) { for (let i = dias - 1; i >= 0; i--) { const k = masDias(hasta, -i); barras.push({ k: k, n: porDia[k] || 0 }); } }
+  else { for (let w = Math.ceil(dias / 7) - 1; w >= 0; w--) { const a0 = masDias(hasta, -(w * 7 + 6)), b = masDias(hasta, -w * 7), a = a0 < desde ? desde : a0; let n = 0; for (let k = a; k <= b; k = masDias(k, 1)) n += porDia[k] || 0; barras.push({ k: a, n: n, semana: true }); } }
+  const sol = mRows_('Solicitudes'), solP = sol.filter(s => { const k = String(s.fecha).slice(0, 10); return k >= desde && k <= hasta; }), est = e => sol.filter(s => s.estado === e).length;
   const personas = unicos(vistas), queEntran = unicos(clics);
   // Plantillas de Excel: vistas de cada página, descargas y toques para comprar la contraseña
   const bajadas = f.filter(x => tipo(x.pagina) === 'bajar'), verPl = vistas.filter(x => seccion(x.pagina) === 'Plantillas');
@@ -8977,7 +8986,7 @@ function panelCatrachas_(d) {
   const plantillas = { vistas: verPl.length, personas: personasPl, bajadas: desc.length, personasBajan: personasBajan, wa: toques.length,
     tasa: personasPl ? Math.min(100, Math.round(personasBajan * 100 / personasPl)) : 0,
     lista: PL.filter(Boolean).sort((a, b) => b.bajadas - a.bajadas || b.vistas - a.vistas || a.n - b.n) };
-  return { dias: dias, desde: desde, visitas: vistas.length, personas: personas, anterior: prev.filter(x => tipo(x.pagina) === 'vista').length,
+  return { dias: dias, desde: desde, hasta: hasta, rango: rango, visitas: vistas.length, personas: personas, anterior: prev.filter(x => tipo(x.pagina) === 'vista').length,
     clics: clics.length, personasClic: queEntran, tasa: personas ? Math.round(queEntran * 100 / personas) : 0,
     cel: vistas.length ? Math.round(vistas.filter(x => x.disp !== 'pc').length * 100 / vistas.length) : 0,
     barras: barras, secciones: contar(vistas, x => seccion(x.pagina)), origen: contar(vistas, x => x.origen).slice(0, 8),
@@ -8985,12 +8994,12 @@ function panelCatrachas_(d) {
     busquedas: contar(busq, x => x.pagina.slice(5).replace(/-/g, ' ')).slice(0, 15), nBusquedas: busq.length,
     duenos: { aparecer: vistas.filter(x => x.pagina === 'tc-aparecer').length, negocio: vistas.filter(x => seccion(x.pagina) === 'Para tu negocio').length, guias: vistas.filter(x => seccion(x.pagina) === 'Guías').length,
       solicitudes: solP.length, total: sol.length, nuevas: est('nueva'), contactadas: est('contactada'), aprobadas: est('aprobada'), descartadas: est('descartada') },
-    busc: buscadoresResumen_(desde), precio: 150, plantillas: plantillas };
+    busc: buscadoresResumen_(desde, hasta), precio: 150, plantillas: plantillas };
 }
 /* ---- Tiendas Catrachas: cómo nos encuentran en Google y Bing (veces que salió el sitio, clics y lugar en la lista, por búsqueda) ----
  * Los buscadores no le dicen al sitio qué escribió la persona: ese dato solo lo dan Search Console y Bing Webmaster.
  * Los totales salen de las filas sin búsqueda (son los reales: los buscadores esconden las búsquedas muy raras). */
-function buscadoresResumen_(desde) {
+function buscadoresResumen_(desde, hasta) {
   let filas = []; try { filas = mRows_('Buscadores'); } catch (e) { return null; }
   const P = PropertiesService.getScriptProperties(); let est = {}; try { est = JSON.parse(P.getProperty('BUSCADORES_ESTADO') || '{}') || {}; } catch (e) {}
   const n = v => Number(v) || 0, r1 = v => Math.round(v * 10) / 10, out = { cuando: est.cuando || '', motores: {}, consultas: [] }, Q = {};
@@ -8999,7 +9008,7 @@ function buscadoresResumen_(desde) {
     filas.forEach(f => {
       if (f.motor !== m) return;
       if (!f.consulta && f.fecha > tot.hasta && (n(f.impresiones) || n(f.clics))) tot.hasta = f.fecha; // último día con datos, aunque quede fuera del período
-      if (f.fecha < desde) return;
+      if (f.fecha < desde || (hasta && f.fecha > hasta)) return;
       const imp = n(f.impresiones), cl = n(f.clics), pos = n(f.posicion);
       if (!f.consulta) { tot.imp += imp; tot.clics += cl; tot.dias++; if (pos && imp) { pp += pos * imp; peso += imp; } return; }
       if (/\b(site|inurl|intitle):/i.test(f.consulta)) return; // búsquedas de programas automáticos, no de personas

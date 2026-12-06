@@ -3929,8 +3929,9 @@ function panelErrorAvisar(g, reales) {
 /* ---- Panel: mensajes a los negocios ---- */
 // Tiendas Catrachas: análisis del sitio (visitas, clics a tiendas, búsquedas, interés de dueños) para ver si el directorio es viable
 ACC.panelCatrachas = async () => {
-  const st = { dias: 30, motor: 'todos', x: null, plAbierto: false };
-  const h = hoja({ titulo: 'Análisis de Tiendas Catrachas', ancho: 1, html: `<div class="chips" id="tc-d">${[[7, '7 días'], [30, '30 días'], [90, '90 días']].map(([k, t]) => `<button type="button" class="chip ${k === st.dias ? 'on' : ''}" data-d="${k}">${t}</button>`).join('')}</div><div id="tc-c"><div class="empty">Cargando…</div></div>` });
+  const st = { dias: 30, desde: '', hasta: '', motor: 'todos', x: null, plAbierto: false };
+  const h = hoja({ titulo: 'Análisis de Tiendas Catrachas', ancho: 1, html: `<div class="chips" id="tc-d">${[[7, '7 días'], [30, '30 días'], [90, '90 días'], [0, ic('cal', 14) + ' Elegir fechas']].map(([k, t]) => `<button type="button" class="chip ${k === st.dias ? 'on' : ''}" data-d="${k}">${t}</button>`).join('')}</div>
+    <div id="tc-f" hidden style="display:none;gap:8px;align-items:flex-end;margin-top:9px;flex-wrap:wrap"><label class="fld" style="flex:1;min-width:130px;margin:0"><span>Desde</span><input type="date" id="tc-f1" max="${hoy()}"></label><label class="fld" style="flex:1;min-width:130px;margin:0"><span>Hasta</span><input type="date" id="tc-f2" max="${hoy()}"></label><button type="button" class="btn pri" id="tc-fv" style="height:46px">Ver</button></div><div id="tc-c"><div class="empty">Cargando…</div></div>` });
   const filas = (l, max, vacio) => l.length ? `<div class="pn-card pn-ori" style="width:100%">${l.map((o, i) => `<div><em>${esc(o.k)}</em><span style="width:${Math.max(8, Math.round(o.n * 110 / max))}px;opacity:${Math.max(.35, 1 - i * .12)}"></span><b>${o.n}</b></div>`).join('')}</div>` : `<div class="empty">${vacio}</div>`;
   // Cómo nos encuentran en buscadores: lo que la gente escribió en Google y Bing (lo trae una tarea diaria; el sitio no puede saberlo por sí solo)
   const NB = { google: 'Google', bing: 'Bing' }, lugar = p => p ? Math.round(p) + '.º' : '—';
@@ -3982,7 +3983,7 @@ ACC.panelCatrachas = async () => {
     $('#tc-c', h.el).innerHTML = `<div class="pn-g2" style="margin-top:12px"><div class="pn-k"><small>Visitas</small><b>${x.visitas}</b><i>${cambio === null ? 'sin período anterior' : (cambio >= 0 ? '+' : '') + cambio + ' % vs. antes'}</i></div><div class="pn-k"><small>Personas distintas</small><b>${x.personas}</b><i>${x.cel} % desde celular</i></div>
       <div class="pn-k"><small>Clics a tiendas</small><b>${x.clics}</b><i>${x.personasClic} ${x.personasClic === 1 ? 'persona' : 'personas'}</i></div><div class="pn-k"><small>Entran a una tienda</small><b>${x.tasa} %</b><i>de quienes visitan</i></div></div>
       <div class="pn-h">Lectura</div><div class="pn-card" style="width:100%;padding:10px 16px">${L.map(t => `<p class="sm" style="margin:6px 0">${esc(t)}</p>`).join('')}</div>
-      <div class="pn-h">Visitas por ${x.barras[0] && x.barras[0].semana ? 'semana' : 'día'}</div><div class="pn-card" style="width:100%;padding:14px 16px 10px"><div style="display:flex;align-items:flex-end;gap:2px;height:70px">${x.barras.map(b => `<span title="${esc(fFechaC(b.k))}: ${b.n}" style="flex:1;min-width:2px;border-radius:3px 3px 0 0;background:var(--pri);opacity:${b.n ? 1 : .15};height:${Math.max(3, Math.round(b.n * 70 / mb))}px"></span>`).join('')}</div><small class="mut">Del ${esc(fFechaC(x.desde))} a hoy</small></div>
+      <div class="pn-h">Visitas por ${x.barras[0] && x.barras[0].semana ? 'semana' : 'día'}</div><div class="pn-card" style="width:100%;padding:14px 16px 10px"><div style="display:flex;align-items:flex-end;gap:2px;height:70px">${x.barras.map(b => `<span title="${esc(fFechaC(b.k))}: ${b.n}" style="flex:1;min-width:2px;border-radius:3px 3px 0 0;background:var(--pri);opacity:${b.n ? 1 : .15};height:${Math.max(3, Math.round(b.n * 70 / mb))}px"></span>`).join('')}</div><small class="mut">Del ${esc(fFechaC(x.desde))} ${x.rango && x.hasta !== hoy() ? 'al ' + esc(fFechaC(x.hasta)) : 'a hoy'}${x.rango ? ' · ' + x.dias + (x.dias === 1 ? ' día' : ' días') : ''}</small></div>
       <div class="pn-h">Qué parte del sitio ven</div>${filas(x.secciones, Math.max(1, ...x.secciones.map(o => o.n)), 'Sin visitas en este período')}
       <div class="pn-h">Tiendas más vistas</div>${x.tiendas.length ? `<div class="list">${x.tiendas.map(t => `<div class="li"><div class="tx"><b>${esc(t.negocio)}</b><small>${t.vistas} ${t.vistas === 1 ? 'vista' : 'vistas'} de su ficha · ${t.clics} ${t.clics === 1 ? 'clic' : 'clics'} para entrar</small></div></div>`).join('')}</div>` : '<div class="empty">Todavía ninguna tienda ha recibido visitas desde el directorio</div>'}
       <div class="pn-h">Lo que buscan (${x.nBusquedas})</div>${filas(x.busquedas, Math.max(1, ...x.busquedas.map(o => o.n)), 'Nadie ha usado el buscador')}
@@ -3991,9 +3992,15 @@ ACC.panelCatrachas = async () => {
       ${plantillas(x.plantillas)}
       <div class="pn-h">Interés de los negocios</div><div class="pn-g2"><div class="pn-k"><small>Vieron «Aparece aquí»</small><b>${du.aparecer}</b><i>${du.solicitudes} ${du.solicitudes === 1 ? 'solicitud' : 'solicitudes'}</i></div><div class="pn-k"><small>Vieron «Para tu negocio»</small><b>${du.negocio}</b><i>${du.guias} en guías</i></div></div>
       <button class="pn-card" data-a="panelSolicitudes" style="width:100%;text-align:left;padding:12px 16px"><b>Solicitudes en total: ${du.total}</b><small style="display:block">${du.nuevas} nuevas · ${du.contactadas} contactadas · ${du.aprobadas} aprobadas · ${du.descartadas} descartadas</small></button>`; };
-  const carga = () => api('panelCatrachas', { dias: st.dias }, true).then(pinta).catch(err);
+  const carga = () => api('panelCatrachas', st.dias ? { dias: st.dias } : { desde: st.desde, hasta: st.hasta }, true).then(pinta).catch(err);
+  // Rango elegido: se abre con el período que se estaba viendo; «Ver» carga (si las fechas vienen al revés, se voltean)
+  const fechas = on => { const f = $('#tc-f', h.el); f.hidden = !on; f.style.display = on ? 'flex' : 'none'; };
+  $('#tc-fv', h.el).addEventListener('click', () => { let a = $('#tc-f1', h.el).value, b = $('#tc-f2', h.el).value; if (!a || !b) return toast('Elige las dos fechas', 'warn'); if (a > b) { const t = a; a = b; b = t; $('#tc-f1', h.el).value = a; $('#tc-f2', h.el).value = b; }
+    st.dias = 0; st.desde = a; st.hasta = b; $('#tc-c', h.el).innerHTML = '<div class="empty">Cargando…</div>'; carga(); });
   h.el.addEventListener('click', e => { const m = e.target.closest('[data-bm]'); if (m && st.x) { st.motor = m.dataset.bm; $('#tc-b', h.el).innerHTML = busc(st.x.busc, st.motor); return; }
-    const b = e.target.closest('[data-d]'); if (!b) return; st.dias = Number(b.dataset.d); $$('#tc-d .chip', h.el).forEach(x => x.classList.toggle('on', x === b)); carga(); });
+    const b = e.target.closest('[data-d]'); if (!b) return; const k = Number(b.dataset.d); $$('#tc-d .chip', h.el).forEach(x => x.classList.toggle('on', x === b)); fechas(!k);
+    if (!k) { if (!$('#tc-f1', h.el).value && st.x) { $('#tc-f1', h.el).value = st.x.desde; $('#tc-f2', h.el).value = st.x.hasta || hoy(); } return; }
+    st.dias = k; carga(); });
   h.el.addEventListener('toggle', e => { if (e.target.id === 'tc-pl') st.plAbierto = e.target.open; }, true);
   carga();
 };
@@ -4054,7 +4061,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 27; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 28; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
