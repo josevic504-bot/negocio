@@ -250,7 +250,7 @@ Deno.serve(async (req) => {
     let body: any;
     try { body = JSON.parse(await req.text() || '{}'); } catch (_e) { return json({ ok: false, error: 'Solicitud inválida' }, { action: 'invalida' }); }
     if (body && typeof body === 'object') body.ip = huellaIp(req); // huella de la conexión (para frenar intentos de PIN); nunca se guarda la dirección
-    const llamada = body && typeof body === 'object' ? { action: body.action, tarea: body.tarea, token: body.token, panel: body.panel, data: { tienda: body.data && body.data.tienda } } : {};
+    const llamada = body && typeof body === 'object' ? { action: body.action, tarea: body.tarea, token: body.token, panel: body.panel, data: { tienda: body.data && (body.data.negocio || body.data.tienda) } } : {}; // en la tienda pública el negocio viene en data.negocio
     return json(await s.atender(body), llamada);
   } catch (e) {
     console.log('Error del servidor:', String(e && (e as Error).stack || e));
