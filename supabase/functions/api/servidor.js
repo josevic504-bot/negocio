@@ -399,7 +399,7 @@ function RECORDATORIOS_(ids) {
   /* ---------- Respaldos de cada negocio y copiar productos entre negocios (Panel) ----------
    * Respaldos (lista) y RespaldoDatos (la copia completa en JSON) son tablas por negocio que el Codigo.gs no usa.
    * Copia diaria automática (tarea respaldosDia, 2 a. m.): se guardan 7 diarias, 4 semanales y 4 manuales/«antes de restaurar». */
-  const HERR = ['panelRespaldos', 'panelRespaldoHacer', 'panelRespaldoRestaurar', 'panelRespaldoDatos', 'panelCopiarInfo', 'panelCopiarProductos', 'panelRespaldosResumen', 'panelRespaldarTodos', 'panelRespaldoConfig', 'panelEspacio', 'panelUso', 'panelFunciones'];
+  const HERR = ['panelRespaldos', 'panelRespaldoHacer', 'panelRespaldoRestaurar', 'panelRespaldoDatos', 'panelCopiarInfo', 'panelCopiarProductos', 'panelRespaldosResumen', 'panelRespaldarTodos', 'panelRespaldoConfig', 'panelEspacio', 'panelUso', 'panelFunciones', 'panelTC'];
   const GUARDA = { diario: 7, semanal: 4, manual: 4, antes: 4 };
   const guardaDe = Rq => { let g = {}; try { g = JSON.parse((Rq && Rq.props.RESP_GUARDA) || '{}') || {}; } catch (e) {} const o = {}; Object.keys(GUARDA).forEach(k => { const n = Number(g[k]); o[k] = n >= 1 && n <= 60 ? Math.floor(n) : GUARDA[k]; }); return o; };
   const jsonProp = (Rq, k, def) => { try { return JSON.parse(Rq.props[k] || '') || def; } catch (e) { return def; } };
@@ -600,6 +600,26 @@ function RECORDATORIOS_(ids) {
     }
     return out;
   }
+  /* Panel › «Revisar Tiendas Catrachas»: las tiendas que encendieron el directorio, con lo que Vic marcó (Licencias.catrachas)
+     y sus productos con foto que se ven en la tienda (para ocultar alguno solo del directorio). */
+  async function tcRevisar() {
+    const desde = fechaMenos(30).slice(0, 10), mm = (await db.cargar({ m: ['Licencias', 'Visitas'] })).m, vis = {};
+    (mm.Visitas || []).forEach(v => { if (String(v.pagina || '').indexOf('t-') === 0 && String(v.fecha || '').slice(0, 10) >= desde) vis[v.pagina] = (vis[v.pagina] || 0) + 1; });
+    const lics = (mm.Licencias || []).filter(l => negValido(l.id) && !l.eliminadoEl && ['eliminada', 'duplicada'].indexOf(String(l.estado).trim().toLowerCase()) < 0), out = [];
+    const sino = v => v === true || ['si', 'sí', 'true', '1'].indexOf(String(v).toLowerCase()) >= 0;
+    for (let i = 0; i < lics.length; i += 10) {
+      const lote = lics.slice(i, i + 10), r = await db.cargar({ n: Object.fromEntries(lote.map(l => [l.id, ['Config', 'Productos']])) });
+      lote.forEach(l => {
+        const x = r.n[l.id] || {}, cfg = {}; (x.Config || []).forEach(c => { cfg[c.clave] = c.valor; });
+        if (cfg.dirOn !== 'si') return;
+        let m = {}; try { m = JSON.parse(l.catrachas || '{}') || {}; } catch (e) {}
+        const ocultos = Array.isArray(m.x) ? m.x.map(String) : [];
+        const ps = (x.Productos || []).filter(p => activoP(p) && sino(p.tienda) && p.foto).map(p => ({ id: String(p.id), nombre: p.nombre, precio: Number(p.precio) || 0, foto: p.foto, creado: String(p.creado || '').slice(0, 10), oculto: ocultos.indexOf(String(p.id)) >= 0 }));
+        out.push({ id: l.id, negocio: cfg.nombre || l.negocio, giro: l.giro, ciudad: cfg.dirCiudad || '', visitas: vis['t-' + String(l.id).toLowerCase()] || 0, destacada: m.d === 1, oculta: m.o === 1, productos: ps });
+      });
+    }
+    return out.sort((a, b) => (b.destacada - a.destacada) || b.visitas - a.visitas);
+  }
   // Módulo de Respaldos del Panel: cómo salió la noche, cuánto ocupa y el último respaldo de cada negocio
   async function resumenRespaldos(Rq) {
     const lics = await licsVivas(), hoy = ahoraHN().slice(0, 10);
@@ -640,6 +660,7 @@ function RECORDATORIOS_(ids) {
         return { ok: true, data: e };
       }
       if (a === 'panelFunciones') return { ok: true, data: await funcionesTodos() };
+      if (a === 'panelTC') return { ok: true, data: await tcRevisar() };
       if (a === 'panelUso') { if (!db.uso) throw new Error('Falta actualizar la función del servidor'); return { ok: true, data: await db.uso({ rango: ['mes', '7', 'hoy'].indexOf(d.rango) >= 0 ? d.rango : 'mes' }) }; }
       if (a === 'panelRespaldoConfig') {
         const g = {}; Object.keys(GUARDA).forEach(k => { const n = Math.floor(Number(d[k])); if (!(n >= 1 && n <= 60)) throw new Error('Escribe de 1 a 60 copias'); g[k] = n; });
