@@ -4025,7 +4025,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 21; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 22; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4390,6 +4390,7 @@ function pnDashboard(d) {
   const pm = d.porMes || [], mx = Math.max(1, ...pm.map(m => m.registros));
   return `<div class="pn-hero"><div><small>Ingresos de ${pnMes(d)}</small><b>${money(k.ingresosMes)}</b><i>${k.pagosMes} pago${k.pagosMes === 1 ? '' : 's'} · resultado ${res < 0 ? '−' : '+'}${money(Math.abs(res))}</i></div><button class="pn-hero-r" data-a="panelGastosLista"><small>Gastos</small><b>${money(k.gastosMes || 0)}</b><i>ver ›</i></button></div>
     ${panelAvisosHTML()}
+    ${pnCarteraHTML(d)}
     <div class="pn-h">Negocios</div>
     <div class="pn-g2">
       <button class="pn-k" data-a="panelTab" data-k="cli" data-f="activa"><small><span class="pn-dot" style="background:var(--ok)"></span>Activos</small><b>${k.activos}</b><i>con Plus ${k.plus}</i></button>
@@ -5715,6 +5716,66 @@ function pasosAro(n) {
   const g = 360 / l.length, st = l.map((x, i) => `${i < h ? '#00b56e' : 'var(--line)'} ${i * g + 3}deg ${(i + 1) * g - 3}deg, var(--card) ${(i + 1) * g - 3}deg ${(i + 1) * g + 3}deg`).join(', ');
   return `<div class="pp-aro${n.diasRestantes <= 1 ? ' ur' : ''}" style="background:conic-gradient(from -3deg, ${st})" title="Día ${n.dia} de prueba · ${h}/${l.length} pasos"><span>${Number(n.dia) || 1}D</span></div>`;
 }
+/* ---- Panel › Cartera de licencias: cuánto te deben, cuánto esperas este mes y lo atrasado (pagos programados de las fichas) ---- */
+function carteraNums(d) {
+  const pc = d.porCobrar || [], cu = d.cartera || [], h = hoy(), mes = h.slice(0, 7), pend = cu.filter(c => c.estado === 'pendiente');
+  const deben = pc.reduce((a, x) => a + (Number(x.falta) || 0), 0), cobrado = pc.reduce((a, x) => a + (Number(x.abonado) || 0), 0);
+  const mesP = pend.filter(c => c.fecha.slice(0, 7) === mes && c.fecha >= h), mesR = cu.filter(c => c.estado === 'pagada' && (c.pagadaEl || c.fecha).slice(0, 7) === mes), atr = pend.filter(c => c.fecha < h);
+  const sum = l => l.reduce((a, c) => a + c.monto, 0), dias = atr.length ? Math.round((parseLocal(h) - parseLocal(atr[0].fecha)) / 864e5) : 0;
+  return { pc, cu, h, mes, pend, deben, cobrado, mesP, mesR, atr, sum, dias };
+}
+function pnCarteraHTML(d) {
+  if (!(d.porCobrar || []).length && !(d.cartera || []).length) return '';
+  const x = carteraNums(d), tot = x.deben + x.cobrado, pct = tot ? Math.round(x.cobrado * 100 / tot) : 0, mesN = fMes(x.mes).split(' ')[0].toLowerCase();
+  return `<div class="pn-h">Cartera de licencias <a data-a="panelCartera">Ver todo</a></div>
+    <button class="pn-card" data-a="panelCartera" style="width:100%;text-align:left;padding:14px 16px;display:block">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div><small style="color:var(--mut)">Te deben en total</small><b style="display:block;font-size:24px">${money(x.deben)}</b><small style="color:var(--mut)">${x.pc.length} cliente${x.pc.length === 1 ? '' : 's'} con saldo</small></div>
+      <div style="text-align:right"><small style="color:var(--mut)">Ya abonaron</small><b style="display:block;font-size:15px;color:var(--ok)">${money(x.cobrado)}</b><small style="color:var(--mut)">de ${money(tot)}</small></div></div>
+      <div class="pn-prog" style="margin:10px 0 12px"><span style="width:${pct}%;background:var(--ok)"></span></div>
+      <div class="pn-g2" style="gap:8px">
+        <div class="pn-k" style="padding:10px 12px"><small><span class="pn-dot" style="background:var(--pri)"></span>Esperas en ${esc(mesN)}</small><b style="font-size:18px">${money(x.sum(x.mesP))}</b><i>${x.mesP.length} cuota${x.mesP.length === 1 ? '' : 's'} · recibido ${money(x.sum(x.mesR))}</i></div>
+        <div class="pn-k" style="padding:10px 12px${x.atr.length ? ';border-color:rgba(220,38,38,.3)' : ''}"><small><span class="pn-dot" style="background:${x.atr.length ? 'var(--bad)' : 'var(--ok)'}"></span>Atrasado</small><b style="font-size:18px${x.atr.length ? ';color:var(--bad)' : ''}">${money(x.sum(x.atr))}</b><i>${x.atr.length ? `${x.atr.length} cuota${x.atr.length === 1 ? '' : 's'} · ${x.dias} día${x.dias === 1 ? '' : 's'}` : 'nada atrasado'}</i></div>
+      </div></button>`;
+}
+// Mensaje para recordarle un pago por WhatsApp (con tus datos de cobro, si los tienes)
+function carteraRecordar(c) {
+  const nom = String(c.dueno || '').split(' ')[0], venc = c.fecha < hoy(), dp = P.d && P.d.datosPagoLic;
+  return `Hola${nom ? ' ' + nom : ''} 👋 Te escribo de Molina Soluciones Digitales. ${venc ? 'Tu pago de' : 'Te recuerdo tu pago de'} *${c.concepto}* de Gestión de Negocio VM por *${money(c.monto)}* ${venc ? 'venció el' : 'es el'} ${fFechaC(c.fecha)}.${dp ? '\n\nPuedes pagar a:\n' + dp : ''}\n\nCuando pagues, mándame la foto del comprobante por aquí. ¡Gracias!`;
+}
+ACC.panelCartera = () => {
+  let tab = 'mes';
+  const h = hoja({ titulo: 'Cartera de licencias', ancho: 1, html: '' });
+  const pinta = () => {
+    const x = carteraNums(P.d || {}), lim60 = addDias(x.h, 60);
+    const listas = { mes: x.cu.filter(c => c.fecha.slice(0, 7) === x.mes || (c.estado === 'pagada' && (c.pagadaEl || '').slice(0, 7) === x.mes) || (c.estado === 'pendiente' && c.fecha < x.h)),
+      prox: x.pend.filter(c => c.fecha >= x.h && c.fecha <= lim60), atr: x.atr };
+    const fila = c => { const atr = c.estado === 'pendiente' && c.fecha < x.h, ok = c.estado === 'pagada', dd = atr ? Math.round((parseLocal(x.h) - parseLocal(c.fecha)) / 864e5) : 0;
+      return `<div class="li"><div class="av ${atr ? 't-rojo' : ok ? 't-verde' : 't-pri'}">${ic(ok ? 'check' : atr ? 'alert' : 'cal', 18)}</div><div class="tx"><b>${esc(c.negocio)}</b><small>${esc(fCorta(c.fecha))} · ${esc(c.concepto)}${atr ? ` · <span style="color:var(--bad)">atrasada ${dd} día${dd === 1 ? '' : 's'}</span>` : ok ? ' · <span style="color:var(--ok)">recibida</span>' : ''}</small></div><div style="text-align:right"><b style="white-space:nowrap">${money(c.monto)}</b>${ok ? '' : `<div style="display:flex;gap:4px;margin-top:4px;justify-content:flex-end"><a class="btn sm wa" style="padding:4px 8px" href="${waLink(c.whatsapp, carteraRecordar(c))}" target="_blank" rel="noopener" aria-label="Recordar por WhatsApp">${ic('wa', 13)}</a><button class="btn sm pri" style="padding:4px 8px" data-pagar="${esc(c.id)}" aria-label="Recibido">${ic('check', 13)}</button></div>`}</div></div>`; };
+    const cliente = p => { const tot = (Number(p.abonado) || 0) + (Number(p.falta) || 0), pct = tot ? Math.round(p.abonado * 100 / tot) : 0;
+      return `<div class="li" data-ficha="${esc(p.id)}" style="cursor:pointer"><div class="av ${colorDe(p.negocio)}">${esc(iniciales(p.negocio))}</div><div class="tx"><b>${esc(p.negocio)}</b><small>abonó ${money(p.abonado)} de ${money(tot)}${p.cuotas ? ' · ' + p.cuotas + ' cuota' + (p.cuotas === 1 ? '' : 's') + ' pendiente' + (p.cuotas === 1 ? '' : 's') : ''}${p.atrasado ? ' · <span style="color:var(--bad)">atrasado</span>' : ''}</small><div class="pn-prog" style="margin-top:6px"><span style="width:${pct}%;background:var(--ok)"></span></div></div><b style="font-size:13px;text-align:right;white-space:nowrap">falta<br>${money(p.falta)}</b></div>`; };
+    const cl = x.pc.slice().sort((a, b) => b.falta - a.falta);
+    const chips = [['mes', fMes(x.mes).split(' ')[0], listas.mes.length], ['prox', 'Próximos 60 días', listas.prox.length], ['atr', 'Atrasadas', listas.atr.length], ['cli', 'Por cliente', cl.length]];
+    const l = tab === 'cli' ? null : listas[tab];
+    h.b.innerHTML = `<div class="chips" style="margin-bottom:12px">${chips.map(([k, t, n]) => `<button class="chip ${k === tab ? 'on' : ''}" data-t="${k}">${esc(t)} · ${n}</button>`).join('')}</div>
+      ${tab === 'mes' ? `<div class="kpis"><div class="kpi" style="--k:var(--pri)"><small>Esperas este mes</small><b>${money(x.sum(x.mesP))}</b><i>${x.mesP.length} cuota${x.mesP.length === 1 ? '' : 's'} pendiente${x.mesP.length === 1 ? '' : 's'}</i></div><div class="kpi" style="--k:var(--ok)"><small>Ya recibiste</small><b>${money(x.sum(x.mesR))}</b><i>${x.mesR.length} cuota${x.mesR.length === 1 ? '' : 's'}</i></div></div>` : ''}
+      ${tab === 'cli' ? (cl.length ? `<div class="list">${cl.map(cliente).join('')}</div><small class="hint">Ordenado por lo que falta. Si tiene precio acordado se usa ese; si no, la suma de sus pagos programados. Toca uno para abrir su ficha.</small>` : '<div class="empty">Ningún cliente con saldo</div>')
+        : l.length ? `<div class="list">${l.map(fila).join('')}</div><small class="hint">El botón verde le recuerda por WhatsApp con el monto, la fecha y tus datos de cobro. El ✓ lo anota como recibido (igual que en su ficha) y le quita el aviso de pago en su app.</small>` : `<div class="empty">${tab === 'atr' ? ic('check', 28) + '<br>Nada atrasado' : 'No hay pagos programados aquí'}</div>`}`;
+  };
+  h.b.addEventListener('click', async e => {
+    const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; pinta(); return; }
+    const f = e.target.closest('[data-ficha]'); if (f) { panelFicha(f.dataset.ficha); return; }
+    const b = e.target.closest('[data-pagar]'); if (!b) return;
+    const c = (P.d.cartera || []).find(z => z.id === b.dataset.pagar); if (!c) return;
+    try {
+      const r = await panelFormPago('Pago recibido', c.concepto, c.monto); if (!r) return;
+      await api('panelCuotas', { id: c.negocioId, accion: 'pagar', cuotaId: c.id, monto: r.monto || c.monto, metodo: r.metodo });
+      toast('Pago marcado como recibido', 'ok');
+      P.d = await api('panelResumen', {}, true); pinta();
+    } catch (x) { err(x); }
+  });
+  h.onClose = () => { if (S.enPanel && !PILA.length) panelPinta(); };
+  pinta();
+};
 /* ---- Panel › «Qué usa del programa» (ficha) y «Qué se usa del programa» (todos): funciones usadas en 30 días ----
    La ficha trae los conteos (funcionesDe_ en Codigo.gs); la vista de todos la arma el motor (panelFunciones). «Enseñarle» arma el mensaje. */
 const FUN = [

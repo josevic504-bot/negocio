@@ -2996,6 +2996,14 @@ function plantillasGuardar_(d) {
 function diasCal_(f) { const d = String(f || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return 9999; return Math.max(0, Math.round((Date.parse(hoy_() + 'T00:00:00Z') - Date.parse(d + 'T00:00:00Z')) / 86400000)); }
 function diasDesde_(f) { const ms = msDeLocal_(String(f || '').replace(' ', 'T')); return ms ? (Date.now() - ms) / 86400000 : 9999; }
 // Ficha resumida de un negocio para el panel
+/* ---- Panel › Cartera de licencias: los pagos programados pendientes de todos los clientes y los recibidos este mes ----
+ * Lo que debe cada cliente en total (precio acordado o cuotas) ya viene en porCobrar. Sin colaboradores ni eliminados. */
+function carteraLic_(lics, mes) {
+  const vivos = {}; lics.forEach(x => { vivos[x.id] = x; });
+  return mRows_('CuotasLic').filter(c => vivos[c.negocioId] && (c.estado === 'pendiente' || (c.estado === 'pagada' && (String(c.pagadaEl || '').slice(0, 7) === mes || String(c.fecha).slice(0, 7) === mes))))
+    .map(c => { const l = vivos[c.negocioId]; return { id: c.id, negocioId: c.negocioId, negocio: l.negocio, dueno: l.dueno, whatsapp: l.whatsapp, fecha: String(c.fecha).slice(0, 10), monto: Number(c.monto) || 0, concepto: c.concepto || 'Pago', estado: c.estado, pagadaEl: String(c.pagadaEl || '').slice(0, 10) }; })
+    .sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0);
+}
 /* ---- Panel › ficha «Qué usa del programa»: qué funciones usó el negocio en los últimos 30 días ----
  * Solo conteos (y por qué importa lo que no usa). La vista de todos los negocios la arma el motor (servidor.js, panelFunciones). */
 function funcionesDe_(v30, cfg, negId) {
@@ -3124,7 +3132,7 @@ function panelResumen_() {
       invertidoPub: rc.invertido, recuperadoPub: rc.recuperado, registrosSemana: lics.filter(x => diasDesde_(x.registro) <= 7).length,
       terminadas: terminadas.length, compraron: compraron.length, conversion: terminadas.length ? Math.round(compraron.length * 100 / terminadas.length) : 0, ingresosTotal: r2_(todosPagos.reduce((a, p) => a + (Number(p.monto) || 0), 0)), sinVender7: lics.filter(x => x.estado !== 'vencida' && x.estado !== 'bloqueada' && x.sinVender >= 7).length },
     porMes: Object.keys(porMes).sort().slice(-6).map(k => porMes[k]), sinPago: sinPago, porCobrar: porCobrar, etiquetas: ETIQUETAS_LIC, appVer: VERSION, colaboradores: colabs.length,
-    visitas: visitasMini_(), errores: erroresMini_(), vendedores: vendedores_().map(v => ({ codigo: v.codigo, nombre: v.nombre })),
+    visitas: visitasMini_(), errores: erroresMini_(), cartera: carteraLic_(lics, mes), vendedores: vendedores_().map(v => ({ codigo: v.codigo, nombre: v.nombre })),
     // Las cuentas eliminadas quedan para siempre en el Panel: a los 30 días se borran sus datos (purgado), pero no el registro de que existió
     eliminadas: mRows_('Licencias').filter(l => esEliminada_(l) && l.eliminadoEl).map(l => { const p = String(l.eliminadoEl).split('|'); return { id: l.id, negocio: l.negocio, dueno: l.dueno, giro: l.giro, whatsapp: l.whatsapp, estado: 'eliminada', fecha: p[0], antes: p[1] || '', motivo: p[2] || '', inactivo: p[3] === 'inactividad', borraEl: addDiasIso_(p[0], 30), purgado: l.purgado === 'si', registro: l.registro, origen: l.origen || '', ultimaConexion: l.ultimaConexion, plus: false, giros: [], cobro: null }; }),
     avisosCli: segs.filter(x => x.tipo === 'cliente' && diasDesde_(x.fecha) <= 7).sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 10).map(x => { const l = vivas.concat(mRows_('Licencias').filter(esEliminada_)).find(k => k.id === x.negocioId) || {}; return { id: x.negocioId, negocio: l.negocio || '', fecha: x.fecha, nota: x.nota }; }),
