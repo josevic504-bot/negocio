@@ -2175,6 +2175,12 @@ function encuestaMostrar(en, intento) {
    Cuando algo se traba por un error del programa (no por falta de internet ni por un aviso normal como «no hay existencia»),
    la app lo manda al Panel con la pantalla, la versión, el teléfono y los últimos pasos que dio la persona.
    Los pasos solo dicen qué abrió y qué botón tocó: nunca lo que escribió. Tope: 15 por día en cada teléfono. */
+/* ===================== FUNCIONES EN PRUEBA =====================
+   Lo nuevo sale apagado para todos y Vic lo enciende por negocio desde el Panel (o lo publica para todos).
+   Para usarlo en una función nueva: agregarla aquí (clave: [ícono, nombre, descripción]) y preguntar con beta('clave'). */
+const BETA = {
+};
+const beta = k => (S.beta || []).indexOf(k) >= 0;
 const RASTRO = [];
 function rastro(t) {
   t = String(t || '').replace(/<[^>]*>/g, '').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
@@ -2952,6 +2958,7 @@ function aplicarDatos(d) {
   if (d.multi !== undefined) { S.multi = !!d.multi; LS.set('multi', S.multi ? '1' : '0'); }
   if (d.usuario) { S.user = d.usuario; S.cobroVM = d.cobroVM || null; S.contratoVM = d.contratoVM || null; S.anuncio = d.anuncio || null; S.limpieza = d.limpieza || null; }
   if (d.version) S.version = d.version;
+  if (d.beta) S.beta = d.beta; // funciones en prueba encendidas para este negocio (Panel › Funciones en prueba)
   if (S.user) prepararTienda();
   if (d.sar) S.sar = d.sar;
   if (d.rt) { S.rt = d.rt; setTimeout(() => rtConectar(S.rt), 0); }
@@ -4047,7 +4054,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 24; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 25; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4463,6 +4470,7 @@ function pnMarketing(d) {
   const k = d.kpis, v = d.visitas || {}, ori = v.origen || [], mo = Math.max(1, ...ori.map(o => o.n));
   const pct = k.invertidoPub ? Math.round(k.recuperadoPub * 100 / k.invertidoPub) : 0;
   return `<button class="pn-cta" data-a="panelMensajes">${ic('bell', 22)}<div><b>Enviar mensaje a los negocios</b><small>Aviso al teléfono o banner en su app: novedades, mantenimiento, promociones</small></div></button>
+    <button class="pn-cta" data-a="panelBetaLista">${ic('sparkle', 22)}<div><b>Funciones en prueba</b><small>${Object.keys(BETA).length ? Object.keys(BETA).length + ' función' + (Object.keys(BETA).length === 1 ? '' : 'es') + ' · enciéndelas en pocos negocios antes de publicarlas' : 'Lo nuevo sale apagado: lo enciendes en pocos negocios y luego para todos'}</small></div></button>
     <button class="pn-cta" data-a="panelOpiniones">${ic('star', 22)}<div><b>Opiniones de tus clientes</b><small>${(() => { const l = (d.opiniones && d.opiniones.lista) || []; return l.length ? `Promedio ${(l.reduce((a, x) => a + x.n, 0) / l.length).toFixed(1)} ★ · ${l.length} respuesta${l.length === 1 ? '' : 's'}` : 'La encuesta del día 5 de prueba y del mes de licencia'; })()}</small></div></button>
     <button class="pn-cta" data-a="panelFuncionesTodos">${ic('check', 22)}<div><b>Qué se usa del programa</b><small>Cuántos negocios usan cada función y a quién enseñarle lo que no usa</small></div></button>
     <button class="pn-cta" data-a="panelTCRevisar">${ic('store', 22)}<div><b>Revisar Tiendas Catrachas</b><small>Destacar tiendas, ocultar una tienda o un producto del directorio y revisar las fotos nuevas</small></div></button>
@@ -5742,6 +5750,53 @@ function pasosAro(n) {
   const g = 360 / l.length, st = l.map((x, i) => `${i < h ? '#00b56e' : 'var(--line)'} ${i * g + 3}deg ${(i + 1) * g - 3}deg, var(--card) ${(i + 1) * g - 3}deg ${(i + 1) * g + 3}deg`).join(', ');
   return `<div class="pp-aro${n.diasRestantes <= 1 ? ' ur' : ''}" style="background:conic-gradient(from -3deg, ${st})" title="Día ${n.dia} de prueba · ${h}/${l.length} pasos"><span>${Number(n.dia) || 1}D</span></div>`;
 }
+/* ---- Panel › Funciones en prueba ---- */
+const betaTodosP = () => (P.d && P.d.betaTodos) || [];
+const betaNegs = k => ((P.d && P.d.negocios) || []).filter(n => (n.beta || []).indexOf(k) >= 0);
+function panelBetaFicha(n) {
+  const ks = Object.keys(BETA); if (!ks.length) return '';
+  return `<div class="sec-t"><h3>Funciones en prueba</h3></div><div class="list">${ks.map(k => { const [ico, nom] = BETA[k], todos = betaTodosP().indexOf(k) >= 0, on = todos || (n.beta || []).indexOf(k) >= 0;
+    return `<label class="li" style="cursor:pointer"><div class="av t-morado" style="font-size:18px">${ico}</div><div class="tx"><b>${esc(nom)}</b><small>${todos ? 'publicada para todos' : on ? 'encendida' : 'apagada'}</small></div><input type="checkbox" data-beta="${k}" data-neg="${esc(n.id)}" ${on ? 'checked' : ''} ${todos ? 'disabled' : ''} style="width:22px;height:22px;accent-color:var(--pri)"></label>`; }).join('')}</div><small class="hint">También se encienden desde Marketing › Funciones en prueba.</small>`;
+}
+document.addEventListener('change', async e => {
+  const c = e.target.closest && e.target.closest('[data-beta][data-neg]'); if (!c) return;
+  try { const r = await api('panelBeta', { clave: c.dataset.beta, id: c.dataset.neg, on: c.checked }); betaAplicar(c.dataset.beta, r); toast(c.checked ? 'Encendida para este negocio' : 'Apagada para este negocio', 'ok'); }
+  catch (x) { c.checked = !c.checked; err(x); }
+});
+function betaAplicar(k, r) { if (!P.d) return; P.d.betaTodos = r.todos; (P.d.negocios || []).forEach(n => { const a = (n.beta || []).filter(x => x !== k); n.beta = r.negocios.indexOf(n.id) >= 0 ? a.concat(k) : a; }); }
+ACC.panelBetaLista = () => {
+  const h = hoja({ titulo: 'Funciones en prueba', ancho: 1, html: '' });
+  const pinta = () => {
+    const ks = Object.keys(BETA);
+    h.b.innerHTML = `<div class="aviso">${ic('info', 20)}<div><b>Prueba primero con pocos</b><small>Lo nuevo que te construya sale apagado para todos. Lo enciendes en tu negocio de prueba o en 1 o 2 clientes de confianza; si funciona bien, lo publicas para todos con un toque. Si algo sale mal, lo apagas sin tocar el código.</small></div></div>
+      ${ks.length ? `<div class="list" style="margin-top:10px">${ks.map(k => { const [ico, nom, des] = BETA[k], todos = betaTodosP().indexOf(k) >= 0, ns = betaNegs(k);
+        return `<div class="li" style="align-items:flex-start"><div class="av t-morado" style="font-size:18px">${ico}</div><div class="tx"><b>${esc(nom)} <span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:${todos ? 'var(--okb, #e6f7ef)' : '#f1eafe'};color:${todos ? 'var(--ok)' : '#7c3aed'}">${todos ? 'PARA TODOS' : 'EN PRUEBA'}</span></b><small style="white-space:normal">${esc(des || '')}</small><small style="white-space:normal;margin-top:4px">${todos ? 'Publicada para todos' : ns.length ? 'Encendida en: ' + ns.map(n => esc(n.negocio)).join(', ') : 'Apagada para todos'}</small>
+          <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">${todos ? `<button class="btn sm" data-todos="${k}" data-on="0">Volver a prueba</button>` : `<button class="btn sm" data-elegir="${k}">Elegir negocios</button><button class="btn sm pri" data-todos="${k}" data-on="1">🚀 Publicar para todos</button>`}</div></div></div>`; }).join('')}</div>`
+        : '<div class="empty" style="margin-top:10px">Todavía no hay funciones en prueba. Lo próximo que construyamos va a salir aquí apagado, listo para que lo enciendas donde quieras.</div>'}`;
+  };
+  h.b.addEventListener('click', async e => {
+    const t = e.target.closest('[data-todos]'), el = e.target.closest('[data-elegir]');
+    try {
+      if (t) { const k = t.dataset.todos, on = t.dataset.on === '1'; if (on && !(await confirmar(`¿Publicar <b>${esc(BETA[k][1])}</b> para todos los negocios?`, { si: 'Publicar' }))) return; betaAplicar(k, await api('panelBeta', { clave: k, todos: on })); toast(on ? 'Publicada para todos' : 'Volvió a prueba: solo la ven los negocios elegidos', 'ok'); pinta(); }
+      if (el) betaElegir(el.dataset.elegir, pinta);
+    } catch (x) { err(x); }
+  });
+  pinta();
+};
+function betaElegir(k, listo) {
+  const sel = new Set(betaNegs(k).map(n => n.id)), negs = ((P.d && P.d.negocios) || []).slice().sort((a, b) => (sel.has(b.id) - sel.has(a.id)) || String(a.negocio).localeCompare(String(b.negocio), 'es'));
+  let q = '';
+  const h = hoja({ titulo: esc(BETA[k][1]), ancho: 1, html: '' });
+  const pinta = () => { const nq = norm(q);
+    h.b.innerHTML = `<p class="h" style="margin:0 0 10px">Elige en qué negocios se enciende. A ellos les sale la función al abrir el programa; a los demás no les cambia nada.</p>
+      <div class="srch" style="margin-bottom:10px">${ic('search', 18)}<input id="bt-q" placeholder="Buscar negocio…" value="${esc(q)}"></div>
+      <div class="list">${negs.filter(n => !nq || norm(n.negocio + ' ' + n.dueno).includes(nq)).map(n => `<label class="li" style="cursor:pointer"><div class="av ${colorDe(n.negocio)}">${esc(iniciales(n.negocio))}</div><div class="tx"><b>${esc(n.negocio)}</b><small>${esc(n.giro || '')} · ${esc((EST_L[n.estado] || ['', n.estado])[1])}</small></div><input type="checkbox" data-n="${esc(n.id)}" ${sel.has(n.id) ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--pri)"></label>`).join('')}</div>`;
+    const i = $('#bt-q', h.el); i.addEventListener('input', () => { q = i.value; const p = i.selectionStart; pinta(); const j = $('#bt-q', h.el); j.focus(); j.setSelectionRange(p, p); });
+    h.botones([{ t: `Guardar · ${sel.size} negocio${sel.size === 1 ? '' : 's'}`, cls: 'pri big', fn: async () => { betaAplicar(k, await api('panelBeta', { clave: k, ids: [...sel] })); toast('Listo', 'ok'); h.cerrar(); if (listo) listo(); } }]);
+  };
+  h.b.addEventListener('change', e => { const c = e.target.closest('[data-n]'); if (!c) return; if (c.checked) sel.add(c.dataset.n); else sel.delete(c.dataset.n); h.botones([{ t: `Guardar · ${sel.size} negocio${sel.size === 1 ? '' : 's'}`, cls: 'pri big', fn: async () => { betaAplicar(k, await api('panelBeta', { clave: k, ids: [...sel] })); toast('Listo', 'ok'); h.cerrar(); if (listo) listo(); } }]); });
+  pinta();
+}
 /* ---- Panel › Revisar Tiendas Catrachas: destacar, ocultar tienda u ocultar productos solo del directorio (molinasoluciones.com) ---- */
 ACC.panelTCRevisar = async () => {
   let l = [], tab = 'tiendas', tienda = null;
@@ -6025,6 +6080,7 @@ async function panelFicha(id) {
       </div></div>
       <div class="fx-g${ab[3] ? '' : ' cerrado'}"><button type="button" class="fx-gh" data-gf="3"><span class="fx-n">3</span><b>Su negocio</b><small>${'Giros, productos y respaldos'}</small>${ic('right', 16)}</button><div class="fx-gb">
       ${panelSecGiros(n)}${panelSecGrupo(n)}
+      ${panelBetaFicha(n)}
       <div class="sec-t"><h3>Productos</h3></div>
       <div class="row"><button class="btn pri" data-x="importar">${ic('doc', 16)} Cargar productos desde Excel</button><button class="btn" data-x="copiar">${ic('copy', 16)} Copiar de otro negocio</button></div>
       <small class="hint">Descarga la plantilla con ejemplos de su giro o sube la lista que te mandó el cliente: eliges qué columna es cada cosa, revisas y se carga con respaldo para deshacer.</small>

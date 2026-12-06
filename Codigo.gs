@@ -38,7 +38,7 @@ const DIAS_FOTO = 90;               // las fotos de productos agotados y sin mov
  */
 
 const SCHEMA_M = {
-  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas'],
+  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta'],
   Accesos:     ['whatsapp','negocioId','usuarioId','activo'],
   // Panel Molina (súper admin): soporte, seguimiento y pagos de licencias
   Soporte:     ['id','negocioId','negocio','dueno','whatsapp','motivo','modulo','estado','version','diaPrueba','ultimo','ultimoTexto','deCliente','sinLeerAdm','sinLeerCli','creado'],
@@ -1181,6 +1181,7 @@ function bootstrap_(u, d) {
   sinInternos_(r.config);
   if (MULTI_NEGOCIO && NEG) { try { const dsf = licDesfase_(r.config), upd = Object.assign({ ultimaConexion: ahora_().replace('T', ' ') }, dsf); if (d && d.app) upd.version = String(d.app).slice(0, 12); if (d && d.ins) { const eq = equiposAct_(NEG.lic, u, d); if (eq !== null) upd.equipos = eq; } if (d && d.vid && !NEG.lic.vid && u.rol === 'admin') upd.vid = String(d.vid).replace(/[^A-Za-z0-9]/g, '').slice(0, 24); mSet_('Licencias', NEG.lic, Object.assign(upd, usoLic_())); if (Object.keys(dsf).length) CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {} }
   if (MULTI_NEGOCIO && NEG) { try { r.enlace = enlaceAsegurar_(NEG.lic); } catch (e) { r.enlace = ''; } }
+  if (MULTI_NEGOCIO && NEG) { try { r.beta = betaDe_(NEG.lic); } catch (e) { r.beta = []; } } // funciones en prueba encendidas para este negocio
   if (MULTI_NEGOCIO && NEG && !SOLO_VER && u.rol === 'admin' && !encargado_(u)) { try { const en = encuestaToca_(NEG.lic); if (en) r.encuesta = en; } catch (e) {} }
   if (MULTI_NEGOCIO && NEG && d && d.inicio) { try { ingresoCliente_(u, d); } catch (e) {} }
   if (u.rol === 'admin' && !encargado_(u)) { try { const lz = limpiezaEstado_(r.licencia); if (lz) r.limpieza = lz; } catch (e) {} }
@@ -2946,6 +2947,7 @@ function rutaPanel_(a, d) {
     case 'panelVendedorQuitar':    return panelVendedorQuitar_(d);
     case 'panelVendedorLigar':     return panelVendedorLigar_(d);
     case 'panelTCMarcar':          return panelTCMarcar_(d);
+    case 'panelBeta':              return panelBeta_(d);
     case 'panelErrores':           return panelErrores_();
     case 'panelErrorEstado':       return panelErrorEstado_(d);
     case 'panelSalir':             { try { if (d && d._tok) CacheService.getScriptCache().remove('P_' + d._tok); } catch (e) {} return true; }
@@ -3036,6 +3038,28 @@ function opinionesTodas_(lics) {
     e.r.forEach(r => out.push({ id: x.id, negocio: x.negocio, dueno: x.dueno, whatsapp: x.whatsapp, t: r.t, n: r.n, c: r.c, f: r.f })); });
   return { lista: out.sort((a, b) => a.f < b.f ? 1 : -1), preguntados: Object.keys(preg).length };
 }
+/* ---- Funciones en prueba (Panel › Marketing › «Funciones en prueba») ----
+ * Lo nuevo sale apagado: la app solo lo muestra si la clave está en Licencias.beta del negocio o en la propiedad BETA_TODOS
+ * (publicada para todos). La lista de funciones (nombre, ícono) vive en la app (BETA de index.html). */
+const betaLista_ = v => String(v || '').split(',').map(x => x.trim()).filter(x => /^[a-z0-9_]{2,30}$/.test(x)).filter((x, i, a) => a.indexOf(x) === i);
+function betaDe_(l) { return betaLista_(String(l && l.beta || '') + ',' + (PropertiesService.getScriptProperties().getProperty('BETA_TODOS') || '')); }
+// d: { clave, ids: [negocios donde queda encendida] } · { clave, todos: true|false } · { clave, id, on }
+function panelBeta_(d) {
+  const k = String(d.clave || ''); if (!/^[a-z0-9_]{2,30}$/.test(k)) throw new Error('Función no válida');
+  if (d.todos !== undefined) {
+    const pr = PropertiesService.getScriptProperties(), t = betaLista_(pr.getProperty('BETA_TODOS')).filter(x => x !== k);
+    pr.setProperty('BETA_TODOS', (d.todos ? t.concat(k) : t).join(','));
+  } else {
+    const ids = d.ids ? (Array.isArray(d.ids) ? d.ids : []).map(String) : null;
+    mRows_('Licencias').filter(l => ids ? true : l.id === d.id).forEach(l => {
+      const a = betaLista_(l.beta), on = ids ? ids.indexOf(l.id) >= 0 : !!d.on, tiene = a.indexOf(k) >= 0;
+      if (on === tiene) return;
+      mSet_('Licencias', l, { beta: (on ? a.concat(k) : a.filter(x => x !== k)).join(',') });
+      try { CacheService.getScriptCache().remove('L_' + l.id); } catch (e) {}
+    });
+  }
+  return { todos: betaLista_(PropertiesService.getScriptProperties().getProperty('BETA_TODOS')), negocios: mRows_('Licencias').filter(l => betaLista_(l.beta).indexOf(k) >= 0).map(l => l.id) };
+}
 /* ---- Panel › Revisar Tiendas Catrachas: lo que Vic marca para el directorio (no cambia la tienda del negocio) ----
  * Licencias.catrachas = { o: 1 (oculta), d: 1 (destacada), x: [ids de productos ocultos] }. Lo lee directorio_tiendas2 (Supabase). */
 function panelTCMarcar_(d) {
@@ -3099,6 +3123,7 @@ function panelFicha_(l, segs) {
   if (o.colab) { o.plus = true; o.contab = true; }
   o.salud = saludDe_(o, l.nProductos, l.nClientes); o.respaldo = l.respaldo || '';
   o.pasos = pasosDe_(l); // primeros pasos guardados la última vez que entró (1.9.83)
+  o.beta = betaLista_(l.beta); // funciones en prueba encendidas solo para este negocio
   o.ins = equiposVivos_(l).map(e => e.o).filter((v, i, a) => a.indexOf(v) === i); // con qué lo abren (Play, APK, navegador…)
   // ¿Toca contactarlo hoy?
   if (est === 'prueba' && dia >= 3 && !hecho('dia3')) o.contactar = 'dia3';
@@ -3182,7 +3207,7 @@ function panelResumen_() {
       invertidoPub: rc.invertido, recuperadoPub: rc.recuperado, registrosSemana: lics.filter(x => diasDesde_(x.registro) <= 7).length,
       terminadas: terminadas.length, compraron: compraron.length, conversion: terminadas.length ? Math.round(compraron.length * 100 / terminadas.length) : 0, ingresosTotal: r2_(todosPagos.reduce((a, p) => a + (Number(p.monto) || 0), 0)), sinVender7: lics.filter(x => x.estado !== 'vencida' && x.estado !== 'bloqueada' && x.sinVender >= 7).length },
     porMes: Object.keys(porMes).sort().slice(-6).map(k => porMes[k]), sinPago: sinPago, porCobrar: porCobrar, etiquetas: ETIQUETAS_LIC, appVer: VERSION, colaboradores: colabs.length,
-    visitas: visitasMini_(), errores: erroresMini_(), cartera: carteraLic_(lics, mes), opiniones: opinionesTodas_(lics), vendedores: vendedores_().map(v => ({ codigo: v.codigo, nombre: v.nombre })),
+    visitas: visitasMini_(), errores: erroresMini_(), betaTodos: betaLista_(PropertiesService.getScriptProperties().getProperty('BETA_TODOS')), cartera: carteraLic_(lics, mes), opiniones: opinionesTodas_(lics), vendedores: vendedores_().map(v => ({ codigo: v.codigo, nombre: v.nombre })),
     // Las cuentas eliminadas quedan para siempre en el Panel: a los 30 días se borran sus datos (purgado), pero no el registro de que existió
     eliminadas: mRows_('Licencias').filter(l => esEliminada_(l) && l.eliminadoEl).map(l => { const p = String(l.eliminadoEl).split('|'); return { id: l.id, negocio: l.negocio, dueno: l.dueno, giro: l.giro, whatsapp: l.whatsapp, estado: 'eliminada', fecha: p[0], antes: p[1] || '', motivo: p[2] || '', inactivo: p[3] === 'inactividad', borraEl: addDiasIso_(p[0], 30), purgado: l.purgado === 'si', registro: l.registro, origen: l.origen || '', ultimaConexion: l.ultimaConexion, plus: false, giros: [], cobro: null }; }),
     avisosCli: segs.filter(x => x.tipo === 'cliente' && diasDesde_(x.fecha) <= 7).sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 10).map(x => { const l = vivas.concat(mRows_('Licencias').filter(esEliminada_)).find(k => k.id === x.negocioId) || {}; return { id: x.negocioId, negocio: l.negocio || '', fecha: x.fecha, nota: x.nota }; }),
