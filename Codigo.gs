@@ -38,7 +38,7 @@ const DIAS_FOTO = 90;               // las fotos de productos agotados y sin mov
  */
 
 const SCHEMA_M = {
-  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta'],
+  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta','sesiones'],
   Accesos:     ['whatsapp','negocioId','usuarioId','activo'],
   // Panel Molina (súper admin): soporte, seguimiento y pagos de licencias
   Soporte:     ['id','negocioId','negocio','dueno','whatsapp','motivo','modulo','estado','version','diaPrueba','ultimo','ultimoTexto','deCliente','sinLeerAdm','sinLeerCli','creado'],
@@ -844,6 +844,7 @@ function auth_(token) {
       throw new Error('SESION');
     }
     setNegocio_(lic); uid = p[1]; firma = p[2]; SOLO_VER = p[3] === 'ver';
+    if (!SOLO_VER && (p[4] || '0.0') !== genSes_(lic, uid)) throw new Error('SESION'); // Vic cerró sus sesiones desde el Panel
     bloquearSiVence_();
   }
   const u = rows_('Usuarios').find(x => x.id === uid);
@@ -854,6 +855,8 @@ function auth_(token) {
 }
 
 function nuevoToken_(valor) {
+  // Sesión de un negocio (código|usuario|firma): lleva la generación de sesiones (para que el Panel pueda cerrarlas)
+  if (MULTI_NEGOCIO && String(valor).split('|').length === 3) { try { const q = String(valor).split('|'), l = negocioPorId_(q[0]); if (l) valor = valor + '||' + genSes_(l, q[1]); } catch (e) {} }
   const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   CacheService.getScriptCache().put('S_' + token, valor, SESION_SEG);
   return token;
@@ -1044,7 +1047,7 @@ function cambiarClave_(u, d) {
   try { sincronizarPin_(waDe_(u), hashN, salt); } catch (e) {}
   // Esta sesión sigue abierta con la firma nueva; las demás se cierran
   const val = MULTI_NEGOCIO && NEG ? NEG.id + '|' + u.id + '|' + salt.slice(0, 8) : u.id + '|' + salt.slice(0, 8);
-  if (d._token) c.put('S_' + d._token, val, SESION_SEG);
+  if (d._token) c.put('S_' + d._token, MULTI_NEGOCIO && NEG ? val + '||' + genSes_(NEG.lic, u.id) : val, SESION_SEG);
   return true;
 }
 
@@ -2948,6 +2951,7 @@ function rutaPanel_(a, d) {
     case 'panelVendedorLigar':     return panelVendedorLigar_(d);
     case 'panelTCMarcar':          return panelTCMarcar_(d);
     case 'panelBeta':              return panelBeta_(d);
+    case 'panelCerrarSesiones':    return panelCerrarSesiones_(d);
     case 'panelErrores':           return panelErrores_();
     case 'panelErrorEstado':       return panelErrorEstado_(d);
     case 'panelSalir':             { try { if (d && d._tok) CacheService.getScriptCache().remove('P_' + d._tok); } catch (e) {} return true; }
@@ -3037,6 +3041,19 @@ function opinionesTodas_(lics) {
     if (e.r.length || Object.keys(e.s).length) preg[x.id] = 1;
     e.r.forEach(r => out.push({ id: x.id, negocio: x.negocio, dueno: x.dueno, whatsapp: x.whatsapp, t: r.t, n: r.n, c: r.c, f: r.f })); });
   return { lista: out.sort((a, b) => a.f < b.f ? 1 : -1), preguntados: Object.keys(preg).length };
+}
+/* ---- Cerrar sesiones desde el Panel (ficha › «Dónde lo usa») ----
+ * Cada sesión guarda la «generación» del negocio y del usuario al entrar (código|usuario|firma||n.u). Licencias.sesiones = { n, u: { idUsuario: n } }.
+ * Cerrar = subir la generación: todas las sesiones anteriores dejan de valer y tienen que volver a entrar con su PIN. Sin nada guardado = «0.0». */
+function genSes_(l, uid) { const j = parseJ_(l && l.sesiones, {}) || {}; return (Number(j.n) || 0) + '.' + (Number((j.u || {})[uid]) || 0); }
+function panelCerrarSesiones_(d) {
+  const l = licDe_(d.id), j = parseJ_(l.sesiones, {}) || {}, uid = String(d.uid || '');
+  if (uid) { j.u = j.u || {}; j.u[uid] = (Number(j.u[uid]) || 0) + 1; } else j.n = (Number(j.n) || 0) + 1;
+  mSet_('Licencias', l, { sesiones: JSON.stringify(j) });
+  try { CacheService.getScriptCache().remove('L_' + l.id); } catch (e) {}
+  const quien = uid ? txt_(d.nombre || 'un usuario', 60) : '';
+  mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: uid ? 'Vic cerró la sesión de ' + quien : 'Vic cerró la sesión en todos sus equipos' });
+  return true;
 }
 /* ---- Funciones en prueba (Panel › Marketing › «Funciones en prueba») ----
  * Lo nuevo sale apagado: la app solo lo muestra si la clave está en Licencias.beta del negocio o en la propiedad BETA_TODOS
@@ -3453,7 +3470,7 @@ function panelNegocio_(d) {
   f.campanas = camps.map(x => ({ id: x.id, nombre: x.plataforma + ' · «' + x.nombre + '»', desde: x.desde, hasta: x.hasta }));
   f.seguimiento = mRows_('Seguimiento').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
   f.opiniones = encuestaDe_(l).r.map(x => ({ t: x.t, n: x.n, c: x.c, f: x.f }));
-  f.equipos = equiposVivos_(l).map(e => ({ o: e.o, so: e.so, n: e.n, r: e.r, t: e.t })); // «Dónde lo usa»
+  f.equipos = equiposVivos_(l).map(e => ({ o: e.o, so: e.so, u: e.u, n: e.n, r: e.r, t: e.t })); // «Dónde lo usa»
   f.pagos = mRows_('PagosLic').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
   f.contratos = contratosDe_(l.id).map(contratoPublico_);
   f.cuotas = cuotasDe_(l.id).map(c => ({ id: c.id, fecha: String(c.fecha).slice(0, 10), monto: Number(c.monto) || 0, concepto: c.concepto, gracia: esNum_(c.gracia) ? Number(c.gracia) : GRACIA_DEF, estado: c.estado, pagadaEl: c.pagadaEl, nota: c.nota }));

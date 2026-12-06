@@ -4054,7 +4054,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 25; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 26; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -6014,12 +6014,26 @@ ACC.panelFuncionesTodos = async () => {
 const ROL_T = { admin: 'administrador', cajero: 'cajero', bodega: 'bodega', mesero: 'mesero', cocina: 'cocina' };
 function panelEquipos(n) {
   const l = n.equipos || []; if (!l.length) return '';
-  const solo = l.every(e => e.o === 'play');
+  const solo = l.every(e => e.o === 'play'), vistos = {};
   return `<div class="sec-t"><h3>Dónde lo usa</h3></div><div class="list">${l.map(e => { const x = INS_P[e.o] || ['', '•', '#888', '#eee', e.o]; const t = String(e.t || ''), dia = t.slice(0, 10);
-    return `<div class="li"><div class="av" style="background:${x[2]};color:#fff;font-size:17px">${x[1]}</div><div class="tx"><b>${esc(x[4])}</b><small>${[e.so, e.n ? e.n + (ROL_T[e.r] ? ' (' + ROL_T[e.r] + ')' : '') : ''].filter(Boolean).map(esc).join(' · ')}</small></div><small style="color:var(--mut);text-align:right;white-space:nowrap">${dia === hoy() ? 'hoy<br>' + esc(fHora(t.replace(' ', 'T'))) : esc(cuandoP(t))}</small></div>`; }).join('')}</div>
+    return `<div class="li"><div class="av" style="background:${x[2]};color:#fff;font-size:17px">${x[1]}</div><div class="tx"><b>${esc(x[4])}</b><small>${[e.so, e.n ? e.n + (ROL_T[e.r] ? ' (' + ROL_T[e.r] + ')' : '') : ''].filter(Boolean).map(esc).join(' · ')}</small>${e.u && !vistos[e.u] && (vistos[e.u] = 1) ? `<div style="margin-top:6px"><button type="button" class="btn sm" data-a="panelCerrarSes" data-id="${esc(n.id)}" data-uid="${esc(e.u)}" data-nom="${esc((e.n || 'usuario') + (ROL_T[e.r] ? ' (' + ROL_T[e.r] + ')' : ''))}" data-rol="${esc(e.r || '')}" style="color:var(--bad)">${ic('logout', 14)} Cerrar su sesión</button></div>` : ''}</div><small style="color:var(--mut);text-align:right;white-space:nowrap">${dia === hoy() ? 'hoy<br>' + esc(fHora(t.replace(' ', 'T'))) : esc(cuandoP(t))}</small></div>`; }).join('')}</div>
     ${solo ? `<div class="aviso" style="margin-top:10px">${ic('info', 20)}<div><b>Solo usa la app de Play Store</b><small>Dentro de esa app no ve botones para comprar ni pagar la licencia. Cóbrale por WhatsApp y actívala desde aquí.</small></div></div>` : ''}
-    <small class="hint">Se anota solo cada vez que alguien del negocio abre el programa. Si un equipo lleva 30 días sin abrirlo, se quita de la lista.</small>`;
+    <button type="button" class="btn" data-a="panelCerrarSes" data-id="${esc(n.id)}" data-nom="${esc(n.negocio)}" style="width:100%;margin-top:10px;color:var(--bad);border-color:rgba(220,38,38,.35)">${ic('lock', 16)} Cerrar sesión en todos sus equipos</button>
+    <small class="hint">Se anota solo cada vez que alguien del negocio abre el programa. Si un equipo lleva 30 días sin abrirlo, se quita de la lista. Cerrar la sesión sirve si perdió un teléfono o despidió a alguien: tendrán que volver a entrar con su PIN.</small>`;
 }
+// Ficha › cerrar la sesión de una persona (uid) o de todo el negocio: tendrán que volver a entrar con su PIN
+ACC.panelCerrarSes = el => {
+  const id = el.dataset.id, uid = el.dataset.uid || '', nom = el.dataset.nom || '', empleado = uid && el.dataset.rol !== 'admin';
+  const h = hoja({ titulo: uid ? 'Cerrar la sesión de ' + esc(nom.split(' (')[0]) : 'Cerrar sesión en todos sus equipos', cls: 'chica', html: `<p style="margin:0 0 10px;line-height:1.5">${uid ? `<b>${esc(nom)}</b> tendrá que volver a entrar con su PIN en todos los equipos donde lo tenga abierto.` : `Todos los usuarios de <b>${esc(nom)}</b> tendrán que volver a entrar con su PIN, en todos sus equipos.`}</p>
+    <div class="aviso warn">${ic('alert', 20)}<div><b>${empleado ? '¿Ya no trabaja ahí?' : '¿Perdió el teléfono?'}</b><small>Cerrar la sesión no cambia el PIN. Para que ${empleado ? 'no pueda' : 'nadie pueda'} volver a entrar, el dueño debe ${empleado ? 'desactivarlo o cambiarle el PIN' : 'cambiar el PIN'} en Usuarios.</small></div></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="cs-av" checked style="width:20px;height:20px;accent-color:var(--pri)"> Mandarle al dueño un mensaje en su app con ese consejo</label>` });
+  h.botones([{ t: 'Cancelar', fn: () => h.cerrar() }, { t: `${ic('logout', 16)} Cerrar sesión`, cls: 'bad', fn: async () => {
+    await api('panelCerrarSesiones', { id, uid, nombre: nom });
+    if ($('#cs-av', h.el).checked) await api('panelAnunciar', { filtro: 'ids', ids: [id], push: true, banner: true, titulo: 'Seguridad de tu programa',
+      texto: uid ? `Cerramos la sesión de ${nom.split(' (')[0]} en Gestión de Negocio VM. Si ya no trabaja contigo, entra a Usuarios y desactívalo o cámbiale el PIN para que no pueda volver a entrar.` : 'Cerramos la sesión en todos tus equipos de Gestión de Negocio VM. Si perdiste un teléfono o alguien más sabe tu PIN, entra a Usuarios y cámbialo.', dias: 7 }).catch(() => {});
+    h.cerrar(); toast(uid ? 'Sesión cerrada: tendrá que entrar de nuevo con su PIN' : 'Sesiones cerradas en todos sus equipos', 'ok', 4000);
+  } }]);
+};
 function panelPasos(n) {
   const p = n.pasos; if (!p) return '';
   const l = pasosLista(n), h = l.filter(x => p[x[0]]).length, f = l.find(x => !p[x[0]]);
