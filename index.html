@@ -4025,7 +4025,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 20; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 21; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4438,6 +4438,7 @@ function pnMarketing(d) {
   const k = d.kpis, v = d.visitas || {}, ori = v.origen || [], mo = Math.max(1, ...ori.map(o => o.n));
   const pct = k.invertidoPub ? Math.round(k.recuperadoPub * 100 / k.invertidoPub) : 0;
   return `<button class="pn-cta" data-a="panelMensajes">${ic('bell', 22)}<div><b>Enviar mensaje a los negocios</b><small>Aviso al teléfono o banner en su app: novedades, mantenimiento, promociones</small></div></button>
+    <button class="pn-cta" data-a="panelFuncionesTodos">${ic('check', 22)}<div><b>Qué se usa del programa</b><small>Cuántos negocios usan cada función y a quién enseñarle lo que no usa</small></div></button>
     <button class="pn-cta" data-a="panelCatrachas">${ic('chart', 22)}<div><b>Análisis de Tiendas Catrachas</b><small>Visitas al directorio, clics a las tiendas, lo que buscan y el interés de los negocios</small></div></button>
     <button class="pn-cta" data-a="panelSolicitudes">${ic('store', 22)}<div><b>Solicitudes de Tiendas Catrachas <span class="badge" id="pn-sol-n" hidden></span></b><small>Negocios con tienda propia que quieren aparecer en el directorio (L 150 al mes)</small></div></button>
     <div class="pn-h">Visitas <a data-a="panelVisitas">Ver detalle</a></div>
@@ -5714,6 +5715,103 @@ function pasosAro(n) {
   const g = 360 / l.length, st = l.map((x, i) => `${i < h ? '#00b56e' : 'var(--line)'} ${i * g + 3}deg ${(i + 1) * g - 3}deg, var(--card) ${(i + 1) * g - 3}deg ${(i + 1) * g + 3}deg`).join(', ');
   return `<div class="pp-aro${n.diasRestantes <= 1 ? ' ur' : ''}" style="background:conic-gradient(from -3deg, ${st})" title="Día ${n.dia} de prueba · ${h}/${l.length} pasos"><span>${Number(n.dia) || 1}D</span></div>`;
 }
+/* ---- Panel › «Qué usa del programa» (ficha) y «Qué se usa del programa» (todos): funciones usadas en 30 días ----
+   La ficha trae los conteos (funcionesDe_ en Codigo.gs); la vista de todos la arma el motor (panelFunciones). «Enseñarle» arma el mensaje. */
+const FUN = [
+  ['vender', '🛒', 'Vender', 'Para vender toca «Vender», busca el producto, agrégalo y toca «Cobrar». Cada venta queda guardada con su ganancia.'],
+  ['credito', '🤝', 'Ventas al crédito', 'Cuando alguien se lleve algo para pagar después, en «Cobrar» elige «Crédito» y su nombre: el programa le lleva la cuenta.'],
+  ['abonos', '💵', 'Registrar abonos', 'Cuando un cliente te abone, entra a Clientes, ábrelo y toca «Abonar». Así sabes siempre cuánto te deben.'],
+  ['cierre', '🧾', 'Cierre de caja', 'Al final del día entra a Caja y toca «Hacer cierre de caja»: cuentas el efectivo y el programa te dice si te cuadra.'],
+  ['gastos', '📉', 'Gastos', 'Anota tus gastos (luz, alquiler, transporte) en Caja › Gastos con «Registrar gasto». Así «¿Cómo me fue hoy?» te dice tu ganancia de verdad.'],
+  ['compras', '📦', 'Compras', 'Cuando compres mercadería, regístrala en Compras con «Nueva compra»: la existencia sube sola y sabes cuánto te costó.'],
+  ['tienda', '🌐', 'Tienda en línea', 'Tu tienda en línea ya está lista: comparte tu enlace {enlace} en tu estado de WhatsApp y en Facebook para que tus clientes vean tus productos y te pidan.'],
+  ['fotos', '📷', 'Fotos de productos', 'Ponle foto a tus productos (abre el producto y toca la cámara): en tu tienda en línea se venden mucho más.']
+];
+// Estado de cada función en la ficha: ok (la usa), no (le falta) o na (no aplica)
+function funEstado(k, f) {
+  const x = f[k] || {}, dd = t => { if (!t) return ''; const d = String(t).slice(0, 10); return d === hoy() ? 'hoy' : cuandoP(String(t).replace('T', ' ')); };
+  switch (k) {
+    case 'vender': return x.n ? ['ok', `${x.n} venta${x.n === 1 ? '' : 's'} · la última ${dd(x.ult)}`] : ['no', 'No ha vendido en 30 días'];
+    case 'credito': return x.n ? ['ok', `${x.n} venta${x.n === 1 ? '' : 's'} al crédito · ${x.clientes} cliente${x.clientes === 1 ? '' : 's'}`] : ['na', 'No ha vendido al crédito'];
+    case 'abonos': return x.n ? ['ok', `${x.n} abono${x.n === 1 ? '' : 's'} registrado${x.n === 1 ? '' : 's'}`] : x.porCobrar > 0 ? ['no', `Le deben ${money(x.porCobrar)} y no ha registrado abonos`] : ['na', 'Nadie le debe'];
+    case 'cierre': return x.n ? ['ok', `${x.n} cierre${x.n === 1 ? '' : 's'} · el último ${dd(x.ult)}`] : ['no', x.nunca ? 'Nunca ha cerrado caja' : 'No ha cerrado caja · el último ' + dd(x.ult)];
+    case 'gastos': return x.n ? ['ok', `${x.n} gasto${x.n === 1 ? '' : 's'} anotado${x.n === 1 ? '' : 's'}`] : ['no', 'No anota gastos: su ganancia sale más alta de lo real'];
+    case 'compras': return x.n ? ['ok', `${x.n} compra${x.n === 1 ? '' : 's'} registrada${x.n === 1 ? '' : 's'}`] : ['no', 'No anota compras: su inventario no sube solo'];
+    case 'tienda': return x.pedidos || x.visitas ? ['ok', `${x.visitas} visita${x.visitas === 1 ? '' : 's'} · ${x.pedidos} pedido${x.pedidos === 1 ? '' : 's'}`] : ['no', x.on ? '0 visitas: no ha compartido su enlace' : 'Tiene la tienda en línea apagada'];
+    case 'fotos': return x.total && x.con * 2 >= x.total ? ['ok', `${x.con} de ${x.total} productos con foto`] : ['no', x.total ? `${x.con} de ${x.total} productos con foto` : 'Todavía no tiene productos propios'];
+  }
+  return ['na', ''];
+}
+function panelFuncionesHTML(n) {
+  const f = n.funciones; if (!f) return '';
+  P.fichaN = n;
+  const C = { ok: ['var(--okb, #e6f7ef)', 'rgba(0,181,110,.25)', 'var(--ok)', '✓'], no: ['#fff4f4', 'rgba(220,38,38,.2)', 'var(--bad)', '✗'], na: ['var(--card2, #f6f6f8)', 'rgba(0,0,0,.06)', 'var(--mut)', '–'] };
+  const filas = FUN.map(([k, ico, t]) => { const [e, s] = funEstado(k, f), c = C[e];
+    return `<div ${e === 'no' ? `data-a="panelEnsenar" data-k="${k}" style="cursor:pointer;` : 'style="'}display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:${c[0]};border:1px solid ${c[1]}"><span style="font-size:18px;line-height:1">${ico}</span><div style="flex:1;min-width:0"><b style="display:block;font-size:13.5px">${t}</b><small style="color:var(--mut);font-size:12px;line-height:1.35;display:block">${esc(s)}</small></div><span style="font-size:15px;color:${c[2]};font-weight:800">${c[3]}</span></div>`; }).join('');
+  const faltan = FUN.filter(([k]) => funEstado(k, f)[0] === 'no').length;
+  return `<div class="sec-t"><h3>Qué usa del programa</h3><a style="color:var(--mut)">últimos 30 días</a></div><div style="display:grid;gap:8px">${filas}</div>
+    ${faltan ? `<button class="btn pri" data-a="panelEnsenar" style="width:100%;margin-top:12px">${ic('wa', 16)} Enseñarle lo que le falta</button><small class="hint">Toca una función en rojo para mandarle un consejo por WhatsApp con el paso a paso.</small>` : '<small class="hint">Usa todo lo principal del programa. 👏</small>'}`;
+}
+// Mensaje de consejos: con su nombre y, para la tienda, su enlace
+function ensenarTexto(n, ks) {
+  const nom = String(n.dueno || '').split(' ')[0] || '', enl = new URL(n.enlace ? './' + n.enlace : './?tienda=' + encodeURIComponent(n.id), document.baseURI).href;
+  const tips = FUN.filter(([k]) => ks.indexOf(k) >= 0).map(([k, ico, t, tip]) => ico + ' ' + tip.replace('{enlace}', enl));
+  if (!tips.length) return '';
+  return `Hola${nom ? ' ' + nom : ''} 👋 Te escribo de Gestión de Negocio VM. ${tips.length === 1 ? 'Algo' : 'Unas cosas'} que te va${tips.length === 1 ? '' : 'n'} a ayudar con tu negocio:\n\n${tips.join('\n\n')}\n\n¿Te ayudo con algo más?`;
+}
+function hojaEnsenar(n, pre) {
+  const falta = n.funciones ? FUN.filter(([k]) => funEstado(k, n.funciones)[0] === 'no').map(x => x[0]) : FUN.map(x => x[0]);
+  let sel = pre && pre.length ? pre.slice() : falta.slice(0, 2);
+  const nom = String(n.dueno || '').split(' ')[0] || n.negocio;
+  const h = hoja({ titulo: 'Enseñarle a ' + esc(nom), ancho: 1, html: `<p class="h" style="margin:0 0 10px">Elige qué le enseñas. El mensaje se arma solo con su nombre y lo envías por WhatsApp.</p>
+    <div class="chips" style="flex-wrap:wrap;margin-bottom:12px" id="en-c">${FUN.filter(([k]) => falta.indexOf(k) >= 0 || sel.indexOf(k) >= 0).map(([k, ico, t]) => `<button type="button" class="chip ${sel.indexOf(k) >= 0 ? 'on' : ''}" data-k="${k}">${ico} ${esc(t)}</button>`).join('')}</div>
+    <label class="fld"><span>Mensaje (lo puedes cambiar)</span><textarea id="en-x" rows="10">${esc(ensenarTexto(n, sel))}</textarea></label>` });
+  h.el.addEventListener('click', e => { const c = e.target.closest('#en-c [data-k]'); if (!c) return; const k = c.dataset.k; sel = sel.indexOf(k) >= 0 ? sel.filter(x => x !== k) : sel.concat(k); c.classList.toggle('on', sel.indexOf(k) >= 0); $('#en-x', h.el).value = ensenarTexto(n, sel); });
+  h.botones([{ t: `${ic('wa', 18)} Enviar por WhatsApp`, cls: 'pri big', fn: () => { const t = $('#en-x', h.el).value.trim(); if (!t) throw new Error('Elige al menos una función'); window.open(waLink(n.whatsapp, t), '_blank', 'noopener'); } }]);
+}
+ACC.panelEnsenar = el => { const n = P.fichaN; if (!n) return; hojaEnsenar(n, el.dataset.k ? [el.dataset.k] : null); };
+// Todos los negocios: cuántos usan cada función; al tocar una, quiénes no la usan
+ACC.panelFuncionesTodos = async () => {
+  const h = hoja({ titulo: 'Qué se usa del programa', ancho: 1, html: '<div class="empty">Revisando los negocios…</div>' });
+  let l;
+  try { l = await api('panelFunciones', {}, true); } catch (x) { h.b.innerHTML = `<div class="empty">${esc(x.message || 'No se pudo cargar')}</div>`; return; }
+  const tot = l.length, lista = () => {
+    const filas = FUN.map(([k, ico, t]) => ({ k, ico, t, n: l.filter(x => x.f[k]).length })).sort((a, b) => b.n - a.n);
+    h.b.innerHTML = `<p class="h" style="margin:0 0 10px">De tus ${tot} negocios activos y en prueba, cuántos usaron cada función en los últimos 30 días. Las de abajo son las que más cuesta enseñar.</p>
+      <div class="list">${filas.map(x => { const p = tot ? Math.round(x.n * 100 / tot) : 0; return `<div class="li" data-f="${x.k}" style="cursor:pointer"><div class="tx"><b>${x.ico} ${esc(x.t)}</b><small>${x.n} de ${tot} negocios lo usan</small><div class="pn-prog" style="margin-top:6px"><span style="width:${Math.max(1, p)}%;background:${p < 30 ? 'var(--bad)' : p < 60 ? 'var(--warn)' : 'var(--ok)'}"></span></div></div><b style="font-size:14px">${p}%</b></div>`; }).join('')}</div>
+      <small class="hint">Toca una función para ver quiénes no la usan y escribirles. «Ventas al crédito» y «Tienda en línea» no todos las necesitan.</small>`;
+  };
+  const quienes = k => {
+    const [, ico, t] = FUN.find(x => x[0] === k), no = l.filter(x => !x.f[k]);
+    h.b.innerHTML = `<button class="btn sm" data-x="atras" style="margin-bottom:10px">${ic('left', 15)} Todas las funciones</button>
+      <div class="sec-t"><h3>${ico} No usan «${esc(t)}» · ${no.length}</h3></div>
+      ${no.length ? `<div class="list">${no.map(x => `<div class="li"><div class="av ${colorDe(x.negocio)}">${esc(iniciales(x.negocio))}</div><div class="tx"><b>${esc(x.negocio)}</b><small>${esc(x.dueno || '')}${x.estado === 'prueba' ? ' · en prueba' : ''}</small></div><button class="btn sm wa" data-w="${esc(x.id)}">${ic('wa', 14)}</button><button class="btn sm" data-v="${esc(x.id)}">Ficha</button></div>`).join('')}</div>
+      <button class="btn pri" data-x="todos" style="width:100%;margin-top:12px">${ic('chat', 16)} Mensaje en su app a los ${no.length}</button>
+      <small class="hint">El botón verde abre WhatsApp con el consejo listo para ese negocio. «Mensaje en su app» les sale a todos al abrir el programa.</small>` : '<div class="empty">Todos la usan 👏</div>'}`;
+    h.b.dataset.k = k;
+  };
+  h.b.addEventListener('click', e => {
+    const fl = e.target.closest('[data-f]'); if (fl) { quienes(fl.dataset.f); return; }
+    const x = e.target.closest('[data-x]');
+    if (x && x.dataset.x === 'atras') { lista(); return; }
+    const k = h.b.dataset.k, w = e.target.closest('[data-w]'), v = e.target.closest('[data-v]');
+    if (w) { const n = l.find(y => y.id === w.dataset.w); if (n) hojaEnsenar(n, [k]); return; }
+    if (v) { panelFicha(v.dataset.v); return; }
+    if (x && x.dataset.x === 'todos') {
+      const no = l.filter(y => !y.f[k]), [, ico, t, tip] = FUN.find(y => y[0] === k);
+      const m = hoja({ titulo: 'Mensaje a ' + no.length + ' negocios', html: `<p class="h" style="margin:0 0 10px">Les sale al abrir su programa, con un botón para responderte por el chat de soporte.</p>
+        <label class="fld"><span>Título</span><input id="ef-t" maxlength="60" value="${esc('Consejo: ' + t)}"></label>
+        <label class="fld"><span>Mensaje</span><textarea id="ef-x" rows="6" maxlength="400">${esc(ico + ' ' + tip.replace(' {enlace}', ''))}</textarea></label>
+        <small class="hint">Se muestra 7 días o hasta que toque «Entendido».</small>` });
+      m.botones([{ t: `${ic('send', 18)} Enviar`, cls: 'pri big', fn: async () => {
+        const texto = $('#ef-x', m.el).value.trim(); if (texto.length < 3) throw new Error('Escribe el mensaje');
+        await api('panelAnunciar', { filtro: 'ids', ids: no.map(y => y.id), push: true, banner: true, titulo: $('#ef-t', m.el).value.trim(), texto, dias: 7 });
+        toast('Mensaje enviado a ' + no.length + ' negocios', 'ok'); m.cerrar();
+      } }]);
+    }
+  });
+  lista();
+};
 // Ficha › «Dónde lo usa»: cada teléfono o computadora que abrió el programa en los últimos 30 días
 const ROL_T = { admin: 'administrador', cajero: 'cajero', bodega: 'bodega', mesero: 'mesero', cocina: 'cocina' };
 function panelEquipos(n) {
@@ -5771,6 +5869,7 @@ async function panelFicha(id) {
       ${n.tiendaVis && ((u && u.tienda) || n.tiendaVis.semana) ? `<div class="kpi" style="--k:${n.tiendaVis.semana ? '#00b56e' : 'var(--bad)'}"><small>Visitas a su tienda</small><b>${n.tiendaVis.semana} en 7 días</b><i>${n.tiendaVis.semana ? `hoy ${n.tiendaVis.hoy} · ${n.tiendaVis.unicos} persona${n.tiendaVis.unicos === 1 ? '' : 's'}${n.tiendaVis.origen.length ? ' · más por ' + esc(tdOri(n.tiendaVis.origen[0].k)[0]) : ''}` : 'no está compartiendo su enlace'}</i></div>` : ''}</div>
       ${n.errores && n.errores.total ? `<button type="button" class="kpi" data-a="panelErrores" data-neg="${esc(n.id)}" style="--k:${n.errores.nuevos ? 'var(--bad)' : 'var(--ok)'};text-align:left;width:100%;margin-bottom:12px"><small>Errores de la app</small><b>${n.errores.veces7 ? n.errores.veces7 + ' en 7 días' : 'Ninguno en 7 días'}</b><i>${n.errores.nuevos ? n.errores.nuevos + ' sin revisar · toca para verlos' : 'toca para ver el historial'}</i></button>` : ''}
       ${panelPasos(n)}
+      ${panelFuncionesHTML(n)}
       ${panelEquipos(n)}
       ${n.eliminada ? `<div class="aviso warn" style="border-color:var(--bad)">${ic('trash', 20)}<div><b>${n.eliminada.inactivo ? 'Eliminada por inactividad' : 'Cuenta eliminada por el cliente'} · ${esc(fCorta(n.eliminada.fecha))}</b><small>${n.eliminada.inactivo ? esc(n.eliminada.motivo) + '. Su WhatsApp quedó libre para registrarse de nuevo. ' : n.eliminada.motivo ? 'Motivo: «' + esc(n.eliminada.motivo) + '». ' : ''}${n.eliminada.purgado ? 'Sus datos ya se borraron definitivamente.' : `Sus datos y respaldos se borran definitivamente el ${esc(fFechaC(n.eliminada.borraEl))}. Hasta entonces puedes recuperarla; una copia queda en Respaldos, abajo.`}</small></div>${n.eliminada.purgado ? '' : `<button class="btn sm pri" data-x="recuperar">${ic('undo', 15)} Recuperar</button>`}</div>` : ''}${panelSecSalud(n)}${n.colab ? `<div class="aviso colab">${ic('star', 20)}<div><b>Colaborador · todo activo sin cobro</b><small>Licencia, Plus y Contabilidad sin vencimiento; cambia de tipo de negocio cuando quiera y los giros extra se le activan sin cobro. No cuenta en conversión ni ingresos del panel.</small></div></div>` : ''}
       </div></div>

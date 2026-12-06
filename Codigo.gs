@@ -2996,6 +2996,24 @@ function plantillasGuardar_(d) {
 function diasCal_(f) { const d = String(f || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return 9999; return Math.max(0, Math.round((Date.parse(hoy_() + 'T00:00:00Z') - Date.parse(d + 'T00:00:00Z')) / 86400000)); }
 function diasDesde_(f) { const ms = msDeLocal_(String(f || '').replace(' ', 'T')); return ms ? (Date.now() - ms) / 86400000 : 9999; }
 // Ficha resumida de un negocio para el panel
+/* ---- Panel › ficha «Qué usa del programa»: qué funciones usó el negocio en los últimos 30 días ----
+ * Solo conteos (y por qué importa lo que no usa). La vista de todos los negocios la arma el motor (servidor.js, panelFunciones). */
+function funcionesDe_(v30, cfg, negId) {
+  const limD = diaMenos_(30), d10 = x => String(x || '').slice(0, 10), anul = x => x === true || esSi_(x);
+  const ult = l => l.map(x => String(x.fecha || x.fechaGasto || x.hasta || '')).sort().pop() || '';
+  const cred = v30.filter(v => v.metodo === 'Crédito'), credCli = {}; cred.forEach(v => { if (v.clienteId) credCli[v.clienteId] = 1; });
+  const ab = rows_('Abonos').filter(x => !anul(x.anulado) && d10(x.fecha) >= limD);
+  const sc = saldosClientes_(), porCobrar = r2_(Object.keys(sc).reduce((a, k) => a + (Number(sc[k]) > 0 ? Number(sc[k]) : 0), 0));
+  const ci = rows_('Cierres'), ci30 = ci.filter(x => d10(x.hasta || x.desde) >= limD);
+  const ga = rows_('Gastos').filter(x => !anul(x.anulado) && d10(x.fechaGasto || x.creado) >= limD);
+  const co = rows_('Compras').filter(x => !anul(x.anulada) && d10(x.fecha) >= limD);
+  const pe = rows_('Pedidos').filter(x => d10(x.fecha) >= limD);
+  let vis = 0; try { vis = mRows_('Visitas').filter(x => x.pagina === 't-' + String(negId).toLowerCase() && d10(x.fecha) >= limD).length; } catch (e) {}
+  const pr = rows_('Productos').filter(p => p.activo && !/^EJ\d/.test(String(p.codigo || ''))), conFoto = pr.filter(p => p.foto).length;
+  return { vender: { n: v30.length, ult: ult(v30) }, credito: { n: cred.length, clientes: Object.keys(credCli).length }, abonos: { n: ab.length, porCobrar: porCobrar },
+    cierre: { n: ci30.length, nunca: !ci.length, ult: ult(ci) }, gastos: { n: ga.length }, compras: { n: co.length },
+    tienda: { on: cfg.tienda === 'si', pedidos: pe.length, visitas: vis }, fotos: { con: conFoto, total: pr.length } };
+}
 /* ---- Dónde usa el programa cada negocio (Panel › ficha «Dónde lo usa» y filtros «Instaló») ----
  * Cada vez que alguien abre el programa, la app dice con qué lo abrió: play (app de Play Store), apk (app descargada),
  * app (instalada desde el navegador), web (navegador del celular) o pc (computadora). Se guarda en Licencias.equipos
@@ -3375,6 +3393,7 @@ function panelNegocio_(d) {
     const prodsAct = rows_('Productos').filter(p => p.activo), propios = prodsAct.filter(p => !/^EJ\d/.test(String(p.codigo || '')));
     f.uso = { propios: propios.length, ejemplos: prodsAct.length - propios.length, ultimoPropio: propios.map(p => String(p.creado || '')).sort().pop() || '', ventas30: v30.length, monto30: r2_(v30.reduce((a, v) => a + (Number(v.total) || 0), 0)), productos: rows_('Productos').filter(p => p.activo).length, clientes: rows_('Clientes').filter(c => c.activo).length,
       pedidos: rows_('Pedidos').length, tienda: cfg.tienda === 'si', usuarios: rows_('Usuarios').filter(u => u.activo).length };
+    try { f.funciones = funcionesDe_(v30, cfg, l.id); } catch (e) { f.funciones = null; } // Panel › «Qué usa del programa»
     try { f.pasos = pasos_(); pasosGuardar_(l, f.pasos); } catch (e) { f.pasos = pasosDe_(l); }
     const lim7 = Date.now() - 7 * 86400000; f.ventas7 = v30.filter(v => msDeLocal_(v.fecha) >= lim7).length; // en la ficha, las ventas de 7 días se cuentan al momento
     f.salud = saludDe_(f, f.uso.productos, f.uso.clientes); // en la ficha, con los conteos de hoy
