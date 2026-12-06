@@ -87,6 +87,7 @@ const rutaDeUrl = (u: string) => { const pre = `${URL_SB}/storage/v1/object/publ
 const db = {
   cargar: (p: unknown) => rpc('api_cargar', p),
   aplicar: (p: unknown) => rpc('api_aplicar', p),
+  uso: (p: unknown) => rpc('uso_ver', p), // Panel › Uso de Supabase
   async web(url: string) {
     if (url.indexOf('vistaprevia:') === 0) return vistaPrevia(url.slice(12));
     if (!WEB_PERMITIDA.some(w => url.indexOf(w) === 0)) return { texto: '', codigo: 403 };
@@ -205,8 +206,41 @@ function huellaIp(req: Request) {
   const h = req.headers, ip = (h.get('cf-connecting-ip') || (h.get('x-forwarded-for') || '').split(',')[0] || h.get('x-real-ip') || '').trim();
   return ip ? createHash('sha256').update('gnvm|' + ip).digest('hex').slice(0, 16) : '';
 }
+/* Uso del servidor (Panel › Uso de Supabase): se cuentan las llamadas y los datos que responde, por día (hora de Honduras),
+   por función y por negocio. Se juntan unos segundos y se mandan de una vez con uso_sumar(); si el mes va a pasar del 80 %
+   del plan gratis, uso_sumar devuelve una alerta (una vez al día) que llega al teléfono de Vic como aviso del Panel. */
+const USO = new Map<string, { n: number; b: number }>();
+let usoProgramado = false;
+const diaHN = () => new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);
+function contarUso(body: any, bytes: number) {
+  try {
+    const d = diaHN(), a = String(body && (body.action || (body.tarea ? 'tarea:' + body.tarea : '')) || 'otro').slice(0, 60);
+    let t = 'n', k = 'SIN';
+    if (body && body.panel) k = 'PANEL';
+    else if (body && body.token) { t = 'tok'; k = String(body.token).slice(0, 120); }
+    else if (body && body.data && body.data.tienda) { t = 'tienda'; k = String(body.data.tienda).slice(0, 40); }
+    else if (body && body.tarea) k = 'TAREAS';
+    for (const [tt, kk] of [['a', a], [t, k]]) {
+      const key = d + '\u0001' + tt + '\u0001' + kk, o = USO.get(key) || { n: 0, b: 0 };
+      o.n++; o.b += bytes; USO.set(key, o);
+    }
+    if (!usoProgramado) { usoProgramado = true; despues(new Promise(r => setTimeout(r, 4000)).then(vaciarUso)); }
+  } catch (_e) { /* contar nunca frena una respuesta */ }
+}
+async function vaciarUso() {
+  usoProgramado = false;
+  if (!USO.size) return;
+  const filas = [...USO.entries()].map(([key, o]) => { const [d, t, k] = key.split('\u0001'); return { d, t, k, n: o.n, b: o.b }; });
+  USO.clear();
+  const r = await rpc('uso_sumar', { filas });
+  if (r && r.alerta) await enviarPush({ negocio: '_panel', tipo: 'uso', titulo: r.alerta.titulo, cuerpo: r.alerta.cuerpo, url: 'panel', vista: 'panel', tag: 'uso' }, r.vapid);
+}
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
-const json = (o: unknown) => new Response(JSON.stringify(o), { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' } });
+const json = (o: unknown, body?: any) => {
+  const txt = JSON.stringify(o);
+  contarUso(body === undefined ? { action: 'GET' } : body, Buffer.byteLength(txt) + 350); // + encabezados de la respuesta
+  return new Response(txt, { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' } });
+};
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
@@ -214,11 +248,12 @@ Deno.serve(async (req) => {
     const s = await obtenerServidor();
     if (req.method === 'GET') return json({ ok: true, app: 'Gestión de Negocio VM', version: s.version, multi: true, servidor: 'supabase', copia: usandoCopia });
     let body: any;
-    try { body = JSON.parse(await req.text() || '{}'); } catch (_e) { return json({ ok: false, error: 'Solicitud inválida' }); }
+    try { body = JSON.parse(await req.text() || '{}'); } catch (_e) { return json({ ok: false, error: 'Solicitud inválida' }, { action: 'invalida' }); }
     if (body && typeof body === 'object') body.ip = huellaIp(req); // huella de la conexión (para frenar intentos de PIN); nunca se guarda la dirección
-    return json(await s.atender(body));
+    const llamada = body && typeof body === 'object' ? { action: body.action, tarea: body.tarea, token: body.token, panel: body.panel, data: { tienda: body.data && body.data.tienda } } : {};
+    return json(await s.atender(body), llamada);
   } catch (e) {
     console.log('Error del servidor:', String(e && (e as Error).stack || e));
-    return json({ ok: false, error: 'El servidor tuvo un problema. Intenta de nuevo.' });
+    return json({ ok: false, error: 'El servidor tuvo un problema. Intenta de nuevo.' }, { action: 'error' });
   }
 });
