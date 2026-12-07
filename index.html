@@ -4541,6 +4541,36 @@ async function descargarMisDatos() {
   toast('Copia descargada', 'ok');
 }
 ACC.misDatos = () => descargarMisDatos().catch(err);
+/* ---- Respaldo completo: zip con Excel + LEEME (sin fotos, sin PIN ni claves, movimientos de los últimos 12 meses) ---- */
+function respaldoHTML() {
+  if (!S.multi || DEMO.on || SOPORTE) return '';
+  return `<div class="sec-t" style="margin-top:22px"><h3>Respaldo de mi negocio</h3></div>
+    <div class="zp"><b>Descargar respaldo completo</b><small>Un zip con un Excel con tus productos, clientes, proveedores, saldos y los movimientos de cada cliente, de los últimos 12 meses. No incluye fotos, PIN ni claves.</small><button class="btn" data-a="respaldoCompleto">${ic('down', 18)} Descargar respaldo</button></div>`;
+}
+const RESP_LEEME = {
+  Productos: 'Tus productos y servicios, con precio, costo y existencia. Sin fotos.', Clientes: 'Tus clientes con sus datos.', Proveedores: 'Tus proveedores.',
+  'Por cobrar': 'Lo que te deben los clientes, con antigüedad. Incluye ventas de más de 12 meses si siguen con saldo.', 'Por pagar': 'Lo que debes a proveedores, con antigüedad.',
+  'Movimientos clientes': 'Estado de cuenta de cada cliente: cada venta (cargo) y cada abono, con el saldo que va quedando.', 'Movimientos proveedores': 'Estado de cuenta de cada proveedor: compras (cargo) y pagos, con el saldo.',
+  Ventas: 'Ventas de los últimos 12 meses (y las anteriores que aún tienen saldo).', VentaDetalle: 'Qué se vendió en cada venta.', Abonos: 'Abonos de clientes.', Compras: 'Compras a proveedores.', CompraDetalle: 'Qué se compró en cada compra.',
+  Pagos: 'Pagos a proveedores.', Gastos: 'Gastos.', Inventario: 'Movimientos de existencias (kardex).', Pedidos: 'Pedidos de la tienda en línea.', Cierres: 'Cierres de caja.', Config: 'Ajustes del negocio.' };
+async function descargarRespaldo(pin) {
+  const [d] = await Promise.all([api('respaldo', { pin }), cargarLib('xlsx'), cargarLib('zip')]);
+  const wb = XLSX.utils.book_new();
+  d.hojas.forEach(h => { if (!h.filas.length) return; XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(h.filas.map(o => { const y = {}; Object.keys(o).forEach(k => { const v = o[k]; y[k] = v && typeof v === 'object' ? JSON.stringify(v) : v; }); return y; })), h.n.slice(0, 31)); });
+  if (!wb.SheetNames.length) throw new Error('Todavía no hay datos que descargar');
+  const nom = (d.negocio || 'Mi negocio').replace(/[\\/:*?"<>|]/g, '');
+  const leeme = [`Respaldo de ${d.negocio} · ${d.hoy}`, '', `Contiene tus datos y tus movimientos desde el ${d.desde} (últimos 12 meses).`, 'No incluye fotos, PIN ni claves.', 'Las ventas y compras anteriores a esa fecha solo aparecen si todavía tienen saldo.', '', 'Hojas del Excel (negocio.xlsx):']
+    .concat(d.hojas.map(h => `- ${h.n} (${h.filas.length}): ${RESP_LEEME[h.n] || 'Datos del programa.'}`)).concat(['', 'Guarda este archivo en un lugar seguro: tiene información de tu negocio y de tus clientes.']).join('\r\n');
+  const zip = new JSZip();
+  zip.file('negocio.xlsx', XLSX.write(wb, { bookType: 'xlsx', type: 'array' }));
+  zip.file('LEEME.txt', leeme);
+  descargar(await zip.generateAsync({ type: 'blob' }), nom + ' · respaldo ' + d.hoy + '.zip');
+  toast('Respaldo descargado' + (d.quedan > 0 ? ' · te quedan ' + d.quedan + ' hoy' : ''), 'ok', 4000);
+}
+ACC.respaldoCompleto = () => {
+  const h = hoja({ titulo: 'Descargar respaldo', cls: 'chica', html: `<p class="sm mut" style="margin:0 0 10px">Escribe tu PIN para descargar el zip. Puedes bajar hasta 3 respaldos por día.</p><label class="fld"><span>Tu PIN</span>${pw('id="rp-p" name="rp-pin" inputmode="numeric" autocomplete="new-password"')}</label>` });
+  h.botones([{ t: `${ic('down', 18)} Descargar`, cls: 'pri', fn: async () => { const pin = $('#rp-p', h.el).value; if (!pin) throw new Error('Escribe tu PIN'); await descargarRespaldo(pin); h.cerrar(); } }]);
+};
 ACC.borrarDatos = () => {
   const st = { alc: 'movimientos' }, nombre = S.config.nombre || '';
   const h = hoja({ titulo: 'Borrar los datos de mi negocio', html: `<span class="op-l" style="margin-top:0">¿Qué quieres borrar?</span>
@@ -10787,7 +10817,7 @@ R.ajustes = () => {
   h += sec('cuenta', 'user', 'Mi cuenta', `<div class="me-row"><div class="av t-pri">${esc(iniciales(S.user.nombre))}</div><div class="tx"><b>${esc(S.user.nombre)}</b><small>${rolTxt()} · ${esc(S.multi ? fmtWA(S.user.usuario) : S.user.usuario)}</small></div></div>
     ${adm && L.estado ? `<p class="sm">${L.estado === 'prueba' ? `Prueba gratis: ${L.diasRestantes === 1 ? 'queda 1 día' : 'quedan ' + L.diasRestantes + ' días'} (vence ${esc(fFechaC(L.vence))}).` : 'Licencia activa de por vida ✓'}</p>` : ''}
     ${adm && S.contratoVM ? `<p class="sm" style="margin:6px 0 4px"><b>Mi contrato</b> <span class="mut">· con Molina Soluciones Digitales</span></p><div class="list" style="margin:2px 0 10px">${[S.contratoVM.pendiente].concat(S.contratoVM.firmados || []).filter(Boolean).map(k => `<div class="li" data-a="verContrato" data-id="${esc(k.id)}"><div class="av ${k.estado === 'firmado' ? 't-verde' : 't-naranja'}">${ic('doc', 18)}</div><div class="tx"><b>${esc(k.titulo)}</b><small>${k.estado === 'firmado' ? 'Firmado el ' + esc(fFechaC(String(k.firmadoEl).slice(0, 10))) : 'Pendiente de firma · ' + esc(fFechaC(k.fecha))}</small></div><span class="badge ${k.estado === 'firmado' ? 'b-ok' : 'b-warn'}">${k.estado === 'firmado' ? 'Firmado' : 'Firmar'}</span></div>`).join('')}</div>` : ''}
-    <div class="row"><button class="btn" data-a="cambiarClave">${ic('key', 18)} Cambiar ${S.multi ? 'PIN' : 'contraseña'}</button><button class="btn bad" data-a="logout">${ic('logout', 18)} Cerrar sesión</button></div>${adm ? limpiezaAjustesHTML() + zonaPeligroHTML() : ''}`);
+    <div class="row"><button class="btn" data-a="cambiarClave">${ic('key', 18)} Cambiar ${S.multi ? 'PIN' : 'contraseña'}</button><button class="btn bad" data-a="logout">${ic('logout', 18)} Cerrar sesión</button></div>${adm ? limpiezaAjustesHTML() + respaldoHTML() + zonaPeligroHTML() : ''}`);
   h += `<p class="credit" style="opacity:.8">Gestión de Negocio VM · versión ${APP_VER}<br>Software creado por José Vicdonio Molina · WhatsApp <a href="https://wa.me/${CONTACTO_WA}" target="_blank" rel="noopener">+504 3313-0265</a></p>`;
   $('#main').innerHTML = h;
   const lg = $('#aj-logo'); if (lg) lg.addEventListener('change', subirLogo);

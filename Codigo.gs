@@ -392,6 +392,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'guardarUsuario':  d._token = req.token; return lock_(() => guardarUsuario_(u, d));
     case 'cambiarClave':    d._token = req.token; return lock_(() => cambiarClave_(u, d));
     case 'misDatos':        return misDatos_(u);
+    case 'respaldo':        return lock_(() => respaldo_(u, d));
     case 'borrarDatos':     return lock_(() => borrarDatos_(u, d));
     case 'limpiezaVer':     return limpiezaVer_(u);
     case 'limpiezaOmitir':  return lock_(() => limpiezaOmitir_(u));
@@ -879,6 +880,61 @@ function misDatos_(u) {
   const o = {};
   Object.keys(SCHEMA).forEach(t => { if (t === 'Usuarios') return; const r = rows_(t); if (r.length) o[t] = r; });
   return o;
+}
+/* ---- Respaldo descargable (Ajustes › Mi cuenta): la app arma el zip con estas hojas. Sin fotos, sin PIN ni claves, y solo los últimos 12 meses de movimientos ---- */
+const RESP_FECHA = { Ventas: 'fecha', Abonos: 'fecha', Compras: 'fecha', Pagos: 'fecha', Gastos: 'fechaGasto', Inventario: 'fecha', Pedidos: 'fecha', Cierres: 'hasta', Distribuciones: 'creado',
+  Asientos: 'fecha', Cotizaciones: 'fecha', Consultas: 'fecha', Vacunas: 'fecha', Ordenes: 'creado', Agenda: 'dia', LavMovs: 'creado' };
+const RESP_HIJAS = { VentaDetalle: ['Ventas', 'ventaId'], CompraDetalle: ['Compras', 'compraId'] };
+const RESP_COMPLETAS = ['Productos', 'Clientes', 'Proveedores', 'Mascotas', 'Lavadores', 'PlanCuentas', 'Cuentas', 'Suscripciones', 'Proyectos', 'ProyectoGastos', 'ProyectoProductos'];
+const RESP_QUITAR = { Productos: ['foto', 'fotoFecha'], Cuentas: ['clave'], Suscripciones: ['pin'], Pedidos: ['comprobante'] };
+const RESP_POR_DIA = 3;
+function respaldo_(u, d) {
+  req_(u, ['admin']); noVer_();
+  if (!MULTI_NEGOCIO || !NEG) throw new Error('Esta opción no está disponible aquí');
+  pinOk_(u, d.pin);
+  const cfg = config_(), hoy = hoy_(), partes = String(cfg.sysRespaldo || '').split(':');
+  const n = partes[0] === hoy ? Number(partes[1]) || 0 : 0;
+  if (n >= RESP_POR_DIA) throw new Error('Ya descargaste ' + RESP_POR_DIA + ' respaldos hoy. Intenta de nuevo mañana.');
+  guardarConfig_({ sysRespaldo: hoy + ':' + (n + 1) });
+  const desde = addMes_(hoy.slice(0, 7), -12) + '-01';
+  const cortar = o => { const y = {}; Object.keys(o).forEach(k => { const v = o[k]; y[k] = typeof v === 'string' && v.length > 30000 ? v.slice(0, 30000) : v; }); return y; };
+  const quitar = (t, r) => { const q = RESP_QUITAR[t]; if (!q) return cortar(r); const y = Object.assign({}, r); q.forEach(k => { delete y[k]; }); return cortar(y); };
+  const hojas = [], ids = {}, cm = porId_(rows_('Clientes')), pv = porId_(rows_('Proveedores'));
+  RESP_COMPLETAS.forEach(t => { const r = rows_(t); if (r.length) hojas.push({ n: t, filas: r.map(x => quitar(t, x)) }); });
+  Object.keys(RESP_FECHA).forEach(t => {
+    const c = RESP_FECHA[t];
+    const r = rows_(t).filter(x => String(x[c] || '') >= desde || ((t === 'Ventas' || t === 'Compras') && !x.anulada && Number(x.saldo) > 0.004));
+    ids[t] = new Set(r.map(x => x.id));
+    if (r.length) hojas.push({ n: t, filas: r.map(x => quitar(t, x)) });
+  });
+  Object.keys(RESP_HIJAS).forEach(t => { const h = RESP_HIJAS[t], r = rows_(t).filter(x => ids[h[0]] && ids[h[0]].has(x[h[1]])); if (r.length) hojas.push({ n: t, filas: r.map(cortar) }); });
+  const conf = rows_('Config').filter(x => !/^sys|clave|pin|token|hash|salt|secret/i.test(String(x.clave || '')) && String(x.valor || '').length <= 2000);
+  if (conf.length) hojas.push({ n: 'Config', filas: conf.map(x => ({ clave: x.clave, valor: x.valor })) });
+  const cp = cuentas_(u, {});
+  const sal = l => l.map(x => ({ 'Nombre': x.nombre, 'Teléfono': x.telefono, 'Documentos': x.docs, 'Más antigua': x.antigua, '0-30 días': x.a30, '31-60 días': x.a60, '61-90 días': x.a90, 'Más de 90': x.mas, 'Total': x.total }));
+  if (cp.cobrar.length) hojas.push({ n: 'Por cobrar', filas: sal(cp.cobrar) });
+  if (cp.pagar.length) hojas.push({ n: 'Por pagar', filas: sal(cp.pagar) });
+  // Movimientos por cliente y por proveedor: cada venta (cargo) y cada abono, con el saldo que va quedando
+  const kardex = (tipo, tercero, docs, pagos, campoId, mapa, nom) => {
+    const por = {};
+    const poner = (id, m) => { if (!id) return; (por[id] = por[id] || []).push(m); };
+    docs.forEach(x => { if (x.anulada || !x[campoId]) return; poner(x[campoId], { f: String(x.fecha || '').slice(0, 10), t: x.fecha || '', doc: (tipo === 'c' ? 'Venta ' : 'Compra ') + (x.numero || ''), det: x.nota || (x.factura ? 'Factura ' + x.factura : ''), cargo: Number(x.total) || 0, abono: 0, metodo: x.metodo || '' }); });
+    pagos.forEach(x => { if (x.anulado || !x[campoId]) return; poner(x[campoId], { f: String(x.fecha || '').slice(0, 10), t: x.fecha || '', doc: tipo === 'c' ? 'Abono' : 'Pago', det: x.nota || '', cargo: 0, abono: Number(x.monto) || 0, metodo: x.metodo || '' }); });
+    const filas = [];
+    Object.keys(por).sort((a, b) => String((mapa[a] || {}).nombre || '').localeCompare(String((mapa[b] || {}).nombre || ''))).forEach(id => {
+      let saldo = 0;
+      por[id].sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)).forEach(m => {
+        saldo = r2_(saldo + m.cargo - m.abono);
+        filas.push({ [tercero]: (mapa[id] || {}).nombre || nom, 'Fecha': m.f, 'Documento': m.doc, 'Detalle': m.det, 'Método': m.metodo, 'Cargo': m.cargo || '', 'Abono': m.abono || '', 'Saldo': saldo });
+      });
+    });
+    return filas;
+  };
+  const mc = kardex('c', 'Cliente', rows_('Ventas').filter(v => String(v.fecha || '') >= desde || (Number(v.saldo) > 0.004 && !v.anulada)), rows_('Abonos').filter(a => String(a.fecha || '') >= desde), 'clienteId', cm, 'Cliente');
+  const mp = kardex('p', 'Proveedor', rows_('Compras').filter(v => String(v.fecha || '') >= desde || (Number(v.saldo) > 0.004 && !v.anulada)), rows_('Pagos').filter(a => String(a.fecha || '') >= desde), 'proveedorId', pv, 'Proveedor');
+  if (mc.length) hojas.push({ n: 'Movimientos clientes', filas: mc });
+  if (mp.length) hojas.push({ n: 'Movimientos proveedores', filas: mp });
+  return { negocio: NEG.lic.negocio, hoy: hoy, desde: desde, hojas: hojas, quedan: RESP_POR_DIA - n - 1 };
 }
 function borrarDatos_(u, d) {
   req_(u, ['admin']); noVer_();
@@ -8325,7 +8381,7 @@ function tiendaAsignada_(u, act) {
 // Encargado de tienda: administrador con una tienda asignada. Administra solo esa tienda ('' = no es encargado)
 function encargado_(u) { return u && u.rol === 'admin' ? tiendaAsignada_(u, girosActivos_()) : ''; }
 // Lo que solo hace el dueño del negocio (afecta a todo el negocio, a la licencia o a la contabilidad)
-const SOLO_DUENO = ['borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
+const SOLO_DUENO = ['borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'respaldo', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
   'contratoVer', 'contratoFirmar', 'diario', 'historial', 'guardarDistribucion', 'anularDistribucion', 'guardarSAR', 'libroSAR',
   'contabilidad', 'contabPlan', 'guardarCuenta', 'guardarMapeo', 'guardarAsiento', 'anularAsiento', 'cerrarPeriodo', 'guardarConcil'];
 // Tiendas que salen en la tienda en línea: las activas menos las apagadas (si se apagaron todas, salen todas)
