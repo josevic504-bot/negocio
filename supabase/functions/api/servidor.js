@@ -235,6 +235,8 @@ export function crearServidor(SRC, db, opciones = {}) {
 
   /* ---------- Compilar Codigo.gs una sola vez ---------- */
   const TAREAS = ['resumenPanelDiario', 'limpiarFotosTodos'];
+  // Funciones del respaldo por correo: si el Codigo.gs publicado todavía no las trae, quedan en null y la tarea no hace nada
+  const OPC = ['RESPALDO_CORREO_', 'respCorreoPendientes_'];
   const EXP = ['route_', 'SCHEMA', 'SCHEMA_M', 'NUMS', 'BOOLS', 'SOLO_FECHA', 'NEG_', 'LIMPIAR_', 'VERSION', 'ESQUEMA', 'RECORDATORIOS_'].concat(TAREAS);
   // Resumen de las 7 a. m. de cada negocio: usa las mismas funciones de la app (avisos del día, saldos y existencias)
   const RECORD_SRC = `
@@ -278,7 +280,7 @@ function RECORDATORIOS_(ids) {
   return out;
 }`;
   const B = new Function('SpreadsheetApp', 'Utilities', 'CacheService', 'LockService', 'Logger', 'ContentService', 'PropertiesService', 'DriveApp', 'MailApp', 'Session', 'ScriptApp', 'UrlFetchApp',
-    SRC + RECORD_SRC + '\nfunction NEG_(){return NEG;}\nfunction LIMPIAR_(){Object.keys(MEMO).forEach(function(k){delete MEMO[k];});NEG=null;}\nreturn {' + EXP.map(n => n + ':' + n).join(',') + '};')(
+    SRC + RECORD_SRC + '\nfunction NEG_(){return NEG;}\nfunction LIMPIAR_(){Object.keys(MEMO).forEach(function(k){delete MEMO[k];});NEG=null;}\nreturn {' + EXP.map(n => n + ':' + n).concat(OPC.map(n => n + ':(typeof ' + n + "==='function'?" + n + ':null)')).join(',') + '};')(
     SpreadsheetApp, Utilities, CacheService, LockService, Logger, ContentService, PropertiesService, DriveApp, MailApp, Session, ScriptApp, UrlFetchApp);
   SCHEMA = B.SCHEMA; SCHEMA_M = B.SCHEMA_M; NUMS = B.NUMS; BOOLS = B.BOOLS; SOLO_FECHA = B.SOLO_FECHA;
 
@@ -782,6 +784,15 @@ function RECORDATORIOS_(ids) {
       if (negsRec.length) { const n = {}; negsRec.forEach(x => { n[x] = Object.keys(SCHEMA); }); await cargar(Rq, { m: ['Soporte'], n }); }
     }
 
+    // Respaldo por correo de cada quincena: de a 2 negocios por vuelta (pg_cron repite); los ya enviados no se vuelven a tocar
+    let negsCor = null;
+    if (body.tarea === 'respaldoCorreoDia') {
+      if (!Rq.props.TAREAS_CLAVE || body.clave !== Rq.props.TAREAS_CLAVE || !B.RESPALDO_CORREO_) return { ok: false, error: 'Tarea no permitida' };
+      negsCor = B.respCorreoPendientes_(await licsVivas(), ahoraHN().slice(0, 10)).sort().slice(0, 2);
+      if (!negsCor.length) return { ok: true, data: 0 };
+      const n = {}; negsCor.forEach(x => { n[x] = Object.keys(SCHEMA); }); await cargar(Rq, { m: ['Licencias', 'Soporte'], n });
+    }
+
     while (true) {
       if (++intento > 40) throw new Error('El servidor no pudo completar la acción. Intenta de nuevo.');
       // Desde aquí hasta calcular los cambios todo es sincrónico: R y C son de esta petición
@@ -797,6 +808,7 @@ function RECORDATORIOS_(ids) {
         const req = JSON.parse(JSON.stringify(body || {}));
         // Tareas programadas (resumen diario, limpieza de fotos): las llama pg_cron con la clave TAREAS_CLAVE
         if (negsRec) { B.LIMPIAR_(); out = { ok: true, data: B.RECORDATORIOS_(negsRec) }; }
+        else if (negsCor) { B.LIMPIAR_(); out = { ok: true, data: B.RESPALDO_CORREO_(negsCor) }; }
         else if (body.tarea) {
           if (!Rq.props.TAREAS_CLAVE || body.clave !== Rq.props.TAREAS_CLAVE || TAREAS.indexOf(body.tarea) < 0) throw new Error('Tarea no permitida');
           B.LIMPIAR_(); B[body.tarea](); out = { ok: true, data: true };
@@ -863,7 +875,8 @@ function RECORDATORIOS_(ids) {
         }
       }
       if (negsRec && out.ok) { out.data.forEach(r => Cq.efectos.push({ push: { negocio: r.neg, tipo: r.tipo || 'resumen', titulo: r.titulo, cuerpo: r.cuerpo, vista: 'inicio', tag: r.tipo || 'resumen' } })); out = { ok: true, data: out.data.length }; }
-      if (!negsRec && db.push) avisosDe(ops, Rq, Cq).forEach(p => Cq.efectos.push({ push: p }));
+      if (negsCor && out.ok) { out.data.forEach(r => Cq.efectos.push({ correo: { to: r.to, subject: r.subject, htmlBody: r.htmlBody, body: r.body, hojas: r.hojas, archivo: r.archivo } })); out = { ok: true, data: out.data.length }; }
+      if (!negsRec && !negsCor && db.push) avisosDe(ops, Rq, Cq).forEach(p => Cq.efectos.push({ push: p }));
       // Avisar a los otros equipos del negocio que algo cambió (solo los nombres de las tablas)
       const tocados = {};
       ops.forEach(o => { if (o.n && o.n[0] !== '@') (tocados[o.n] = tocados[o.n] || new Set()).add(o.t); });

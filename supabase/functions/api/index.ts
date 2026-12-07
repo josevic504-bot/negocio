@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { htmlAPdf } from './pdf.js';
 import { jsPDF } from 'npm:jspdf@2.5.1';
+import * as XLSX from 'npm:xlsx@0.18.5';
 
 const URL_SB = Deno.env.get('SUPABASE_URL')!;
 const CLAVE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -124,8 +125,20 @@ const db = {
     } else if (e.correo) {
       // El correo sale por un Apps Script pequeño de la cuenta de Gmail del negocio (CORREO_URL y CORREO_CLAVE en la tabla Propiedades)
       if (!e.relay || !e.relay.url) { console.log('Correo sin enviar (falta CORREO_URL):', e.correo.to, e.correo.subject); return; }
-      const r = await fetch(e.relay.url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, redirect: 'follow', signal: AbortSignal.timeout(15000),
-        body: JSON.stringify({ clave: e.relay.clave, to: e.correo.to, subject: e.correo.subject, htmlBody: e.correo.htmlBody || '', body: e.correo.body || '' }) });
+      // Respaldo quincenal: llegan las hojas y aquí se arma el Excel adjunto (si pesa más de ~18 MB sale sin adjunto)
+      let adjuntos: any[] | undefined, nota = '';
+      if (Array.isArray(e.correo.hojas) && e.correo.hojas.length) {
+        const wb = XLSX.utils.book_new(), usados = new Set<string>();
+        for (const h of e.correo.hojas) {
+          let n = String(h.n || 'Hoja').replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31) || 'Hoja'; while (usados.has(n.toLowerCase())) n = n.slice(0, 29) + '_';
+          usados.add(n.toLowerCase()); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(h.filas || []), n);
+        }
+        const b64 = XLSX.write(wb, { type: 'base64', bookType: 'xlsx', compression: true }) as string;
+        if (b64.length < 24_000_000) adjuntos = [{ nombre: e.correo.archivo || 'Respaldo.xlsx', b64, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }];
+        else nota = '<p style="font-size:12px;color:#a00">Tu respaldo es muy grande para ir adjunto. Descárgalo desde la app: Ajustes › Respaldo de mi negocio.</p>';
+      }
+      const r = await fetch(e.relay.url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, redirect: 'follow', signal: AbortSignal.timeout(adjuntos ? 45000 : 15000),
+        body: JSON.stringify({ clave: e.relay.clave, to: e.correo.to, subject: e.correo.subject, htmlBody: (e.correo.htmlBody || '') + nota, body: e.correo.body || '', adjuntos }) });
       console.log('Correo enviado:', e.correo.subject, r.status);
     }
   }

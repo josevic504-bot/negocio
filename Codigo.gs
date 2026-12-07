@@ -38,7 +38,7 @@ const DIAS_FOTO = 90;               // las fotos de productos agotados y sin mov
  */
 
 const SCHEMA_M = {
-  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio'],
+  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta','sesiones','respCorreo','respUltimo'],
   Accesos:     ['whatsapp','negocioId','usuarioId','activo'],
   // Panel Molina (súper admin): soporte, seguimiento y pagos de licencias
   Soporte:     ['id','negocioId','negocio','dueno','whatsapp','motivo','modulo','estado','version','diaPrueba','ultimo','ultimoTexto','deCliente','sinLeerAdm','sinLeerCli','creado'],
@@ -59,7 +59,10 @@ const SCHEMA_M = {
   Solicitudes: ['id','fecha','negocio','nombre','whatsapp','tipo','ciudad','enlace','nota','estado','creado'],
   // Tiendas Catrachas: lo que escribieron en Google y Bing para llegar al sitio. La llena una vez al día la función «buscadores» de Supabase.
   // Una fila por día, buscador (google, bing) y búsqueda; consulta vacía = total del día. posicion: lugar promedio en la lista de resultados
-  Buscadores:  ['id','fecha','motor','consulta','impresiones','clics','posicion']
+  Buscadores:  ['id','fecha','motor','consulta','impresiones','clics','posicion'],
+  // Errores de la app: la app de cada negocio manda aquí lo que se le traba (Panel › Errores de la app). id = grupo|negocio.
+  // grupo = huella del mensaje y la pantalla (el mismo error en varios negocios se junta). estado: nuevo, visto, resuelto
+  ErroresApp:  ['id','grupo','negocioId','negocio','contexto','donde','mensaje','detalle','pasos','version','equipo','veces','primero','ultimo','estado','verResuelto']
 };
 const PANEL_SEG = 7776000; // 90 días sin usarlo (se renueva al entrar); en Supabase ya no aplica el límite de 6 horas de Google
 const GRACIA_DEF = 5; // días después de la fecha de pago antes de pausar el programa
@@ -335,6 +338,8 @@ function route_(req) {
   if (a === 'info') return { multi: MULTI_NEGOCIO, version: VERSION };
   // Contador de visitas (público, sin usuario)
   if (a === 'visita') return visita_(d, ipDe_(req));
+  // Errores de la app (público: también la tienda en línea y el modo prueba; con frenos por conexión)
+  if (a === 'errorApp') return errorApp_(d, req, ipDe_(req));
   // Cuenta de muestra de Vic (0000-0000): solo se revisa la clave; el negocio de muestra vive en su teléfono
   if (a === 'muestraEntrar') return muestraEntrar_(d, ipDe_(req));
   // Tiendas Catrachas: formulario público «Aparece aquí» (molinasoluciones.com/aparecer/)
@@ -363,7 +368,7 @@ function route_(req) {
 }
 
 // Acciones del Panel que solo leen: no esperan ni frenan el candado que usan las ventas de todos los negocios
-const PANEL_LECTURA = ['panelSolicitudes', 'panelCatrachas', 'panelResumen', 'panelNegocio', 'panelGastos', 'panelTasa', 'panelSoporte', 'panelPlantillas', 'panelVisitas', 'panelVendedores', 'panelSalir'];
+const PANEL_LECTURA = ['panelErrores', 'panelSolicitudes', 'panelCatrachas', 'panelResumen', 'panelNegocio', 'panelGastos', 'panelTasa', 'panelSoporte', 'panelPlantillas', 'panelVisitas', 'panelVendedores', 'panelSalir'];
 function sinCostos_(x) {
   if (Array.isArray(x)) return x.map(sinCostos_);
   if (!x || typeof x !== 'object') return x;
@@ -375,7 +380,8 @@ function sinCostos_(x) {
 function rutaUsuario_(a, u, d, req) {
   switch (a) {
     case 'logout':          CacheService.getScriptCache().remove('S_' + req.token); return true;
-    case 'bootstrap':       return bootstrap_(u, d);
+    case 'encuesta':        return lock_(() => encuestaGuardar_(u, d));
+    case 'bootstrap':       if (d) d._dev = String(req.dev || '').replace(/[^a-z0-9]/gi, '').slice(0, 16); return bootstrap_(u, d);
     case 'inicio':          return inicio_(u, d);
     case 'tiendas':         return tiendas_(u);
     case 'tiendaVisitas':   return tiendaVisitas_(u, d);
@@ -386,6 +392,11 @@ function rutaUsuario_(a, u, d, req) {
     case 'guardarUsuario':  d._token = req.token; return lock_(() => guardarUsuario_(u, d));
     case 'cambiarClave':    d._token = req.token; return lock_(() => cambiarClave_(u, d));
     case 'misDatos':        return misDatos_(u);
+    case 'respaldo':        return lock_(() => respaldo_(u, d));
+    case 'respCorreoEstado': return respCorreoEstado_(u);
+    case 'respCorreoPedir': return lock_(() => respCorreoPedir_(u, d));
+    case 'respCorreoConfirmar': return lock_(() => respCorreoConfirmar_(u, d));
+    case 'respCorreoApagar': return lock_(() => respCorreoApagar_(u));
     case 'borrarDatos':     return lock_(() => borrarDatos_(u, d));
     case 'limpiezaVer':     return limpiezaVer_(u);
     case 'limpiezaOmitir':  return lock_(() => limpiezaOmitir_(u));
@@ -838,6 +849,7 @@ function auth_(token) {
       throw new Error('SESION');
     }
     setNegocio_(lic); uid = p[1]; firma = p[2]; SOLO_VER = p[3] === 'ver';
+    if (!SOLO_VER && (p[4] || '0.0') !== genSes_(lic, uid)) throw new Error('SESION'); // Vic cerró sus sesiones desde el Panel
     bloquearSiVence_();
   }
   const u = rows_('Usuarios').find(x => x.id === uid);
@@ -848,6 +860,8 @@ function auth_(token) {
 }
 
 function nuevoToken_(valor) {
+  // Sesión de un negocio (código|usuario|firma): lleva la generación de sesiones (para que el Panel pueda cerrarlas)
+  if (MULTI_NEGOCIO && String(valor).split('|').length === 3) { try { const q = String(valor).split('|'), l = negocioPorId_(q[0]); if (l) valor = valor + '||' + genSes_(l, q[1]); } catch (e) {} }
   const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   CacheService.getScriptCache().put('S_' + token, valor, SESION_SEG);
   return token;
@@ -870,6 +884,196 @@ function misDatos_(u) {
   const o = {};
   Object.keys(SCHEMA).forEach(t => { if (t === 'Usuarios') return; const r = rows_(t); if (r.length) o[t] = r; });
   return o;
+}
+/* ---- Respaldo descargable (Ajustes › Mi cuenta): la app arma el zip con estas hojas. Sin fotos, sin PIN ni claves, y solo los últimos 12 meses de movimientos ---- */
+const RESP_FECHA = { Ventas: 'fecha', Abonos: 'fecha', Compras: 'fecha', Pagos: 'fecha', Gastos: 'fechaGasto', Inventario: 'fecha', Pedidos: 'fecha', Cierres: 'hasta', Distribuciones: 'creado',
+  Asientos: 'fecha', Cotizaciones: 'fecha', Consultas: 'fecha', Vacunas: 'fecha', Ordenes: 'creado', Agenda: 'dia', LavMovs: 'creado', Asistencia: 'dia' };
+const RESP_HIJAS = { VentaDetalle: ['Ventas', 'ventaId'], CompraDetalle: ['Compras', 'compraId'] };
+const RESP_COMPLETAS = ['Productos', 'Clientes', 'Proveedores', 'Mascotas', 'Lavadores', 'PlanCuentas', 'Conciliacion', 'Cuentas', 'Suscripciones', 'Proyectos', 'ProyectoGastos', 'ProyectoProductos'];
+const RESP_QUITAR = { Productos: ['foto', 'fotoFecha'], Cuentas: ['clave'], Suscripciones: ['pin'], Pedidos: ['comprobante'] };
+const RESP_POR_DIA = 3;
+function respaldo_(u, d) {
+  req_(u, ['admin']); noVer_();
+  if (!MULTI_NEGOCIO || !NEG) throw new Error('Esta opción no está disponible aquí');
+  pinOk_(u, d.pin);
+  const cfg = config_(), hoy = hoy_(), partes = String(cfg.sysRespaldo || '').split(':');
+  const n = partes[0] === hoy ? Number(partes[1]) || 0 : 0;
+  if (n >= RESP_POR_DIA) throw new Error('Ya descargaste ' + RESP_POR_DIA + ' respaldos hoy. Intenta de nuevo mañana.');
+  guardarConfig_({ sysRespaldo: hoy + ':' + (n + 1) });
+  const r = respaldoHojas_(u);
+  r.quedan = RESP_POR_DIA - n - 1;
+  delete r.cobrar; delete r.pagar;
+  return r;
+}
+/* Arma las hojas del respaldo (sin PIN ni límite diario): lo usan la descarga y el correo quincenal */
+function respaldoHojas_(u) {
+  const hoy = hoy_();
+  const desde = addMes_(hoy.slice(0, 7), -12) + '-01';
+  const cortar = o => { const y = {}; Object.keys(o).forEach(k => { const v = o[k]; y[k] = typeof v === 'string' && v.length > 30000 ? v.slice(0, 30000) : v; }); return y; };
+  const quitar = (t, r) => { const q = RESP_QUITAR[t]; if (!q) return cortar(r); const y = Object.assign({}, r); q.forEach(k => { delete y[k]; }); return cortar(y); };
+  const hojas = [], ids = {}, cm = porId_(rows_('Clientes')), pv = porId_(rows_('Proveedores')), um = porId_(rows_('Usuarios')), pm = porId_(rows_('Productos'));
+  const cp = cuentas_(u, {}), sc = {}, sp = {};
+  cp.cobrar.forEach(x => { sc[x.id] = x.total; }); cp.pagar.forEach(x => { sp[x.id] = x.total; });
+  const nom = (m, id) => (m[id] || {}).nombre || '';
+  // Nombres legibles al lado de los códigos internos (al principio de la fila) y saldos de cada cliente y proveedor (al final)
+  const ANTES = {
+    Ventas: r => ({ 'Cliente': nom(cm, r.clienteId), 'Vendedor': nom(um, r.usuarioId) }), Abonos: r => ({ 'Cliente': nom(cm, r.clienteId), 'Cobró': nom(um, r.usuarioId) }),
+    Compras: r => ({ 'Proveedor': nom(pv, r.proveedorId), 'Registró': nom(um, r.usuarioId) }), Pagos: r => ({ 'Proveedor': nom(pv, r.proveedorId), 'Pagó': nom(um, r.usuarioId) }),
+    Gastos: r => ({ 'Registró': nom(um, r.usuarioId) }), Inventario: r => ({ 'Producto': nom(pm, r.productoId), 'Código': (pm[r.productoId] || {}).codigo || '', 'Registró': nom(um, r.usuarioId) }),
+    Mascotas: r => ({ 'Dueño': nom(cm, r.clienteId) }) };
+  const DESPUES = { Clientes: r => ({ 'Saldo por cobrar': sc[r.id] || 0 }), Proveedores: r => ({ 'Saldo por pagar': sp[r.id] || 0 }) };
+  const fila = (t, r) => Object.assign({}, ANTES[t] ? ANTES[t](r) : {}, quitar(t, r), DESPUES[t] ? DESPUES[t](r) : {});
+  RESP_COMPLETAS.forEach(t => { const r = rows_(t); if (r.length) hojas.push({ n: t, filas: r.map(x => fila(t, x)) }); });
+  Object.keys(RESP_FECHA).forEach(t => {
+    const c = RESP_FECHA[t];
+    const r = rows_(t).filter(x => String(x[c] || '') >= desde || ((t === 'Ventas' || t === 'Compras') && !x.anulada && Number(x.saldo) > 0.004));
+    ids[t] = new Set(r.map(x => x.id));
+    if (r.length) hojas.push({ n: t, filas: r.map(x => fila(t, x)) });
+  });
+  Object.keys(RESP_HIJAS).forEach(t => { const h = RESP_HIJAS[t], r = rows_(t).filter(x => ids[h[0]] && ids[h[0]].has(x[h[1]])); if (r.length) hojas.push({ n: t, filas: r.map(cortar) }); });
+  // Quién usa el sistema (sin PIN ni claves)
+  const us = rows_('Usuarios').map(x => ({ 'Nombre': x.nombre, 'Usuario': x.usuario, 'Rol': x.rol, 'Activo': x.activo, 'Sucursal': x.sucursal || '', 'Creado': x.creado || '' }));
+  if (us.length) hojas.push({ n: 'Usuarios', filas: us });
+  // Existencias de hoy con su valor al costo
+  const inv = rows_('Productos').filter(x => x.activo !== false && x.tipo !== 'servicio').map(x => ({ 'Código': x.codigo, 'Producto': x.nombre, 'Categoría': x.categoria, 'Existencia': Number(x.stock) || 0, 'Existencia mínima': Number(x.stockMin) || 0, 'Costo': Number(x.costo) || 0, 'Valor al costo': r2_((Number(x.stock) || 0) * (Number(x.costo) || 0)), 'Precio': Number(x.precio) || 0 }));
+  if (inv.length) { inv.push({ 'Producto': 'TOTAL', 'Existencia': r2_(inv.reduce((a, x) => a + x['Existencia'], 0)), 'Valor al costo': r2_(inv.reduce((a, x) => a + x['Valor al costo'], 0)) }); hojas.push({ n: 'Inventario actual', filas: inv }); }
+  const conf = rows_('Config').filter(x => !/^sys|clave|pin|token|hash|salt|secret/i.test(String(x.clave || '')) && String(x.valor || '').length <= 2000);
+  if (conf.length) hojas.push({ n: 'Config', filas: conf.map(x => ({ clave: x.clave, valor: x.valor })) });
+  const sal = l => l.map(x => ({ 'Nombre': x.nombre, 'Teléfono': x.telefono, 'Documentos': x.docs, 'Más antigua': x.antigua, '0-30 días': x.a30, '31-60 días': x.a60, '61-90 días': x.a90, 'Más de 90': x.mas, 'Total': x.total }));
+  if (cp.cobrar.length) hojas.push({ n: 'Por cobrar', filas: sal(cp.cobrar) });
+  if (cp.pagar.length) hojas.push({ n: 'Por pagar', filas: sal(cp.pagar) });
+  // Movimientos por cliente y por proveedor (estado de cuenta). El saldo final de cada uno es siempre el de «Por cobrar» / «Por pagar»:
+  // cada venta o compra entra por su total; lo pagado al momento y lo que ya se abonó entran como abonos; lo demás (mora, ajustes) como cargo.
+  const kardex = (cobrar, docs, pagos, campoId, mapa) => {
+    const tercero = cobrar ? 'Cliente' : 'Proveedor', por = {}, incl = new Set(), apl = {};
+    let seq = 0;
+    const poner = (id, m) => { m.q = ++seq; (por[id] = por[id] || []).push(m); };
+    pagos.forEach(a => { if (!a.anulado) parseJ_(a.aplicado, []).forEach(x => { if (x && x.id) apl[x.id] = r2_((apl[x.id] || 0) + (Number(x.monto) || 0)); }); });
+    docs.forEach(x => {
+      if (x.anulada || !x[campoId]) return;
+      if (!(String(x.fecha || '') >= desde || Number(x.saldo) > 0.004)) return;
+      incl.add(x.id);
+      const f = String(x.fecha || ''), det = x.nota || (x.factura ? 'Factura ' + x.factura : ''), tot = r2_(x.total), docN = (cobrar ? 'Venta ' : 'Compra ') + (x.numero || '');
+      poner(x[campoId], { f: f, doc: docN, det: det, metodo: x.metodo || '', cargo: tot, abono: 0 });
+      const alVender = r2_(tot - (Number(x.saldo) || 0) - (apl[x.id] || 0));
+      if (alVender > 0.004) poner(x[campoId], { f: f, doc: 'Pagado al vender', det: docN, metodo: x.metodo || '', cargo: 0, abono: alVender });
+      else if (alVender < -0.004) poner(x[campoId], { f: f, doc: 'Mora y ajustes', det: docN, metodo: '', cargo: -alVender, abono: 0 });
+    });
+    pagos.forEach(a => {
+      if (a.anulado || !a[campoId]) return;
+      parseJ_(a.aplicado, []).forEach(x => { if (x && incl.has(x.id)) poner(a[campoId], { f: String(a.fecha || ''), doc: cobrar ? 'Abono' : 'Pago', det: (x.numero ? 'Aplicado a ' + x.numero : '') + (a.nota ? ' · ' + a.nota : ''), metodo: a.metodo || '', cargo: 0, abono: r2_(x.monto) }); });
+    });
+    const filas = [];
+    Object.keys(por).sort((a, b) => String(nom(mapa, a)).localeCompare(String(nom(mapa, b)))).forEach(id => {
+      let saldo = 0;
+      por[id].sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : a.q - b.q)).forEach(m => {
+        saldo = r2_(saldo + m.cargo - m.abono);
+        filas.push({ [tercero]: nom(mapa, id) || tercero, 'Fecha': m.f.slice(0, 10), 'Documento': m.doc, 'Detalle': m.det, 'Método': m.metodo, 'Cargo': m.cargo || '', 'Abono': m.abono || '', 'Saldo': saldo });
+      });
+    });
+    return filas;
+  };
+  const mc = kardex(true, rows_('Ventas'), rows_('Abonos'), 'clienteId', cm), mp = kardex(false, rows_('Compras'), rows_('Pagos'), 'proveedorId', pv);
+  if (mc.length) hojas.push({ n: 'Movimientos clientes', filas: mc });
+  if (mp.length) hojas.push({ n: 'Movimientos proveedores', filas: mp });
+  return { negocio: NEG.lic.negocio, hoy: hoy, desde: desde, hojas: hojas, cobrar: cp.cobrar, pagar: cp.pagar };
+}
+/* ---- Respaldo por correo cada quincena (días 1 y 15): lo enciende el administrador en Ajustes › Respaldo de mi negocio ----
+ * Va solo al correo que el administrador confirmó con un código. El servidor (tarea RESPALDO_CORREO_) arma el Excel y lo envía. */
+function respCorreoEstado_(u) {
+  req_(u, ['admin']); noVer_();
+  if (!MULTI_NEGOCIO || !NEG) throw new Error('Esta opción no está disponible aquí');
+  const l = NEG.lic;
+  return { correo: String(l.respCorreo || ''), ultimo: String(l.respUltimo || '') };
+}
+function respCorreoPedir_(u, d) {
+  req_(u, ['admin']); noVer_();
+  if (!MULTI_NEGOCIO || !NEG) throw new Error('Esta opción no está disponible aquí');
+  pinOk_(u, d.pin);
+  const correo = String(d.correo || '').trim().toLowerCase();
+  if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/.test(correo) || correo.length > 120) throw new Error('Escribe un correo válido');
+  const cfg = config_(), hoy = hoy_(), p = String(cfg.sysRespPed || '').split(':'), n = p[0] === hoy ? Number(p[1]) || 0 : 0;
+  if (n >= 5) throw new Error('Pediste muchos códigos hoy. Intenta de nuevo mañana.');
+  const cod = String(100000 + Math.floor(Math.random() * 900000));
+  guardarConfig_({ sysRespPed: hoy + ':' + (n + 1), sysRespCod: correo + '|' + cod + '|' + (Date.now() + 15 * 60000) });
+  MailApp.sendEmail({ to: correo, subject: 'Tu código para recibir el respaldo de ' + NEG.lic.negocio,
+    body: 'Tu código es ' + cod + '. Escríbelo en la app para confirmar este correo. Vale 15 minutos.',
+    htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#222">Tu código para recibir el respaldo de <b>' + escH_(NEG.lic.negocio) + '</b> es:<div style="font-size:30px;font-weight:bold;letter-spacing:6px;margin:14px 0">' + cod + '</div>Escríbelo en la app para confirmar este correo. Vale 15 minutos.<br><span style="color:#777;font-size:12px">Si no lo pediste, ignora este mensaje.</span></div>' });
+  return { enviado: true };
+}
+function respCorreoConfirmar_(u, d) {
+  req_(u, ['admin']); noVer_();
+  if (!MULTI_NEGOCIO || !NEG) throw new Error('Esta opción no está disponible aquí');
+  bloqueado_('RC_' + NEG.id);
+  const partes = String(config_().sysRespCod || '').split('|');
+  if (partes.length !== 3 || Date.now() > Number(partes[2])) throw new Error('El código venció. Pide uno nuevo.');
+  if (String(d.codigo || '').trim() !== partes[1]) { fallo_('RC_' + NEG.id, 5); throw new Error('El código no es correcto'); }
+  // Recibe el primer respaldo en la próxima quincena (hoy no se envía otro)
+  mSet_('Licencias', NEG.lic, { respCorreo: partes[0], respUltimo: respPeriodoDesde_(hoy_()) });
+  guardarConfig_({ sysRespCod: '' }); CacheService.getScriptCache().remove('L_' + NEG.id);
+  return { correo: partes[0] };
+}
+function respCorreoApagar_(u) {
+  req_(u, ['admin']); noVer_();
+  if (!MULTI_NEGOCIO || !NEG) throw new Error('Esta opción no está disponible aquí');
+  mSet_('Licencias', NEG.lic, { respCorreo: '', respUltimo: '' }); CacheService.getScriptCache().remove('L_' + NEG.id);
+  return { correo: '' };
+}
+// Inicio de la quincena en curso: el día 15 si ya pasó, si no el día 1
+function respPeriodoDesde_(hoy) { return hoy.slice(0, 8) + (Number(hoy.slice(8, 10)) >= 15 ? '15' : '01'); }
+// Negocios que toca atender: tienen correo confirmado y todavía no se les envió esta quincena
+function respCorreoPendientes_(lics, hoy) {
+  const d = respPeriodoDesde_(hoy);
+  return lics.filter(l => l.respCorreo && String(l.respUltimo || '') < d && ['eliminada', 'duplicada', 'suspendida'].indexOf(String(l.estado || '').toLowerCase()) < 0).map(l => l.id);
+}
+const MESES_CORTO_ = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function respFechaCorta_(iso) { return Number(iso.slice(8, 10)) + ' ' + MESES_CORTO_[Number(iso.slice(5, 7)) - 1]; }
+// Cifras de la quincena que pasó (los 15 días antes de hoy) y cuerpo del correo
+function respCorreoResumen_(res) {
+  const hoy = res.hoy, desde = addDiasIso_(hoy, -15), cfg = config_();
+  const en = f => String(f || '').slice(0, 10) >= desde && String(f || '').slice(0, 10) < hoy;
+  const vs = rows_('Ventas').filter(v => !v.anulada && en(v.fecha)), gs = rows_('Gastos').filter(g => !g.anulado && en(g.fechaGasto));
+  const ventas = r2_(vs.reduce((a, v) => a + (Number(v.total) || 0), 0));
+  const ganancia = r2_(vs.reduce((a, v) => a + (Number(v.total) || 0) - (Number(v.isv) || 0) - (Number(v.costo) || 0), 0));
+  const gastos = r2_(gs.reduce((a, g) => a + (Number(g.monto) || 0), 0));
+  const actividad = vs.length + gs.length + rows_('Compras').filter(c => !c.anulada && en(c.fecha)).length + rows_('Abonos').filter(a => !a.anulado && en(a.fecha)).length;
+  const sum = l => r2_(l.reduce((a, x) => a + (Number(x.total) || 0), 0));
+  const top = res.cobrar.slice().sort((a, b) => b.total - a.total).slice(0, 5);
+  return { desde: desde, hasta: addDiasIso_(hoy, -1), nVentas: vs.length, ventas: ventas, ganancia: ganancia, gastos: gastos, actividad: actividad,
+    cobrar: sum(res.cobrar), nCobrar: res.cobrar.length, pagar: sum(res.pagar), top: top, moneda: cfg.moneda || 'L' };
+}
+function respCorreoHtml_(negocio, r) {
+  const m = n => r.moneda + '&nbsp;' + r2_(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const nw = 'white-space:nowrap;';
+  const kpi = (t, v) => '<td width="50%" bgcolor="#F7F1F3" style="padding:12px;border:4px solid #ffffff;background:#F7F1F3"><div style="font-size:12px;color:#6b5560">' + t + '</div><div style="' + nw + 'font-size:17px;font-weight:bold;color:#7B1E3A">' + v + '</div></td>';
+  const filas = r.top.map(x => '<tr><td style="padding:6px 8px;border-bottom:1px solid #eee;font-size:14px;color:#222">' + escH_(x.nombre) + '</td><td align="right" style="' + nw + 'padding:6px 8px;border-bottom:1px solid #eee;font-size:14px;color:#222">' + m(x.total) + '</td></tr>').join('');
+  return '<table width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="background:#ffffff;font-family:Arial,sans-serif"><tr><td align="center"><table width="100%" style="max-width:560px" cellpadding="0" cellspacing="0">' +
+    '<tr><td bgcolor="#7B1E3A" style="background:#7B1E3A;padding:18px 20px"><div style="font-size:12px;color:#ffffff">Respaldo quincenal</div><div style="font-size:20px;font-weight:bold;color:#ffffff">' + escH_(negocio) + '</div><div style="font-size:12px;color:#ffffff">Del ' + respFechaCorta_(r.desde) + ' al ' + respFechaCorta_(r.hasta) + '</div></td></tr>' +
+    '<tr><td style="padding:14px 12px 4px"><table width="100%" cellpadding="0" cellspacing="0"><tr>' + kpi('Ventas', m(r.ventas)) + kpi('Ganancia bruta', m(r.ganancia)) + '</tr><tr>' + kpi('Gastos', m(r.gastos)) + kpi('Número de ventas', String(r.nVentas)) + '</tr></table></td></tr>' +
+    '<tr><td style="padding:10px 20px"><div style="font-size:14px;font-weight:bold;color:#222">Por cobrar: <span style="' + nw + 'color:#7B1E3A">' + m(r.cobrar) + '</span> <span style="font-weight:normal;color:#777;font-size:12px">(' + r.nCobrar + ' clientes)</span></div>' +
+    (filas ? '<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px"><tr><td colspan="2" style="padding:4px 8px;font-size:12px;color:#777">Los que más te deben</td></tr>' + filas + '</table>' : '') +
+    '<div style="font-size:14px;font-weight:bold;color:#222;margin-top:12px">Por pagar: <span style="' + nw + 'color:#7B1E3A">' + m(r.pagar) + '</span></div></td></tr>' +
+    '<tr><td style="padding:10px 20px;font-size:13px;color:#444">📎 Adjunto va el Excel completo de tu negocio: productos, clientes, proveedores, saldos, movimientos por cliente, ventas, compras, gastos e inventario. Guárdalo en un lugar seguro.</td></tr>' +
+    '<tr><td style="padding:12px 20px;font-size:11px;color:#888">Lo recibes porque lo activaste en la app (Ajustes › Respaldo de mi negocio). Para dejar de recibirlo, apágalo ahí. Respaldo de Gestión de Negocio VM.</td></tr>' +
+    '</table></td></tr></table>';
+}
+// Tarea programada: arma el correo de cada negocio que toca. Devuelve los correos; el servidor adjunta el Excel y los envía
+function RESPALDO_CORREO_(ids) {
+  const out = [], hoy = hoy_();
+  ids.forEach(id => {
+    try {
+      Object.keys(MEMO).forEach(k => { if (k.indexOf('_m_') !== 0) delete MEMO[k]; });
+      const l = negocioPorId_(id); if (!l || !l.respCorreo) return;
+      setNegocio_(l);
+      try { bloquearSiVence_(); } catch (e) { if (e && e.message === '__FALTA__') throw e; return; }
+      mSet_('Licencias', l, { respUltimo: respPeriodoDesde_(hoy) });
+      const res = respaldoHojas_({ rol: 'admin', id: '' }), r = respCorreoResumen_(res);
+      if (!r.actividad) return; // sin movimiento en la quincena: no se molesta
+      out.push({ neg: id, to: l.respCorreo, subject: 'Respaldo de ' + l.negocio + ' · ' + respFechaCorta_(r.desde) + ' al ' + respFechaCorta_(r.hasta),
+        htmlBody: respCorreoHtml_(l.negocio, r), body: 'Respaldo quincenal de ' + l.negocio + '. Ventas ' + r.ventas + ', gastos ' + r.gastos + '. El Excel va adjunto.', hojas: res.hojas, archivo: 'Respaldo ' + String(l.negocio).replace(/[^A-Za-z0-9 ._-]/g, '').trim() + ' ' + hoy + '.xlsx' });
+    } catch (e) { if (e && e.message === '__FALTA__') throw e; Logger.log('respaldo correo ' + id + ': ' + e); }
+  });
+  return out;
 }
 function borrarDatos_(u, d) {
   req_(u, ['admin']); noVer_();
@@ -1038,7 +1242,7 @@ function cambiarClave_(u, d) {
   try { sincronizarPin_(waDe_(u), hashN, salt); } catch (e) {}
   // Esta sesión sigue abierta con la firma nueva; las demás se cierran
   const val = MULTI_NEGOCIO && NEG ? NEG.id + '|' + u.id + '|' + salt.slice(0, 8) : u.id + '|' + salt.slice(0, 8);
-  if (d._token) c.put('S_' + d._token, val, SESION_SEG);
+  if (d._token) c.put('S_' + d._token, MULTI_NEGOCIO && NEG ? val + '||' + genSes_(NEG.lic, u.id) : val, SESION_SEG);
   return true;
 }
 
@@ -1173,8 +1377,10 @@ function bootstrap_(u, d) {
   };
   if (u.rol === 'admin' || u.rol === 'bodega') { const hc = parseJ_(r.config.sysConteos, []); r.ultimoConteo = Array.isArray(hc) && hc[0] ? hc[0] : null; } // para el botón «Contar inventario»
   sinInternos_(r.config);
-  if (MULTI_NEGOCIO && NEG) { try { const dsf = licDesfase_(r.config), upd = Object.assign({ ultimaConexion: ahora_().replace('T', ' ') }, dsf); if (d && d.app) upd.version = String(d.app).slice(0, 12); if (d && d.vid && !NEG.lic.vid && u.rol === 'admin') upd.vid = String(d.vid).replace(/[^A-Za-z0-9]/g, '').slice(0, 24); mSet_('Licencias', NEG.lic, Object.assign(upd, usoLic_())); if (Object.keys(dsf).length) CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {} }
+  if (MULTI_NEGOCIO && NEG) { try { const dsf = licDesfase_(r.config), upd = Object.assign({ ultimaConexion: ahora_().replace('T', ' ') }, dsf); if (d && d.app) upd.version = String(d.app).slice(0, 12); if (d && d.ins) { const eq = equiposAct_(NEG.lic, u, d); if (eq !== null) upd.equipos = eq; } if (d && d.vid && !NEG.lic.vid && u.rol === 'admin') upd.vid = String(d.vid).replace(/[^A-Za-z0-9]/g, '').slice(0, 24); mSet_('Licencias', NEG.lic, Object.assign(upd, usoLic_())); if (Object.keys(dsf).length) CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {} }
   if (MULTI_NEGOCIO && NEG) { try { r.enlace = enlaceAsegurar_(NEG.lic); } catch (e) { r.enlace = ''; } }
+  if (MULTI_NEGOCIO && NEG) { try { r.beta = betaDe_(NEG.lic); } catch (e) { r.beta = []; } } // funciones en prueba encendidas para este negocio
+  if (MULTI_NEGOCIO && NEG && !SOLO_VER && u.rol === 'admin' && !encargado_(u)) { try { const en = encuestaToca_(NEG.lic); if (en) r.encuesta = en; } catch (e) {} }
   if (MULTI_NEGOCIO && NEG && d && d.inicio) { try { ingresoCliente_(u, d); } catch (e) {} }
   if (u.rol === 'admin' && !encargado_(u)) { try { const lz = limpiezaEstado_(r.licencia); if (lz) r.limpieza = lz; } catch (e) {} }
   if (d && d.inicio) r.inicio = inicio_(u, d);
@@ -2905,6 +3111,10 @@ function rutaPanel_(a, d) {
     case 'panelMuestraClave':      return panelMuestraClave_(d);
     case 'panelNegocio':           return panelNegocio_(d);
     case 'panelImportar':          return panelImportar_(d);
+    case 'panelImportarDeudas':    return panelImportarDeudas_(d);
+    case 'panelDeudasDeshacer':    return panelDeudasDeshacer_(d);
+    case 'panelImportarPagar':     return panelImportarPagar_(d);
+    case 'panelPagarDeshacer':     return panelPagarDeshacer_(d);
     case 'panelVerApp':            return panelVerApp_(d);
     case 'panelAnunciar':          return panelAnunciar_(d);
     case 'panelAnuncios':          return panelAnuncios_();
@@ -2938,6 +3148,11 @@ function rutaPanel_(a, d) {
     case 'panelVendedorGuardar':   return panelVendedorGuardar_(d);
     case 'panelVendedorQuitar':    return panelVendedorQuitar_(d);
     case 'panelVendedorLigar':     return panelVendedorLigar_(d);
+    case 'panelTCMarcar':          return panelTCMarcar_(d);
+    case 'panelBeta':              return panelBeta_(d);
+    case 'panelCerrarSesiones':    return panelCerrarSesiones_(d);
+    case 'panelErrores':           return panelErrores_();
+    case 'panelErrorEstado':       return panelErrorEstado_(d);
     case 'panelSalir':             { try { if (d && d._tok) CacheService.getScriptCache().remove('P_' + d._tok); } catch (e) {} return true; }
   }
   throw new Error('Acción no válida: ' + a);
@@ -2989,6 +3204,129 @@ function plantillasGuardar_(d) {
 function diasCal_(f) { const d = String(f || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return 9999; return Math.max(0, Math.round((Date.parse(hoy_() + 'T00:00:00Z') - Date.parse(d + 'T00:00:00Z')) / 86400000)); }
 function diasDesde_(f) { const ms = msDeLocal_(String(f || '').replace(' ', 'T')); return ms ? (Date.now() - ms) / 86400000 : 9999; }
 // Ficha resumida de un negocio para el panel
+/* ---- Encuesta de satisfacción (Panel › «Opiniones de tus clientes») ----
+ * Se le pregunta al dueño (administrador sin tienda asignada) en el día 5 de la prueba y al mes del primer pago de licencia.
+ * «Ahora no» la aplaza 3 días; después de dos veces ya no se pregunta. Se guarda en Licencias.encuesta:
+ * { r: [{ t, n, c, f }], s: { prueba: { v, h }, mes: { v, h } } }  (t: prueba | mes · n: 1 a 5 · c: comentario · v: veces que dijo «ahora no» · h: no preguntar antes de)  */
+function encuestaDe_(l) { const x = parseJ_(l && l.encuesta, {}) || {}; return { r: Array.isArray(x.r) ? x.r : [], s: x.s && typeof x.s === 'object' ? x.s : {} }; }
+function encuestaToca_(l) {
+  if (esColab_(l)) return null;
+  const e = encuestaDe_(l), h = hoy_(), lic = licNegocio_(l), ya = t => e.r.some(x => x.t === t), pausa = t => { const s = e.s[t] || {}; return (Number(s.v) || 0) >= 2 || (s.h && s.h > h); };
+  if (lic.estado === 'prueba' && diaPrueba_(l) >= 5 && !ya('prueba') && !pausa('prueba')) return { t: 'prueba', dia: diaPrueba_(l) };
+  if (lic.estado === 'completa' && !ya('mes') && !pausa('mes')) {
+    const p1 = mRows_('PagosLic').filter(p => p.negocioId === l.id && Number(p.monto) > 0).map(p => fecha10_(p.fecha)).sort()[0];
+    if (p1 && addDiasIso_(p1, 30) <= h) return { t: 'mes' };
+  }
+  return null;
+}
+function encuestaGuardar_(u, d) {
+  if (!MULTI_NEGOCIO || !NEG) return true;
+  if (u.rol !== 'admin') throw new Error('Solo el administrador responde la encuesta');
+  const t = d.t === 'mes' ? 'mes' : 'prueba', l = NEG.lic, e = encuestaDe_(l);
+  if (d.omitir) { const s = e.s[t] || {}; e.s[t] = { v: (Number(s.v) || 0) + 1, h: addDiasIso_(hoy_(), 3) }; }
+  else {
+    const n = Math.round(Number(d.n)); if (!(n >= 1 && n <= 5)) throw new Error('Elige una carita');
+    e.r = e.r.filter(x => x.t !== t).concat([{ t: t, n: n, c: txt_(d.c, 300), f: ahora_().replace('T', ' ') }]);
+    mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Opinión: ' + n + ' de 5' + (d.c ? ' · «' + txt_(d.c, 120) + '»' : '') });
+  }
+  mSet_('Licencias', l, { encuesta: JSON.stringify(e) });
+  try { CacheService.getScriptCache().remove('L_' + l.id); } catch (x) {}
+  return true;
+}
+// Para el Panel: todas las respuestas y a cuántos se les preguntó (respondieron o dijeron «ahora no»)
+function opinionesTodas_(lics) {
+  const out = [], preg = {};
+  lics.forEach(x => { const l = mRows_('Licencias').find(k => k.id === x.id); if (!l || !l.encuesta) return; const e = encuestaDe_(l);
+    if (e.r.length || Object.keys(e.s).length) preg[x.id] = 1;
+    e.r.forEach(r => out.push({ id: x.id, negocio: x.negocio, dueno: x.dueno, whatsapp: x.whatsapp, t: r.t, n: r.n, c: r.c, f: r.f })); });
+  return { lista: out.sort((a, b) => a.f < b.f ? 1 : -1), preguntados: Object.keys(preg).length };
+}
+/* ---- Cerrar sesiones desde el Panel (ficha › «Dónde lo usa») ----
+ * Cada sesión guarda la «generación» del negocio y del usuario al entrar (código|usuario|firma||n.u). Licencias.sesiones = { n, u: { idUsuario: n } }.
+ * Cerrar = subir la generación: todas las sesiones anteriores dejan de valer y tienen que volver a entrar con su PIN. Sin nada guardado = «0.0». */
+function genSes_(l, uid) { const j = parseJ_(l && l.sesiones, {}) || {}; return (Number(j.n) || 0) + '.' + (Number((j.u || {})[uid]) || 0); }
+function panelCerrarSesiones_(d) {
+  const l = licDe_(d.id), j = parseJ_(l.sesiones, {}) || {}, uid = String(d.uid || '');
+  if (uid) { j.u = j.u || {}; j.u[uid] = (Number(j.u[uid]) || 0) + 1; } else j.n = (Number(j.n) || 0) + 1;
+  mSet_('Licencias', l, { sesiones: JSON.stringify(j) });
+  try { CacheService.getScriptCache().remove('L_' + l.id); } catch (e) {}
+  const quien = uid ? txt_(d.nombre || 'un usuario', 60) : '';
+  mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: uid ? 'Vic cerró la sesión de ' + quien : 'Vic cerró la sesión en todos sus equipos' });
+  return true;
+}
+/* ---- Funciones en prueba (Panel › Marketing › «Funciones en prueba») ----
+ * Lo nuevo sale apagado: la app solo lo muestra si la clave está en Licencias.beta del negocio o en la propiedad BETA_TODOS
+ * (publicada para todos). La lista de funciones (nombre, ícono) vive en la app (BETA de index.html). */
+const betaLista_ = v => String(v || '').split(',').map(x => x.trim()).filter(x => /^[a-z0-9_]{2,30}$/.test(x)).filter((x, i, a) => a.indexOf(x) === i);
+function betaDe_(l) { return betaLista_(String(l && l.beta || '') + ',' + (PropertiesService.getScriptProperties().getProperty('BETA_TODOS') || '')); }
+// d: { clave, ids: [negocios donde queda encendida] } · { clave, todos: true|false } · { clave, id, on }
+function panelBeta_(d) {
+  const k = String(d.clave || ''); if (!/^[a-z0-9_]{2,30}$/.test(k)) throw new Error('Función no válida');
+  if (d.todos !== undefined) {
+    const pr = PropertiesService.getScriptProperties(), t = betaLista_(pr.getProperty('BETA_TODOS')).filter(x => x !== k);
+    pr.setProperty('BETA_TODOS', (d.todos ? t.concat(k) : t).join(','));
+  } else {
+    const ids = d.ids ? (Array.isArray(d.ids) ? d.ids : []).map(String) : null;
+    mRows_('Licencias').filter(l => ids ? true : l.id === d.id).forEach(l => {
+      const a = betaLista_(l.beta), on = ids ? ids.indexOf(l.id) >= 0 : !!d.on, tiene = a.indexOf(k) >= 0;
+      if (on === tiene) return;
+      mSet_('Licencias', l, { beta: (on ? a.concat(k) : a.filter(x => x !== k)).join(',') });
+      try { CacheService.getScriptCache().remove('L_' + l.id); } catch (e) {}
+    });
+  }
+  return { todos: betaLista_(PropertiesService.getScriptProperties().getProperty('BETA_TODOS')), negocios: mRows_('Licencias').filter(l => betaLista_(l.beta).indexOf(k) >= 0).map(l => l.id) };
+}
+/* ---- Panel › Revisar Tiendas Catrachas: lo que Vic marca para el directorio (no cambia la tienda del negocio) ----
+ * Licencias.catrachas = { o: 1 (oculta), d: 1 (destacada), x: [ids de productos ocultos] }. Lo lee directorio_tiendas2 (Supabase). */
+function panelTCMarcar_(d) {
+  const l = licDe_(d.id), m = parseJ_(l.catrachas, {}) || {};
+  if (d.d !== undefined) { if (d.d) m.d = 1; else delete m.d; }
+  if (d.o !== undefined) { if (d.o) m.o = 1; else delete m.o; }
+  if (d.x) { const id = String(d.x).slice(0, 40), x = Array.isArray(m.x) ? m.x.map(String) : []; m.x = x.indexOf(id) >= 0 ? x.filter(y => y !== id) : x.concat(id); if (!m.x.length) delete m.x; }
+  mSet_('Licencias', l, { catrachas: Object.keys(m).length ? JSON.stringify(m) : '' });
+  return { destacada: m.d === 1, oculta: m.o === 1, ocultos: m.x || [] };
+}
+/* ---- Panel › Cartera de licencias: los pagos programados pendientes de todos los clientes y los recibidos este mes ----
+ * Lo que debe cada cliente en total (precio acordado o cuotas) ya viene en porCobrar. Sin colaboradores ni eliminados. */
+function carteraLic_(lics, mes) {
+  const vivos = {}; lics.forEach(x => { vivos[x.id] = x; });
+  return mRows_('CuotasLic').filter(c => vivos[c.negocioId] && (c.estado === 'pendiente' || (c.estado === 'pagada' && (String(c.pagadaEl || '').slice(0, 7) === mes || String(c.fecha).slice(0, 7) === mes))))
+    .map(c => { const l = vivos[c.negocioId]; return { id: c.id, negocioId: c.negocioId, negocio: l.negocio, dueno: l.dueno, whatsapp: l.whatsapp, fecha: String(c.fecha).slice(0, 10), monto: Number(c.monto) || 0, concepto: c.concepto || 'Pago', estado: c.estado, pagadaEl: String(c.pagadaEl || '').slice(0, 10) }; })
+    .sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0);
+}
+/* ---- Panel › ficha «Qué usa del programa»: qué funciones usó el negocio en los últimos 30 días ----
+ * Solo conteos (y por qué importa lo que no usa). La vista de todos los negocios la arma el motor (servidor.js, panelFunciones). */
+function funcionesDe_(v30, cfg, negId) {
+  const limD = diaMenos_(30), d10 = x => String(x || '').slice(0, 10), anul = x => x === true || esSi_(x);
+  const ult = l => l.map(x => String(x.fecha || x.fechaGasto || x.hasta || '')).sort().pop() || '';
+  const cred = v30.filter(v => v.metodo === 'Crédito'), credCli = {}; cred.forEach(v => { if (v.clienteId) credCli[v.clienteId] = 1; });
+  const ab = rows_('Abonos').filter(x => !anul(x.anulado) && d10(x.fecha) >= limD);
+  const sc = saldosClientes_(), porCobrar = r2_(Object.keys(sc).reduce((a, k) => a + (Number(sc[k]) > 0 ? Number(sc[k]) : 0), 0));
+  const ci = rows_('Cierres'), ci30 = ci.filter(x => d10(x.hasta || x.desde) >= limD);
+  const ga = rows_('Gastos').filter(x => !anul(x.anulado) && d10(x.fechaGasto || x.creado) >= limD);
+  const co = rows_('Compras').filter(x => !anul(x.anulada) && d10(x.fecha) >= limD);
+  const pe = rows_('Pedidos').filter(x => d10(x.fecha) >= limD);
+  let vis = 0; try { vis = mRows_('Visitas').filter(x => x.pagina === 't-' + String(negId).toLowerCase() && d10(x.fecha) >= limD).length; } catch (e) {}
+  const pr = rows_('Productos').filter(p => p.activo && !/^EJ\d/.test(String(p.codigo || ''))), conFoto = pr.filter(p => p.foto).length;
+  return { vender: { n: v30.length, ult: ult(v30) }, credito: { n: cred.length, clientes: Object.keys(credCli).length }, abonos: { n: ab.length, porCobrar: porCobrar },
+    cierre: { n: ci30.length, nunca: !ci.length, ult: ult(ci) }, gastos: { n: ga.length }, compras: { n: co.length },
+    tienda: { on: cfg.tienda === 'si', pedidos: pe.length, visitas: vis }, fotos: { con: conFoto, total: pr.length } };
+}
+/* ---- Dónde usa el programa cada negocio (Panel › ficha «Dónde lo usa» y filtros «Instaló») ----
+ * Cada vez que alguien abre el programa, la app dice con qué lo abrió: play (app de Play Store), apk (app descargada),
+ * app (instalada desde el navegador), web (navegador del celular) o pc (computadora). Se guarda en Licencias.equipos
+ * una lista corta por equipo (dev): origen, sistema, quién y cuándo. Lo de más de 30 días sin abrir se quita. */
+const INS_OK = ['play', 'apk', 'app', 'web', 'pc'];
+function equiposLista_(l) { const x = parseJ_(l && l.equipos, []); return Array.isArray(x) ? x : []; }
+function equiposVivos_(l) { const lim = diaMenos_(30); return equiposLista_(l).filter(e => e && String(e.t || '').slice(0, 10) >= lim); }
+// null = no hace falta guardar (nada cambió y se anotó hace menos de 6 horas)
+function equiposAct_(l, u, d) {
+  const o = INS_OK.indexOf(d.ins) >= 0 ? d.ins : '', dev = String(d._dev || ''); if (!o || !dev) return null;
+  const so = txt_(d.so, 24), ahora = ahora_().replace('T', ' '), l0 = equiposVivos_(l), x = l0.find(e => e.d === dev);
+  if (x && x.o === o && x.u === u.id && x.so === so && msDeLocal_(String(x.t).replace(' ', 'T')) > Date.now() - 6 * 3600000) return null;
+  const nuevo = { d: dev, o: o, so: so, u: u.id, n: txt_(u.nombre || u.usuario, 30), r: u.rol, t: ahora };
+  return JSON.stringify([nuevo].concat(l0.filter(e => e.d !== dev)).slice(0, 10));
+}
 function panelFicha_(l, segs) {
   const lic = licNegocio_(l), mis = segs.filter(x => x.negocioId === l.id);
   const hecho = tipo => mis.filter(x => x.tipo === tipo).map(x => x.fecha).sort().pop() || '';
@@ -3001,6 +3339,8 @@ function panelFicha_(l, segs) {
   if (o.colab) { o.plus = true; o.contab = true; }
   o.salud = saludDe_(o, l.nProductos, l.nClientes); o.respaldo = l.respaldo || '';
   o.pasos = pasosDe_(l); // primeros pasos guardados la última vez que entró (1.9.83)
+  o.beta = betaLista_(l.beta); // funciones en prueba encendidas solo para este negocio
+  o.ins = equiposVivos_(l).map(e => e.o).filter((v, i, a) => a.indexOf(v) === i); // con qué lo abren (Play, APK, navegador…)
   // ¿Toca contactarlo hoy?
   if (est === 'prueba' && dia >= 3 && !hecho('dia3')) o.contactar = 'dia3';
   else if (est === 'prueba' && lic.diasRestantes <= 1 && !hecho('vence')) o.contactar = 'vence';
@@ -3083,7 +3423,7 @@ function panelResumen_() {
       invertidoPub: rc.invertido, recuperadoPub: rc.recuperado, registrosSemana: lics.filter(x => diasDesde_(x.registro) <= 7).length,
       terminadas: terminadas.length, compraron: compraron.length, conversion: terminadas.length ? Math.round(compraron.length * 100 / terminadas.length) : 0, ingresosTotal: r2_(todosPagos.reduce((a, p) => a + (Number(p.monto) || 0), 0)), sinVender7: lics.filter(x => x.estado !== 'vencida' && x.estado !== 'bloqueada' && x.sinVender >= 7).length },
     porMes: Object.keys(porMes).sort().slice(-6).map(k => porMes[k]), sinPago: sinPago, porCobrar: porCobrar, etiquetas: ETIQUETAS_LIC, appVer: VERSION, colaboradores: colabs.length,
-    visitas: visitasMini_(), vendedores: vendedores_().map(v => ({ codigo: v.codigo, nombre: v.nombre })),
+    visitas: visitasMini_(), errores: erroresMini_(), betaTodos: betaLista_(PropertiesService.getScriptProperties().getProperty('BETA_TODOS')), cartera: carteraLic_(lics, mes), opiniones: opinionesTodas_(lics), vendedores: vendedores_().map(v => ({ codigo: v.codigo, nombre: v.nombre })),
     // Las cuentas eliminadas quedan para siempre en el Panel: a los 30 días se borran sus datos (purgado), pero no el registro de que existió
     eliminadas: mRows_('Licencias').filter(l => esEliminada_(l) && l.eliminadoEl).map(l => { const p = String(l.eliminadoEl).split('|'); return { id: l.id, negocio: l.negocio, dueno: l.dueno, giro: l.giro, whatsapp: l.whatsapp, estado: 'eliminada', fecha: p[0], antes: p[1] || '', motivo: p[2] || '', inactivo: p[3] === 'inactividad', borraEl: addDiasIso_(p[0], 30), purgado: l.purgado === 'si', registro: l.registro, origen: l.origen || '', ultimaConexion: l.ultimaConexion, plus: false, giros: [], cobro: null }; }),
     avisosCli: segs.filter(x => x.tipo === 'cliente' && diasDesde_(x.fecha) <= 7).sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 10).map(x => { const l = vivas.concat(mRows_('Licencias').filter(esEliminada_)).find(k => k.id === x.negocioId) || {}; return { id: x.negocioId, negocio: l.negocio || '', fecha: x.fecha, nota: x.nota }; }),
@@ -3169,6 +3509,158 @@ function panelComprobantes_() {
 /* ---- Panel: cargar los productos de un negocio desde una hoja de Excel ----
    d.filas: [{ _fila, nombre, categoria, sub, precio, costo, existencia, codigo, op1, val1, op2, val2, op3, val3, precioEsp, minEsp,
               descripcion, lema, puntos, preciosOp, existOp, tienda }] · d.revisar = true solo revisa (no guarda nada) */
+/* ===================== DEUDAS ANTERIORES (Treinta) =====================
+ * Cada deuda pendiente entra como una venta a crédito con su fecha original y solo el saldo (clave SALDOINI_…).
+ * No lleva detalle de productos: no mueve inventario ni caja, y ventasNetas_ la deja fuera de ventas, ganancia y cierres.
+ * Se cobra y se abona como cualquier venta a crédito. Solo desde el Panel Molina. */
+const PREF_SALDO_INI = 'SALDOINI';
+function esSaldoIni_(v) { return !!v && String(v.clave || '').indexOf(PREF_SALDO_INI) === 0; }
+function importarDeudasFilas_(d, quien) {
+  const filas = Array.isArray(d.filas) ? d.filas.slice(0, 100) : [];
+  if (!filas.length) throw new Error('No hay deudas para cargar');
+  const adm = quien();
+  const cli = {}, claves = {};
+  rows_('Clientes').forEach(c => { const k = String(c.nombre).trim().toLowerCase(); if (!cli[k]) cli[k] = c; });
+  rows_('Ventas').forEach(v => { if (esSaldoIni_(v)) claves[v.clave] = 1; });
+  let seq = Number(config_().seqSI) || 0;
+  const ventas = [], res = { cargados: 0, clientesNuevos: 0, repetidas: 0, errores: [], total: 0, deshacer: [] };
+  filas.forEach((f, i) => {
+    const fila = Number(f._fila) || i + 1;
+    try {
+      const nombre = txt_(f.cliente, 80); if (!nombre) throw new Error('falta el cliente');
+      const saldo = r2_(Number(f.saldo)); if (!(saldo > 0)) throw new Error('el saldo debe ser mayor que cero');
+      const fe = String(f.fecha || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(fe)) throw new Error('la fecha no se entiende');
+      const base = [PREF_SALDO_INI, fe.replace(/-/g, ''), nombre.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16), Math.round(saldo * 100)].join('_');
+      const clave = base + '_' + (Math.max(1, Math.floor(Number(f._k)) || 1));
+      if (claves[clave]) { res.repetidas++; return; } // ya estaba cargada (se subió el mismo archivo dos veces)
+      claves[clave] = 1;
+      const kc = nombre.toLowerCase();
+      let c = cli[kc], nuevo = false;
+      if (!c) { c = upsert_('Clientes', { nombre: nombre, telefono: '', activo: true, creado: ahora_() }); cli[kc] = c; nuevo = true; res.clientesNuevos++; }
+      const desc = txt_(f.descripcion, 150);
+      const id = newId_('Ventas');
+      ventas.push({ id: id, numero: 'SI-' + String(++seq).padStart(5, '0'), fecha: fe + 'T12:00', clienteId: c.id, clienteNombre: c.nombre, usuarioId: adm.id,
+        subtotal: saldo, descuento: 0, isv: 0, total: saldo, costo: 0, metodo: 'Crédito', recibido: 0, cambio: 0, saldo: saldo, anulada: false,
+        nota: txt_('Saldo anterior (Treinta)' + (desc ? ' · ' + desc : ''), 200), clave: clave, interes: 0, plazo: '', recibo: '', usado: 0, pagoRec: '' });
+      res.deshacer.push({ id: id, c: nuevo ? c.id : '' });
+      res.total = r2_(res.total + saldo);
+    } catch (e) { res.errores.push({ fila: fila, nombre: txt_(f.cliente, 80), error: e.message }); }
+  });
+  appendRows_('Ventas', ventas);
+  if (ventas.length) guardarConfig_({ seqSI: String(seq) });
+  res.cargados = ventas.length;
+  return res;
+}
+function panelImportarDeudas_(d) {
+  const l = licDe_(d.negocio);
+  if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
+  setNegocio_(l);
+  const res = importarDeudasFilas_(d, () => {
+    const adm = rows_('Usuarios').find(x => x.rol === 'admin' && x.activo && !x.sucursal) || rows_('Usuarios').find(x => x.rol === 'admin' && x.activo) || rows_('Usuarios').find(x => x.rol === 'admin');
+    if (!adm) throw new Error('El negocio no tiene administrador');
+    return adm;
+  });
+  const ac = d.sinProductos ? null : (d.acum || {}), hechos = ac ? res.cargados + (Number(ac.cargados) || 0) : 0, tot = r2_(Number(d.totalGeneral) || 0);
+  if (hechos) try { mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Carga de deudas anteriores (Treinta) · ' + hechos + ' deuda' + (hechos === 1 ? '' : 's') + ' · L ' + tot.toFixed(2) }); } catch (e) {}
+  return res;
+}
+// Deshacer: las deudas cargadas se borran (no tienen stock ni detalle). Si alguna ya tiene abonos, se deja y se avisa.
+function panelDeudasDeshacer_(d) {
+  const l = licDe_(d.negocio);
+  if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
+  setNegocio_(l);
+  const lista = Array.isArray(d.lista) ? d.lista.slice(0, 1500) : [];
+  if (!lista.length) throw new Error('No hay nada que deshacer');
+  const ab = rows_('Abonos').filter(a => !a.anulado), res = { borradas: 0, conAbonos: 0, clientesBorrados: 0 };
+  const conAb = new Set(); ab.forEach(a => parseJ_(a.aplicado, []).forEach(x => conAb.add(x.id)));
+  const vm = porId_(rows_('Ventas')), propias = new Set();
+  lista.forEach(x => {
+    const v = x && x.id ? vm[x.id] : null; if (!v || !esSaldoIni_(v)) return;
+    if (conAb.has(v.id)) { res.conAbonos++; propias.add(v.clienteId); return; }
+    deleteRow_('Ventas', v.id); res.borradas++;
+  });
+  const quedan = rows_('Ventas');
+  lista.forEach(x => {
+    if (!x || !x.c || propias.has(x.c)) return;
+    if (quedan.some(v => v.clienteId === x.c && !esSaldoIni_(v)) || ab.some(a => a.clienteId === x.c)) return;
+    if (quedan.some(v => v.clienteId === x.c && esSaldoIni_(v) && conAb.has(v.id))) return;
+    try { deleteRow_('Clientes', x.c); res.clientesBorrados++; } catch (e) {}
+  });
+  return res;
+}
+
+/* Deudas por pagar anteriores (los «Gasto» de Treinta): cada una entra como una compra al crédito del proveedor, con fecha original y saldo.
+ * Sin detalle de productos: no mueve inventario ni caja. Se reconoce por el número SI-… y el reporte de compras la deja fuera. */
+function esSaldoIniC_(c) { return !!c && String(c.numero || '').indexOf('SI-') === 0; }
+function importarPagarFilas_(d, quien) {
+  const filas = Array.isArray(d.filas) ? d.filas.slice(0, 100) : [];
+  if (!filas.length) throw new Error('No hay deudas por pagar para cargar');
+  const adm = quien();
+  const prv = {}, ya = {};
+  rows_('Proveedores').forEach(x => { const k = String(x.nombre).trim().toLowerCase(); if (!prv[k]) prv[k] = x; });
+  const cen = n => Math.round(Number(n) * 100);
+  rows_('Compras').forEach(c => { if (esSaldoIniC_(c)) { const k = c.fecha.slice(0, 10) + '|' + c.proveedorId + '|' + cen(c.total); ya[k] = (ya[k] || 0) + 1; } });
+  let seq = Number(config_().seqSIC) || 0;
+  const compras = [], res = { cargados: 0, proveedoresNuevos: 0, repetidas: 0, errores: [], total: 0, deshacer: [] };
+  filas.forEach((f, i) => {
+    const fila = Number(f._fila) || i + 1;
+    try {
+      const nombre = txt_(f.proveedor, 80); if (!nombre) throw new Error('falta el proveedor');
+      const saldo = r2_(Number(f.saldo)); if (!(saldo > 0)) throw new Error('el saldo debe ser mayor que cero');
+      const fe = String(f.fecha || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(fe)) throw new Error('la fecha no se entiende');
+      const kc = nombre.toLowerCase();
+      let p = prv[kc], nuevo = false;
+      if (!p) { p = upsert_('Proveedores', { nombre: nombre, telefono: '', contacto: '', rtn: '', direccion: '', notas: '', activo: true, creado: ahora_() }); prv[kc] = p; nuevo = true; res.proveedoresNuevos++; }
+      const k = fe + '|' + p.id + '|' + cen(saldo), n = Math.max(1, Math.floor(Number(f._k)) || 1);
+      if ((ya[k] || 0) >= n) { res.repetidas++; if (nuevo) { res.proveedoresNuevos--; } return; } // ya estaba cargada
+      const desc = txt_(f.descripcion, 150), id = newId_('Compras');
+      compras.push({ id: id, numero: 'SI-C' + String(++seq).padStart(4, '0'), fecha: fe + 'T12:00', proveedorId: p.id, factura: '', total: saldo, saldo: saldo, metodo: 'Crédito',
+        usuarioId: adm.id, anulada: false, nota: txt_('Saldo anterior (Treinta)' + (desc ? ' · ' + desc : ''), 200), anulacion: '', proyectoId: '' });
+      res.deshacer.push({ id: id, p: nuevo ? p.id : '' });
+      res.total = r2_(res.total + saldo);
+    } catch (e) { res.errores.push({ fila: fila, nombre: txt_(f.proveedor, 80), error: e.message }); }
+  });
+  appendRows_('Compras', compras);
+  if (compras.length) guardarConfig_({ seqSIC: String(seq) });
+  res.cargados = compras.length;
+  return res;
+}
+function panelImportarPagar_(d) {
+  const l = licDe_(d.negocio);
+  if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
+  setNegocio_(l);
+  const res = importarPagarFilas_(d, () => {
+    const adm = rows_('Usuarios').find(x => x.rol === 'admin' && x.activo && !x.sucursal) || rows_('Usuarios').find(x => x.rol === 'admin' && x.activo) || rows_('Usuarios').find(x => x.rol === 'admin');
+    if (!adm) throw new Error('El negocio no tiene administrador');
+    return adm;
+  });
+  const ac = d.sinProductos ? null : (d.acum || {}), hechos = ac ? res.cargados + (Number(ac.cargados) || 0) : 0, tot = r2_(Number(d.totalGeneral) || 0);
+  if (hechos) try { mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Carga de deudas por pagar anteriores (Treinta) · ' + hechos + ' deuda' + (hechos === 1 ? '' : 's') + ' · L ' + tot.toFixed(2) }); } catch (e) {}
+  return res;
+}
+function panelPagarDeshacer_(d) {
+  const l = licDe_(d.negocio);
+  if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
+  setNegocio_(l);
+  const lista = Array.isArray(d.lista) ? d.lista.slice(0, 500) : [];
+  if (!lista.length) throw new Error('No hay nada que deshacer');
+  const pg = rows_('Pagos').filter(a => !a.anulado), res = { borradas: 0, conPagos: 0, proveedoresBorrados: 0 };
+  const conPg = new Set(); pg.forEach(a => parseJ_(a.aplicado, []).forEach(x => conPg.add(x.id)));
+  const cm = porId_(rows_('Compras')), quedan = new Set();
+  lista.forEach(x => {
+    const c = x && x.id ? cm[x.id] : null; if (!c || !esSaldoIniC_(c)) return;
+    if (conPg.has(c.id)) { res.conPagos++; quedan.add(c.proveedorId); return; }
+    deleteRow_('Compras', c.id); res.borradas++;
+  });
+  const restan = rows_('Compras');
+  lista.forEach(x => {
+    if (!x || !x.p || quedan.has(x.p)) return;
+    if (restan.some(c => c.proveedorId === x.p) || pg.some(a => a.proveedorId === x.p)) return;
+    try { deleteRow_('Proveedores', x.p); res.proveedoresBorrados++; } catch (e) {}
+  });
+  return res;
+}
+
 function panelImportar_(d) {
   const l = licDe_(d.negocio);
   if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
@@ -3328,6 +3820,8 @@ function panelNegocio_(d) {
   if (f.otraPub) f.otraPub = { nombre: f.otraPub.plataforma + ' · «' + f.otraPub.nombre + '»' };
   f.campanas = camps.map(x => ({ id: x.id, nombre: x.plataforma + ' · «' + x.nombre + '»', desde: x.desde, hasta: x.hasta }));
   f.seguimiento = mRows_('Seguimiento').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
+  f.opiniones = encuestaDe_(l).r.map(x => ({ t: x.t, n: x.n, c: x.c, f: x.f }));
+  f.equipos = equiposVivos_(l).map(e => ({ o: e.o, so: e.so, u: e.u, n: e.n, r: e.r, t: e.t })); // «Dónde lo usa»
   f.pagos = mRows_('PagosLic').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
   f.contratos = contratosDe_(l.id).map(contratoPublico_);
   f.cuotas = cuotasDe_(l.id).map(c => ({ id: c.id, fecha: String(c.fecha).slice(0, 10), monto: Number(c.monto) || 0, concepto: c.concepto, gracia: esNum_(c.gracia) ? Number(c.gracia) : GRACIA_DEF, estado: c.estado, pagadaEl: c.pagadaEl, nota: c.nota }));
@@ -3351,6 +3845,7 @@ function panelNegocio_(d) {
     const prodsAct = rows_('Productos').filter(p => p.activo), propios = prodsAct.filter(p => !/^EJ\d/.test(String(p.codigo || '')));
     f.uso = { propios: propios.length, ejemplos: prodsAct.length - propios.length, ultimoPropio: propios.map(p => String(p.creado || '')).sort().pop() || '', ventas30: v30.length, monto30: r2_(v30.reduce((a, v) => a + (Number(v.total) || 0), 0)), productos: rows_('Productos').filter(p => p.activo).length, clientes: rows_('Clientes').filter(c => c.activo).length,
       pedidos: rows_('Pedidos').length, tienda: cfg.tienda === 'si', usuarios: rows_('Usuarios').filter(u => u.activo).length };
+    try { f.funciones = funcionesDe_(v30, cfg, l.id); } catch (e) { f.funciones = null; } // Panel › «Qué usa del programa»
     try { f.pasos = pasos_(); pasosGuardar_(l, f.pasos); } catch (e) { f.pasos = pasosDe_(l); }
     const lim7 = Date.now() - 7 * 86400000; f.ventas7 = v30.filter(v => msDeLocal_(v.fecha) >= lim7).length; // en la ficha, las ventas de 7 días se cuentan al momento
     f.salud = saludDe_(f, f.uso.productos, f.uso.clientes); // en la ficha, con los conteos de hoy
@@ -3359,6 +3854,7 @@ function panelNegocio_(d) {
     if (Object.keys(dsf).length) { mSet_('Licencias', l, dsf); Object.assign(f, dsf); CacheService.getScriptCache().remove('L_' + l.id); }
   } catch (e) { f.usoError = String(e.message || e); }
   NEG = null; delete MEMO._ss;
+  try { const lim = diaMenos_(7), er = mRows_('ErroresApp').filter(x => x.negocioId === l.id); f.errores = { veces7: er.filter(x => String(x.ultimo).slice(0, 10) >= lim).reduce((a, x) => a + (Number(x.veces) || 0), 0), nuevos: er.filter(x => x.estado === 'nuevo').length, total: er.length }; } catch (e) { f.errores = null; }
   return f;
 }
 // Licencias de la misma persona: la principal (persona vacía) y las que la tienen anotada en «persona»
@@ -4428,7 +4924,7 @@ function conteoDetalle_(u, d) {
 // total − usado (un recibo usado por completo no se cuenta). La Caja, el SAR y los listados siguen con el total del documento.
 function vNeta_(v) { return v && v.recibo ? r2_(v.total - (Number(v.usado) || 0)) : v.total; }
 function ventasNetas_(l) {
-  return l.filter(v => !(v.recibo && Number(v.usado) > 0.004 && vNeta_(v) <= 0.004)).map(v => {
+  return l.filter(v => !esSaldoIni_(v) && !(v.recibo && Number(v.usado) > 0.004 && vNeta_(v) <= 0.004)).map(v => {
     if (!v.recibo || !(Number(v.usado) > 0.004)) return v;
     const f = v.total > 0 ? vNeta_(v) / v.total : 0;
     return Object.assign({}, v, { total: vNeta_(v), subtotal: r2_(v.subtotal * f), descuento: r2_(v.descuento * f) });
@@ -6182,7 +6678,7 @@ function reporte_(u, d) {
   // Cobros, compras y pagos: con una sección elegida, solo los registrados en esa tienda
   const deG = x => !giro || tiendaDoc_(x, activos) === giro, enR = f => f >= r.desde && f <= r.hasta;
   rows_('Abonos').forEach(a => { if (!a.anulado && enR(a.fecha) && deG(a)) k.cobros += a.monto; });
-  rows_('Compras').forEach(c => { if (!c.anulada && !c.proyectoId && enR(c.fecha) && deG(c)) k.compras += c.total; }); // las compras de un evento van a su evento
+  rows_('Compras').forEach(c => { if (!c.anulada && !c.proyectoId && !esSaldoIniC_(c) && enR(c.fecha) && deG(c)) k.compras += c.total; }); // las compras de un evento van a su evento
   rows_('Pagos').forEach(p => { if (!p.anulado && enR(p.fecha) && deG(p)) k.pagos += p.monto; });
   const anul = rows_('Ventas').filter(v => v.anulada && !v.corregida && enR(v.fecha)); // las editadas no cuentan como anuladas
   k.anuladas = giro ? (() => { const tv = tiendasVentas_(anul, null, activos); return anul.filter(v => tv[v.id] === giro).length; })() : anul.length;
@@ -8024,7 +8520,7 @@ function tiendaAsignada_(u, act) {
 // Encargado de tienda: administrador con una tienda asignada. Administra solo esa tienda ('' = no es encargado)
 function encargado_(u) { return u && u.rol === 'admin' ? tiendaAsignada_(u, girosActivos_()) : ''; }
 // Lo que solo hace el dueño del negocio (afecta a todo el negocio, a la licencia o a la contabilidad)
-const SOLO_DUENO = ['borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
+const SOLO_DUENO = ['borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'respaldo', 'respCorreoPedir', 'respCorreoConfirmar', 'respCorreoApagar', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
   'contratoVer', 'contratoFirmar', 'diario', 'historial', 'guardarDistribucion', 'anularDistribucion', 'guardarSAR', 'libroSAR',
   'contabilidad', 'contabPlan', 'guardarCuenta', 'guardarMapeo', 'guardarAsiento', 'anularAsiento', 'cerrarPeriodo', 'guardarConcil'];
 // Tiendas que salen en la tienda en línea: las activas menos las apagadas (si se apagaron todas, salen todas)
@@ -8671,6 +9167,101 @@ function visita_(d, ip) {
     disp: d.d === 'pc' ? 'pc' : 'cel', vid: vid, ref: String(d.r || '').toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 60) });
   return true;
 }
+/* ---- Errores de la app (Panel Molina) ----
+ * La app del negocio (y la tienda en línea, el modo prueba y el mismo Panel) manda aquí los fallos del programa:
+ * errores de código, no los avisos normales («no hay existencia») ni la falta de internet (eso lo filtra la app).
+ * Una fila por error y negocio: si se repite se suma «veces». Si se marcó resuelto y vuelve a pasar en una versión
+ * más nueva que la de ese momento, vuelve a «nuevo»; en la misma versión (o más vieja) solo suma.
+ * Frenos: 30 por hora por conexión, 400 por día en total y máximo 3,000 filas. Se borran solos los vistos o resueltos
+ * que llevan más de 60 días sin repetirse. */
+const ERR_DIAS = 60, ERR_MAX = 3000;
+const limpiaErr_ = (v, max) => String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').replace(/^[=+\-@\s]+/, '').trim().slice(0, max);
+// ¿Versión a más nueva que b? (1.9.120 > 1.9.99)
+function vMayor_(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const p = x[i] || 0, q = y[i] || 0; if (p !== q) return p > q; } return false; }
+// Huella del error: el mensaje sin números (ids, cantidades) + la pantalla + la función donde pasó
+function huellaErr_(mensaje, donde, lugar) {
+  const t = String(mensaje).replace(/\d+/g, '#').toLowerCase() + '|' + String(donde).toLowerCase() + '|' + String(lugar || '').toLowerCase();
+  let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return 'E' + h.toString(36).toUpperCase();
+}
+function errorApp_(d, req, ip) {
+  if (!MULTI_NEGOCIO || !d) return false;
+  const c = CacheService.getScriptCache(), hora = Utilities.formatDate(new Date(), TZ, 'yyyyMMddHH');
+  const kIp = ip ? 'ERI_' + ip + '_' + hora : '', nIp = kIp ? Number(c.get(kIp) || 0) : 0;
+  if (kIp && nIp >= 30) return false;
+  const kD = 'ERD_' + hora.slice(0, 8), nD = Number(c.get(kD) || 0);
+  if (nD >= 400) return false;
+  const mensaje = limpiaErr_(d.mensaje, 220); if (!mensaje) return false;
+  const donde = limpiaErr_(d.donde, 80) || 'Sin pantalla', ctx = ['app', 'tienda', 'panel', 'prueba'].indexOf(d.contexto) >= 0 ? d.contexto : 'app';
+  // ¿De qué negocio? De la sesión del programa (solo para anotarlo, sin validarla a fondo) o de la tienda pública
+  let neg = null;
+  if (req && req.token) { const v = String(c.get('S_' + req.token) || ''); if (v) { const p = v.split('|'); if (p[3] === 'ver') return false; neg = negocioPorId_(p[0]); } } // Vic viendo la app de un cliente: no se anota
+  if (!neg && ctx === 'tienda' && d.tienda) neg = negocioPorId_(String(d.tienda).slice(0, 40));
+  const negId = neg ? neg.id : { panel: 'PANEL', prueba: 'PRUEBA' }[ctx] || 'SIN', negNom = neg ? neg.negocio : { panel: 'Panel Molina', prueba: 'Modo prueba (sin registrarse)' }[ctx] || 'Sin sesión';
+  const grupo = huellaErr_(mensaje, donde, limpiaErr_(d.lugar, 60)), id = grupo + '|' + negId, ahora = ahora_().replace('T', ' ');
+  const version = /^\d+(\.\d+)+$/.test(String(d.version || '')) ? String(d.version) : '';
+  const pasos = (Array.isArray(d.pasos) ? d.pasos : []).slice(-8).map(x => limpiaErr_(x, 60)).filter(Boolean).join('\n');
+  const datos = { negocio: negNom, contexto: ctx, donde: donde, mensaje: mensaje, detalle: limpiaErr_(d.detalle, 1500), pasos: pasos, equipo: limpiaErr_(d.equipo, 60), ultimo: ahora };
+  if (kIp) c.put(kIp, String(nIp + 1), 3700);
+  c.put(kD, String(nD + 1), 90000);
+  const filas = mRows_('ErroresApp'), x = filas.find(r => r.id === id);
+  if (x) {
+    const reabre = x.estado === 'resuelto' && version && vMayor_(version, x.verResuelto);
+    mSet_('ErroresApp', x, Object.assign(datos, { veces: (Number(x.veces) || 0) + 1, version: version && !vMayor_(x.version, version) ? version : x.version, estado: reabre ? 'nuevo' : x.estado }));
+    return true;
+  }
+  if (filas.length >= ERR_MAX) return false;
+  // Si el mismo error ya está resuelto en otros negocios y este negocio tiene una versión igual o más vieja, entra como resuelto
+  const res = filas.find(r => r.grupo === grupo && r.estado === 'resuelto');
+  const estado = res && version && !vMayor_(version, res.verResuelto) ? 'resuelto' : 'nuevo';
+  mAppend_('ErroresApp', Object.assign(datos, { id: id, grupo: grupo, negocioId: negId, version: version, veces: 1, primero: ahora, estado: estado, verResuelto: estado === 'resuelto' ? res.verResuelto : '' }));
+  return true;
+}
+// Para el Dashboard: cuántos errores nuevos (agrupados), a cuántos negocios y cuándo fue el último
+function erroresMini_() {
+  try {
+    const nv = mRows_('ErroresApp').filter(x => x.estado === 'nuevo');
+    if (!nv.length) return { nuevos: 0, negocios: 0, ultimo: '' };
+    const g = {}, n = {}; nv.forEach(x => { g[x.grupo] = 1; n[x.negocioId] = 1; });
+    return { nuevos: Object.keys(g).length, negocios: Object.keys(n).length, ultimo: nv.reduce((a, x) => x.ultimo > a ? x.ultimo : a, '') };
+  } catch (e) { return null; }
+}
+function panelErrores_() {
+  const g = {};
+  mRows_('ErroresApp').forEach(x => {
+    const o = g[x.grupo] || (g[x.grupo] = { grupo: x.grupo, donde: x.donde, mensaje: x.mensaje, contexto: x.contexto, detalle: '', pasos: '', estados: {}, veces: 0, version: '', primero: x.primero, ultimo: '', verResuelto: '', negocios: [] });
+    const veces = Number(x.veces) || 0;
+    o.veces += veces; o.estados[x.estado] = 1;
+    if (x.primero && x.primero < o.primero) o.primero = x.primero;
+    if (x.ultimo >= o.ultimo) { o.ultimo = x.ultimo; o.detalle = x.detalle; o.pasos = x.pasos; o.contexto = x.contexto; }
+    if (x.version && vMayor_(x.version, o.version)) o.version = x.version;
+    if (x.verResuelto && vMayor_(x.verResuelto, o.verResuelto)) o.verResuelto = x.verResuelto;
+    o.negocios.push({ id: x.negocioId, negocio: x.negocio, veces: veces, ultimo: x.ultimo, equipo: x.equipo, version: x.version, estado: x.estado });
+  });
+  return Object.keys(g).map(k => {
+    const o = g[k]; o.estado = o.estados.nuevo ? 'nuevo' : o.estados.visto ? 'visto' : 'resuelto'; delete o.estados;
+    o.negocios.sort((a, b) => a.ultimo < b.ultimo ? 1 : -1);
+    return o;
+  }).sort((a, b) => a.ultimo < b.ultimo ? 1 : -1);
+}
+// Marca todo el grupo como visto, resuelto o nuevo otra vez. Al marcar resuelto se guarda la versión más nueva en que pasó.
+function panelErrorEstado_(d) {
+  const est = ['nuevo', 'visto', 'resuelto'].indexOf(d.estado) >= 0 ? d.estado : '';
+  if (!est) throw new Error('Estado no válido');
+  const fs = mRows_('ErroresApp').filter(x => x.grupo === d.grupo);
+  if (!fs.length) throw new Error('Ese error ya no existe');
+  const ver = fs.reduce((a, x) => x.version && vMayor_(x.version, a) ? x.version : a, '');
+  fs.forEach(x => mSet_('ErroresApp', x, { estado: est, verResuelto: est === 'resuelto' ? ver : '' }));
+  erroresLimpiar_();
+  return panelErrores_();
+}
+function erroresLimpiar_() {
+  const lim = diaMenos_(ERR_DIAS), s = masterSheet_('ErroresApp');
+  const viejas = mRows_('ErroresApp').filter(x => x.estado !== 'nuevo' && String(x.ultimo).slice(0, 10) < lim).map(x => x._fila).sort((a, b) => b - a);
+  if (!viejas.length) return;
+  viejas.forEach(f => s.deleteRow(f));
+  delete MEMO['_m_ErroresApp'];
+}
 /* ---- Tiendas Catrachas: solicitudes de negocios con tienda propia que quieren aparecer (L 150 al mes) ----
  * La manda el formulario público del sitio: { action:'solicitudDir', data:{ negocio, nombre, whatsapp, tipo, ciudad, enlace, nota } }.
  * Solo se guarda para que Vic la vea en el Panel y los contacte; no publica nada. */
@@ -8707,9 +9298,21 @@ function plantillaTC_(r) {
   return i + 1;
 }
 function panelCatrachas_(d) {
-  const dias = [7, 30, 90].indexOf(Number(d && d.dias)) >= 0 ? Number(d.dias) : 30, desde = diaMenos_(dias - 1), antes = diaMenos_(2 * dias - 1);
+  // Período: los últimos 7, 30 o 90 días, o un rango de fechas elegido (desde–hasta, máximo un año y nunca después de hoy)
+  const esDia = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')), masDias = (k, n) => { const t = new Date(k + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const hoyK = diaMenos_(0); let dias, desde, hasta = hoyK, rango = false;
+  if (d && esDia(d.desde) && esDia(d.hasta)) {
+    desde = d.desde; hasta = d.hasta; if (hasta > hoyK) hasta = hoyK; if (desde > hasta) desde = hasta;
+    dias = Math.round((new Date(hasta + 'T12:00:00Z') - new Date(desde + 'T12:00:00Z')) / 86400000) + 1;
+    if (dias > 366) { dias = 366; desde = masDias(hasta, -365); } rango = true;
+  } else { dias = [7, 30, 90].indexOf(Number(d && d.dias)) >= 0 ? Number(d.dias) : 30; desde = diaMenos_(dias - 1); }
+  const antes = masDias(desde, -dias);
   let todas = []; try { todas = visitasFilas_(60000, 'tc'); } catch (e) {}
-  const f = todas.filter(x => x.fecha.slice(0, 10) >= desde), prev = todas.filter(x => { const k = x.fecha.slice(0, 10); return k >= antes && k < desde; });
+  // Robots ya guardados (antes de que el contador del sitio los ignorara): buscadores que recorren el sitio página por página.
+  // Cada página les sale con un número de navegador nuevo, así que cada una parecía una «persona». Se descartan los que vienen en ráfaga.
+  const robots = robotsTC_(todas); if (robots.n) todas = todas.filter(x => !robots.ids[x.vid]);
+  const robotsP = robots.filas.filter(x => { const k = x.fecha.slice(0, 10); return k >= desde && k <= hasta; }).length;
+  const f = todas.filter(x => { const k = x.fecha.slice(0, 10); return k >= desde && k <= hasta; }), prev = todas.filter(x => { const k = x.fecha.slice(0, 10); return k >= antes && k < desde; });
   const tipo = p => p.indexOf('tc-ir-') === 0 ? 'ir' : p.indexOf('tc-b-') === 0 ? 'buscar' : p.indexOf('tc-bajar-') === 0 ? 'bajar' : 'vista';
   const unicos = l => { const u = {}; l.forEach(x => { u[x.vid || x.fecha + x.pagina] = 1; }); return Object.keys(u).length; };
   const vistas = f.filter(x => tipo(x.pagina) === 'vista'), clics = f.filter(x => tipo(x.pagina) === 'ir'), busq = f.filter(x => tipo(x.pagina) === 'buscar');
@@ -8722,9 +9325,10 @@ function panelCatrachas_(d) {
   vistas.forEach(x => { if (x.pagina.indexOf('tc-t-') === 0) tt(x.pagina.slice(5)).vistas++; });
   clics.forEach(x => { tt(x.pagina.slice(6)).clics++; });
   const barras = [];
-  if (dias <= 30) { for (let i = dias - 1; i >= 0; i--) { const k = diaMenos_(i); barras.push({ k: k, n: vistas.filter(x => x.fecha.slice(0, 10) === k).length }); } }
-  else { for (let w = 12; w >= 0; w--) { const a = diaMenos_(w * 7 + 6), b = diaMenos_(w * 7); if (b >= desde) barras.push({ k: a < desde ? desde : a, n: vistas.filter(x => { const k = x.fecha.slice(0, 10); return k >= a && k <= b; }).length, semana: true }); } }
-  const sol = mRows_('Solicitudes'), solP = sol.filter(s => String(s.fecha).slice(0, 10) >= desde), est = e => sol.filter(s => s.estado === e).length;
+  const porDia = {}; vistas.forEach(x => { const k = x.fecha.slice(0, 10); porDia[k] = (porDia[k] || 0) + 1; });
+  if (dias <= 31) { for (let i = dias - 1; i >= 0; i--) { const k = masDias(hasta, -i); barras.push({ k: k, n: porDia[k] || 0 }); } }
+  else { for (let w = Math.ceil(dias / 7) - 1; w >= 0; w--) { const a0 = masDias(hasta, -(w * 7 + 6)), b = masDias(hasta, -w * 7), a = a0 < desde ? desde : a0; let n = 0; for (let k = a; k <= b; k = masDias(k, 1)) n += porDia[k] || 0; barras.push({ k: a, n: n, semana: true }); } }
+  const sol = mRows_('Solicitudes'), solP = sol.filter(s => { const k = String(s.fecha).slice(0, 10); return k >= desde && k <= hasta; }), est = e => sol.filter(s => s.estado === e).length;
   const personas = unicos(vistas), queEntran = unicos(clics);
   // Plantillas de Excel: vistas de cada página, descargas y toques para comprar la contraseña
   const bajadas = f.filter(x => tipo(x.pagina) === 'bajar'), verPl = vistas.filter(x => seccion(x.pagina) === 'Plantillas');
@@ -8737,7 +9341,7 @@ function panelCatrachas_(d) {
   const plantillas = { vistas: verPl.length, personas: personasPl, bajadas: desc.length, personasBajan: personasBajan, wa: toques.length,
     tasa: personasPl ? Math.min(100, Math.round(personasBajan * 100 / personasPl)) : 0,
     lista: PL.filter(Boolean).sort((a, b) => b.bajadas - a.bajadas || b.vistas - a.vistas || a.n - b.n) };
-  return { dias: dias, desde: desde, visitas: vistas.length, personas: personas, anterior: prev.filter(x => tipo(x.pagina) === 'vista').length,
+  return { dias: dias, desde: desde, hasta: hasta, rango: rango, visitas: vistas.length, personas: personas, anterior: prev.filter(x => tipo(x.pagina) === 'vista').length,
     clics: clics.length, personasClic: queEntran, tasa: personas ? Math.round(queEntran * 100 / personas) : 0,
     cel: vistas.length ? Math.round(vistas.filter(x => x.disp !== 'pc').length * 100 / vistas.length) : 0,
     barras: barras, secciones: contar(vistas, x => seccion(x.pagina)), origen: contar(vistas, x => x.origen).slice(0, 8),
@@ -8745,12 +9349,24 @@ function panelCatrachas_(d) {
     busquedas: contar(busq, x => x.pagina.slice(5).replace(/-/g, ' ')).slice(0, 15), nBusquedas: busq.length,
     duenos: { aparecer: vistas.filter(x => x.pagina === 'tc-aparecer').length, negocio: vistas.filter(x => seccion(x.pagina) === 'Para tu negocio').length, guias: vistas.filter(x => seccion(x.pagina) === 'Guías').length,
       solicitudes: solP.length, total: sol.length, nuevas: est('nueva'), contactadas: est('contactada'), aprobadas: est('aprobada'), descartadas: est('descartada') },
-    busc: buscadoresResumen_(desde), precio: 150, plantillas: plantillas };
+    busc: buscadoresResumen_(desde, hasta), precio: 150, plantillas: plantillas, robots: robotsP };
+}
+/* Robots en las visitas de Tiendas Catrachas: un número de navegador con una sola visita, desde computadora y sin sitio de origen,
+ * que llega con al menos otros 2 iguales a 5 minutos o menos. Así entran los buscadores: muchas páginas seguidas, cada una con número nuevo.
+ * Una persona que abre una página suelta sigue contando; con el contador nuevo del sitio, los robots ya ni se guardan. */
+function robotsTC_(filas) {
+  const n = {}; filas.forEach(x => { if (x.vid) n[x.vid] = (n[x.vid] || 0) + 1; });
+  const min = x => { const t = Date.parse(String(x.fecha).slice(0, 16).replace(' ', 'T') + ':00Z'); return isNaN(t) ? null : t / 60000; };
+  const c = filas.filter(x => x.vid && n[x.vid] === 1 && x.disp === 'pc' && (x.origen || 'directo') === 'directo' && x.pagina.indexOf('tc-ir-') !== 0 && x.pagina.indexOf('tc-b-') !== 0 && x.pagina.indexOf('tc-bajar-') !== 0)
+    .map(x => ({ x: x, m: min(x) })).filter(o => o.m !== null).sort((a, b) => a.m - b.m);
+  const ids = {}, out = [];
+  c.forEach((o, i) => { let k = 0; for (let j = i - 1; j >= 0 && o.m - c[j].m <= 5; j--) k++; for (let j = i + 1; j < c.length && c[j].m - o.m <= 5; j++) k++; if (k >= 2) { ids[o.x.vid] = 1; out.push(o.x); } });
+  return { ids: ids, filas: out, n: out.length };
 }
 /* ---- Tiendas Catrachas: cómo nos encuentran en Google y Bing (veces que salió el sitio, clics y lugar en la lista, por búsqueda) ----
  * Los buscadores no le dicen al sitio qué escribió la persona: ese dato solo lo dan Search Console y Bing Webmaster.
  * Los totales salen de las filas sin búsqueda (son los reales: los buscadores esconden las búsquedas muy raras). */
-function buscadoresResumen_(desde) {
+function buscadoresResumen_(desde, hasta) {
   let filas = []; try { filas = mRows_('Buscadores'); } catch (e) { return null; }
   const P = PropertiesService.getScriptProperties(); let est = {}; try { est = JSON.parse(P.getProperty('BUSCADORES_ESTADO') || '{}') || {}; } catch (e) {}
   const n = v => Number(v) || 0, r1 = v => Math.round(v * 10) / 10, out = { cuando: est.cuando || '', motores: {}, consultas: [] }, Q = {};
@@ -8759,7 +9375,7 @@ function buscadoresResumen_(desde) {
     filas.forEach(f => {
       if (f.motor !== m) return;
       if (!f.consulta && f.fecha > tot.hasta && (n(f.impresiones) || n(f.clics))) tot.hasta = f.fecha; // último día con datos, aunque quede fuera del período
-      if (f.fecha < desde) return;
+      if (f.fecha < desde || (hasta && f.fecha > hasta)) return;
       const imp = n(f.impresiones), cl = n(f.clics), pos = n(f.posicion);
       if (!f.consulta) { tot.imp += imp; tot.clics += cl; tot.dias++; if (pos && imp) { pp += pos * imp; peso += imp; } return; }
       if (/\b(site|inurl|intitle):/i.test(f.consulta)) return; // búsquedas de programas automáticos, no de personas
