@@ -3213,8 +3213,10 @@ function diasDesde_(f) { const ms = msDeLocal_(String(f || '').replace(' ', 'T')
  * { r: [{ t, n, c, f }], s: { prueba: { v, h }, mes: { v, h } } }  (t: prueba | mes · n: 1 a 5 · c: comentario · v: veces que dijo «ahora no» · h: no preguntar antes de)  */
 function encuestaDe_(l) { const x = parseJ_(l && l.encuesta, {}) || {}; return { r: Array.isArray(x.r) ? x.r : [], s: x.s && typeof x.s === 'object' ? x.s : {} }; }
 function encuestaToca_(l) {
+  const e = encuestaDe_(l);
+  if (e.s.ver) return { t: 'mes' }; // para verla una vez (aunque sea colaborador): Licencias.encuesta.s.ver = 1; se borra al responder o al decir «ahora no»
   if (esColab_(l)) return null;
-  const e = encuestaDe_(l), h = hoy_(), lic = licNegocio_(l), ya = t => e.r.some(x => x.t === t), pausa = t => { const s = e.s[t] || {}; return (Number(s.v) || 0) >= 2 || (s.h && s.h > h); };
+  const h = hoy_(), lic = licNegocio_(l), ya = t => e.r.some(x => x.t === t), pausa = t => { const s = e.s[t] || {}; return (Number(s.v) || 0) >= 2 || (s.h && s.h > h); };
   if (lic.estado === 'prueba' && diaPrueba_(l) >= 5 && !ya('prueba') && !pausa('prueba')) return { t: 'prueba', dia: diaPrueba_(l) };
   if (lic.estado === 'completa' && !ya('mes') && !pausa('mes')) {
     const p1 = mRows_('PagosLic').filter(p => p.negocioId === l.id && Number(p.monto) > 0).map(p => fecha10_(p.fecha)).sort()[0];
@@ -3226,6 +3228,7 @@ function encuestaGuardar_(u, d) {
   if (!MULTI_NEGOCIO || !NEG) return true;
   if (u.rol !== 'admin') throw new Error('Solo el administrador responde la encuesta');
   const t = d.t === 'mes' ? 'mes' : 'prueba', l = NEG.lic, e = encuestaDe_(l);
+  delete e.s.ver;
   if (d.omitir) { const s = e.s[t] || {}; e.s[t] = { v: (Number(s.v) || 0) + 1, h: addDiasIso_(hoy_(), 3) }; }
   else {
     const n = Math.round(Number(d.n)); if (!(n >= 1 && n <= 5)) throw new Error('Elige una carita');
