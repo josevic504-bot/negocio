@@ -28,6 +28,9 @@ db.T.Abonos = (db.T.Abonos || []).concat(con([
   { id: 'AB2', fecha: hoy + 'T12:00', clienteId: cli, monto: 700, metodo: 'Efectivo', aplicado: '[]', anulado: false, ref: 'COT1' }]));
 db.T.Cuentas = (db.T.Cuentas || []).concat(con([{ id: 'C1', plataforma: 'Netflix', nombre: 'c1', correo: 'a@b.c', clave: 'SUPERSECRETA', perfiles: 5 }]));
 
+db.T.Productos = db.T.Productos.concat(con([{ id: 'PX1', nombre: 'Producto ELIMINADO', categoria: 'X', precio: 1, costo: 1, stock: 0, tipo: 'producto', activo: false }]));
+db.T.Clientes = db.T.Clientes.concat(con([{ id: 'CX1', nombre: 'Cliente ELIMINADO', activo: false }, { id: 'CX2', nombre: 'Cliente inactivo con saldo', activo: false }]));
+db.T.Ventas = db.T.Ventas.concat(con([{ id: 'VX2', numero: 'V-CX2', fecha: hoy + 'T08:00', total: 50, saldo: 50, anulada: false, clienteId: 'CX2', metodo: 'Crédito' }]));
 let r = await api('respaldo', { pin: '0000' }, TOK);
 ok('PIN malo: se rechaza', !r.ok, r.error);
 r = await api('respaldo', { pin: '1234' });
@@ -36,6 +39,9 @@ r = await api('respaldo', { pin: '1234' }, TOK);
 ok('PIN bueno: entrega hojas', r.ok && Array.isArray(r.data.hojas) && r.data.hojas.length > 0, r.error);
 const H = n => (r.data.hojas.find(h => h.n === n) || { filas: [] }).filas;
 const todo = JSON.stringify(r.data);
+ok('productos eliminados no salen', !H('Productos').some(p => p.nombre === 'Producto ELIMINADO'));
+ok('clientes eliminados sin saldo no salen', !H('Clientes').some(c => c.nombre === 'Cliente ELIMINADO'));
+ok('cliente inactivo con saldo sí sale', H('Clientes').some(c => c.nombre === 'Cliente inactivo con saldo'));
 ok('Productos con nombre', H('Productos').some(p => p.nombre === 'Arroz 1 lb'));
 ok('sin fotos', !/foto-secreta/.test(todo) && H('Productos').every(p => !('foto' in p)));
 ok('la cuenta de streaming sale, sin su clave', H('Cuentas').some(c => c.plataforma === 'Netflix') && !/SUPERSECRETA/.test(todo) && H('Cuentas').every(c => !('clave' in c)));

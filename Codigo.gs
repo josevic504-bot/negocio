@@ -923,7 +923,9 @@ function respaldoHojas_(u) {
     Mascotas: r => ({ 'Dueño': nom(cm, r.clienteId) }) };
   const DESPUES = { Clientes: r => ({ 'Saldo por cobrar': sc[r.id] || 0 }), Proveedores: r => ({ 'Saldo por pagar': sp[r.id] || 0 }) };
   const fila = (t, r) => Object.assign({}, ANTES[t] ? ANTES[t](r) : {}, quitar(t, r), DESPUES[t] ? DESPUES[t](r) : {});
-  RESP_COMPLETAS.forEach(t => { const r = rows_(t); if (r.length) hojas.push({ n: t, filas: r.map(x => fila(t, x)) }); });
+  // Lo que se eliminó pero quedó guardado por su historial (activo = no) no sale; un cliente o proveedor inactivo solo entra si todavía tiene saldo
+  const VIVO = { Productos: x => x.activo !== false, Clientes: x => x.activo !== false || sc[x.id] > 0.004, Proveedores: x => x.activo !== false || sp[x.id] > 0.004 };
+  RESP_COMPLETAS.forEach(t => { const r = rows_(t).filter(VIVO[t] || (() => true)); if (r.length) hojas.push({ n: t, filas: r.map(x => fila(t, x)) }); });
   Object.keys(RESP_FECHA).forEach(t => {
     const c = RESP_FECHA[t];
     const r = rows_(t).filter(x => String(x[c] || '') >= desde || ((t === 'Ventas' || t === 'Compras') && !x.anulada && Number(x.saldo) > 0.004));
