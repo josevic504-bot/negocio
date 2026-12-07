@@ -20,6 +20,8 @@ const lic = () => db.T.Licencias.find(l => l.id === NID);
 const correos = () => (db.efectos || []).filter(e => e.correo);
 const tarea = () => srv.atender({ tarea: 'respaldoCorreoDia', clave: 'tt' });
 
+{ const x = await api('respCorreoPedir', { correo: 'a@b.co', pin: '1234' }, TOK); ok('sin la función en prueba se rechaza', !x.ok && /todavía no está disponible/.test(x.error || ''), x); }
+lic().beta = 'respcorreo';
 let r = await api('respCorreoEstado', {}, TOK); ok('estado inicial: apagado', r.ok && r.data.correo === '', r);
 r = await api('respCorreoPedir', { correo: 'no-es-correo', pin: '1234' }, TOK); ok('correo inválido se rechaza', !r.ok);
 r = await api('respCorreoPedir', { correo: 'rosa@ejemplo.com', pin: '0000' }, TOK); ok('PIN malo se rechaza', !r.ok);

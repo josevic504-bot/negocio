@@ -989,6 +989,7 @@ function respCorreoEstado_(u) {
 function respCorreoPedir_(u, d) {
   req_(u, ['admin']); noVer_();
   if (!MULTI_NEGOCIO || !NEG) throw new Error('Esta opción no está disponible aquí');
+  if (betaDe_(NEG.lic).indexOf('respcorreo') < 0) throw new Error('Esta función todavía no está disponible para tu negocio');
   pinOk_(u, d.pin);
   const correo = String(d.correo || '').trim().toLowerCase();
   if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/.test(correo) || correo.length > 120) throw new Error('Escribe un correo válido');
