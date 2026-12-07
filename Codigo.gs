@@ -2918,6 +2918,8 @@ function rutaPanel_(a, d) {
     case 'panelImportar':          return panelImportar_(d);
     case 'panelImportarDeudas':    return panelImportarDeudas_(d);
     case 'panelDeudasDeshacer':    return panelDeudasDeshacer_(d);
+    case 'panelImportarPagar':     return panelImportarPagar_(d);
+    case 'panelPagarDeshacer':     return panelPagarDeshacer_(d);
     case 'panelVerApp':            return panelVerApp_(d);
     case 'panelAnunciar':          return panelAnunciar_(d);
     case 'panelAnuncios':          return panelAnuncios_();
@@ -3388,6 +3390,78 @@ function panelDeudasDeshacer_(d) {
     if (quedan.some(v => v.clienteId === x.c && !esSaldoIni_(v)) || ab.some(a => a.clienteId === x.c)) return;
     if (quedan.some(v => v.clienteId === x.c && esSaldoIni_(v) && conAb.has(v.id))) return;
     try { deleteRow_('Clientes', x.c); res.clientesBorrados++; } catch (e) {}
+  });
+  return res;
+}
+
+/* Deudas por pagar anteriores (los «Gasto» de Treinta): cada una entra como una compra al crédito del proveedor, con fecha original y saldo.
+ * Sin detalle de productos: no mueve inventario ni caja. Se reconoce por el número SI-… y el reporte de compras la deja fuera. */
+function esSaldoIniC_(c) { return !!c && String(c.numero || '').indexOf('SI-') === 0; }
+function importarPagarFilas_(d, quien) {
+  const filas = Array.isArray(d.filas) ? d.filas.slice(0, 100) : [];
+  if (!filas.length) throw new Error('No hay deudas por pagar para cargar');
+  const adm = quien();
+  const prv = {}, ya = {};
+  rows_('Proveedores').forEach(x => { const k = String(x.nombre).trim().toLowerCase(); if (!prv[k]) prv[k] = x; });
+  const cen = n => Math.round(Number(n) * 100);
+  rows_('Compras').forEach(c => { if (esSaldoIniC_(c)) { const k = c.fecha.slice(0, 10) + '|' + c.proveedorId + '|' + cen(c.total); ya[k] = (ya[k] || 0) + 1; } });
+  let seq = Number(config_().seqSIC) || 0;
+  const compras = [], res = { cargados: 0, proveedoresNuevos: 0, repetidas: 0, errores: [], total: 0, deshacer: [] };
+  filas.forEach((f, i) => {
+    const fila = Number(f._fila) || i + 1;
+    try {
+      const nombre = txt_(f.proveedor, 80); if (!nombre) throw new Error('falta el proveedor');
+      const saldo = r2_(Number(f.saldo)); if (!(saldo > 0)) throw new Error('el saldo debe ser mayor que cero');
+      const fe = String(f.fecha || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(fe)) throw new Error('la fecha no se entiende');
+      const kc = nombre.toLowerCase();
+      let p = prv[kc], nuevo = false;
+      if (!p) { p = upsert_('Proveedores', { nombre: nombre, telefono: '', contacto: '', rtn: '', direccion: '', notas: '', activo: true, creado: ahora_() }); prv[kc] = p; nuevo = true; res.proveedoresNuevos++; }
+      const k = fe + '|' + p.id + '|' + cen(saldo), n = Math.max(1, Math.floor(Number(f._k)) || 1);
+      if ((ya[k] || 0) >= n) { res.repetidas++; if (nuevo) { res.proveedoresNuevos--; } return; } // ya estaba cargada
+      const desc = txt_(f.descripcion, 150), id = newId_('Compras');
+      compras.push({ id: id, numero: 'SI-C' + String(++seq).padStart(4, '0'), fecha: fe + 'T12:00', proveedorId: p.id, factura: '', total: saldo, saldo: saldo, metodo: 'Crédito',
+        usuarioId: adm.id, anulada: false, nota: txt_('Saldo anterior (Treinta)' + (desc ? ' · ' + desc : ''), 200), anulacion: '', proyectoId: '' });
+      res.deshacer.push({ id: id, p: nuevo ? p.id : '' });
+      res.total = r2_(res.total + saldo);
+    } catch (e) { res.errores.push({ fila: fila, nombre: txt_(f.proveedor, 80), error: e.message }); }
+  });
+  appendRows_('Compras', compras);
+  if (compras.length) guardarConfig_({ seqSIC: String(seq) });
+  res.cargados = compras.length;
+  return res;
+}
+function panelImportarPagar_(d) {
+  const l = licDe_(d.negocio);
+  if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
+  setNegocio_(l);
+  const res = importarPagarFilas_(d, () => {
+    const adm = rows_('Usuarios').find(x => x.rol === 'admin' && x.activo && !x.sucursal) || rows_('Usuarios').find(x => x.rol === 'admin' && x.activo) || rows_('Usuarios').find(x => x.rol === 'admin');
+    if (!adm) throw new Error('El negocio no tiene administrador');
+    return adm;
+  });
+  const ac = d.sinProductos ? null : (d.acum || {}), hechos = ac ? res.cargados + (Number(ac.cargados) || 0) : 0, tot = r2_(Number(d.totalGeneral) || 0);
+  if (hechos) try { mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Carga de deudas por pagar anteriores (Treinta) · ' + hechos + ' deuda' + (hechos === 1 ? '' : 's') + ' · L ' + tot.toFixed(2) }); } catch (e) {}
+  return res;
+}
+function panelPagarDeshacer_(d) {
+  const l = licDe_(d.negocio);
+  if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
+  setNegocio_(l);
+  const lista = Array.isArray(d.lista) ? d.lista.slice(0, 500) : [];
+  if (!lista.length) throw new Error('No hay nada que deshacer');
+  const pg = rows_('Pagos').filter(a => !a.anulado), res = { borradas: 0, conPagos: 0, proveedoresBorrados: 0 };
+  const conPg = new Set(); pg.forEach(a => parseJ_(a.aplicado, []).forEach(x => conPg.add(x.id)));
+  const cm = porId_(rows_('Compras')), quedan = new Set();
+  lista.forEach(x => {
+    const c = x && x.id ? cm[x.id] : null; if (!c || !esSaldoIniC_(c)) return;
+    if (conPg.has(c.id)) { res.conPagos++; quedan.add(c.proveedorId); return; }
+    deleteRow_('Compras', c.id); res.borradas++;
+  });
+  const restan = rows_('Compras');
+  lista.forEach(x => {
+    if (!x || !x.p || quedan.has(x.p)) return;
+    if (restan.some(c => c.proveedorId === x.p) || pg.some(a => a.proveedorId === x.p)) return;
+    try { deleteRow_('Proveedores', x.p); res.proveedoresBorrados++; } catch (e) {}
   });
   return res;
 }
@@ -6409,7 +6483,7 @@ function reporte_(u, d) {
   // Cobros, compras y pagos: con una sección elegida, solo los registrados en esa tienda
   const deG = x => !giro || tiendaDoc_(x, activos) === giro, enR = f => f >= r.desde && f <= r.hasta;
   rows_('Abonos').forEach(a => { if (!a.anulado && enR(a.fecha) && deG(a)) k.cobros += a.monto; });
-  rows_('Compras').forEach(c => { if (!c.anulada && !c.proyectoId && enR(c.fecha) && deG(c)) k.compras += c.total; }); // las compras de un evento van a su evento
+  rows_('Compras').forEach(c => { if (!c.anulada && !c.proyectoId && !esSaldoIniC_(c) && enR(c.fecha) && deG(c)) k.compras += c.total; }); // las compras de un evento van a su evento
   rows_('Pagos').forEach(p => { if (!p.anulado && enR(p.fecha) && deG(p)) k.pagos += p.monto; });
   const anul = rows_('Ventas').filter(v => v.anulada && !v.corregida && enR(v.fecha)); // las editadas no cuentan como anuladas
   k.anuladas = giro ? (() => { const tv = tiendasVentas_(anul, null, activos); return anul.filter(v => tv[v.id] === giro).length; })() : anul.length;

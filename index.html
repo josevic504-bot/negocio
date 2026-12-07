@@ -5763,11 +5763,17 @@ async function leerDeudasTreinta(file) {
     const hi = rows.slice(0, 40).findIndex(r => { const t = r.map(c => norm(String(c)).replace(/[^a-z]/g, '')); return t.includes('fecha') && t.includes('tipo') && t.includes('contacto') && t.includes('valor'); });
     if (hi < 0) continue;
     const t = rows[hi].map(c => norm(String(c)).replace(/[^a-z]/g, '')), ix = k => t.indexOf(k);
-    const filas = [], gastos = { n: 0, total: 0 }, malas = [], vistos = {};
+    const filas = [], gastos = { n: 0, total: 0, filas: [] }, malas = [], vistos = {}, vistosG = {};
     rows.slice(hi + 1).forEach((r, i) => {
       const tipo = norm(String(r[ix('tipo')] || '')).trim(); if (!tipo) return;
       const valor = Number(r[ix('valor')]);
-      if (tipo === 'gasto') { gastos.n++; gastos.total += valor || 0; return; }
+      if (tipo === 'gasto') {
+        const prov = String(r[ix('contacto')] || '').trim().replace(/\s+/g, ' '), fg = fechaDeuda(r[ix('fecha')]), filaG = hi + i + 2;
+        if (!prov || !fg || !(valor > 0)) { malas.push({ fila: filaG, cliente: prov, error: !prov ? 'falta el contacto' : !fg ? 'la fecha no se entiende' : 'el valor debe ser mayor que cero' }); return; }
+        const kg = fg + '|' + prov.toLowerCase() + '|' + Math.round(valor * 100); vistosG[kg] = (vistosG[kg] || 0) + 1;
+        gastos.n++; gastos.total += valor; gastos.filas.push({ _fila: filaG, proveedor: prov, fecha: fg, descripcion: String(r[ix('descripcion')] || '').trim(), saldo: Math.round(valor * 100) / 100, _k: vistosG[kg] });
+        return;
+      }
       if (tipo !== 'venta') return;
       const cliente = String(r[ix('contacto')] || '').trim().replace(/\s+/g, ' '), fecha = fechaDeuda(r[ix('fecha')]), fila = hi + i + 2;
       if (!cliente || !fecha || !(valor > 0)) { malas.push({ fila, cliente, error: !cliente ? 'falta el contacto' : !fecha ? 'la fecha no se entiende' : 'el valor debe ser mayor que cero' }); return; }
@@ -5780,9 +5786,9 @@ async function leerDeudasTreinta(file) {
 }
 function panelDeudas(id, n) {
   const nombre = n.negocio;
-  const h = hoja({ titulo: 'Cargar deudas de clientes', ancho: 1, html: `<p class="sm mut" style="margin:0 0 10px">A <b>${esc(nombre)}</b>. Sube el Excel «Deudas» que descarga Treinta. Cada venta pendiente queda como una deuda del cliente con su fecha y su saldo.</p>
+  const h = hoja({ titulo: 'Cargar deudas (cobrar y pagar)', ancho: 1, html: `<p class="sm mut" style="margin:0 0 10px">A <b>${esc(nombre)}</b>. Sube el Excel «Deudas» que descarga Treinta. Cada venta pendiente queda como una deuda del cliente, y cada gasto pendiente como una deuda con su proveedor, con su fecha y su saldo.</p>
     <div id="deu-des"></div>
-    <div class="aviso info sm" style="margin-bottom:10px">${ic('info', 18)}<div>Entran como <b>saldo anterior</b>: no mueven inventario ni caja, y no cuentan en los reportes de ventas ni en la ganancia. Los abonos de antes y los teléfonos no vienen en ese archivo.</div></div>
+    <div class="aviso info sm" style="margin-bottom:10px">${ic('info', 18)}<div>Entran como <b>saldo anterior</b>: no mueven inventario ni caja, y no cuentan en los reportes de ventas, compras ni ganancia. Los abonos de antes y los teléfonos no vienen en ese archivo.</div></div>
     <div class="panel" id="deu-cuerpo"></div>` });
   const pintaDes = () => {
     const u = LS.json(deuDesKey(id), null), vivo = u && Date.now() - u.t < 86400000;
@@ -5795,19 +5801,20 @@ function panelDeudas(id, n) {
     const lista = Object.values(cli).sort((a, b) => b.t - a.t), total = Math.round(d.filas.reduce((t, f) => t + f.saldo, 0) * 100) / 100;
     $('#deu-cuerpo', h.el).innerHTML = `<div class="kpis"><div class="kpi" style="--k:#00b56e"><small>Clientes</small><b>${lista.length}</b></div><div class="kpi" style="--k:var(--warn)"><small>Deudas</small><b>${d.filas.length}</b></div><div class="kpi" style="--k:var(--bad)"><small>Por cobrar</small><b>${money(total)}</b></div></div>
       ${d.malas.length ? `<div class="aviso warn sm" style="margin-top:10px">${ic('alert', 18)}<div>${d.malas.slice(0, 20).map(e => `Fila ${e.fila}${e.cliente ? ' · «' + esc(e.cliente) + '»' : ''}: ${esc(e.error)}`).join('<br>')}${d.malas.length > 20 ? '<br>…' : ''}<br>Esas filas no se cargan.</div></div>` : ''}
-      ${d.gastos.n ? `<p class="xs mut" style="margin:10px 2px 0">El archivo trae ${d.gastos.n} gasto${d.gastos.n === 1 ? '' : 's'} por pagar (${money(d.gastos.total)}). No se cargan aquí.</p>` : ''}
+      ${d.gastos.n ? `<div class="kpis" style="margin-top:10px"><div class="kpi" style="--k:var(--warn)"><small>Por pagar</small><b>${money(Math.round(d.gastos.total * 100) / 100)}</b><i>${d.gastos.n} deuda${d.gastos.n === 1 ? '' : 's'} con ${new Set(d.gastos.filas.map(f => f.proveedor.toLowerCase())).size} proveedores</i></div></div>` : ''}
       <div class="tbl-w" style="margin-top:10px"><table class="tbl"><tr><th>Cliente</th><th class="n">Deudas</th><th class="n">Saldo</th></tr>${lista.slice(0, 15).map(c => `<tr><td><b>${esc(c.n)}</b></td><td class="n">${c.k}</td><td class="n">${money(Math.round(c.t * 100) / 100)}</td></tr>`).join('')}${lista.length > 15 ? `<tr><td colspan="3" class="mut">… ${lista.length - 15} clientes más</td></tr>` : ''}</table></div>
       <div class="aviso info sm" style="margin-top:10px">${ic('save', 18)}<div>Antes de cargar se hace un respaldo de su información. Si algo sale mal, podrás <b>deshacer esta carga</b> durante 24 horas. Los clientes se crean con el nombre tal cual viene.</div></div>`;
-    h.botones(d.filas.length ? [{ t: `Cargar ${d.filas.length} deuda${d.filas.length === 1 ? '' : 's'}`, cls: 'pri big', fn: async () => {
+    h.botones(d.filas.length || d.gastos.n ? [{ t: `Cargar ${d.filas.length} por cobrar${d.gastos.n ? ' y ' + d.gastos.n + ' por pagar' : ''}`, cls: 'pri big', fn: async () => {
       if (d.malas.length && !(await confirmar(`${d.malas.length === 1 ? 'Una fila tiene' : d.malas.length + ' filas tienen'} error y no se van a cargar. ¿Cargar las demás?`, { si: 'Cargar las demás' }))) return;
       let rb = null;
       try { rb = await api('panelRespaldoHacer', { id, forzar: true }, true); } catch (x) { rb = null; }
       if (!rb || !rb.id) { if (!(await confirmar('No se pudo hacer el respaldo antes de cargar. Si sigues, solo podrás deshacer desde aquí. ¿Cargar de todos modos?', { si: 'Cargar sin respaldo' }))) return; }
-      const f = await cargarPorLotes('panelImportarDeudas', { negocio: id, totalGeneral: total }, d.filas, [], h);
-      if (f.cargados) LS.set(deuDesKey(id), JSON.stringify({ t: Date.now(), n: f.cargados, lista: f.deshacer }));
-      toast(f.cargados + ' deudas cargadas a ' + nombre, 'ok', 4000);
+      const f = d.filas.length ? await cargarPorLotes('panelImportarDeudas', { negocio: id, totalGeneral: total }, d.filas, [], h) : { cargados: 0, repetidas: 0, deshacer: [] };
+      const g = d.gastos.n ? await cargarPorLotes('panelImportarPagar', { negocio: id, totalGeneral: d.gastos.total }, d.gastos.filas, [], h) : { cargados: 0, repetidas: 0, deshacer: [] };
+      if (f.cargados || g.cargados) LS.set(deuDesKey(id), JSON.stringify({ t: Date.now(), n: f.cargados + g.cargados, lista: f.deshacer, pagar: g.deshacer }));
+      toast(f.cargados + ' por cobrar y ' + g.cargados + ' por pagar cargadas a ' + nombre, 'ok', 4000);
       $('.sheet-h h3', h.el).textContent = 'Carga lista';
-      h.b.innerHTML = `<div style="text-align:center;padding:6px 0 4px"><div class="av t-verde" style="width:56px;height:56px;margin:0 auto 8px">${ic('check', 28)}</div><b style="font-size:19px">${f.cargados} deuda${f.cargados === 1 ? '' : 's'} cargada${f.cargados === 1 ? '' : 's'}</b><p class="sm mut" style="margin:4px 0 0">a ${esc(nombre)} · ${f.repetidas ? f.repetidas + ' ya estaban cargadas' : 'los clientes nuevos se crearon con su nombre'}</p></div>
+      h.b.innerHTML = `<div style="text-align:center;padding:6px 0 4px"><div class="av t-verde" style="width:56px;height:56px;margin:0 auto 8px">${ic('check', 28)}</div><b style="font-size:19px">${f.cargados} por cobrar y ${g.cargados} por pagar</b><p class="sm mut" style="margin:4px 0 0">a ${esc(nombre)}${f.repetidas || g.repetidas ? ' · ' + (f.repetidas + g.repetidas) + ' ya estaban cargadas' : ''}</p></div>
         <div class="list" style="margin-top:10px"><div class="li ch" data-x="deshacer"><div class="av t-rojo">${ic('undo', 18)}</div><div class="tx"><b>Deshacer esta carga</b><small>Disponible por 24 horas</small></div>${ic('right', 16)}</div></div>`;
       h.botones([{ t: 'Listo', cls: 'pri', fn: () => h.cerrar() }]);
     } }] : [{ t: 'Volver', cls: 'pri', fn: () => h.cerrar() }]);
@@ -5822,10 +5829,11 @@ function panelDeudas(id, n) {
     try {
       const u = LS.json(deuDesKey(id), null);
       if (!u || Date.now() - u.t > 86400000) { LS.del(deuDesKey(id)); toast('Ya pasaron más de 24 horas: esa carga ya no se puede deshacer desde aquí.', 'error', 6000); return; }
-      if (!(await confirmar(`Se borran las ${u.n} deudas que se cargaron a ${esc(nombre)} y los clientes que se crearon con ellas. Si alguna ya tiene abonos, se deja. ¿Deshacer la carga?`, { si: 'Deshacer la carga' }))) return;
-      const r = await api('panelDeudasDeshacer', { negocio: id, lista: u.lista }, true);
+      if (!(await confirmar(`Se borran las ${u.n} deudas que se cargaron a ${esc(nombre)} y los clientes y proveedores que se crearon con ellas. Si alguna ya tiene abonos o pagos, se deja. ¿Deshacer la carga?`, { si: 'Deshacer la carga' }))) return;
+      const r = u.lista && u.lista.length ? await api('panelDeudasDeshacer', { negocio: id, lista: u.lista }, true) : { borradas: 0, conAbonos: 0 };
+      const q = u.pagar && u.pagar.length ? await api('panelPagarDeshacer', { negocio: id, lista: u.pagar }, true) : { borradas: 0, conPagos: 0 };
       LS.del(deuDesKey(id)); pintaDes();
-      toast(r.borradas + ' deudas borradas' + (r.conAbonos ? ' · ' + r.conAbonos + ' se dejaron porque ya tienen abonos' : ''), 'ok', 6000);
+      toast((r.borradas + q.borradas) + ' deudas borradas' + (r.conAbonos + q.conPagos ? ' · ' + (r.conAbonos + q.conPagos) + ' se dejaron porque ya tienen abonos o pagos' : ''), 'ok', 6000);
     } catch (z) { err(z); }
   });
 }
