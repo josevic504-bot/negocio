@@ -2916,6 +2916,8 @@ function rutaPanel_(a, d) {
     case 'panelMuestraClave':      return panelMuestraClave_(d);
     case 'panelNegocio':           return panelNegocio_(d);
     case 'panelImportar':          return panelImportar_(d);
+    case 'panelImportarDeudas':    return panelImportarDeudas_(d);
+    case 'panelDeudasDeshacer':    return panelDeudasDeshacer_(d);
     case 'panelVerApp':            return panelVerApp_(d);
     case 'panelAnunciar':          return panelAnunciar_(d);
     case 'panelAnuncios':          return panelAnuncios_();
@@ -3310,6 +3312,86 @@ function panelComprobantes_() {
 /* ---- Panel: cargar los productos de un negocio desde una hoja de Excel ----
    d.filas: [{ _fila, nombre, categoria, sub, precio, costo, existencia, codigo, op1, val1, op2, val2, op3, val3, precioEsp, minEsp,
               descripcion, lema, puntos, preciosOp, existOp, tienda }] · d.revisar = true solo revisa (no guarda nada) */
+/* ===================== DEUDAS ANTERIORES (Treinta) =====================
+ * Cada deuda pendiente entra como una venta a crédito con su fecha original y solo el saldo (clave SALDOINI_…).
+ * No lleva detalle de productos: no mueve inventario ni caja, y ventasNetas_ la deja fuera de ventas, ganancia y cierres.
+ * Se cobra y se abona como cualquier venta a crédito. Solo desde el Panel Molina. */
+const PREF_SALDO_INI = 'SALDOINI';
+function esSaldoIni_(v) { return !!v && String(v.clave || '').indexOf(PREF_SALDO_INI) === 0; }
+function importarDeudasFilas_(d, quien) {
+  const filas = Array.isArray(d.filas) ? d.filas.slice(0, 100) : [];
+  if (!filas.length) throw new Error('No hay deudas para cargar');
+  const adm = quien();
+  const cli = {}, claves = {};
+  rows_('Clientes').forEach(c => { const k = String(c.nombre).trim().toLowerCase(); if (!cli[k]) cli[k] = c; });
+  rows_('Ventas').forEach(v => { if (esSaldoIni_(v)) claves[v.clave] = 1; });
+  let seq = Number(config_().seqSI) || 0;
+  const ventas = [], res = { cargados: 0, clientesNuevos: 0, repetidas: 0, errores: [], total: 0, deshacer: [] };
+  filas.forEach((f, i) => {
+    const fila = Number(f._fila) || i + 1;
+    try {
+      const nombre = txt_(f.cliente, 80); if (!nombre) throw new Error('falta el cliente');
+      const saldo = r2_(Number(f.saldo)); if (!(saldo > 0)) throw new Error('el saldo debe ser mayor que cero');
+      const fe = String(f.fecha || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(fe)) throw new Error('la fecha no se entiende');
+      const base = [PREF_SALDO_INI, fe.replace(/-/g, ''), nombre.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16), Math.round(saldo * 100)].join('_');
+      const clave = base + '_' + (Math.max(1, Math.floor(Number(f._k)) || 1));
+      if (claves[clave]) { res.repetidas++; return; } // ya estaba cargada (se subió el mismo archivo dos veces)
+      claves[clave] = 1;
+      const kc = nombre.toLowerCase();
+      let c = cli[kc], nuevo = false;
+      if (!c) { c = upsert_('Clientes', { nombre: nombre, telefono: '', activo: true, creado: ahora_() }); cli[kc] = c; nuevo = true; res.clientesNuevos++; }
+      const desc = txt_(f.descripcion, 150);
+      const id = newId_('Ventas');
+      ventas.push({ id: id, numero: 'SI-' + String(++seq).padStart(5, '0'), fecha: fe + 'T12:00', clienteId: c.id, clienteNombre: c.nombre, usuarioId: adm.id,
+        subtotal: saldo, descuento: 0, isv: 0, total: saldo, costo: 0, metodo: 'Crédito', recibido: 0, cambio: 0, saldo: saldo, anulada: false,
+        nota: txt_('Saldo anterior (Treinta)' + (desc ? ' · ' + desc : ''), 200), clave: clave, interes: 0, plazo: '', recibo: '', usado: 0, pagoRec: '' });
+      res.deshacer.push({ id: id, c: nuevo ? c.id : '' });
+      res.total = r2_(res.total + saldo);
+    } catch (e) { res.errores.push({ fila: fila, nombre: txt_(f.cliente, 80), error: e.message }); }
+  });
+  appendRows_('Ventas', ventas);
+  if (ventas.length) guardarConfig_({ seqSI: String(seq) });
+  res.cargados = ventas.length;
+  return res;
+}
+function panelImportarDeudas_(d) {
+  const l = licDe_(d.negocio);
+  if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
+  setNegocio_(l);
+  const res = importarDeudasFilas_(d, () => {
+    const adm = rows_('Usuarios').find(x => x.rol === 'admin' && x.activo && !x.sucursal) || rows_('Usuarios').find(x => x.rol === 'admin' && x.activo) || rows_('Usuarios').find(x => x.rol === 'admin');
+    if (!adm) throw new Error('El negocio no tiene administrador');
+    return adm;
+  });
+  const ac = d.sinProductos ? null : (d.acum || {}), hechos = ac ? res.cargados + (Number(ac.cargados) || 0) : 0, tot = r2_(Number(d.totalGeneral) || 0);
+  if (hechos) try { mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Carga de deudas anteriores (Treinta) · ' + hechos + ' deuda' + (hechos === 1 ? '' : 's') + ' · L ' + tot.toFixed(2) }); } catch (e) {}
+  return res;
+}
+// Deshacer: las deudas cargadas se borran (no tienen stock ni detalle). Si alguna ya tiene abonos, se deja y se avisa.
+function panelDeudasDeshacer_(d) {
+  const l = licDe_(d.negocio);
+  if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
+  setNegocio_(l);
+  const lista = Array.isArray(d.lista) ? d.lista.slice(0, 1500) : [];
+  if (!lista.length) throw new Error('No hay nada que deshacer');
+  const ab = rows_('Abonos').filter(a => !a.anulado), res = { borradas: 0, conAbonos: 0, clientesBorrados: 0 };
+  const conAb = new Set(); ab.forEach(a => parseJ_(a.aplicado, []).forEach(x => conAb.add(x.id)));
+  const vm = porId_(rows_('Ventas')), propias = new Set();
+  lista.forEach(x => {
+    const v = x && x.id ? vm[x.id] : null; if (!v || !esSaldoIni_(v)) return;
+    if (conAb.has(v.id)) { res.conAbonos++; propias.add(v.clienteId); return; }
+    deleteRow_('Ventas', v.id); res.borradas++;
+  });
+  const quedan = rows_('Ventas');
+  lista.forEach(x => {
+    if (!x || !x.c || propias.has(x.c)) return;
+    if (quedan.some(v => v.clienteId === x.c && !esSaldoIni_(v)) || ab.some(a => a.clienteId === x.c)) return;
+    if (quedan.some(v => v.clienteId === x.c && esSaldoIni_(v) && conAb.has(v.id))) return;
+    try { deleteRow_('Clientes', x.c); res.clientesBorrados++; } catch (e) {}
+  });
+  return res;
+}
+
 function panelImportar_(d) {
   const l = licDe_(d.negocio);
   if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
@@ -4573,7 +4655,7 @@ function conteoDetalle_(u, d) {
 // total − usado (un recibo usado por completo no se cuenta). La Caja, el SAR y los listados siguen con el total del documento.
 function vNeta_(v) { return v && v.recibo ? r2_(v.total - (Number(v.usado) || 0)) : v.total; }
 function ventasNetas_(l) {
-  return l.filter(v => !(v.recibo && Number(v.usado) > 0.004 && vNeta_(v) <= 0.004)).map(v => {
+  return l.filter(v => !esSaldoIni_(v) && !(v.recibo && Number(v.usado) > 0.004 && vNeta_(v) <= 0.004)).map(v => {
     if (!v.recibo || !(Number(v.usado) > 0.004)) return v;
     const f = v.total > 0 ? vNeta_(v) / v.total : 0;
     return Object.assign({}, v, { total: vNeta_(v), subtotal: r2_(v.subtotal * f), descuento: r2_(v.descuento * f) });

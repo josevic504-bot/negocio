@@ -5745,6 +5745,90 @@ async function erroresImportar(errores, filas, nombre) {
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Con error');
   descargar(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'errores ' + String(nombre).replace(/[\\/:*?"<>|]/g, '').slice(0, 40) + '.xlsx');
 }
+// Deudas anteriores (Treinta): el Excel «Deudas» de Treinta → saldo por cobrar de cada cliente. No mueve inventario, caja ni reportes de ventas.
+const deuDesKey = id => 'deuDeshacer_' + id;
+const normCliDeu = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
+function fechaDeuda(v) {
+  if (v instanceof Date && !isNaN(v)) return toLocal(v).slice(0, 10);
+  if (typeof v === 'number' && v > 30000 && v < 70000) return toLocal(new Date(Math.round((v - 25569) * 86400000) + 43200000)).slice(0, 10);
+  const m = String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().match(/^(\d{1,2})\s+([a-z]+)\.?\s+(\d{4})$/);
+  const mes = m ? ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'].indexOf(m[2].slice(0, 3)) : -1;
+  return m && mes >= 0 ? m[3] + '-' + String(mes + 1).padStart(2, '0') + '-' + m[1].padStart(2, '0') : '';
+}
+async function leerDeudasTreinta(file) {
+  await cargarLib('xlsx');
+  const wb = XLSX.read(await file.arrayBuffer());
+  for (const nombre of wb.SheetNames) {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[nombre], { header: 1, defval: '', raw: true });
+    const hi = rows.slice(0, 40).findIndex(r => { const t = r.map(c => norm(String(c)).replace(/[^a-z]/g, '')); return t.includes('fecha') && t.includes('tipo') && t.includes('contacto') && t.includes('valor'); });
+    if (hi < 0) continue;
+    const t = rows[hi].map(c => norm(String(c)).replace(/[^a-z]/g, '')), ix = k => t.indexOf(k);
+    const filas = [], gastos = { n: 0, total: 0 }, malas = [], vistos = {};
+    rows.slice(hi + 1).forEach((r, i) => {
+      const tipo = norm(String(r[ix('tipo')] || '')).trim(); if (!tipo) return;
+      const valor = Number(r[ix('valor')]);
+      if (tipo === 'gasto') { gastos.n++; gastos.total += valor || 0; return; }
+      if (tipo !== 'venta') return;
+      const cliente = String(r[ix('contacto')] || '').trim().replace(/\s+/g, ' '), fecha = fechaDeuda(r[ix('fecha')]), fila = hi + i + 2;
+      if (!cliente || !fecha || !(valor > 0)) { malas.push({ fila, cliente, error: !cliente ? 'falta el contacto' : !fecha ? 'la fecha no se entiende' : 'el valor debe ser mayor que cero' }); return; }
+      const k0 = fecha + '|' + normCliDeu(cliente) + '|' + Math.round(valor * 100); vistos[k0] = (vistos[k0] || 0) + 1;
+      filas.push({ _fila: fila, cliente, fecha, descripcion: String(r[ix('descripcion')] || '').trim(), saldo: Math.round(valor * 100) / 100, _k: vistos[k0] });
+    });
+    return { hoja: nombre, filas, gastos, malas };
+  }
+  throw new Error('No encontré la hoja «Deudas» de Treinta (con Fecha, Tipo, Contacto y Valor)');
+}
+function panelDeudas(id, n) {
+  const nombre = n.negocio;
+  const h = hoja({ titulo: 'Cargar deudas de clientes', ancho: 1, html: `<p class="sm mut" style="margin:0 0 10px">A <b>${esc(nombre)}</b>. Sube el Excel «Deudas» que descarga Treinta. Cada venta pendiente queda como una deuda del cliente con su fecha y su saldo.</p>
+    <div id="deu-des"></div>
+    <div class="aviso info sm" style="margin-bottom:10px">${ic('info', 18)}<div>Entran como <b>saldo anterior</b>: no mueven inventario ni caja, y no cuentan en los reportes de ventas ni en la ganancia. Los abonos de antes y los teléfonos no vienen en ese archivo.</div></div>
+    <div class="panel" id="deu-cuerpo"></div>` });
+  const pintaDes = () => {
+    const u = LS.json(deuDesKey(id), null), vivo = u && Date.now() - u.t < 86400000;
+    $('#deu-des', h.el).innerHTML = vivo ? `<div class="aviso warn sm" style="margin-bottom:10px">${ic('undo', 18)}<div>Cargaste ${u.n} deudas ${esc(hace(toLocal(new Date(u.t)).slice(0, 16)))}. <a data-x="deshacer" style="color:var(--pri);cursor:pointer">Deshacer esa carga</a></div></div>` : '';
+  };
+  pintaDes();
+  $('#deu-cuerpo', h.el).innerHTML = `<b>Archivo de deudas</b><p class="xs mut" style="margin:4px 0 8px">Excel (.xlsx) de Treinta, con la hoja «Deudas».</p><label class="btn pri">${ic('doc', 16)} Elegir archivo<input type="file" accept=".xlsx,.xls" class="deu-f" hidden></label>`;
+  const revisar = d => {
+    const cli = {}; d.filas.forEach(f => { const c = cli[f.cliente.toLowerCase()] || (cli[f.cliente.toLowerCase()] = { n: f.cliente, t: 0, k: 0 }); c.t += f.saldo; c.k++; });
+    const lista = Object.values(cli).sort((a, b) => b.t - a.t), total = Math.round(d.filas.reduce((t, f) => t + f.saldo, 0) * 100) / 100;
+    $('#deu-cuerpo', h.el).innerHTML = `<div class="kpis"><div class="kpi" style="--k:#00b56e"><small>Clientes</small><b>${lista.length}</b></div><div class="kpi" style="--k:var(--warn)"><small>Deudas</small><b>${d.filas.length}</b></div><div class="kpi" style="--k:var(--bad)"><small>Por cobrar</small><b>${money(total)}</b></div></div>
+      ${d.malas.length ? `<div class="aviso warn sm" style="margin-top:10px">${ic('alert', 18)}<div>${d.malas.slice(0, 20).map(e => `Fila ${e.fila}${e.cliente ? ' · «' + esc(e.cliente) + '»' : ''}: ${esc(e.error)}`).join('<br>')}${d.malas.length > 20 ? '<br>…' : ''}<br>Esas filas no se cargan.</div></div>` : ''}
+      ${d.gastos.n ? `<p class="xs mut" style="margin:10px 2px 0">El archivo trae ${d.gastos.n} gasto${d.gastos.n === 1 ? '' : 's'} por pagar (${money(d.gastos.total)}). No se cargan aquí.</p>` : ''}
+      <div class="tbl-w" style="margin-top:10px"><table class="tbl"><tr><th>Cliente</th><th class="n">Deudas</th><th class="n">Saldo</th></tr>${lista.slice(0, 15).map(c => `<tr><td><b>${esc(c.n)}</b></td><td class="n">${c.k}</td><td class="n">${money(Math.round(c.t * 100) / 100)}</td></tr>`).join('')}${lista.length > 15 ? `<tr><td colspan="3" class="mut">… ${lista.length - 15} clientes más</td></tr>` : ''}</table></div>
+      <div class="aviso info sm" style="margin-top:10px">${ic('save', 18)}<div>Antes de cargar se hace un respaldo de su información. Si algo sale mal, podrás <b>deshacer esta carga</b> durante 24 horas. Los clientes se crean con el nombre tal cual viene.</div></div>`;
+    h.botones(d.filas.length ? [{ t: `Cargar ${d.filas.length} deuda${d.filas.length === 1 ? '' : 's'}`, cls: 'pri big', fn: async () => {
+      if (d.malas.length && !(await confirmar(`${d.malas.length === 1 ? 'Una fila tiene' : d.malas.length + ' filas tienen'} error y no se van a cargar. ¿Cargar las demás?`, { si: 'Cargar las demás' }))) return;
+      let rb = null;
+      try { rb = await api('panelRespaldoHacer', { id, forzar: true }, true); } catch (x) { rb = null; }
+      if (!rb || !rb.id) { if (!(await confirmar('No se pudo hacer el respaldo antes de cargar. Si sigues, solo podrás deshacer desde aquí. ¿Cargar de todos modos?', { si: 'Cargar sin respaldo' }))) return; }
+      const f = await cargarPorLotes('panelImportarDeudas', { negocio: id, totalGeneral: total }, d.filas, [], h);
+      if (f.cargados) LS.set(deuDesKey(id), JSON.stringify({ t: Date.now(), n: f.cargados, lista: f.deshacer }));
+      toast(f.cargados + ' deudas cargadas a ' + nombre, 'ok', 4000);
+      $('.sheet-h h3', h.el).textContent = 'Carga lista';
+      h.b.innerHTML = `<div style="text-align:center;padding:6px 0 4px"><div class="av t-verde" style="width:56px;height:56px;margin:0 auto 8px">${ic('check', 28)}</div><b style="font-size:19px">${f.cargados} deuda${f.cargados === 1 ? '' : 's'} cargada${f.cargados === 1 ? '' : 's'}</b><p class="sm mut" style="margin:4px 0 0">a ${esc(nombre)} · ${f.repetidas ? f.repetidas + ' ya estaban cargadas' : 'los clientes nuevos se crearon con su nombre'}</p></div>
+        <div class="list" style="margin-top:10px"><div class="li ch" data-x="deshacer"><div class="av t-rojo">${ic('undo', 18)}</div><div class="tx"><b>Deshacer esta carga</b><small>Disponible por 24 horas</small></div>${ic('right', 16)}</div></div>`;
+      h.botones([{ t: 'Listo', cls: 'pri', fn: () => h.cerrar() }]);
+    } }] : [{ t: 'Volver', cls: 'pri', fn: () => h.cerrar() }]);
+  };
+  h.b.addEventListener('change', async e => {
+    if (!e.target.classList.contains('deu-f')) return;
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { loader(true); revisar(await leerDeudasTreinta(f)); } catch (x) { err(x); } finally { loader(false); }
+  });
+  h.b.addEventListener('click', async e => {
+    const x = e.target.closest('[data-x="deshacer"]'); if (!x) return;
+    try {
+      const u = LS.json(deuDesKey(id), null);
+      if (!u || Date.now() - u.t > 86400000) { LS.del(deuDesKey(id)); toast('Ya pasaron más de 24 horas: esa carga ya no se puede deshacer desde aquí.', 'error', 6000); return; }
+      if (!(await confirmar(`Se borran las ${u.n} deudas que se cargaron a ${esc(nombre)} y los clientes que se crearon con ellas. Si alguna ya tiene abonos, se deja. ¿Deshacer la carga?`, { si: 'Deshacer la carga' }))) return;
+      const r = await api('panelDeudasDeshacer', { negocio: id, lista: u.lista }, true);
+      LS.del(deuDesKey(id)); pintaDes();
+      toast(r.borradas + ' deudas borradas' + (r.conAbonos ? ' · ' + r.conAbonos + ' se dejaron porque ya tienen abonos' : ''), 'ok', 6000);
+    } catch (z) { err(z); }
+  });
+}
 // Primeros pasos del cliente (1.9.82): en qué paso va y cuál le falta, para saber qué decirle
 const PASOS_P = [['negocio', 'Logo y colores'], ['producto', 'Producto propio'], ['ver', 'Vio su tienda'], ['venta', 'Primera venta'], ['cliente', 'Un cliente'], ['compartir', 'Compartió su tienda'], ['pedido', 'Pedido en línea'], ['caja', 'Cierre de caja'], ['cuenta', '¿Cómo me fue hoy?']];
 const PASOS_C = { negocio: 'su logo', producto: 'productos', ver: 'ver su tienda', venta: '1.ª venta', cliente: 'un cliente', compartir: 'compartir tienda', pedido: 'pedido en línea', caja: 'cierre de caja', cuenta: '¿cómo me fue?' };
@@ -6108,7 +6192,7 @@ async function panelFicha(id) {
       ${panelSecGiros(n)}${panelSecGrupo(n)}
       ${panelBetaFicha(n)}
       <div class="sec-t"><h3>Productos</h3></div>
-      <div class="row"><button class="btn pri" data-x="importar">${ic('doc', 16)} Cargar productos desde Excel</button><button class="btn" data-x="copiar">${ic('copy', 16)} Copiar de otro negocio</button></div>
+      <div class="row"><button class="btn pri" data-x="importar">${ic('doc', 16)} Cargar productos desde Excel</button><button class="btn" data-x="copiar">${ic('copy', 16)} Copiar de otro negocio</button><button class="btn" data-x="deudas">${ic('doc', 16)} Cargar deudas de clientes</button></div>
       <small class="hint">Descarga la plantilla con ejemplos de su giro o sube la lista que te mandó el cliente: eliges qué columna es cada cosa, revisas y se carga con respaldo para deshacer.</small>
       <div class="sec-t"><h3>Respaldos</h3><a data-x="respHacer">Hacer uno ahora</a></div>
       <div class="list" id="pf-resp"><div class="empty">Cargando…</div></div>
@@ -6137,6 +6221,7 @@ async function panelFicha(id) {
         if (x === 'waSug') { panelWaSugerencias(id, n); return; }
         if (x === 'sinChat') { toast('Este cliente todavía no ha abierto un chat de soporte. La ayuda en vivo se inicia desde su chat.', '', 5000); return; }
         if (x === 'importar') { panelImportar(id, n); return; }
+        if (x === 'deudas') { panelDeudas(id, n); return; }
         if (x === 'copiar') { await panelCopiar(id, n); return; }
         if (x === 'respHacer') { b.disabled = true; try { await respHacer(id); await panelRespCargar(id, h); } finally { b.disabled = false; } return; }
         if (x === 'resp') { const r = (h.resp || []).find(k => k.id === b.dataset.r); if (r) panelRespAbrir(id, n, r, h); return; }
