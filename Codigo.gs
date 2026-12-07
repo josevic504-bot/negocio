@@ -508,6 +508,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'entregable':      return lock_(() => entregable_(u, d));
     case 'caja':            return caja_(u, d);
     case 'cerrarCaja':      return lock_(() => unaVez_('cc', d, () => cerrarCaja_(u, d)));
+    case 'abrirCaja':       return lock_(() => unaVez_('ac', d, () => abrirCaja_(u, d)));
     case 'reporte':         return reporte_(u, d);
     case 'diario':          return diario_(u, d);
     case 'historial':       return historial_(u);
@@ -6398,15 +6399,40 @@ function tiendaCaja_(u, d) {
   const act = girosActivos_(), t = tiendaReq_(u, d), c = String((d && d.caja) || '');
   return t || (act.indexOf(c) >= 0 ? c : act[0]);
 }
+/* ---- Apertura de caja (función en prueba «apertura», Panel › Funciones en prueba) ----
+ * Al empezar el turno se abre la caja con el efectivo contado. Se guarda en Config.sysAperturaCaja = { '<tienda o _>': { f, u, n, h, m, nota } }
+ * (m: marca en ms). Vale mientras sea posterior al último cierre de esa caja; ese monto es el fondo inicial de la caja y del cierre.
+ * No frena las ventas (decisión de Vic, 7 dic 2026): sin abrir solo sale el aviso en Caja y en Inicio. */
+const aperturaOn_ = () => !!(MULTI_NEGOCIO && NEG && betaDe_(NEG.lic).indexOf('apertura') >= 0);
+function aperturaDe_(t, w) {
+  if (!aperturaOn_()) return null;
+  const a = (parseJ_(config_().sysAperturaCaja, {}) || {})[t || '_'];
+  return a && Number(a.m) > (w || ventanaCaja_(t)).desdeMs ? a : null;
+}
+// Fondo inicial de una caja: el de la apertura si la caja está abierta; si no, el fijo de Ajustes
+function fondoDe_(t, w) { const a = aperturaDe_(t, w); return a ? Number(a.f) || 0 : (Number(config_().fondoCaja) || 0); }
+function abrirCaja_(u, d) {
+  req_(u, ['admin','cajero']); noVer_();
+  if (!aperturaOn_()) throw new Error('Esta función todavía no está disponible para tu negocio');
+  const t = tiendaCaja_(u, d), w = ventanaCaja_(t);
+  if (aperturaDe_(t, w)) throw new Error('Esta caja ya está abierta. Para empezar otro turno haz primero el cierre.');
+  if (!esNum_(d.fondo) || !(Number(d.fondo) >= 0)) throw new Error('Escribe con cuánto efectivo abres la caja');
+  const marca = Number(marca_()), todas = parseJ_(config_().sysAperturaCaja, {}) || {};
+  todas[t || '_'] = { f: r2_(d.fondo), u: u.id, n: txt_(u.nombre, 60), h: ahora_(), m: marca, nota: txt_(d.nota, 120) };
+  guardarConfig_({ sysAperturaCaja: JSON.stringify(todas) });
+  return caja_(u, Object.assign({}, d, { caja: t }));
+}
 function caja_(u, d) {
   req_(u, ['admin','cajero']);
   const t = tiendaCaja_(u, d), w = ventanaCaja_(t), cierres = w.cierres, mx = t ? null : cajaMixta_();
   const desde = mx ? mx.desde : w.desde, k = mx ? mx.k : cajaCalc_(w, t);
   const us = porId_(rows_('Usuarios'));
-  const r = { desde: desde, ahora: ahora_(), fondo: Number(config_().fondoCaja) || 0, k: k, ventasHoy: ventasDelDia_(hoy_(), t || tiendaReq_(u, d)), tienda: t,
+  const ap = aperturaDe_(t, w);
+  const r = { desde: desde, ahora: ahora_(), fondo: ap ? Number(ap.f) || 0 : (Number(config_().fondoCaja) || 0), k: k, ventasHoy: ventasDelDia_(hoy_(), t || tiendaReq_(u, d)), tienda: t,
     cierres: cierres.slice(0, 30).map(c => { c.usuario = us[c.usuarioId] ? us[c.usuarioId].nombre : ''; return c; }) };
   // El administrador en «todas las tiendas» ve cuánto debe haber en cada caja
-  if (t && !tiendaReq_(u, d)) r.cajas = girosActivos_().map(g => { const kk = cajaCalc_(ventanaCaja_(g), g); return { id: g, esperado: r2_(r.fondo + kk.ventas + kk.cobros - kk.gastos - kk.pagos - kk.compras), desde: ventanaCaja_(g).desde }; });
+  if (t && !tiendaReq_(u, d)) r.cajas = girosActivos_().map(g => { const wg = ventanaCaja_(g), kk = cajaCalc_(wg, g); return { id: g, esperado: r2_(fondoDe_(g, wg) + kk.ventas + kk.cobros - kk.gastos - kk.pagos - kk.compras), desde: wg.desde }; });
+  if (aperturaOn_()) { r.aperturaOn = true; r.fondoCfg = Number(config_().fondoCaja) || 0; r.apertura = ap ? { f: Number(ap.f) || 0, n: ap.n, h: ap.h, nota: ap.nota || '' } : null; }
   return r;
 }
 
@@ -6434,7 +6460,7 @@ function cerrarCaja_(u, d) {
   if (mx) w.desde = mx.desde;
   if (!esNum_(d.contado) || !(Number(d.contado) >= 0)) throw new Error('Escribe cuánto efectivo contaste');
   if (d.fondo !== undefined && d.fondo !== '' && (!esNum_(d.fondo) || Number(d.fondo) < 0)) throw new Error('El fondo de caja no es válido');
-  const fondo = d.fondo === undefined || d.fondo === '' ? (Number(config_().fondoCaja) || 0) : r2_(d.fondo);
+  const fondo = d.fondo === undefined || d.fondo === '' ? fondoDe_(t, w) : r2_(d.fondo);
   const contado = r2_(d.contado);
   const esperado = r2_(fondo + k.ventas + k.cobros - k.gastos - k.pagos - k.compras);
   // Tarjetas, transferencias y otros: lo que dice el sistema (s) y lo que el cajero dice que recibió (r; null = no lo revisó)
@@ -6512,7 +6538,9 @@ function inicio_(u, d) {
     }
     // Con una caja por tienda: la de la tienda elegida, o la suma de todas las cajas en «todas las tiendas»
     const cajasI = cajaPorTienda_() ? (t ? [t] : girosActivos_()) : [''];
-    out.caja = r2_(cajasI.reduce((tot, tc) => { const k = tc ? cajaCalc_(ventanaCaja_(tc), tc) : ((cajaMixta_() || {}).k || cajaCalc_(ventanaCaja_(''), '')); return tot + (Number(config_().fondoCaja) || 0) + k.ventas + k.cobros - k.gastos - k.pagos - k.compras; }, 0));
+    out.caja = r2_(cajasI.reduce((tot, tc) => { const k = tc ? cajaCalc_(ventanaCaja_(tc), tc) : ((cajaMixta_() || {}).k || cajaCalc_(ventanaCaja_(''), '')); return tot + fondoDe_(tc) + k.ventas + k.cobros - k.gastos - k.pagos - k.compras; }, 0));
+    // Apertura de caja (en prueba): aviso en Inicio si la caja todavía no se abrió
+    if (aperturaOn_() && u.rol !== 'bodega') out.cajaSinAbrir = cajasI.filter(tc => !aperturaDe_(tc)).length;
   }
   if (u.rol === 'admin') {
     const ventasMes = ventasNetas_(rowsDesde_('Ventas', vent).filter(v => !v.anulada && v.fecha.slice(0, 7) === mes && deT(v, 'Ventas')));
@@ -8572,7 +8600,7 @@ function tiendas_(u) {
     const vs = ventas.filter(v => tv[v.id] === t && (u.rol === 'admin' || v.usuarioId === u.id));
     const o = { id: t, nombre: GIROS[t].n, hoy: r2_(vs.reduce((a, v) => a + v.total, 0)), n: vs.length, pedidos: ped.filter(p => girosPedido_(p, pm, act).indexOf(t) >= 0).length,
       productos: rows_('Productos').filter(p => p.activo && giroDeProd_(p, act) === t).length };
-    if (porCaja && u.rol !== 'bodega') { const k = cajaCalc_(ventanaCaja_(t), t); o.caja = r2_((Number(cfg.fondoCaja) || 0) + k.ventas + k.cobros - k.gastos - k.pagos - k.compras); }
+    if (porCaja && u.rol !== 'bodega') { const k = cajaCalc_(ventanaCaja_(t), t); o.caja = r2_(fondoDe_(t) + k.ventas + k.cobros - k.gastos - k.pagos - k.compras); }
     return o;
   });
   return { tiendas: lista, asignada: fija, porCaja: porCaja };

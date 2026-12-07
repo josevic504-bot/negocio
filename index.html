@@ -454,6 +454,8 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .empty-big>.ic{margin:0 auto 8px;color:var(--pri)}.empty-big h3{color:var(--ink);font:600 22px var(--serif)}.empty-big p{margin:0 0 14px}
 .empty-big .btn{margin:4px}
 .empty.sm{padding:12px;font-size:13px}
+.ap-l{display:block;font-size:12px;margin-top:6px;opacity:.95}.ap-l i{font-style:normal;color:#ffd36b}.ap-l svg{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:2px}
+.aviso.ap-av{width:100%;text-align:left;font:inherit;cursor:pointer;margin:0 0 12px}.aviso.ap-av>div,.aviso.ap-c>div{flex:1}.aviso.ap-av small,.aviso.ap-c small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
 .aviso{display:flex;align-items:center;gap:12px;background:var(--warnb);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);color:var(--ink);border-radius:18px;padding:12px 14px;margin:12px 0}
 .aviso>.ic{color:var(--warn)}.aviso>div{flex:1;min-width:0}.aviso b{display:block;font-weight:600}.aviso small{display:block;color:var(--mut)}
 .aviso.info{background:var(--infob);border-color:color-mix(in srgb,var(--info) 25%,transparent)}.aviso.info>.ic{color:var(--info)}
@@ -1901,7 +1903,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.123';
+const APP_VER = '1.9.124';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -2179,6 +2181,7 @@ function encuestaMostrar(en, intento) {
    Lo nuevo sale apagado para todos y Vic lo enciende por negocio desde el Panel (o lo publica para todos).
    Para usarlo en una función nueva: agregarla aquí (clave: [ícono, nombre, descripción]) y preguntar con beta('clave'). */
 const BETA = {
+  apertura: ['lock', 'Apertura de caja', 'Al empezar el turno se abre la caja con el efectivo contado (quién, a qué hora y con cuánto). Ese monto es el fondo inicial de la caja y del cierre. Sin abrir, sale un aviso en Caja y en Inicio, pero se puede vender.'],
   respcorreo: ['send', 'Respaldo por correo quincenal', 'El día 1 y el 15 el administrador recibe en su correo un resumen y el Excel completo del negocio. Se enciende en Ajustes › Respaldo de mi negocio.']
 };
 const beta = k => (S.beta || []).indexOf(k) >= 0;
@@ -3309,7 +3312,7 @@ ACC.cambiarNegocio = () => {
  * Con 2 o más giros, cada giro trabaja como una tienda. Al entrar se elige la tienda y la app muestra solo lo suyo:
  * Inicio, Vender, Productos, Pedidos, Ventas, Gastos, Compras, Caja y Reportes. El administrador también puede ver
  * «Todas las tiendas». Un usuario con tienda asignada entra directo a la suya y no puede cambiarla (el servidor lo cumple). */
-const TIENDA_ACC = new Set(['bootstrap', 'inicio', 'ventas', 'venta', 'gastos', 'guardarGasto', 'abono', 'compra', 'compras', 'pago', 'caja', 'cerrarCaja', 'pedidos', 'pendientes',
+const TIENDA_ACC = new Set(['bootstrap', 'inicio', 'ventas', 'venta', 'gastos', 'guardarGasto', 'abono', 'compra', 'compras', 'pago', 'caja', 'cerrarCaja', 'abrirCaja', 'pedidos', 'pendientes',
   'ordenGuardar', 'agendaGuardar', 'gastoProyecto', 'anticipoPedido', 'proyectoAInventario']); // también anticipos y gastos de proyecto: entran o salen de la caja de la tienda
 const modoTienda = () => !!(S.user && S.config) && girosOn().length > 1;
 // «sucursal»: tienda asignada al usuario. El dueño (administrador sin tienda) ve todas; el encargado (administrador con tienda)
@@ -6865,7 +6868,7 @@ R.inicio = () => {
   let today = '', tiles = '', listas = '';
   if (rol === 'admin' || rol === 'cajero') {
     const pend = offOn() ? colaHoy() : { total: 0, n: 0 }, nHoy = d.hoy.n + pend.n; // lo vendido sin señal que todavía no se envía también es de hoy
-    today = `<div class="today"><div class="today-h"><div><small>${rol === 'admin' ? 'Ventas de hoy' : 'Mis ventas de hoy'} · ${esc(hoyTxt)}</small><div class="big n">${money(d.hoy.ventas + pend.total)}</div>
+    today = `<div class="today">${d.cajaSinAbrir && beta('apertura') ? `<button class="aviso ap-av" data-a="ir" data-v="caja">${ic('lock', 20)}<div><b>${d.cajaSinAbrir > 1 ? 'Hay ' + d.cajaSinAbrir + ' cajas sin abrir' : 'La caja no está abierta'}</b><small>Ábrela con el efectivo con el que empiezas el turno</small></div>${ic('right', 18)}</button>` : ''}<div class="today-h"><div><small>${rol === 'admin' ? 'Ventas de hoy' : 'Mis ventas de hoy'} · ${esc(hoyTxt)}</small><div class="big n">${money(d.hoy.ventas + pend.total)}</div>
       <div class="sub">${nHoy === 1 ? '1 venta' : nHoy + ' ventas'}${pend.n ? ` · ${pend.n} por enviar` : ''}</div></div>${sparkSVG(d.spark || [0, 0])}</div>
       ${tipoVentaHTML(d.hoy, pend)}
       <div class="tstats">${rol === 'admin' ? `<button data-a="ir" data-v="reportes"><small>Ganancia hoy</small><b class="n ${d.hoy.ganancia < 0 ? 'neg' : 'ok'}">${money(d.hoy.ganancia)}</b></button>` : ''}<button data-a="ir" data-v="caja"><small>Caja ahora</small><b class="n">${money(d.caja)}</b></button>${rol === 'admin' ? `<button data-a="ir" data-v="reportes"><small>Ganancia mes</small><b class="n ${d.mes.ganancia < 0 ? 'neg' : 'ok'}">${money(d.mes.ganancia)}</b></button>` : `<button data-a="ir" data-v="pedidos"><small>Pedidos</small><b class="n">${S.plus ? (d.pedidos.nuevos ? d.pedidos.nuevos + ' nuevos' : 'Al día') : '—'}</b></button>`}</div>
@@ -10191,8 +10194,8 @@ R.caja = async () => {
   const fila = (t, v, signo, cls) => `<div class="cj-r ${cls || ''}"><span>${t}</span><b class="n">${signo}${money(v)}</b></div>`;
   // Una caja por tienda: en «todas las tiendas» se elige cuál caja ver o cerrar
   const cajasT = d.cajas ? `<div class="cj-t">${d.cajas.map(c => `<button class="${c.id === d.tienda ? 'on' : ''}" data-a="cjTienda" data-k="${c.id}" style="--sc:${secColor(c.id)}"><small>${esc(secNom(c.id))}</small><b class="n">${money(c.esperado)}</b></button>`).join('')}</div>` : '';
-  m.innerHTML = cajasT + `<div class="caja-card"><small>Efectivo que debería haber en ${d.tienda ? 'la caja de ' + esc(giroCorto(d.tienda)) : 'caja'}</small><div class="big n">${money(esp)}</div><span class="desde">Desde ${esc(fFecha(d.desde))} ${fHora(d.desde)} · ${k.nVentas} ventas</span></div>
-    <div class="panel"><h3>Movimiento de efectivo</h3>${fila('Fondo inicial', d.fondo, '')}${fila('Ventas en efectivo', k.ventas, '+ ', 'pos')}${fila('Cobros de clientes', k.cobros, '+ ', 'pos')}${fila('Gastos en efectivo' + (k.proyectos ? ` <small class="cj-sub">incluye ${money(k.proyectos)} de proyectos</small>` : ''), k.gastos, '− ', 'neg')}${k.compras ? fila('Compras en efectivo', k.compras, '− ', 'neg') : ''}${k.pagos ? fila('Pagos a proveedores', k.pagos, '− ', 'neg') : ''}${fila('Esperado en caja', esp, '', 'tot')}${k.anulaciones ? `<p class="xs mut" style="margin:8px 0 0">Incluye ${k.anulaciones === 1 ? '1 anulación' : k.anulaciones + ' anulaciones'} de movimientos que ya estaban en un cierre anterior (el dinero devuelto sale de esta caja).</p>` : ''}</div>
+  m.innerHTML = cajasT + `<div class="caja-card"><small>Efectivo que debería haber en ${d.tienda ? 'la caja de ' + esc(giroCorto(d.tienda)) : 'caja'}</small><div class="big n">${money(esp)}</div><span class="desde">Desde ${esc(fFecha(d.desde))} ${fHora(d.desde)} · ${k.nVentas} ventas</span>${apLinea(d)}</div>${apAviso(d)}
+    <div class="panel"><h3>Movimiento de efectivo</h3>${fila(d.apertura ? 'Fondo inicial (apertura)' : 'Fondo inicial', d.fondo, '')}${fila('Ventas en efectivo', k.ventas, '+ ', 'pos')}${fila('Cobros de clientes', k.cobros, '+ ', 'pos')}${fila('Gastos en efectivo' + (k.proyectos ? ` <small class="cj-sub">incluye ${money(k.proyectos)} de proyectos</small>` : ''), k.gastos, '− ', 'neg')}${k.compras ? fila('Compras en efectivo', k.compras, '− ', 'neg') : ''}${k.pagos ? fila('Pagos a proveedores', k.pagos, '− ', 'neg') : ''}${fila('Esperado en caja', esp, '', 'tot')}${k.anulaciones ? `<p class="xs mut" style="margin:8px 0 0">Incluye ${k.anulaciones === 1 ? '1 anulación' : k.anulaciones + ' anulaciones'} de movimientos que ya estaban en un cierre anterior (el dinero devuelto sale de esta caja).</p>` : ''}</div>
     <div class="kpis"><div class="kpi" style="--k:#1b4fd8"><small>Tarjeta</small><b class="n">${money(k.tarjeta)}</b></div><div class="kpi" style="--k:#00a8b5"><small>Transferencias</small><b class="n">${money(k.transferencia)}</b></div><div class="kpi" style="--k:#f25c05"><small>Vendido al crédito</small><b class="n">${money(k.credito)}</b></div></div>
     <button class="btn pri big" data-a="cerrarCaja">${ic('lock', 20)} Hacer cierre de caja</button>
     ${ventasHoyHTML(d.ventasHoy || [])}
@@ -10251,6 +10254,30 @@ function medLineas(c) {
   (m.otros || []).forEach(o => l.push(`${o.d}: ${money(o.m)}`));
   return l;
 }
+/* ---------- Apertura de caja (función en prueba «apertura») ----------
+   Al empezar el turno se abre la caja con el efectivo contado; ese monto es el fondo inicial de la caja y del cierre.
+   Sin abrir solo sale el aviso (decisión de Vic, 7 dic 2026: no frena las ventas). */
+const apOn = d => !!(d && d.aperturaOn && beta('apertura'));
+const apLinea = d => { if (!apOn(d) || !d.apertura) return ''; const a = d.apertura, otro = d.fondoCfg > 0 && Math.abs(a.f - d.fondoCfg) >= 0.01;
+  return `<span class="ap-l">${ic('lock', 14)} Abierta por ${esc(a.n || '')} ${String(a.h).slice(0, 10) === hoy() ? 'hoy' : 'el ' + esc(fFecha(a.h))} a las ${fHora(a.h)} con ${money(a.f)}${otro ? ` <i>· el fondo de Ajustes es ${money(d.fondoCfg)}</i>` : ''}</span>${a.nota ? `<span class="ap-l">${esc(a.nota)}</span>` : ''}`; };
+const apAviso = d => apOn(d) && !d.apertura ? `<div class="aviso ap-c">${ic('lock', 20)}<div><b>La caja no está abierta</b><small>Cuenta el efectivo con el que empiezas y ábrela. Puedes vender igual, pero el cierre usará el fondo de Ajustes.</small></div><button class="btn sm pri" data-a="abrirCaja">Abrir caja</button></div>` : '';
+ACC.abrirCaja = () => {
+  const d = S.cajaD; if (!d) return;
+  const cuenta = {};
+  const h = hoja({ titulo: d.tienda ? 'Abrir caja · ' + esc(giroCorto(d.tienda)) : 'Abrir caja', cls: 'chica', html: `<label class="fld"><span>Efectivo con el que abres</span><input id="ac-f" inputmode="decimal" value="${d.fondoCfg || ''}" placeholder="0.00"></label>
+    <p class="xs mut" style="margin:-4px 0 10px">${d.fondoCfg > 0 ? 'El fondo de Ajustes es ' + money(d.fondoCfg) + '. Escribe lo que de verdad hay.' : 'Escribe lo que de verdad hay en la caja.'}</p><div class="xs" id="ac-w" style="color:var(--warn);margin:-6px 0 10px"></div>
+    <details class="billetes"><summary>${ic('cash', 18)} Contar billetes y monedas</summary><div class="den">${DENOM.map(x => `<label><span>${S.config.moneda || 'L'} ${x}</span><input data-d="${x}" inputmode="numeric" placeholder="0"></label>`).join('')}<label><span>Centavos</span><input data-d="c" inputmode="decimal" placeholder="0.00"></label></div></details>
+    <label class="fld"><span>Nota (opcional)</span><input id="ac-n" maxlength="120" placeholder="Ej. Billetes de 20 para el cambio"></label>` });
+  const avisa = () => { const v = num($('#ac-f', h.el).value); $('#ac-w', h.el).textContent = d.fondoCfg > 0 && $('#ac-f', h.el).value.trim() !== '' && Math.abs(v - d.fondoCfg) >= 0.01 ? (v < d.fondoCfg ? 'Faltan ' : 'Sobran ') + money(Math.abs(r2(v - d.fondoCfg))) + ' para el fondo de Ajustes. Se guarda igual y queda anotado.' : ''; };
+  $('.den', h.el).addEventListener('input', e => { const i = e.target.closest('[data-d]'); if (!i) return; cuenta[i.dataset.d] = num(i.value); $('#ac-f', h.el).value = r2(Object.keys(cuenta).reduce((a, x) => a + (x === 'c' ? cuenta[x] : cuenta[x] * Number(x)), 0)); avisa(); });
+  $('#ac-f', h.el).addEventListener('input', avisa); avisa();
+  h.botones([{ t: 'Cancelar', fn: () => h.cerrar() }, { t: 'Abrir caja', cls: 'pri', fn: async () => {
+    if ($('#ac-f', h.el).value.trim() === '') throw new Error('Escribe con cuánto efectivo abres la caja');
+    const r = await apiUna(h, 'abrirCaja', { fondo: num($('#ac-f', h.el).value), nota: $('#ac-n', h.el).value.trim(), caja: d.tienda || '' });
+    if (!r || r.repetida) { h.cerrar(); if (S.vista === 'caja') R.caja(); return; }
+    S.cajaD = r; S.inicioT = 0; h.cerrar(); toast('Caja abierta con ' + money(r.fondo), 'ok'); if (S.vista === 'caja') R.caja();
+  } }]);
+};
 ACC.cerrarCaja = () => {
   const d = S.cajaD; if (!d) return;
   const k = d.k, base = r2(k.ventas + k.cobros - k.gastos - k.pagos - k.compras);
