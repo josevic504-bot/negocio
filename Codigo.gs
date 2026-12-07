@@ -38,7 +38,7 @@ const DIAS_FOTO = 90;               // las fotos de productos agotados y sin mov
  */
 
 const SCHEMA_M = {
-  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta','sesiones'],
+  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta','sesiones','respCorreo','respUltimo'],
   Accesos:     ['whatsapp','negocioId','usuarioId','activo'],
   // Panel Molina (súper admin): soporte, seguimiento y pagos de licencias
   Soporte:     ['id','negocioId','negocio','dueno','whatsapp','motivo','modulo','estado','version','diaPrueba','ultimo','ultimoTexto','deCliente','sinLeerAdm','sinLeerCli','creado'],
@@ -393,6 +393,10 @@ function rutaUsuario_(a, u, d, req) {
     case 'cambiarClave':    d._token = req.token; return lock_(() => cambiarClave_(u, d));
     case 'misDatos':        return misDatos_(u);
     case 'respaldo':        return lock_(() => respaldo_(u, d));
+    case 'respCorreoEstado': return respCorreoEstado_(u);
+    case 'respCorreoPedir': return lock_(() => respCorreoPedir_(u, d));
+    case 'respCorreoConfirmar': return lock_(() => respCorreoConfirmar_(u, d));
+    case 'respCorreoApagar': return lock_(() => respCorreoApagar_(u));
     case 'borrarDatos':     return lock_(() => borrarDatos_(u, d));
     case 'limpiezaVer':     return limpiezaVer_(u);
     case 'limpiezaOmitir':  return lock_(() => limpiezaOmitir_(u));
@@ -896,6 +900,14 @@ function respaldo_(u, d) {
   const n = partes[0] === hoy ? Number(partes[1]) || 0 : 0;
   if (n >= RESP_POR_DIA) throw new Error('Ya descargaste ' + RESP_POR_DIA + ' respaldos hoy. Intenta de nuevo mañana.');
   guardarConfig_({ sysRespaldo: hoy + ':' + (n + 1) });
+  const r = respaldoHojas_(u);
+  r.quedan = RESP_POR_DIA - n - 1;
+  delete r.cobrar; delete r.pagar;
+  return r;
+}
+/* Arma las hojas del respaldo (sin PIN ni límite diario): lo usan la descarga y el correo quincenal */
+function respaldoHojas_(u) {
+  const hoy = hoy_();
   const desde = addMes_(hoy.slice(0, 7), -12) + '-01';
   const cortar = o => { const y = {}; Object.keys(o).forEach(k => { const v = o[k]; y[k] = typeof v === 'string' && v.length > 30000 ? v.slice(0, 30000) : v; }); return y; };
   const quitar = (t, r) => { const q = RESP_QUITAR[t]; if (!q) return cortar(r); const y = Object.assign({}, r); q.forEach(k => { delete y[k]; }); return cortar(y); };
@@ -964,7 +976,104 @@ function respaldo_(u, d) {
   const mc = kardex(true, rows_('Ventas'), rows_('Abonos'), 'clienteId', cm), mp = kardex(false, rows_('Compras'), rows_('Pagos'), 'proveedorId', pv);
   if (mc.length) hojas.push({ n: 'Movimientos clientes', filas: mc });
   if (mp.length) hojas.push({ n: 'Movimientos proveedores', filas: mp });
-  return { negocio: NEG.lic.negocio, hoy: hoy, desde: desde, hojas: hojas, quedan: RESP_POR_DIA - n - 1 };
+  return { negocio: NEG.lic.negocio, hoy: hoy, desde: desde, hojas: hojas, cobrar: cp.cobrar, pagar: cp.pagar };
+}
+/* ---- Respaldo por correo cada quincena (días 1 y 15): lo enciende el administrador en Ajustes › Respaldo de mi negocio ----
+ * Va solo al correo que el administrador confirmó con un código. El servidor (tarea RESPALDO_CORREO_) arma el Excel y lo envía. */
+function respCorreoEstado_(u) {
+  req_(u, ['admin']); noVer_();
+  if (!MULTI_NEGOCIO || !NEG) throw new Error('Esta opción no está disponible aquí');
+  const l = NEG.lic;
+  return { correo: String(l.respCorreo || ''), ultimo: String(l.respUltimo || '') };
+}
+function respCorreoPedir_(u, d) {
+  req_(u, ['admin']); noVer_();
+  if (!MULTI_NEGOCIO || !NEG) throw new Error('Esta opción no está disponible aquí');
+  pinOk_(u, d.pin);
+  const correo = String(d.correo || '').trim().toLowerCase();
+  if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/.test(correo) || correo.length > 120) throw new Error('Escribe un correo válido');
+  const cfg = config_(), hoy = hoy_(), p = String(cfg.sysRespPed || '').split(':'), n = p[0] === hoy ? Number(p[1]) || 0 : 0;
+  if (n >= 5) throw new Error('Pediste muchos códigos hoy. Intenta de nuevo mañana.');
+  const cod = String(100000 + Math.floor(Math.random() * 900000));
+  guardarConfig_({ sysRespPed: hoy + ':' + (n + 1), sysRespCod: correo + '|' + cod + '|' + (Date.now() + 15 * 60000) });
+  MailApp.sendEmail({ to: correo, subject: 'Tu código para recibir el respaldo de ' + NEG.lic.negocio,
+    body: 'Tu código es ' + cod + '. Escríbelo en la app para confirmar este correo. Vale 15 minutos.',
+    htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#222">Tu código para recibir el respaldo de <b>' + escH_(NEG.lic.negocio) + '</b> es:<div style="font-size:30px;font-weight:bold;letter-spacing:6px;margin:14px 0">' + cod + '</div>Escríbelo en la app para confirmar este correo. Vale 15 minutos.<br><span style="color:#777;font-size:12px">Si no lo pediste, ignora este mensaje.</span></div>' });
+  return { enviado: true };
+}
+function respCorreoConfirmar_(u, d) {
+  req_(u, ['admin']); noVer_();
+  if (!MULTI_NEGOCIO || !NEG) throw new Error('Esta opción no está disponible aquí');
+  bloqueado_('RC_' + NEG.id);
+  const partes = String(config_().sysRespCod || '').split('|');
+  if (partes.length !== 3 || Date.now() > Number(partes[2])) throw new Error('El código venció. Pide uno nuevo.');
+  if (String(d.codigo || '').trim() !== partes[1]) { fallo_('RC_' + NEG.id, 5); throw new Error('El código no es correcto'); }
+  // Recibe el primer respaldo en la próxima quincena (hoy no se envía otro)
+  mSet_('Licencias', NEG.lic, { respCorreo: partes[0], respUltimo: respPeriodoDesde_(hoy_()) });
+  guardarConfig_({ sysRespCod: '' }); CacheService.getScriptCache().remove('L_' + NEG.id);
+  return { correo: partes[0] };
+}
+function respCorreoApagar_(u) {
+  req_(u, ['admin']); noVer_();
+  if (!MULTI_NEGOCIO || !NEG) throw new Error('Esta opción no está disponible aquí');
+  mSet_('Licencias', NEG.lic, { respCorreo: '', respUltimo: '' }); CacheService.getScriptCache().remove('L_' + NEG.id);
+  return { correo: '' };
+}
+// Inicio de la quincena en curso: el día 15 si ya pasó, si no el día 1
+function respPeriodoDesde_(hoy) { return hoy.slice(0, 8) + (Number(hoy.slice(8, 10)) >= 15 ? '15' : '01'); }
+// Negocios que toca atender: tienen correo confirmado y todavía no se les envió esta quincena
+function respCorreoPendientes_(lics, hoy) {
+  const d = respPeriodoDesde_(hoy);
+  return lics.filter(l => l.respCorreo && String(l.respUltimo || '') < d && ['eliminada', 'duplicada', 'suspendida'].indexOf(String(l.estado || '').toLowerCase()) < 0).map(l => l.id);
+}
+const MESES_CORTO_ = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function respFechaCorta_(iso) { return Number(iso.slice(8, 10)) + ' ' + MESES_CORTO_[Number(iso.slice(5, 7)) - 1]; }
+// Cifras de la quincena que pasó (los 15 días antes de hoy) y cuerpo del correo
+function respCorreoResumen_(res) {
+  const hoy = res.hoy, desde = addDiasIso_(hoy, -15), cfg = config_();
+  const en = f => String(f || '').slice(0, 10) >= desde && String(f || '').slice(0, 10) < hoy;
+  const vs = rows_('Ventas').filter(v => !v.anulada && en(v.fecha)), gs = rows_('Gastos').filter(g => !g.anulado && en(g.fechaGasto));
+  const ventas = r2_(vs.reduce((a, v) => a + (Number(v.total) || 0), 0));
+  const ganancia = r2_(vs.reduce((a, v) => a + (Number(v.total) || 0) - (Number(v.isv) || 0) - (Number(v.costo) || 0), 0));
+  const gastos = r2_(gs.reduce((a, g) => a + (Number(g.monto) || 0), 0));
+  const actividad = vs.length + gs.length + rows_('Compras').filter(c => !c.anulada && en(c.fecha)).length + rows_('Abonos').filter(a => !a.anulado && en(a.fecha)).length;
+  const sum = l => r2_(l.reduce((a, x) => a + (Number(x.total) || 0), 0));
+  const top = res.cobrar.slice().sort((a, b) => b.total - a.total).slice(0, 5);
+  return { desde: desde, hasta: addDiasIso_(hoy, -1), nVentas: vs.length, ventas: ventas, ganancia: ganancia, gastos: gastos, actividad: actividad,
+    cobrar: sum(res.cobrar), nCobrar: res.cobrar.length, pagar: sum(res.pagar), top: top, moneda: cfg.moneda || 'L' };
+}
+function respCorreoHtml_(negocio, r) {
+  const m = n => r.moneda + '&nbsp;' + r2_(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const nw = 'white-space:nowrap;';
+  const kpi = (t, v) => '<td width="50%" bgcolor="#F7F1F3" style="padding:12px;border:4px solid #ffffff;background:#F7F1F3"><div style="font-size:12px;color:#6b5560">' + t + '</div><div style="' + nw + 'font-size:17px;font-weight:bold;color:#7B1E3A">' + v + '</div></td>';
+  const filas = r.top.map(x => '<tr><td style="padding:6px 8px;border-bottom:1px solid #eee;font-size:14px;color:#222">' + escH_(x.nombre) + '</td><td align="right" style="' + nw + 'padding:6px 8px;border-bottom:1px solid #eee;font-size:14px;color:#222">' + m(x.total) + '</td></tr>').join('');
+  return '<table width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="background:#ffffff;font-family:Arial,sans-serif"><tr><td align="center"><table width="100%" style="max-width:560px" cellpadding="0" cellspacing="0">' +
+    '<tr><td bgcolor="#7B1E3A" style="background:#7B1E3A;padding:18px 20px"><div style="font-size:12px;color:#ffffff">Respaldo quincenal</div><div style="font-size:20px;font-weight:bold;color:#ffffff">' + escH_(negocio) + '</div><div style="font-size:12px;color:#ffffff">Del ' + respFechaCorta_(r.desde) + ' al ' + respFechaCorta_(r.hasta) + '</div></td></tr>' +
+    '<tr><td style="padding:14px 12px 4px"><table width="100%" cellpadding="0" cellspacing="0"><tr>' + kpi('Ventas', m(r.ventas)) + kpi('Ganancia bruta', m(r.ganancia)) + '</tr><tr>' + kpi('Gastos', m(r.gastos)) + kpi('Número de ventas', String(r.nVentas)) + '</tr></table></td></tr>' +
+    '<tr><td style="padding:10px 20px"><div style="font-size:14px;font-weight:bold;color:#222">Por cobrar: <span style="' + nw + 'color:#7B1E3A">' + m(r.cobrar) + '</span> <span style="font-weight:normal;color:#777;font-size:12px">(' + r.nCobrar + ' clientes)</span></div>' +
+    (filas ? '<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px"><tr><td colspan="2" style="padding:4px 8px;font-size:12px;color:#777">Los que más te deben</td></tr>' + filas + '</table>' : '') +
+    '<div style="font-size:14px;font-weight:bold;color:#222;margin-top:12px">Por pagar: <span style="' + nw + 'color:#7B1E3A">' + m(r.pagar) + '</span></div></td></tr>' +
+    '<tr><td style="padding:10px 20px;font-size:13px;color:#444">📎 Adjunto va el Excel completo de tu negocio: productos, clientes, proveedores, saldos, movimientos por cliente, ventas, compras, gastos e inventario. Guárdalo en un lugar seguro.</td></tr>' +
+    '<tr><td style="padding:12px 20px;font-size:11px;color:#888">Lo recibes porque lo activaste en la app (Ajustes › Respaldo de mi negocio). Para dejar de recibirlo, apágalo ahí. Respaldo de Gestión de Negocio VM.</td></tr>' +
+    '</table></td></tr></table>';
+}
+// Tarea programada: arma el correo de cada negocio que toca. Devuelve los correos; el servidor adjunta el Excel y los envía
+function RESPALDO_CORREO_(ids) {
+  const out = [], hoy = hoy_();
+  ids.forEach(id => {
+    try {
+      Object.keys(MEMO).forEach(k => { if (k.indexOf('_m_') !== 0) delete MEMO[k]; });
+      const l = negocioPorId_(id); if (!l || !l.respCorreo) return;
+      setNegocio_(l);
+      try { bloquearSiVence_(); } catch (e) { if (e && e.message === '__FALTA__') throw e; return; }
+      mSet_('Licencias', l, { respUltimo: respPeriodoDesde_(hoy) });
+      const res = respaldoHojas_({ rol: 'admin', id: '' }), r = respCorreoResumen_(res);
+      if (!r.actividad) return; // sin movimiento en la quincena: no se molesta
+      out.push({ neg: id, to: l.respCorreo, subject: 'Respaldo de ' + l.negocio + ' · ' + respFechaCorta_(r.desde) + ' al ' + respFechaCorta_(r.hasta),
+        htmlBody: respCorreoHtml_(l.negocio, r), body: 'Respaldo quincenal de ' + l.negocio + '. Ventas ' + r.ventas + ', gastos ' + r.gastos + '. El Excel va adjunto.', hojas: res.hojas, archivo: 'Respaldo ' + String(l.negocio).replace(/[^A-Za-z0-9 ._-]/g, '').trim() + ' ' + hoy + '.xlsx' });
+    } catch (e) { if (e && e.message === '__FALTA__') throw e; Logger.log('respaldo correo ' + id + ': ' + e); }
+  });
+  return out;
 }
 function borrarDatos_(u, d) {
   req_(u, ['admin']); noVer_();
@@ -8411,7 +8520,7 @@ function tiendaAsignada_(u, act) {
 // Encargado de tienda: administrador con una tienda asignada. Administra solo esa tienda ('' = no es encargado)
 function encargado_(u) { return u && u.rol === 'admin' ? tiendaAsignada_(u, girosActivos_()) : ''; }
 // Lo que solo hace el dueño del negocio (afecta a todo el negocio, a la licencia o a la contabilidad)
-const SOLO_DUENO = ['borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'respaldo', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
+const SOLO_DUENO = ['borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'respaldo', 'respCorreoPedir', 'respCorreoConfirmar', 'respCorreoApagar', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
   'contratoVer', 'contratoFirmar', 'diario', 'historial', 'guardarDistribucion', 'anularDistribucion', 'guardarSAR', 'libroSAR',
   'contabilidad', 'contabPlan', 'guardarCuenta', 'guardarMapeo', 'guardarAsiento', 'anularAsiento', 'cerrarPeriodo', 'guardarConcil'];
 // Tiendas que salen en la tienda en línea: las activas menos las apagadas (si se apagaron todas, salen todas)

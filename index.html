@@ -1901,7 +1901,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.121';
+const APP_VER = '1.9.122';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -4544,9 +4544,39 @@ ACC.misDatos = () => descargarMisDatos().catch(err);
 /* ---- Respaldo completo: zip con Excel + LEEME (sin fotos, sin PIN ni claves, movimientos de los últimos 12 meses) ---- */
 function respaldoHTML() {
   if (!S.multi || DEMO.on || SOPORTE) return '';
+  setTimeout(rcPintar, 0);
   return `<div class="sec-t" style="margin-top:22px"><h3>Respaldo de mi negocio</h3></div>
-    <div class="zp"><b>Descargar respaldo completo</b><small>Un zip con un Excel con tus productos, clientes, proveedores, saldos y los movimientos de cada cliente, de los últimos 12 meses. No incluye fotos, PIN ni claves.</small><button class="btn" data-a="respaldoCompleto">${ic('down', 18)} Descargar respaldo</button></div>`;
+    <div class="zp"><b>Descargar respaldo completo</b><small>Un zip con un Excel con tus productos, clientes, proveedores, saldos y los movimientos de cada cliente, de los últimos 12 meses. No incluye fotos, PIN ni claves.</small><button class="btn" data-a="respaldoCompleto">${ic('down', 18)} Descargar respaldo</button></div>
+    <div class="zp" id="rc-box"><b>Respaldo por correo cada quincena</b><small>Cargando…</small></div>`;
 }
+// Respaldo por correo (días 1 y 15): el administrador lo enciende con su correo y un código de confirmación
+async function rcPintar() {
+  const box = $('#rc-box'); if (!box) return;
+  let e = { correo: '' };
+  try { e = await api('respCorreoEstado', {}, true); } catch (x) { box.innerHTML = '<b>Respaldo por correo cada quincena</b><small>No se pudo revisar ahora. Intenta de nuevo más tarde.</small>'; return; }
+  box.innerHTML = e.correo
+    ? `<b>Respaldo por correo cada quincena</b><small>Encendido. El día 1 y el 15 de cada mes recibes un resumen y el Excel completo en <b>${esc(e.correo)}</b>. Si en la quincena no hubo movimiento, no se envía.</small><button class="btn" data-a="rcApagar">Apagar</button>`
+    : `<b>Respaldo por correo cada quincena</b><small>Recibe el día 1 y el 15 de cada mes un resumen (ventas, ganancia, gastos, por cobrar y por pagar) y el Excel completo en tu correo. Solo llega al correo que confirmes.</small><button class="btn" data-a="rcEncender">Encender</button>`;
+}
+ACC.rcEncender = () => {
+  const h = hoja({ titulo: 'Respaldo por correo', cls: 'chica', html: `<p class="sm mut" style="margin:0 0 10px">Escribe el correo donde quieres recibirlo y tu PIN. Te enviamos un código para confirmar que es tuyo.</p><label class="fld"><span>Correo</span><input id="rc-c" type="email" name="rc-correo" autocomplete="email" autocapitalize="off" inputmode="email" placeholder="tucorreo@gmail.com"></label><label class="fld"><span>Tu PIN</span>${pw('id="rc-p" name="rc-pin" inputmode="numeric" autocomplete="new-password"')}</label>` });
+  h.botones([{ t: 'Enviar código', cls: 'pri', fn: async () => {
+    const correo = $('#rc-c', h.el).value.trim(), pin = $('#rc-p', h.el).value;
+    if (!correo) throw new Error('Escribe tu correo'); if (!pin) throw new Error('Escribe tu PIN');
+    await api('respCorreoPedir', { correo, pin }); h.cerrar(); ACC.rcCodigo(correo);
+  } }]);
+};
+ACC.rcCodigo = correo => {
+  const h = hoja({ titulo: 'Confirma tu correo', cls: 'chica', html: `<p class="sm mut" style="margin:0 0 10px">Te enviamos un código de 6 números a <b>${esc(correo)}</b>. Vale 15 minutos. Si no lo ves, revisa Spam.</p><label class="fld"><span>Código</span><input id="rc-k" name="rc-codigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000"></label>` });
+  h.botones([{ t: 'Confirmar y encender', cls: 'pri', fn: async () => {
+    const codigo = $('#rc-k', h.el).value.trim(); if (!codigo) throw new Error('Escribe el código');
+    await api('respCorreoConfirmar', { codigo }); h.cerrar(); toast('Listo: recibirás el respaldo cada quincena'); rcPintar();
+  } }]);
+};
+ACC.rcApagar = async () => {
+  if (!(await confirmar('¿Dejar de recibir el respaldo por correo?', { si: 'Sí, apagar' }))) return;
+  await api('respCorreoApagar', {}); toast('Respaldo por correo apagado'); rcPintar();
+};
 const RESP_LEEME = {
   Productos: 'Tus productos y servicios, con precio, costo y existencia. Sin fotos.', Clientes: 'Tus clientes con sus datos.', Proveedores: 'Tus proveedores.',
   'Por cobrar': 'Lo que te deben los clientes, con antigüedad. Incluye ventas de más de 12 meses si siguen con saldo.', 'Por pagar': 'Lo que debes a proveedores, con antigüedad.',
