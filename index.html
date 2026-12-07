@@ -2179,6 +2179,7 @@ function encuestaMostrar(en, intento) {
    Lo nuevo sale apagado para todos y Vic lo enciende por negocio desde el Panel (o lo publica para todos).
    Para usarlo en una función nueva: agregarla aquí (clave: [ícono, nombre, descripción]) y preguntar con beta('clave'). */
 const BETA = {
+  respcorreo: ['send', 'Respaldo por correo quincenal', 'El día 1 y el 15 el administrador recibe en su correo un resumen y el Excel completo del negocio. Se enciende en Ajustes › Respaldo de mi negocio.']
 };
 const beta = k => (S.beta || []).indexOf(k) >= 0;
 const RASTRO = [];
@@ -4544,10 +4545,10 @@ ACC.misDatos = () => descargarMisDatos().catch(err);
 /* ---- Respaldo completo: zip con Excel + LEEME (sin fotos, sin PIN ni claves, movimientos de los últimos 12 meses) ---- */
 function respaldoHTML() {
   if (!S.multi || DEMO.on || SOPORTE) return '';
-  setTimeout(rcPintar, 0);
+  if (beta('respcorreo')) setTimeout(rcPintar, 0);
   return `<div class="sec-t" style="margin-top:22px"><h3>Respaldo de mi negocio</h3></div>
     <div class="zp"><b>Descargar respaldo completo</b><small>Un zip con un Excel con tus productos, clientes, proveedores, saldos y los movimientos de cada cliente, de los últimos 12 meses. No incluye fotos, PIN ni claves.</small><button class="btn" data-a="respaldoCompleto">${ic('down', 18)} Descargar respaldo</button></div>
-    <div class="zp" id="rc-box"><b>Respaldo por correo cada quincena</b><small>Cargando…</small></div>`;
+    ${beta('respcorreo') ? '<div class="zp" id="rc-box"><b>Respaldo por correo cada quincena</b><small>Cargando…</small></div>' : ''}`;
 }
 // Respaldo por correo (días 1 y 15): el administrador lo enciende con su correo y un código de confirmación
 async function rcPintar() {
