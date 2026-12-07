@@ -883,9 +883,9 @@ function misDatos_(u) {
 }
 /* ---- Respaldo descargable (Ajustes › Mi cuenta): la app arma el zip con estas hojas. Sin fotos, sin PIN ni claves, y solo los últimos 12 meses de movimientos ---- */
 const RESP_FECHA = { Ventas: 'fecha', Abonos: 'fecha', Compras: 'fecha', Pagos: 'fecha', Gastos: 'fechaGasto', Inventario: 'fecha', Pedidos: 'fecha', Cierres: 'hasta', Distribuciones: 'creado',
-  Asientos: 'fecha', Cotizaciones: 'fecha', Consultas: 'fecha', Vacunas: 'fecha', Ordenes: 'creado', Agenda: 'dia', LavMovs: 'creado' };
+  Asientos: 'fecha', Cotizaciones: 'fecha', Consultas: 'fecha', Vacunas: 'fecha', Ordenes: 'creado', Agenda: 'dia', LavMovs: 'creado', Asistencia: 'dia' };
 const RESP_HIJAS = { VentaDetalle: ['Ventas', 'ventaId'], CompraDetalle: ['Compras', 'compraId'] };
-const RESP_COMPLETAS = ['Productos', 'Clientes', 'Proveedores', 'Mascotas', 'Lavadores', 'PlanCuentas', 'Cuentas', 'Suscripciones', 'Proyectos', 'ProyectoGastos', 'ProyectoProductos'];
+const RESP_COMPLETAS = ['Productos', 'Clientes', 'Proveedores', 'Mascotas', 'Lavadores', 'PlanCuentas', 'Conciliacion', 'Cuentas', 'Suscripciones', 'Proyectos', 'ProyectoGastos', 'ProyectoProductos'];
 const RESP_QUITAR = { Productos: ['foto', 'fotoFecha'], Cuentas: ['clave'], Suscripciones: ['pin'], Pedidos: ['comprobante'] };
 const RESP_POR_DIA = 3;
 function respaldo_(u, d) {
@@ -899,39 +899,69 @@ function respaldo_(u, d) {
   const desde = addMes_(hoy.slice(0, 7), -12) + '-01';
   const cortar = o => { const y = {}; Object.keys(o).forEach(k => { const v = o[k]; y[k] = typeof v === 'string' && v.length > 30000 ? v.slice(0, 30000) : v; }); return y; };
   const quitar = (t, r) => { const q = RESP_QUITAR[t]; if (!q) return cortar(r); const y = Object.assign({}, r); q.forEach(k => { delete y[k]; }); return cortar(y); };
-  const hojas = [], ids = {}, cm = porId_(rows_('Clientes')), pv = porId_(rows_('Proveedores'));
-  RESP_COMPLETAS.forEach(t => { const r = rows_(t); if (r.length) hojas.push({ n: t, filas: r.map(x => quitar(t, x)) }); });
+  const hojas = [], ids = {}, cm = porId_(rows_('Clientes')), pv = porId_(rows_('Proveedores')), um = porId_(rows_('Usuarios')), pm = porId_(rows_('Productos'));
+  const cp = cuentas_(u, {}), sc = {}, sp = {};
+  cp.cobrar.forEach(x => { sc[x.id] = x.total; }); cp.pagar.forEach(x => { sp[x.id] = x.total; });
+  const nom = (m, id) => (m[id] || {}).nombre || '';
+  // Nombres legibles al lado de los códigos internos (al principio de la fila) y saldos de cada cliente y proveedor (al final)
+  const ANTES = {
+    Ventas: r => ({ 'Cliente': nom(cm, r.clienteId), 'Vendedor': nom(um, r.usuarioId) }), Abonos: r => ({ 'Cliente': nom(cm, r.clienteId), 'Cobró': nom(um, r.usuarioId) }),
+    Compras: r => ({ 'Proveedor': nom(pv, r.proveedorId), 'Registró': nom(um, r.usuarioId) }), Pagos: r => ({ 'Proveedor': nom(pv, r.proveedorId), 'Pagó': nom(um, r.usuarioId) }),
+    Gastos: r => ({ 'Registró': nom(um, r.usuarioId) }), Inventario: r => ({ 'Producto': nom(pm, r.productoId), 'Código': (pm[r.productoId] || {}).codigo || '', 'Registró': nom(um, r.usuarioId) }),
+    Mascotas: r => ({ 'Dueño': nom(cm, r.clienteId) }) };
+  const DESPUES = { Clientes: r => ({ 'Saldo por cobrar': sc[r.id] || 0 }), Proveedores: r => ({ 'Saldo por pagar': sp[r.id] || 0 }) };
+  const fila = (t, r) => Object.assign({}, ANTES[t] ? ANTES[t](r) : {}, quitar(t, r), DESPUES[t] ? DESPUES[t](r) : {});
+  RESP_COMPLETAS.forEach(t => { const r = rows_(t); if (r.length) hojas.push({ n: t, filas: r.map(x => fila(t, x)) }); });
   Object.keys(RESP_FECHA).forEach(t => {
     const c = RESP_FECHA[t];
     const r = rows_(t).filter(x => String(x[c] || '') >= desde || ((t === 'Ventas' || t === 'Compras') && !x.anulada && Number(x.saldo) > 0.004));
     ids[t] = new Set(r.map(x => x.id));
-    if (r.length) hojas.push({ n: t, filas: r.map(x => quitar(t, x)) });
+    if (r.length) hojas.push({ n: t, filas: r.map(x => fila(t, x)) });
   });
   Object.keys(RESP_HIJAS).forEach(t => { const h = RESP_HIJAS[t], r = rows_(t).filter(x => ids[h[0]] && ids[h[0]].has(x[h[1]])); if (r.length) hojas.push({ n: t, filas: r.map(cortar) }); });
+  // Quién usa el sistema (sin PIN ni claves)
+  const us = rows_('Usuarios').map(x => ({ 'Nombre': x.nombre, 'Usuario': x.usuario, 'Rol': x.rol, 'Activo': x.activo, 'Sucursal': x.sucursal || '', 'Creado': x.creado || '' }));
+  if (us.length) hojas.push({ n: 'Usuarios', filas: us });
+  // Existencias de hoy con su valor al costo
+  const inv = rows_('Productos').filter(x => x.activo !== false && x.tipo !== 'servicio').map(x => ({ 'Código': x.codigo, 'Producto': x.nombre, 'Categoría': x.categoria, 'Existencia': Number(x.stock) || 0, 'Existencia mínima': Number(x.stockMin) || 0, 'Costo': Number(x.costo) || 0, 'Valor al costo': r2_((Number(x.stock) || 0) * (Number(x.costo) || 0)), 'Precio': Number(x.precio) || 0 }));
+  if (inv.length) { inv.push({ 'Producto': 'TOTAL', 'Existencia': r2_(inv.reduce((a, x) => a + x['Existencia'], 0)), 'Valor al costo': r2_(inv.reduce((a, x) => a + x['Valor al costo'], 0)) }); hojas.push({ n: 'Inventario actual', filas: inv }); }
   const conf = rows_('Config').filter(x => !/^sys|clave|pin|token|hash|salt|secret/i.test(String(x.clave || '')) && String(x.valor || '').length <= 2000);
   if (conf.length) hojas.push({ n: 'Config', filas: conf.map(x => ({ clave: x.clave, valor: x.valor })) });
-  const cp = cuentas_(u, {});
   const sal = l => l.map(x => ({ 'Nombre': x.nombre, 'Teléfono': x.telefono, 'Documentos': x.docs, 'Más antigua': x.antigua, '0-30 días': x.a30, '31-60 días': x.a60, '61-90 días': x.a90, 'Más de 90': x.mas, 'Total': x.total }));
   if (cp.cobrar.length) hojas.push({ n: 'Por cobrar', filas: sal(cp.cobrar) });
   if (cp.pagar.length) hojas.push({ n: 'Por pagar', filas: sal(cp.pagar) });
-  // Movimientos por cliente y por proveedor: cada venta (cargo) y cada abono, con el saldo que va quedando
-  const kardex = (tipo, tercero, docs, pagos, campoId, mapa, nom) => {
-    const por = {};
-    const poner = (id, m) => { if (!id) return; (por[id] = por[id] || []).push(m); };
-    docs.forEach(x => { if (x.anulada || !x[campoId]) return; poner(x[campoId], { f: String(x.fecha || '').slice(0, 10), t: x.fecha || '', doc: (tipo === 'c' ? 'Venta ' : 'Compra ') + (x.numero || ''), det: x.nota || (x.factura ? 'Factura ' + x.factura : ''), cargo: Number(x.total) || 0, abono: 0, metodo: x.metodo || '' }); });
-    pagos.forEach(x => { if (x.anulado || !x[campoId]) return; poner(x[campoId], { f: String(x.fecha || '').slice(0, 10), t: x.fecha || '', doc: tipo === 'c' ? 'Abono' : 'Pago', det: x.nota || '', cargo: 0, abono: Number(x.monto) || 0, metodo: x.metodo || '' }); });
+  // Movimientos por cliente y por proveedor (estado de cuenta). El saldo final de cada uno es siempre el de «Por cobrar» / «Por pagar»:
+  // cada venta o compra entra por su total; lo pagado al momento y lo que ya se abonó entran como abonos; lo demás (mora, ajustes) como cargo.
+  const kardex = (cobrar, docs, pagos, campoId, mapa) => {
+    const tercero = cobrar ? 'Cliente' : 'Proveedor', por = {}, incl = new Set(), apl = {};
+    let seq = 0;
+    const poner = (id, m) => { m.q = ++seq; (por[id] = por[id] || []).push(m); };
+    pagos.forEach(a => { if (!a.anulado) parseJ_(a.aplicado, []).forEach(x => { if (x && x.id) apl[x.id] = r2_((apl[x.id] || 0) + (Number(x.monto) || 0)); }); });
+    docs.forEach(x => {
+      if (x.anulada || !x[campoId]) return;
+      if (!(String(x.fecha || '') >= desde || Number(x.saldo) > 0.004)) return;
+      incl.add(x.id);
+      const f = String(x.fecha || ''), det = x.nota || (x.factura ? 'Factura ' + x.factura : ''), tot = r2_(x.total), docN = (cobrar ? 'Venta ' : 'Compra ') + (x.numero || '');
+      poner(x[campoId], { f: f, doc: docN, det: det, metodo: x.metodo || '', cargo: tot, abono: 0 });
+      const alVender = r2_(tot - (Number(x.saldo) || 0) - (apl[x.id] || 0));
+      if (alVender > 0.004) poner(x[campoId], { f: f, doc: 'Pagado al vender', det: docN, metodo: x.metodo || '', cargo: 0, abono: alVender });
+      else if (alVender < -0.004) poner(x[campoId], { f: f, doc: 'Mora y ajustes', det: docN, metodo: '', cargo: -alVender, abono: 0 });
+    });
+    pagos.forEach(a => {
+      if (a.anulado || !a[campoId]) return;
+      parseJ_(a.aplicado, []).forEach(x => { if (x && incl.has(x.id)) poner(a[campoId], { f: String(a.fecha || ''), doc: cobrar ? 'Abono' : 'Pago', det: (x.numero ? 'Aplicado a ' + x.numero : '') + (a.nota ? ' · ' + a.nota : ''), metodo: a.metodo || '', cargo: 0, abono: r2_(x.monto) }); });
+    });
     const filas = [];
-    Object.keys(por).sort((a, b) => String((mapa[a] || {}).nombre || '').localeCompare(String((mapa[b] || {}).nombre || ''))).forEach(id => {
+    Object.keys(por).sort((a, b) => String(nom(mapa, a)).localeCompare(String(nom(mapa, b)))).forEach(id => {
       let saldo = 0;
-      por[id].sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)).forEach(m => {
+      por[id].sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : a.q - b.q)).forEach(m => {
         saldo = r2_(saldo + m.cargo - m.abono);
-        filas.push({ [tercero]: (mapa[id] || {}).nombre || nom, 'Fecha': m.f, 'Documento': m.doc, 'Detalle': m.det, 'Método': m.metodo, 'Cargo': m.cargo || '', 'Abono': m.abono || '', 'Saldo': saldo });
+        filas.push({ [tercero]: nom(mapa, id) || tercero, 'Fecha': m.f.slice(0, 10), 'Documento': m.doc, 'Detalle': m.det, 'Método': m.metodo, 'Cargo': m.cargo || '', 'Abono': m.abono || '', 'Saldo': saldo });
       });
     });
     return filas;
   };
-  const mc = kardex('c', 'Cliente', rows_('Ventas').filter(v => String(v.fecha || '') >= desde || (Number(v.saldo) > 0.004 && !v.anulada)), rows_('Abonos').filter(a => String(a.fecha || '') >= desde), 'clienteId', cm, 'Cliente');
-  const mp = kardex('p', 'Proveedor', rows_('Compras').filter(v => String(v.fecha || '') >= desde || (Number(v.saldo) > 0.004 && !v.anulada)), rows_('Pagos').filter(a => String(a.fecha || '') >= desde), 'proveedorId', pv, 'Proveedor');
+  const mc = kardex(true, rows_('Ventas'), rows_('Abonos'), 'clienteId', cm), mp = kardex(false, rows_('Compras'), rows_('Pagos'), 'proveedorId', pv);
   if (mc.length) hojas.push({ n: 'Movimientos clientes', filas: mc });
   if (mp.length) hojas.push({ n: 'Movimientos proveedores', filas: mp });
   return { negocio: NEG.lic.negocio, hoy: hoy, desde: desde, hojas: hojas, quedan: RESP_POR_DIA - n - 1 };
