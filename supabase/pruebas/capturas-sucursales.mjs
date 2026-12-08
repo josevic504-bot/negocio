@@ -43,12 +43,13 @@ const vista = async (pg, v) => { await pg.evaluate(v => { cerrarHojas(); ir(v); 
 
 // ---------- Tarea 8: elegir local ----------
 const app = await pagina(tok);
-ok('al entrar, al dueño se le pregunta el local', await app.evaluate(() => S.elegirTienda === true || PILA.some(h => /¿Qué local quieres ver\?/.test(h.el.textContent))));
-await app.evaluate(() => { cerrarHojas(); ACC.cambiarTienda(); }); await app.waitForTimeout(900);
-const hoja0 = await app.evaluate(() => { const h = PILA.length ? PILA[PILA.length - 1].el : null; return h ? h.textContent : ''; });
-ok('la hoja para elegir local', /¿Qué local quieres ver\?/.test(hoja0) && /Sucursal Centro/.test(hoja0) && /Todos los locales/.test(hoja0), hoja0.slice(0, 120));
+ok('al entrar, el dueño está en la principal sin que se le pregunte (1.9.128)', await app.evaluate(() => S.tienda === 'P' && !PILA.some(h => /¿Qué local quieres ver\?/.test(h.el.textContent))));
+await shot(app, '00-dueno-entra-principal');
+await app.evaluate(() => { cerrarHojas(); document.querySelector('.t-pill').click(); }); await app.waitForTimeout(1600);
+const hoja0 = await app.evaluate(() => S.vista + '|' + document.getElementById('main').textContent);
+ok('la píldora lleva al módulo Sucursales con «Ver los datos de un local»', /^sucursales\|/.test(hoja0) && /Ver los datos de un local/.test(hoja0) && /Sucursal Centro/.test(hoja0) && /Todos los locales juntos/.test(hoja0), hoja0.slice(0, 160));
 await shot(app, '02-elegir-local');
-await app.evaluate(() => { cerrarHojas(); aplicarTienda(''); }); await app.waitForTimeout(900);
+await app.evaluate(() => { cerrarHojas(); aplicarTienda(''); ir('inicio'); }); await app.waitForTimeout(1400);
 ok('píldora «Todos los locales»', await app.evaluate(() => /Todos los locales/.test((document.querySelector('.t-pill') || {}).textContent || '')));
 await shot(app, '01-dueno-inicio');
 await vista(app, 'ajustes');

@@ -57,8 +57,12 @@ export default async function ({ app, api, tok, neg, db, ok, shot, vista, pagina
   ok('Enviar trae el botón de escanear', await app.evaluate(() => !!PILA[PILA.length - 1].el.querySelector('[data-se="scan"]')));
   await shot(app, 'r2-07-enviar-escanear'); await app.evaluate(() => cerrarHojas());
   await vista(app, 'reportes'); await app.waitForTimeout(800);
-  ok('Reportes del dueño con los locales', await app.evaluate(() => [...document.querySelectorAll('[data-a="repLocal"]')].map(b => b.textContent).join('|').includes('Sucursal Centro')));
-  await app.evaluate(() => { const b = [...document.querySelectorAll('[data-a="repLocal"]')].find(x => x.dataset.t === 'S1'); b.click(); }); await app.waitForTimeout(1500);
+  await vista(app, 'sucursales'); await app.waitForTimeout(1200);
+  ok('desde Sucursales el dueño pasa a ver la sucursal', await app.evaluate(() => { const b = [...document.querySelectorAll('[data-a="sucVer"]')].find(x => x.dataset.t === 'S1'); if (b) b.click(); return !!b; }));
+  await app.waitForTimeout(1500);
+  ok('queda viendo la sucursal, en Inicio', await app.evaluate(() => S.tienda === 'S1' && S.vista === 'inicio'));
+  await shot(app, 'r4-02-viendo-sucursal');
+  await vista(app, 'reportes'); await app.waitForTimeout(1200);
   await shot(app, 'r2-08-reportes-por-local');
   await app.evaluate(() => aplicarTienda('')); await app.waitForTimeout(900);
   await vista(app, 'inicio'); await app.waitForTimeout(900); await shot(app, 'r2-09-inicio-dueno');
