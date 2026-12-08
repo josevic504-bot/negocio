@@ -409,6 +409,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'abonoSucResolver': return lock_(() => abonoSucResolver_(u, d));
     case 'sucCarga':        return lock_(() => sucCarga_(u, d));
     case 'sucCargaCerrar':  return lock_(() => sucCargaCerrar_(u, d));
+    case 'sucCatalogo':     return sucCatalogo_(u, d);
     case 'sucDesactivar':   return lock_(() => sucDesactivar_(u, d));
     case 'tiendaVisitas':   return tiendaVisitas_(u, d);
     case 'tiendaEnlace':    return lock_(() => tiendaEnlace_(u, d));
@@ -6943,7 +6944,7 @@ function diario_(u, d) {
   const mes = /^\d{4}-\d{2}$/.test(String(d.mes || '')) ? d.mes : hoy_().slice(0, 7);
   const us = porId_(rows_('Usuarios')), cm = porId_(rows_('Clientes')), pv = porId_(rows_('Proveedores'));
   const det = {};
-  const lf = SUC_REQ && /^(P|S\d+)$/.test(String(d.local || '')) ? String(d.local) : '', enL = x => !lf || (x.sucursal || 'P') === lf; // con sucursales: el diario de un local
+  const lf = SUC_REQ && /^(P|S\d+)$/.test(String(d.local || d.tienda || '')) ? String(d.local || d.tienda) : '', enL = x => !lf || (x.sucursal || 'P') === lf; // con sucursales: el diario de un local
   const ventas = rows_('Ventas').filter(v => v.fecha.slice(0, 7) === mes && enL(v));
   ventas.forEach(v => { det[v.id] = []; });
   rows_('VentaDetalle').forEach(x => { if (det[x.ventaId]) det[x.ventaId].push(x.descripcion + (x.cantidad !== 1 ? ' ×' + x.cantidad : '')); });
@@ -8853,6 +8854,15 @@ function sucCarga_(u, d) {
   conLocal_(suc, () => moverStock_(cambios, 'carga inicial', '', u, 'Carga inicial de ' + loc.nombre));
   return { cargados: Object.keys(cambios).length, productos: rows_('Productos') };
 }
+// Catálogo de la principal para la carga inicial (sin costos): la sucursal solo ve lo suyo, pero carga desde aquí
+function sucCatalogo_(u, d) {
+  sucReq_();
+  const suc = String(d.sucursal || ''), loc = sucursalesCfg_().find(x => x.id === suc && x.id !== 'P');
+  if (!loc) throw new Error('Elige la sucursal');
+  if (!esDueno_(u) && !(u.rol === 'admin' && tiendaAsignada_(u, tiendasAct_()) === suc)) throw new Error('La carga inicial la hace el dueño o el encargado de la sucursal');
+  const ex = existSuc_(suc);
+  return conLocal_('', () => rows_('Productos')).filter(p => p.activo && p.tipo === 'producto').map(p => ({ id: p.id, nombre: p.nombre, codigo: p.codigo, categoria: p.categoria, icono: p.icono, opciones: varsDe_(p) ? Object.keys(varsDe_(p)) : [], tiene: ex[p.id] ? Number(ex[p.id].stock) || 0 : 0 }));
+}
 function sucCargaCerrar_(u, d) {
   sucReq_();
   if (!esDueno_(u)) throw new Error('Solo el dueño cierra la carga inicial');
@@ -8872,7 +8882,7 @@ function sucDesactivar_(u, d) {
   if (rows_('AbonosSuc').some(a => a.sucursal === suc && a.estado === 'pendiente')) throw new Error(loc.nombre + ' tiene abonos por confirmar: confírmalos o recházalos primero');
   const nombre = txt_(d.responsable, 80).trim();
   const cli = d.clienteId ? rows_('Clientes').find(c => c.id === d.clienteId) : null;
-  if (!cli && !nombre) throw new Error('Escribe el nombre del responsable');
+  if (!d.ver && !cli && !nombre) throw new Error('Escribe el nombre del responsable');
   // Precio del último envío de cada producto (y opción)
   const precio = {};
   rows_('Traslados').filter(t => t.destino === suc && (t.estado === 'aceptado' || t.estado === 'parcial')).sort((a, b) => String(a.recibidoEl || a.fecha).localeCompare(String(b.recibidoEl || b.fecha)))
@@ -8886,6 +8896,7 @@ function sucDesactivar_(u, d) {
     partes.forEach(([k, q]) => { if (!(q > 0.0005)) return; sale[k] = -q; entra[k] = q; n += q;
       const pr = precio[k] !== undefined ? precio[k] : precio[id] !== undefined ? precio[id] : Number(p.costo) || 0; valor = r2_(valor + q * pr); });
   });
+  if (d.ver) { const dv = cuentaSuc_(suc).saldo; return { valor: valor, unidades: r3_(n), deuda: dv, devuelto: r2_(Math.max(0, Math.min(valor, dv))), saldoCliente: r2_(Math.max(0, dv - valor)) }; } // vista previa: no cambia nada
   if (Object.keys(sale).length) {
     conLocal_(suc, () => moverStock_(sale, 'devolución a la principal', '', u, 'Al desactivar ' + loc.nombre));
     conLocal_('', () => moverStock_(entra, 'devolución de sucursal', '', u, 'Regresa de ' + loc.nombre));
@@ -8941,7 +8952,11 @@ function guardarSucursales_(u, d) {
   lista.forEach(x => {
     const nombre = txt_(x && x.nombre, 40).trim(); if (!nombre) throw new Error('Escribe el nombre de la sucursal');
     const ya = x.id ? out.find(o => o.id === x.id) : null;
-    if (ya) { ya.nombre = nombre; ya.activa = x.activa !== false; }
+    if (ya) {
+      if (ya.activa && x.activa === false && (cuentaSuc_(ya.id).saldo > 0.004 || Object.keys(existSuc_(ya.id)).some(k => Number(existSuc_(ya.id)[k].stock) > 0.0005)))
+        throw new Error(ya.nombre + ' tiene mercadería o deuda: usa «Desactivar» para que regrese a la principal');
+      ya.nombre = nombre; ya.activa = x.activa !== false;
+    }
     else out.push({ id: 'S' + (++n), nombre: nombre, activa: x.activa !== false });
   });
   const reg = { sucursales: JSON.stringify(out) };
