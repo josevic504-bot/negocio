@@ -7,7 +7,7 @@ export default async function ({ app, kev, api, tok, tk, neg, db, ok, shot, vist
   // ---- Dueño: Inicio con la tarjeta y envío ----
   await app.evaluate(() => { cerrarHojas(); aplicarTienda(''); }); await app.waitForTimeout(800);
   await vista(app, 'inicio'); await app.waitForTimeout(800);
-  ok('Inicio del dueño trae la tarjeta Sucursales', await app.evaluate(() => /Sucursales/.test((document.querySelector('.suc-card') || {}).textContent || '')));
+  ok('Inicio del dueño ya no trae la tarjeta Sucursales (ronda 2)', await app.evaluate(() => !document.querySelector('#main .suc-card')));
   await app.evaluate(() => ACC.sucEnviar()); await app.waitForTimeout(1200);
   for (const q of ['Pastillas', 'Aceite']) {
     await app.evaluate(q => { const i = document.getElementById('se-q'); i.value = q; i.dispatchEvent(new Event('input')); }, q); await app.waitForTimeout(250);

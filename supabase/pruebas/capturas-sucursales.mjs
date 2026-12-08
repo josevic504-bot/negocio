@@ -71,6 +71,8 @@ ok('Kevin ve su local en la píldora', await kev.evaluate(() => /Sucursal Centro
 await shot(kev, '04-kevin-inicio');
 globalThis.CAP = { app, kev, api, tok, tk, neg, db, ok, shot, vista, errores };
 if (process.env.PASO9) { const m = await import(process.env.PASO9); await m.default(globalThis.CAP); }
+globalThis.CAP.pagina = pagina;
+if (process.env.PASO10) { const m = await import(process.env.PASO10); await m.default(globalThis.CAP); }
 ok('sin errores de JavaScript', !errores.length, errores.slice(0, 3));
 console.log(`\n${pas} pasadas, ${fal} fallidas`);
 await br.close(); process.exit(fal ? 1 : 0);
