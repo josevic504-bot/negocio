@@ -5705,9 +5705,9 @@ function compras_(u, d) {
       l.push({ id: x.id, numero: x.numero, fecha: f, proveedorId: '', proveedor: nomLocal_('P'), factura: '', total: x.total, saldo: 0, metodo: 'Crédito', anulada: false, nota: x.notaRecibe || x.nota || '', envio: true, sucursal: t,
         detalle: parseJ_(x.items, []).filter(i => i.recibido > 0).map(i => ({ productoId: i.productoId, descripcion: i.nombre + (i.variante ? ' · ' + i.variante : ''), cantidad: i.recibido, costo: i.precio, total: r2_(i.recibido * i.precio) })) });
     });
-  const lista = desc_(l, 'fecha');
+  const lista = desc_(l, 'fecha'), env = l.filter(x => x.envio);
   return { lista: lista.slice(0, 300), n: l.length, recortada: lista.length > 300,
-    resumen: { total: r2_(act.reduce((a, x) => a + x.total, 0)), n: act.length, pendiente: r2_(act.reduce((a, x) => a + x.saldo, 0)) } };
+    resumen: { total: r2_(act.concat(env).reduce((a, x) => a + x.total, 0)), n: act.length + env.length, pendiente: r2_(act.reduce((a, x) => a + x.saldo, 0)) } };
 }
 
 // Sucursales: se trabaja en el local del documento (quien tiene local solo toca los de su local)
@@ -8882,7 +8882,6 @@ function sucDesactivar_(u, d) {
   if (rows_('AbonosSuc').some(a => a.sucursal === suc && a.estado === 'pendiente')) throw new Error(loc.nombre + ' tiene abonos por confirmar: confírmalos o recházalos primero');
   const nombre = txt_(d.responsable, 80).trim();
   const cli = d.clienteId ? rows_('Clientes').find(c => c.id === d.clienteId) : null;
-  if (!d.ver && !cli && !nombre) throw new Error('Escribe el nombre del responsable');
   // Precio del último envío de cada producto (y opción)
   const precio = {};
   rows_('Traslados').filter(t => t.destino === suc && (t.estado === 'aceptado' || t.estado === 'parcial')).sort((a, b) => String(a.recibidoEl || a.fecha).localeCompare(String(b.recibidoEl || b.fecha)))
@@ -8896,6 +8895,7 @@ function sucDesactivar_(u, d) {
     partes.forEach(([k, q]) => { if (!(q > 0.0005)) return; sale[k] = -q; entra[k] = q; n += q;
       const pr = precio[k] !== undefined ? precio[k] : precio[id] !== undefined ? precio[id] : Number(p.costo) || 0; valor = r2_(valor + q * pr); });
   });
+  if (!d.ver && !cli && !nombre && cuentaSuc_(suc).saldo - valor > 0.004) throw new Error('Escribe el nombre del responsable: a su nombre queda lo que falta'); // solo si queda deuda
   if (d.ver) { const dv = cuentaSuc_(suc).saldo; return { valor: valor, unidades: r3_(n), deuda: dv, devuelto: r2_(Math.max(0, Math.min(valor, dv))), saldoCliente: r2_(Math.max(0, dv - valor)) }; } // vista previa: no cambia nada
   if (Object.keys(sale).length) {
     conLocal_(suc, () => moverStock_(sale, 'devolución a la principal', '', u, 'Al desactivar ' + loc.nombre));
