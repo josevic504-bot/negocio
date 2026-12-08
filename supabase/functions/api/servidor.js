@@ -722,6 +722,10 @@ function RECORDATORIOS_(ids) {
         let n = 0; try { n = (JSON.parse(r.items || '[]') || []).reduce((s, x) => s + (Number(x.cantidad) || 1), 0); } catch (e) {}
         if (r.estado === 'cotizar') { out.push({ negocio: o.n, tipo: 'pedidos', titulo: '💐 Te piden precio de un ramo', cuerpo: corto((r.nombre || 'Un cliente') + ' · ' + (n === 1 ? '1 flor' : n + ' flores') + ' · presupuesto ' + money(o.n, r.presupuesto), 140), vista: 'pedidos' }); return; }
         out.push({ negocio: o.n, tipo: 'pedidos', titulo: '🛍️ ¡Nuevo pedido en línea!', cuerpo: corto((r.nombre || 'Un cliente') + ' · ' + (n === 1 ? '1 producto' : n + ' productos') + ' · ' + money(o.n, r.total) + (r.comprobante ? ' · con comprobante de pago' : ''), 140), vista: 'pedidos' });
+      } else if (o.t === 'Traslados' && o.n) { // Sucursales: la principal envió mercadería
+        let n = 0, dest = r.destino; try { n = (JSON.parse(r.items || '[]') || []).reduce((s, x) => s + (Number(x.cantidad) || 0), 0); } catch (e) {}
+        try { const cf = tablaN(o.n, 'Config'), l = JSON.parse((objFila(cf, 'sucursales', 'clave') || {}).valor || '[]'); const x = l.find(y => y.id === r.destino); if (x) dest = x.nombre; } catch (e) {}
+        out.push({ negocio: o.n, tipo: 'sucursales', titulo: '📦 Envío ' + (r.numero || '') + ' para ' + corto(dest || 'la sucursal', 40), cuerpo: corto((n === 1 ? '1 unidad' : n + ' unidades') + ' · ' + money(o.n, r.total) + ' · revísalo y acéptalo', 140), vista: 'sucursales', tag: 'tras-' + r.id });
       } else if (o.t === 'Mensajes' && o.n && r.de === 'cliente') {
         const ch = objFila(tablaN(o.n, 'Chats'), r.chatId);
         out.push({ negocio: o.n, tipo: 'mensajes', titulo: '💬 Mensaje nuevo en tu tienda', cuerpo: corto((ch && ch.nombre ? ch.nombre + ': ' : '') + (r.texto || '📷 Foto'), 140), vista: 'mensajes', tag: 'msg-' + r.chatId });
