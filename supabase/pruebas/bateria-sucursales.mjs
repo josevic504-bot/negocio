@@ -54,5 +54,46 @@ db.T.Licencias.find(l => l.id === N2).giros = 'streaming'; db.T.Licencias.find(l
 r = await api('guardarSucursales', { lista: [{ nombre: 'Centro', activa: true }] }, T2);
 ok('con 2 giros no hay sucursales', !r.ok, r);
 
+// ---------- Tarea 2: existencia por local ----------
+const prod = () => filas('Productos').find(p => p.tipo === 'producto' && p.activo && p.stock >= 5 && !p.variantes && !p.lotes);
+const P0 = Object.assign({}, prod()), PID = P0.id;
+const es = () => filas('ExistSuc').find(x => x.id === 'S1|' + PID);
+await db.aplicar({ ops: [{ t: 'ExistSuc', op: 'ins', n: NID, k: { id: 'S1|' + PID }, row: { id: 'S1|' + PID, productoId: PID, sucursal: 'S1', stock: 5, variantes: '', actualizado: '' } }] });
+const stockP = () => filas('Productos').find(p => p.id === PID).stock;
+const antesP = stockP();
+let bk = (await api('bootstrap', {}, TK)).data;
+ok('Kevin ve la existencia de S1 en bootstrap', bk.productos.find(p => p.id === PID).stock === 5, bk.productos.find(p => p.id === PID).stock);
+const otro = bk.productos.find(p => p.tipo === 'producto' && p.id !== PID && p.activo);
+ok('un producto sin fila en S1 sale con 0 para Kevin', otro && otro.stock === 0, otro && otro.stock);
+r = await api('venta', { items: [{ productoId: PID, cantidad: 1, precio: P0.precio }], metodo: 'Efectivo', recibido: P0.precio }, TK);
+ok('Kevin vende 1', r.ok, r);
+ok('venta en S1 baja solo la existencia de S1', es().stock === 4 && stockP() === antesP, { s1: es().stock, p: stockP(), antesP });
+const kx = filas('Inventario').filter(m => m.productoId === PID).slice(-1)[0];
+ok('el kardex anota la sucursal', kx && kx.sucursal === 'S1' && kx.stock === 4, kx);
+r = await api('venta', { items: [{ productoId: PID, cantidad: 1, precio: P0.precio }], metodo: 'Efectivo', recibido: P0.precio }, TOK);
+ok('dueño en Todos vende de la principal', r.ok && stockP() === antesP - 1 && es().stock === 4, { p: stockP(), s1: es().stock });
+r = await api('venta', { items: [{ productoId: PID, cantidad: 1, precio: P0.precio }], metodo: 'Efectivo', recibido: P0.precio, tienda: 'S1' }, TOK);
+ok('el dueño en S1 vende de S1', r.ok && es().stock === 3 && stockP() === antesP - 1, { p: stockP(), s1: es().stock });
+await api('guardarUsuario', { registro: { nombre: 'Marta', usuario: '99001155', rol: 'admin', tienda: 'S1' }, clave: '5555' }, TOK);
+const TM = (await api('login', { whatsapp: '99001155', pin: '5555' })).data.token;
+const pm = (await api('bootstrap', {}, TM)).data.productos.find(p => p.id === PID);
+r = await api('guardar', { entidad: 'Productos', registro: Object.assign({}, pm, { precio: P0.precio + 5 }) }, TM);
+ok('encargada de S1 edita el precio', r.ok && filas('Productos').find(p => p.id === PID).precio === P0.precio + 5, r);
+ok('y no pisa la existencia de la principal', stockP() === antesP - 1 && es().stock === 3, { p: stockP(), s1: es().stock });
+r = await api('ajusteStock', { id: PID, modo: 'conteo', cantidad: 10, motivo: 'Conteo' }, TM);
+ok('ajuste en S1 deja la existencia de S1 en 10', r.ok && es().stock === 10 && stockP() === antesP - 1, { r, s1: es().stock, p: stockP() });
+r = await api('inventario', {}, TOK);
+const pi = r.ok && r.data.productos.find(p => p.id === PID);
+ok('inventario en Todos trae porLocal', pi && pi.porLocal && pi.porLocal.P === antesP - 1 && pi.porLocal.S1 === 10, pi && pi.porLocal);
+r = await api('inventario', {}, TM);
+ok('inventario de la encargada de S1 trae su existencia y no porLocal', r.ok && r.data.productos.find(p => p.id === PID).stock === 10 && !r.data.productos.find(p => p.id === PID).porLocal);
+lic().beta = '';
+bk = (await api('bootstrap', {}, TOK)).data;
+ok('apagar la función: el dueño ve la existencia de la principal', bk.productos.find(p => p.id === PID).stock === antesP - 1 && !(bk.sucursales || []).length);
+ok('apagar la función conserva ExistSuc', es() && es().stock === 10);
+lic().beta = 'sucursales';
+bk = (await api('bootstrap', {}, TK)).data;
+ok('al encender de nuevo Kevin ve lo mismo', bk.productos.find(p => p.id === PID).stock === 10);
+
 console.log(`\n${pasadas} pasadas, ${fallidas} fallidas`);
 process.exit(fallidas ? 1 : 0);
