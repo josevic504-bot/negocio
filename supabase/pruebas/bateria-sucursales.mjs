@@ -1,6 +1,6 @@
 // Batería: sucursales (función en prueba «sucursales»)
 // Ejecutar: cd supabase/pruebas && node bateria-sucursales.mjs
-import { api, db } from './prueba.mjs';
+import { api, db, srv } from './prueba.mjs';
 let pasadas = 0, fallidas = 0;
 const ok = (n, c, d) => { if (c) { pasadas++; console.log('✓ ' + n); } else { fallidas++; console.log('✗ ' + n + (d !== undefined ? ' → ' + JSON.stringify(d).slice(0, 300) : '')); } return !!c; };
 
@@ -265,6 +265,19 @@ r = await api('cuentas', {}, TOK);
 ok('la cuenta entre locales no aparece en las cuentas por cobrar de clientes', r.ok && !r.data.cobrar.some(c => /Sucursal/.test(c.nombre)));
 rp = await api('reporte', { desde: hoyL, hasta: hoyL }, TOK);
 ok('los abonos entre locales no son ventas ni cobros del reporte', rp.ok && rp.data.kpi.ventas === rpC0.ventas && rp.data.kpi.cobros === rpC0.cobros && rp.data.kpi.gastos === rpC0.gastos, { a: rpC0, d: rp.data.kpi });
+
+// ---------- Tarea 7: datos, respaldo y aviso del Panel ----------
+r = await api('misDatos', {}, TOK);
+ok('misDatos trae ExistSuc, Traslados y AbonosSuc', r.ok && (r.data.ExistSuc || []).length && (r.data.Traslados || []).length && (r.data.AbonosSuc || []).length, r.ok && Object.keys(r.data));
+await db.aplicar({ props: { PANEL_CLAVE: 'clave-panel' } });
+const PT = (await srv.atender({ action: 'panelLogin', data: { clave: 'clave-panel' } })).data.token;
+r = await srv.atender({ action: 'panelBeta', panel: PT, data: { clave: 'sucursales', id: NID, on: false } });
+ok('el Panel avisa al apagar con existencia en sucursal', r.ok && /existencia en sucursales/.test(r.data.aviso || ''), r);
+ok('y la función queda apagada', !String(lic().beta).includes('sucursales'));
+r = await srv.atender({ action: 'panelBeta', panel: PT, data: { clave: 'sucursales', id: NID, on: true } });
+ok('al encender no hay aviso', r.ok && !r.data.aviso, r.data);
+r = await api('borrarDatos', { confirmar: 'Moto Repuestos Javi', pin: '1234', alcance: 'todo' }, TOK);
+ok('borrarDatos vacía las tablas de sucursales', r.ok && !filas('ExistSuc').length && !filas('Traslados').length && !filas('AbonosSuc').length, r);
 
 console.log(`\n${pasadas} pasadas, ${fallidas} fallidas`);
 process.exit(fallidas ? 1 : 0);
