@@ -1909,7 +1909,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.130';
+const APP_VER = '1.9.131';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -10874,7 +10874,7 @@ function formUsuario(u) {
 function sucAjHTML() {
   const l = S.sucursales && S.sucursales.length ? S.sucursales : [{ id: 'P', nombre: 'Principal' }];
   return `<p class="sm mut" style="margin:0 0 10px">Cada local lleva su existencia, sus clientes y su caja. Para que alguien trabaje en una sucursal, asígnale el local en Usuarios.</p>
-    <div class="list" id="suc-l">${l.map(x => `<div class="li" data-id="${x.id}" style="flex-wrap:wrap"><div class="av t-morado" style="font-size:18px">${x.id === 'P' ? '🏠' : '📍'}</div><div class="tx" style="flex:1"><input class="suc-n" value="${esc(x.nombre)}" maxlength="40" aria-label="Nombre del local"></div>${x.id === 'P' ? '<small class="mut">Principal</small>' : `<div class="row" style="gap:6px;flex-wrap:wrap;width:100%;padding-left:52px;margin-top:6px">${x.cargaCerrada ? `<button type="button" class="btn sm ghost" data-a="sucCargaAbrir" data-id="${x.id}">Abrir carga inicial</button>` : `<button type="button" class="btn sm" data-a="sucCarga" data-id="${x.id}">📥 Carga inicial</button><button type="button" class="btn sm ghost" data-a="sucCargaCerrar" data-id="${x.id}">Cerrar carga</button>`}<button type="button" class="btn sm bad" data-a="sucDesactivar" data-id="${x.id}">Desactivar</button></div>`}</div>`).join('')}</div>
+    <div class="list" id="suc-l">${l.map(x => `<div class="li" data-id="${x.id}" style="flex-wrap:wrap"><div class="av t-morado" style="font-size:18px">${x.id === 'P' ? '🏠' : '📍'}</div><div class="tx" style="flex:1"><input class="suc-n" value="${esc(x.nombre)}" maxlength="40" aria-label="Nombre del local"></div>${x.id === 'P' ? '<small class="mut">Principal</small>' : `<div class="row" style="gap:6px;flex-wrap:wrap;width:100%;padding-left:52px;margin-top:6px">${x.cargaCerrada ? `<button type="button" class="btn sm ghost" data-a="sucCargaAbrir" data-id="${x.id}">Abrir carga inicial</button>` : `<button type="button" class="btn sm" data-a="sucCarga" data-id="${x.id}">📥 Carga inicial</button><button type="button" class="btn sm ghost" data-a="sucCargaCerrar" data-id="${x.id}">Cerrar carga</button>`}<button type="button" class="btn sm" data-a="sucSaldoIni" data-id="${x.id}">💰 Saldo inicial</button><button type="button" class="btn sm bad" data-a="sucDesactivar" data-id="${x.id}">Desactivar</button></div>`}</div>`).join('')}</div>
     ${(() => { const max = S.maxSuc === undefined ? 1 : S.maxSuc, usa = l.filter(x => x.id !== 'P').length; // el límite lo pone Molina desde el Panel
       return `<p class="xs mut" style="margin:10px 2px 0">Tu negocio puede tener <b>${max} ${max === 1 ? 'sucursal' : 'sucursales'}</b> · usas ${usa}.</p>` + (usa < max ? `<label class="fld" style="margin-top:8px"><span>Nueva sucursal</span><input id="suc-nueva" placeholder="Ej. Sucursal Centro" maxlength="40"></label>`
         : `<div class="aviso info sm" style="margin-top:8px">${ic('info', 18)}<div><small>Para tener más sucursales, escríbenos a Molina Soluciones Digitales por WhatsApp (3313-0265).</small></div></div>`); })()}
@@ -10912,7 +10912,7 @@ R.sucursales = async () => {
       <div class="td-g" style="margin-bottom:16px">${verBtn('P', '🏠', secNom('P'), 'Tu tienda principal')}${(S.sucursales || []).filter(x => x.id !== 'P').map(x => verBtn(x.id, '📍', x.nombre, 'Ver sus datos')).join('')}${verBtn('', '🏬', 'Todos los locales juntos', 'Ventas, caja e inventario sumados')}</div>
       <div class="kpis"><div class="kpi" style="--k:#e0243e"><small>Te deben las sucursales</small><b class="n">${money(deben)}</b><i>${cs.length === 1 ? '1 sucursal' : cs.length + ' sucursales'}</i></div><div class="kpi" style="--k:#d98a00"><small>Abonos por confirmar</small><b class="n">${money(pend)}</b><i>${(n => n === 1 ? '1 abono' : n + ' abonos')(cs.reduce((a, c) => a + c.abonosPend.length, 0))}</i></div></div>
       ${cs.map(c => `<div class="suc-card" style="margin-bottom:12px"><div class="suc-row sp"><div class="suc-row"><div class="suc-emo">📍</div><div><b>${esc(c.nombre)}</b><div class="xs mut">${esc(S.usuarios.filter(u => u.sucursal === c.id && u.activo).map(u => u.nombre).join(', ') || 'Sin usuarios asignados')}</div></div></div><b class="n">${money(c.saldo)}</b></div>
-        <div style="margin-top:8px">${c.abonosPend.map(abPend).join('')}${c.traslados.slice(0, 4).map(t => `<div class="suc-ln" data-a="sucVerEnvio" data-id="${t.id}"><div class="tx">Envío ${esc(t.numero)}<small>${esc(fFechaC(t.fecha))} · ${cant(unidades(t))} unidades</small></div>${bdg(ESTADO_TR, t.estado)} <b class="n">${money(t.total)}</b></div>`).join('')}</div></div>`).join('')}
+        <div style="margin-top:8px">${c.saldoIni ? `<div class="suc-ln"><div class="tx">Saldo inicial<small>Lo que ya debía antes del programa</small></div><b class="n">${money(c.saldoIni)}</b></div>` : ''}${c.abonosPend.map(abPend).join('')}${c.traslados.slice(0, 4).map(t => `<div class="suc-ln" data-a="sucVerEnvio" data-id="${t.id}"><div class="tx">Envío ${esc(t.numero)}<small>${esc(fFechaC(t.fecha))} · ${cant(unidades(t))} unidades</small></div>${bdg(ESTADO_TR, t.estado)} <b class="n">${money(t.total)}</b></div>`).join('')}</div></div>`).join('')}
       <button class="btn pri big" data-a="sucEnviar">📦 Enviar mercadería a una sucursal</button>`;
     return;
   }
@@ -10921,7 +10921,7 @@ R.sucursales = async () => {
     <div class="kpis"><div class="kpi" style="--k:#e0243e"><small>Debes a la principal</small><b class="n">${money(c.saldo)}</b></div><div class="kpi" style="--k:#d98a00"><small>Por confirmar</small><b class="n">${money(c.porConfirmar)}</b></div></div>
     <button class="btn pri big" data-a="sucAbonar" style="margin-bottom:14px">Registrar abono a la principal</button>
     ${S.user.rol === 'admin' && !((S.sucursales || []).find(x => x.id === tiendaFija()) || {}).cargaCerrada ? `<div class="suc-card" style="margin-bottom:14px"><div class="suc-row"><div class="suc-emo" style="background:#dff3e6">📥</div><div style="flex:1"><b>Carga inicial</b><div class="xs mut">La mercadería que ya tenías antes de usar el programa. No crea deuda con la principal.</div></div><button class="btn" data-a="sucCarga" data-id="${esc(tiendaFija())}">Cargar</button></div></div>` : ''}
-    <div class="sec-t"><h3>Movimientos</h3></div><div class="panel">${c.movimientos.length ? c.movimientos.map(x => `<div class="suc-ln"><div class="tx">${x.tipo === 'envío' ? 'Envío ' + esc(x.numero) + ' aceptado' : 'Abono ' + esc(x.metodo)}<small>${esc(fFechaC(x.fecha))}${x.motivo ? ' · ' + esc(x.motivo) : ''}</small></div>${x.tipo === 'abono' ? bdg(ESTADO_AB, x.estado) : ''}<b class="n ${x.tipo === 'abono' && x.estado === 'confirmado' ? 'pos' : ''}">${x.tipo === 'envío' ? '+ ' : '− '}${money(x.monto)}</b></div>`).join('') : '<div class="empty">Todavía no hay movimientos</div>'}</div>`;
+    <div class="sec-t"><h3>Movimientos</h3></div><div class="panel">${c.movimientos.length ? c.movimientos.map(x => `<div class="suc-ln"><div class="tx">${x.tipo === 'envío' ? 'Envío ' + esc(x.numero) + ' aceptado' : x.tipo === 'saldo inicial' ? 'Saldo inicial' : 'Abono ' + esc(x.metodo)}<small>${x.fecha ? esc(fFechaC(x.fecha)) : ''}${x.motivo ? ' · ' + esc(x.motivo) : ''}</small></div>${x.tipo === 'abono' ? bdg(ESTADO_AB, x.estado) : ''}<b class="n ${x.tipo === 'abono' && x.estado === 'confirmado' ? 'pos' : ''}">${x.tipo === 'abono' ? '− ' : '+ '}${money(x.monto)}</b></div>`).join('') : '<div class="empty">Todavía no hay movimientos</div>'}</div>`;
 };
 ACC.sucTab = el => { S.f.sucT = el.dataset.k; R.sucursales(); };
 const sucRefrescar = () => { S.inicio = null; if (S.vista === 'sucursales') R.sucursales(); else if (S.vista === 'inicio') render(); };
@@ -11054,6 +11054,18 @@ ACC.sucCarga = async el => {
     if (!st.items.length) throw new Error('Agrega los productos de la carga');
     const r = await api('sucCarga', { sucursal: suc, items: st.items.map(i => ({ productoId: i.id, cantidad: num(i.cantidad) })) });
     h.cerrar(); toast(r.cargados + ' productos cargados en ' + nom, 'ok'); recargarLocal(); sucRefrescar();
+  } }]);
+};
+// Saldo inicial: lo que la sucursal ya le debía a la principal antes de usar el programa
+ACC.sucSaldoIni = async el => {
+  const suc = el.dataset.id, nom = secNom(suc), cs = await api('cuentasSuc', {}), c = cs.find(x => x.id === suc) || { saldoIni: 0, saldo: 0 };
+  const h = hoja({ titulo: 'Saldo inicial · ' + esc(nom), html: `<p class="sm mut" style="margin:0 0 10px">Lo que <b>${esc(nom)}</b> ya le debía a la principal antes de usar el programa. Se suma a su cuenta: en la sucursal sale como lo que debe y aquí como lo que te debe.</p>
+    <label class="fld"><span>¿Cuánto debe?</span><input id="si-m" inputmode="decimal" value="${c.saldoIni ? esc(String(c.saldoIni)) : ''}" placeholder="0.00"></label>
+    <div class="kv"><div><small>Saldo de la cuenta ahora</small>${money(c.saldo)}</div><div><small>Saldo inicial puesto</small>${money(c.saldoIni || 0)}</div></div>
+    <p class="xs mut">Si te equivocas, vuelve aquí y corrígelo: se cambia el saldo inicial, no se suma otro.</p>` });
+  h.botones([{ t: 'Guardar saldo inicial', cls: 'pri', fn: async () => {
+    const v = $('#si-m', h.el).value.trim(), m = v ? num(v) : 0; if (!(m >= 0)) throw new Error('Escribe un monto válido');
+    const r = await api('sucSaldoInicial', { sucursal: suc, monto: r2(m) }); h.cerrar(); toast(nom + ' ahora debe ' + money(r.saldo), 'ok'); sucRefrescar();
   } }]);
 };
 ACC.sucCargaCerrar = async el => { if (!(await confirmar('Al cerrar la carga inicial de ' + secNom(el.dataset.id) + ', ya no se podrá agregar mercadería sin crear deuda (solo por envíos). La puedes volver a abrir. ¿Cerrar?', { si: 'Cerrar carga' }))) return; S.sucursales = await api('sucCargaCerrar', { sucursal: el.dataset.id }); guardarCache(); toast('Carga inicial cerrada', 'ok'); R.sucursales(); };

@@ -411,6 +411,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'sucCargaCerrar':  return lock_(() => sucCargaCerrar_(u, d));
     case 'sucCatalogo':     return sucCatalogo_(u, d);
     case 'sucDesactivar':   return lock_(() => sucDesactivar_(u, d));
+    case 'sucSaldoInicial': return lock_(() => sucSaldoInicial_(u, d));
     case 'tiendaVisitas':   return tiendaVisitas_(u, d);
     case 'tiendaEnlace':    return lock_(() => tiendaEnlace_(u, d));
     case 'pendientes':      return pendientes_(u, d);
@@ -8795,12 +8796,14 @@ function trasladoAnular_(u, d) {
 }
 // Cuenta de una sucursal con la principal: lo aceptado de los envíos menos los abonos confirmados
 function cuentaSuc_(suc) {
+  const cfgS = (parseJ_(config_().sucursales, []) || []).find(x => x && x.id === suc) || {}, si = r2_(Number(cfgS.saldoIni) || 0); // saldo con el que empezó la cuenta (lo pone el dueño)
   const tr = rows_('Traslados').filter(t => t.destino === suc && (t.estado === 'aceptado' || t.estado === 'parcial'));
   const ab = rows_('AbonosSuc').filter(a => a.sucursal === suc);
   const conf = ab.filter(a => a.estado === 'confirmado'), pend = ab.filter(a => a.estado === 'pendiente');
   const movs = tr.map(t => ({ tipo: 'envío', id: t.id, fecha: t.recibidoEl || t.fecha, numero: t.numero, monto: t.total, estado: t.estado }))
-    .concat(ab.map(a => ({ tipo: 'abono', id: a.id, fecha: a.fecha, monto: a.monto, metodo: a.metodo, estado: a.estado, nota: a.nota, motivo: a.motivo, foto: a.foto })));
-  return { saldo: r2_(tr.reduce((s, t) => s + t.total, 0) - conf.reduce((s, a) => s + a.monto, 0)), porConfirmar: r2_(pend.reduce((s, a) => s + a.monto, 0)),
+    .concat(ab.map(a => ({ tipo: 'abono', id: a.id, fecha: a.fecha, monto: a.monto, metodo: a.metodo, estado: a.estado, nota: a.nota, motivo: a.motivo, foto: a.foto })))
+    .concat(si ? [{ tipo: 'saldo inicial', id: 'SI', fecha: cfgS.saldoIniFecha || '', monto: si, estado: 'aceptado' }] : []);
+  return { saldoIni: si, saldo: r2_(si + tr.reduce((s, t) => s + t.total, 0) - conf.reduce((s, a) => s + a.monto, 0)), porConfirmar: r2_(pend.reduce((s, a) => s + a.monto, 0)),
     abonosPend: pend.map(a => Object.assign({}, a)), movimientos: desc_(movs, 'fecha').slice(0, 60) };
 }
 function cuentasSuc_(u, d) {
@@ -8814,6 +8817,15 @@ function cuentasSuc_(u, d) {
   });
 }
 const METODOS_SUC = ['Efectivo', 'Transferencia', 'Tigo Money'];
+// Saldo inicial: lo que la sucursal ya le debía a la principal antes de usar el programa (solo el dueño; se puede corregir)
+function sucSaldoInicial_(u, d) {
+  sucReq_();
+  if (!esDueno_(u)) throw new Error('Solo el dueño pone el saldo inicial de una sucursal');
+  const suc = String(d.sucursal || ''); if (!sucursalesCfg_().some(x => x.id === suc && x.id !== 'P')) throw new Error('Elige la sucursal');
+  const m = Number(d.monto); if (d.monto === '' || d.monto === null || !isFinite(m) || m < 0 || m > 1e9) throw new Error('Escribe un monto válido (0 o más)');
+  sucCfgSet_(suc, { saldoIni: r2_(m), saldoIniFecha: ahora_(), saldoIniPor: u.id });
+  return cuentaSuc_(suc);
+}
 // La sucursal abona a la principal: queda por confirmar (en efectivo sale de su caja desde ya)
 function abonoSucCrear_(u, d) {
   sucReq_();
@@ -9005,7 +9017,7 @@ function tiendaAsignada_(u, act) {
 // Encargado de tienda: administrador con una tienda asignada. Administra solo esa tienda ('' = no es encargado)
 function encargado_(u) { return u && u.rol === 'admin' ? tiendaAsignada_(u, tiendasAct_()) : ''; }
 // Lo que solo hace el dueño del negocio (afecta a todo el negocio, a la licencia o a la contabilidad)
-const SOLO_DUENO = ['guardarSucursales', 'sucDesactivar', 'sucCargaCerrar', 'clienteLocal', 'borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'respaldo', 'respCorreoPedir', 'respCorreoConfirmar', 'respCorreoApagar', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
+const SOLO_DUENO = ['guardarSucursales', 'sucSaldoInicial', 'sucDesactivar', 'sucCargaCerrar', 'clienteLocal', 'borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'respaldo', 'respCorreoPedir', 'respCorreoConfirmar', 'respCorreoApagar', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
   'contratoVer', 'contratoFirmar', 'diario', 'historial', 'guardarDistribucion', 'anularDistribucion', 'guardarSAR', 'libroSAR',
   'contabilidad', 'contabPlan', 'guardarCuenta', 'guardarMapeo', 'guardarAsiento', 'anularAsiento', 'cerrarPeriodo', 'guardarConcil'];
 // Lo que la sucursal no hace: es de la principal (proyectos, pedidos y tienda en línea)
