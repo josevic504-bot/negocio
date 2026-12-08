@@ -27,12 +27,23 @@ r = await api('trasladoRecibir', { id: T1.id }, TM);
 ok('la sucursal recibe el envío E-0001', r.ok && es(A.id).stock === 4, r);
 
 // ---------- 1: productos ----------
-r = await api('guardar', { entidad: 'Productos', registro: { nombre: 'Llanta nueva', precio: 50, costo: 20, tipo: 'producto' } }, TM);
-ok('la sucursal no crea productos', !r.ok && /principal/i.test(r.error || ''), r);
-r = await api('importarProductos', { filas: [{ nombre: 'X', precio: 1 }] }, TM);
-ok('la sucursal no importa productos', !r.ok, r);
-r = await api('compra', { proveedorId: '', metodo: 'Efectivo', items: [{ nuevo: true, nombre: 'Algo nuevo', cantidad: 1, costo: 5, precio: 9 }] }, TM);
-ok('la sucursal no crea productos dentro de una compra', !r.ok, r);
+// Ronda 3 (Vic: «que sí pueda crear sus productos en la sucursal»): lo que crea es solo de ella
+r = await api('guardar', { entidad: 'Productos', registro: { nombre: 'Llanta nueva', precio: 50, costo: 20, tipo: 'producto', stock: 3, codigo: 'SUC-LL1' } }, TM);
+const LL = r.ok && r.data;
+ok('la sucursal crea su producto, solo de ella, con su existencia', LL && prodP(LL.id).sucursal === 'S1' && es(LL.id) && es(LL.id).stock === 3 && !Number(prodP(LL.id).stock), r);
+ok('la sucursal ve su producto', (await api('bootstrap', {}, TM)).data.productos.some(p => p.id === LL.id));
+ok('la principal no lo ve', !(await api('bootstrap', { tienda: 'P' }, TOK)).data.productos.some(p => p.id === LL.id));
+ok('el dueño lo ve al entrar a la sucursal', (await api('bootstrap', { tienda: 'S1' }, TOK)).data.productos.some(p => p.id === LL.id));
+r = await api('guardar', { entidad: 'Productos', registro: { id: LL.id, nombre: 'Llanta 90/90', precio: 55, costo: 22, sucursal: '' } }, TM);
+ok('la sucursal edita todo de lo suyo (y no lo puede pasar a la principal)', r.ok && prodP(LL.id).nombre === 'Llanta 90/90' && prodP(LL.id).precio === 55 && prodP(LL.id).costo === 22 && prodP(LL.id).sucursal === 'S1', r.ok ? prodP(LL.id) : r);
+r = await api('guardar', { entidad: 'Productos', registro: { nombre: 'Copia', precio: 5, costo: 1, tipo: 'producto', codigo: A.codigo } }, TM);
+ok('no crea un producto con el código de uno de la principal', !r.ok && /principal/.test(r.error || ''), r);
+r = await api('importarProductos', { filas: [{ nombre: 'Casco abierto', categoria: 'Cascos', precio: 900, costo: 500, codigo: 'SUC-CA1', existencia: 2 }] }, TM);
+const CA = filas('Productos').find(p => p.codigo === 'SUC-CA1');
+ok('la sucursal carga sus productos desde Excel', r.ok && CA && CA.sucursal === 'S1' && es(CA.id) && es(CA.id).stock === 2, r.ok ? CA : r);
+r = await api('compra', { proveedorId: '', metodo: 'Efectivo', items: [{ nuevo: { nombre: 'Guantes moto', codigo: 'SUC-GU1' }, cantidad: 4, costo: 50, precio: 120 }] }, TM);
+const GU = filas('Productos').find(p => p.codigo === 'SUC-GU1');
+ok('la sucursal crea productos dentro de una compra', r.ok && GU && GU.sucursal === 'S1' && es(GU.id) && es(GU.id).stock === 4, r.ok ? GU : r);
 r = await api('guardar', { entidad: 'Productos', registro: { id: A.id, nombre: 'Otro nombre', precio: 999, costo: 1, precioSuc: 120 } }, TM);
 ok('la encargada guarda el precio de su sucursal', r.ok && es(A.id).precio === 120, r.ok ? es(A.id) : r);
 ok('y no cambia nombre, costo ni precio de la principal', prodP(A.id).nombre === A.nombre && prodP(A.id).precio === A.precio && prodP(A.id).costo === A.costo, prodP(A.id));
@@ -134,11 +145,11 @@ ok('no se desactiva con un abono por confirmar', !r.ok && /confirmar/i.test(r.er
 await api('abonoSucResolver', { id: filas('AbonosSuc').slice(-1)[0].id, aceptar: true }, TOK);
 r = await api('sucDesactivar', { id: 'S1', responsable: 'Marta' }, TM);
 ok('la encargada no desactiva', !r.ok);
-for (const id of [A.id, B.id]) await api('ajusteStock', { id, modo: 'conteo', cantidad: 0, motivo: 'Se dañó' }, TM); // así queda deuda después de devolver
+for (const id of [A.id, B.id, LL.id, CA.id]) await api('ajusteStock', { id, modo: 'conteo', cantidad: 0, motivo: 'Se dañó' }, TM); // así queda deuda después de devolver
 const deuda = (await api('cuentasSuc', {}, TOK)).data[0].saldo; // 400 + 50 - 20
 const sA = es(A.id).stock, sB = es(B.id).stock, sC = es(C.id).stock;
 const pA = prodP(A.id).stock, pB = prodP(B.id).stock, pC = prodP(C.id).stock;
-const valor = sA * 100 + sB * (Number(prodP(B.id).costo) || 0) + sC * 50;
+const valor = sA * 100 + sB * (Number(prodP(B.id).costo) || 0) + sC * 50 + [LL, CA, GU].reduce((t, p) => t + ((es(p.id) || {}).stock || 0) * (Number(prodP(p.id).costo) || 0), 0); // lo suyo, al costo
 r = await api('sucDesactivar', { id: 'S1' }, TOK);
 ok('con deuda que queda, pide el nombre del responsable', !r.ok && /responsable/.test(r.error || ''), r);
 r = await api('sucDesactivar', { id: 'S1', ver: true }, TOK);
@@ -156,6 +167,7 @@ ok('lo que falta queda como cliente deudor en la principal', resto > 0 && vc && 
 ok('ese saldo no suma a las ventas del mes', !(await api('inicio', {}, TOK)).data.hoy || (await api('reporte', {}, TOK)).ok);
 ok('la cuenta de la sucursal queda en 0', filas('AbonosSuc').filter(a => a.sucursal === 'S1' && a.estado === 'confirmado').reduce((s, a) => s + a.monto, 0) > 0
   && (() => { const tr = filas('Traslados').filter(t => t.destino === 'S1' && ['aceptado', 'parcial'].includes(t.estado)).reduce((s, t) => s + t.total, 0); const ab = filas('AbonosSuc').filter(a => a.sucursal === 'S1' && a.estado === 'confirmado').reduce((s, a) => s + a.monto, 0); return Math.abs(tr - ab) < 0.01; })());
+ok('lo que creó la sucursal pasa a la principal', [LL.id, CA.id, GU.id].every(id => !prodP(id).sucursal));
 ok('S1 queda desactivada', !(await api('bootstrap', {}, TOK)).data.sucursales.some(s => s.id === 'S1'));
 r = await api('sucDesactivar', { id: 'S1', responsable: 'Marta' }, TOK);
 ok('no se desactiva dos veces', !r.ok);
