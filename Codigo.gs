@@ -2639,7 +2639,7 @@ function cotResumen_() {
 // El anticipo entra a caja como un abono (sin venta todavía) ligado a la orden o encargo
 function anticipoRegistrar_(u, monto, clienteId, nota, ref, metodo, d) {
   metodo = ['Efectivo','Tarjeta','Transferencia'].indexOf(metodo) >= 0 ? metodo : 'Efectivo';
-  const act = girosActivos_(); // con varias tiendas, el anticipo entra a la caja de la tienda donde se recibió
+  const act = tiendasAct_(); // con varias tiendas, el anticipo entra a la caja de la tienda donde se recibió
   upsert_('Abonos', { fecha: ahora_(), clienteId: clienteId || '', monto: r2_(monto), metodo: metodo, aplicado: '[]', usuarioId: u.id, nota: txt_(nota, 200), anulado: false, ref: ref,
     sucursal: act.length > 1 ? (tiendaReq_(u, d || {}) || act[0]) : '' });
 }
@@ -5204,7 +5204,7 @@ function venta_(u, d, interno) {
     id: newId_('VentaDetalle') + k, ventaId: venta.id, productoId: i.productoId, descripcion: i.descripcion,
     cantidad: i.cantidad, precio: r2_(i.precio), costo: r4_(i.costo || 0), total: r2_(i.cantidad * i.precio), serie: i.serie || '', garantia: i.garantia || '', giro: gl[k] || gDom
   }));
-  if (girosActivos_(cfg).length > 1) venta.sucursal = ed && ed.tienda ? ed.tienda : tiendaReq_(u, d) || gDom;
+  if (tiendasAct_(cfg).length > 1) venta.sucursal = ed && ed.tienda ? ed.tienda : tiendaReq_(u, d) || (girosActivos_(cfg).length > 1 ? gDom : 'P'); // con sucursales, el dueño en «Todos» vende en la principal
   appendRows_('Ventas', [venta]);
   appendRows_('VentaDetalle', detalle);
   usoRec.forEach(y => { const rc = rows_('Ventas').find(x => x.id === y.id); upsert_('Ventas', { id: y.id, usado: r2_((Number(rc.usado) || 0) + y.m) }); });
@@ -5262,7 +5262,7 @@ function ventas_(u, d) {
   v.forEach(x => { x.detalle = []; ids[x.id] = x; });
   rows_('VentaDetalle').forEach(det => { if (ids[det.ventaId]) ids[det.ventaId].detalle.push(det); });
   const t = tiendaReq_(u, d);
-  if (t) { const act = girosActivos_(), tv = tiendasVentas_(v, [].concat.apply([], v.map(x => x.detalle)), act); v = v.filter(x => tv[x.id] === t); }
+  if (t) { const act = tiendasAct_(), tv = tiendasVentas_(v, [].concat.apply([], v.map(x => x.detalle)), act); v = v.filter(x => tv[x.id] === t); }
   // Ventas editadas: la versión anterior va dentro de la corregida y no se lista aparte
   v.forEach(x => { if (x.corrige && ids[x.corrige]) x.anterior = Object.assign({}, ids[x.corrige], { anterior: undefined }); });
   v = v.filter(x => !x.corregida);
@@ -5492,7 +5492,7 @@ function abono_(u, d) {
     resta = r2_(resta - x);
   });
   const metodo = ['Efectivo','Tarjeta','Transferencia'].indexOf(d.metodo) >= 0 ? d.metodo : 'Efectivo';
-  const a = upsert_('Abonos', { fecha: ahora_(), clienteId: cli.id, monto: monto, metodo: metodo, aplicado: JSON.stringify(aplicado), usuarioId: u.id, nota: txt_(d.nota, 200), anulado: false, sucursal: tiendaReq_(u, d) || (girosActivos_().length > 1 ? girosActivos_()[0] : '') });
+  const a = upsert_('Abonos', { fecha: ahora_(), clienteId: cli.id, monto: monto, metodo: metodo, aplicado: JSON.stringify(aplicado), usuarioId: u.id, nota: txt_(d.nota, 200), anulado: false, sucursal: tiendaReq_(u, d) || (tiendasAct_().length > 1 ? tiendasAct_()[0] : '') });
   if (moraV) { const pl = parseJ_(rows_('Ventas').find(v => v.id === moraV.id).plazo, {}); (pl.moras || []).forEach(m => { if (!m.ab && moraQ.some(q => q.n === m.n)) m.ab = a.id; }); upsert_('Ventas', { id: moraV.id, plazo: JSON.stringify(pl) }); }
   return { abono: a, saldo: saldosClientes_()[cli.id] || 0 };
 }
@@ -5593,7 +5593,7 @@ function compra_(u, d) {
     id: newId_('Compras'), numero: siguiente_('C'), fecha: fecha, proveedorId: prov ? prov.id : '', factura: txt_(d.factura, 40),
     total: total, saldo: metodo === 'Crédito' ? total : 0, metodo: metodo, usuarioId: u.id, anulada: false, nota: txt_(d.nota, 200), proyectoId: pj ? pj.id : ''
   };
-  if (girosActivos_().length > 1) c.sucursal = tiendaReq_(u, d) || girosActivos_()[0];
+  if (tiendasAct_().length > 1) c.sucursal = tiendaReq_(u, d) || tiendasAct_()[0];
   appendRows_('Compras', [c]);
   items.forEach(i => { if (i.paquete && !pj && Number(i.p.paquete) !== i.paquete) upsert_('Productos', { id: i.p.id, paquete: i.paquete }); }); // la próxima compra ya sugiere ese tamaño
   appendRows_('CompraDetalle', items.map((i, k) => ({ id: newId_('CompraDetalle') + k, compraId: c.id, productoId: i.p.id, descripcion: i.p.nombre + (i.vk ? ' (' + i.vk + ')' : '') + (i.paquete ? ' · ' + fmtPaq_(i.cantidad, i.paquete) : ''),
@@ -5641,7 +5641,7 @@ function compras_(u, d) {
   const r = rango_(d);
   let l = rows_('Compras').filter(x => (!r.desde || x.fecha >= r.desde) && (!r.hasta || x.fecha <= r.hasta));
   if (d.proveedorId) l = l.filter(x => x.proveedorId === d.proveedorId);
-  const t = tiendaReq_(u, d); if (t) { const act = girosActivos_(); l = l.filter(x => tiendaDoc_(x, act) === t); }
+  const t = tiendaReq_(u, d); if (t) { const act = tiendasAct_(); l = l.filter(x => tiendaDoc_(x, act) === t); }
   const ids = {};
   l.forEach(x => { x.detalle = []; ids[x.id] = x; });
   rows_('CompraDetalle').forEach(x => { if (ids[x.compraId]) ids[x.compraId].detalle.push(x); });
@@ -5717,7 +5717,7 @@ function pago_(u, d) {
     resta = r2_(resta - x);
   });
   const metodo = ['Efectivo','Tarjeta','Transferencia'].indexOf(d.metodo) >= 0 ? d.metodo : 'Efectivo';
-  const p = upsert_('Pagos', { fecha: ahora_(), proveedorId: pr.id, monto: monto, metodo: metodo, aplicado: JSON.stringify(aplicado), usuarioId: u.id, nota: txt_(d.nota, 200), anulado: false, sucursal: tiendaReq_(u, d) || (girosActivos_().length > 1 ? girosActivos_()[0] : '') });
+  const p = upsert_('Pagos', { fecha: ahora_(), proveedorId: pr.id, monto: monto, metodo: metodo, aplicado: JSON.stringify(aplicado), usuarioId: u.id, nota: txt_(d.nota, 200), anulado: false, sucursal: tiendaReq_(u, d) || (tiendasAct_().length > 1 ? tiendasAct_()[0] : '') });
   return { pago: p, proveedores: proveedoresConSaldo_() };
 }
 
@@ -5770,7 +5770,7 @@ function gastos_(u, d) {
   const desde = String(d.desde || '').slice(0, 10), hasta = String(d.hasta || '').slice(0, 10);
   let l = rows_('Gastos').filter(g => (!desde || g.fechaGasto >= desde) && (!hasta || g.fechaGasto <= hasta));
   if (u.rol === 'cajero') l = l.filter(g => g.usuarioId === u.id);
-  const t = tiendaReq_(u, d); if (t) { const act = girosActivos_(); l = l.filter(g => tiendaDoc_(g, act) === t); }
+  const t = tiendaReq_(u, d); if (t) { const act = tiendasAct_(); l = l.filter(g => tiendaDoc_(g, act) === t); }
   return desc_(l.map(g => { g._k = g.fechaGasto + g.creado; return g; }), '_k');
 }
 
@@ -5804,11 +5804,11 @@ function guardarGasto_(u, d) {
   r.metodo = ['Efectivo','Tarjeta','Transferencia'].indexOf(r.metodo) >= 0 ? r.metodo : 'Efectivo';
   // Sección del gasto (solo si la tienda tiene varias): vacío = gasto general, que el reporte reparte entre las secciones
   if (r.giro === undefined) delete r.giro; else r.giro = girosActivos_().indexOf(String(r.giro)) >= 0 ? String(r.giro) : (prev && giroValido_(prev.giro) === String(r.giro) ? prev.giro : '');
-  if (prev && (prev.metodo === 'Efectivo' || r.metodo === 'Efectivo') && (Math.abs(prev.monto - r.monto) > 0.004 || prev.metodo !== r.metodo) && idMs_(prev.id) <= ventanaCaja_(cajaPorTienda_() ? tiendaDoc_(prev, girosActivos_()) : '').desdeMs) // con una caja por tienda: el cierre de SU tienda
+  if (prev && (prev.metodo === 'Efectivo' || r.metodo === 'Efectivo') && (Math.abs(prev.monto - r.monto) > 0.004 || prev.metodo !== r.metodo) && idMs_(prev.id) <= ventanaCaja_(cajaPorTienda_() ? tiendaDoc_(prev, tiendasAct_()) : '').desdeMs) // con una caja por tienda: el cierre de SU tienda
     throw new Error('Este gasto ya entró en un cierre de caja. Para cambiar el monto o la forma de pago, anúlalo y regístralo de nuevo.');
   if (!prev) { r.usuarioId = u.id; r.creado = ahora_(); r.anulado = false; }
   else { delete r.usuarioId; delete r.creado; delete r.anulado; }
-  if (!prev) { const act = girosActivos_(); delete r.tienda; if (act.length > 1) r.sucursal = tiendaReq_(u, d) || (r.giro && act.indexOf(r.giro) >= 0 ? r.giro : act[0]); } else { delete r.tienda; delete r.sucursal; } // de qué caja sale
+  if (!prev) { const act = tiendasAct_(); delete r.tienda; if (act.length > 1) r.sucursal = tiendaReq_(u, d) || (r.giro && act.indexOf(r.giro) >= 0 ? r.giro : act[0]); } else { delete r.tienda; delete r.sucursal; } // de qué caja sale
   const g = upsert_('Gastos', r);
   return { gasto: g, cats: catalogoGastos_() };
 }
@@ -5828,7 +5828,7 @@ function pedidos_(u, d) {
   req_(u, ['admin','cajero']);
   const lim = diasAtras_(45) + 'T00:00';
   let l = rows_('Pedidos').filter(p => ['nuevo','confirmado','listo','cotizar','cotizado'].indexOf(p.estado) >= 0 || p.fecha >= lim);
-  const t = tiendaReq_(u, d); if (t) { const act = girosActivos_(), pm = porId_(rows_('Productos')); l = l.filter(p => girosPedido_(p, pm, act).indexOf(t) >= 0); }
+  const t = tiendaReq_(u, d); if (t && SUC_REQ) { if (t !== 'P') l = []; } else if (t) { const act = girosActivos_(), pm = porId_(rows_('Productos')); l = l.filter(p => girosPedido_(p, pm, act).indexOf(t) >= 0); } // con sucursales, los pedidos en línea son de la principal
   const pagos = {}; rows_('Abonos').forEach(a => { if (a.ref && !a.anulado) pagos[a.ref] = r2_((pagos[a.ref] || 0) + (Number(a.monto) || 0)); });
   const enMesas = {}; if (modOn_('mesas')) { cuentasMesaActivas_().forEach(c => { if (c.pedidoId) enMesas[c.pedidoId] = c.id; }); rows_('Comandas').forEach(k => { if (k.pedidoId && !enMesas[k.pedidoId]) enMesas[k.pedidoId] = k.cuentaId; }); }
   const enPatio = {}; rows_('Ordenes').forEach(o => { if (o.citaId && ['recibido', 'proceso', 'listo'].indexOf(o.estado) >= 0) enPatio[o.citaId] = o.numero; });
@@ -5840,7 +5840,7 @@ function pendientes_(u, d) {
   if (config_().sysChats !== hoy_()) { try { lock_(() => limpiarChats_()); } catch (e) {} }
   if (config_().sysApartados !== hoy_()) { try { lock_(() => recordarApartados_()); } catch (e) {} }
   let n = rows_('Pedidos').filter(p => p.estado === 'nuevo' || p.estado === 'cotizar');
-  const t = tiendaReq_(u, d); if (t) { const act = girosActivos_(), pm = porId_(rows_('Productos')); n = n.filter(p => girosPedido_(p, pm, act).indexOf(t) >= 0); }
+  const t = tiendaReq_(u, d); if (t && SUC_REQ) { if (t !== 'P') n = []; } else if (t) { const act = girosActivos_(), pm = porId_(rows_('Productos')); n = n.filter(p => girosPedido_(p, pm, act).indexOf(t) >= 0); }
   let sop = 0; try { if (MULTI_NEGOCIO && NEG) sop = mRows_('Soporte').filter(c => c.negocioId === NEG.id && Number(c.sinLeerCli) > 0).length; } catch (e) {}
   const out = { nuevos: n.length, ultimo: n.length ? n.map(p => p.fecha).sort().pop() : '', mensajes: rows_('Chats').filter(c => c.sinLeer > 0).length, soporte: sop };
   try { out.avisos = avisosDia_(); } catch (e) {}
@@ -6402,7 +6402,7 @@ function cajaCalc_(w, tienda) {
   // Solo se leen los movimientos desde el último cierre (y, por si una anulación toca algo anterior, hasta 90 días atrás)
   const vent = Math.min(w.desdeMs, ventanaMs_()), todas = name => rowsDesde_(name, vent);
   // Con tienda: solo los movimientos de esa tienda (su caja)
-  const act = tienda ? girosActivos_() : null, tv = tienda ? tiendasVentas_(todas('Ventas'), todas('VentaDetalle'), act) : null;
+  const act = tienda ? tiendasAct_() : null, tv = tienda ? tiendasVentas_(todas('Ventas'), todas('VentaDetalle'), act) : null;
   const rows_ = name => !tienda ? todas(name) : todas(name).filter(x => (name === 'Ventas' ? tv[x.id] : tiendaDoc_(x, act)) === tienda);
   // signo: +1 entra efectivo, -1 sale. Devuelve true si el movimiento se cuenta normalmente.
   const mira = (x, anulado, efectivo, aplicar) => {
@@ -6431,7 +6431,7 @@ function cajaCalc_(w, tienda) {
 // Una sola caja justo después de haber usado una caja por tienda: cada tienda cuenta desde SU último cierre, así lo que
 // una tienda vendió antes del cierre de otra no se pierde ni se cuenta dos veces. Devuelve null si no hace falta.
 function cajaMixta_(hastaMs) {
-  const act = girosActivos_(); if (act.length < 2) return null;
+  const act = tiendasAct_(); if (act.length < 2) return null;
   const ci = rows_('Cierres'), gen = desc_(ci.filter(c => !c.sucursal), 'hasta')[0];
   if (!ci.some(c => c.sucursal && (!gen || c.hasta > gen.hasta))) return null;
   const k = {}; let desde = '';
@@ -6441,7 +6441,7 @@ function cajaMixta_(hastaMs) {
 // Tienda cuya caja se ve o se cierra: con una caja por tienda siempre hay una (la principal si se eligió «todas»)
 function tiendaCaja_(u, d) {
   if (!cajaPorTienda_()) return '';
-  const act = girosActivos_(), t = tiendaReq_(u, d), c = String((d && d.caja) || '');
+  const act = tiendasAct_(), t = tiendaReq_(u, d), c = String((d && d.caja) || '');
   return t || (act.indexOf(c) >= 0 ? c : act[0]);
 }
 /* ---- Apertura de caja (función en prueba «apertura», Panel › Funciones en prueba) ----
@@ -6486,7 +6486,7 @@ function ventasDelDia_(dia, tienda) {
   const cm = porId_(rows_('Clientes')), us = porId_(rows_('Usuarios')), pm = porId_(rows_('Pedidos'));
   const vent = msDeLocal_(dia + 'T00:00') - 60000;
   let v = rowsDesde_('Ventas', vent).filter(x => String(x.fecha).slice(0, 10) === dia && !x.corregida);
-  if (tienda) { const tv = tiendasVentas_(v, rowsDesde_('VentaDetalle', vent), girosActivos_()); v = v.filter(x => tv[x.id] === tienda); }
+  if (tienda) { const tv = tiendasVentas_(v, rowsDesde_('VentaDetalle', vent), tiendasAct_()); v = v.filter(x => tv[x.id] === tienda); }
   const ids = {};
   v.forEach(x => { x.detalle = []; ids[x.id] = x; });
   rowsDesde_('VentaDetalle', vent).forEach(x => { if (ids[x.ventaId]) ids[x.ventaId].detalle.push({ descripcion: x.descripcion, cantidad: x.cantidad, total: x.total, productoId: x.productoId }); });
@@ -6529,7 +6529,7 @@ function cerrarCaja_(u, d) {
 function inicio_(u, d) {
   const h = hoy_(), mes = h.slice(0, 7), out = { rol: u.rol }, vent = ventanaMs_();
   // Modo tienda: todo lo de Inicio es de la tienda elegida (ventas, caja, pedidos, por cobrar, existencias, compras)
-  const t = tiendaReq_(u, d), act = t ? girosActivos_() : null;
+  const t = tiendaReq_(u, d), act = t ? tiendasAct_() : null;
   const tv = t ? tiendasVentas_(rowsDesde_('Ventas', vent), rowsDesde_('VentaDetalle', vent), act) : null;
   const deT = (x, hoja) => !t || (hoja === 'Ventas' ? tv[x.id] : tiendaDoc_(x, act)) === t;
   if (t) out.tienda = t;
@@ -6570,7 +6570,7 @@ function inicio_(u, d) {
     const cm = porId_(rows_('Clientes'));
     out.ultimas = desc_(rowsDesde_('Ventas', vent).filter(v => !v.corregida && deT(v, 'Ventas') && (u.rol === 'admin' || v.usuarioId === u.id)), 'fecha').slice(0, 5)
       .map(v => ({ id: v.id, numero: v.numero, fecha: v.fecha, total: v.total, metodo: v.metodo, anulada: v.anulada, cliente: v.clienteId && cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || 'Consumidor final' }));
-    const pmI = t ? porId_(rows_('Productos')) : null, pedT = p => !t || girosPedido_(p, pmI, act).indexOf(t) >= 0;
+    const pmI = t ? porId_(rows_('Productos')) : null, pedT = p => !t || (SUC_REQ ? t === 'P' : girosPedido_(p, pmI, act).indexOf(t) >= 0); // con sucursales, los pedidos en línea son de la principal
     const ped = rows_('Pedidos').filter(p => p.estado === 'nuevo' && pedT(p));
     out.pedidos = { nuevos: ped.length, total: r2_(ped.reduce((a, p) => a + p.total, 0)), activos: rows_('Pedidos').filter(p => ['confirmado','listo'].indexOf(p.estado) >= 0 && pedT(p)).length };
     if (!t) {
@@ -6582,7 +6582,7 @@ function inicio_(u, d) {
       out.porCobrar = { total: r2_(Object.keys(cs).reduce((a, k) => a + cs[k], 0)), clientes: Object.keys(cs).length };
     }
     // Con una caja por tienda: la de la tienda elegida, o la suma de todas las cajas en «todas las tiendas»
-    const cajasI = cajaPorTienda_() ? (t ? [t] : girosActivos_()) : [''];
+    const cajasI = cajaPorTienda_() ? (t ? [t] : tiendasAct_()) : [''];
     out.caja = r2_(cajasI.reduce((tot, tc) => { const k = tc ? cajaCalc_(ventanaCaja_(tc), tc) : ((cajaMixta_() || {}).k || cajaCalc_(ventanaCaja_(''), '')); return tot + fondoDe_(tc) + k.ventas + k.cobros - k.gastos - k.pagos - k.compras; }, 0));
     // Apertura de caja (en prueba): aviso en Inicio si la caja todavía no se abrió
     if (aperturaOn_() && u.rol !== 'bodega') out.cajaSinAbrir = cajasI.filter(tc => !aperturaDe_(tc)).length;
@@ -6597,7 +6597,7 @@ function inicio_(u, d) {
     if (!t) out.aviso = resumenMeses_().find(m => !m.enCurso && m.pendiente > 0.009) || null;
   }
   if (u.rol === 'admin' || u.rol === 'bodega') {
-    const prods = rows_('Productos').filter(p => p.activo && p.tipo === 'producto' && (!t || giroDeProd_(p, act) === t));
+    const prods = rows_('Productos').filter(p => p.activo && p.tipo === 'producto' && (!t || SUC_REQ || giroDeProd_(p, act) === t)); // con sucursales, la existencia ya es la del local
     const bajos = prods.filter(p => p.stock <= p.stockMin);
     out.stock = { bajos: bajos.length, agotados: prods.filter(p => p.stock <= 0).length, lista: bajos.sort((a, b) => a.stock - b.stock).slice(0, 6).map(p => ({ id: p.id, nombre: p.nombre, stock: p.stock, stockMin: p.stockMin, icono: p.icono, foto: p.foto })),
       valor: r2_(prods.reduce((a, p) => a + Math.max(0, p.stock) * p.costo, 0)), productos: prods.length };
@@ -6678,7 +6678,8 @@ function pasoMarca_(u, d) {
 function reporte_(u, d) {
   req_(u, ['admin']);
   const r = rango_({ desde: d.desde || hoy_(), hasta: d.hasta || hoy_() });
-  const ventas = ventasNetas_(rows_('Ventas').filter(v => !v.anulada && v.fecha >= r.desde && v.fecha <= r.hasta));
+  const enLoc = x => !SUC_REQ || !LOC || (x.sucursal || 'P') === LOC; // con sucursales: solo lo del local elegido (en «Todos», todo)
+  const ventas = ventasNetas_(rows_('Ventas').filter(v => !v.anulada && v.fecha >= r.desde && v.fecha <= r.hasta && enLoc(v)));
   const ids = new Set(ventas.map(v => v.id));
   const det = rows_('VentaDetalle').filter(x => ids.has(x.ventaId));
   // Factor de cada venta: lo que de verdad entró sin ISV, repartido entre sus líneas
@@ -6730,7 +6731,7 @@ function reporte_(u, d) {
     t.cantidad += i.cantidad; t.total += i.total; t.ganancia += neto - i.cantidad * i.costo;
   });
   // Comparativo por sección: ventas, costo, gastos propios y su parte de los gastos generales
-  const gastos = rows_('Gastos').filter(g => !g.anulado && g.fechaGasto >= r.desde.slice(0, 10) && g.fechaGasto <= r.hasta.slice(0, 10));
+  const gastos = rows_('Gastos').filter(g => !g.anulado && g.fechaGasto >= r.desde.slice(0, 10) && g.fechaGasto <= r.hasta.slice(0, 10) && enLoc(g));
   const secs = {};
   const sx = g => secs[g] || (secs[g] = { id: g, nombre: GIROS[g] ? GIROS[g].n : g, activa: activos.indexOf(g) >= 0, ventas: 0, isv: 0, costo: 0, n: 0, articulos: 0, propios: 0, top: {} });
   activos.forEach(sx);
@@ -6755,11 +6756,11 @@ function reporte_(u, d) {
     gastosCat[c] = (gastosCat[c] || 0) + m;
   });
   // Cobros, compras y pagos: con una sección elegida, solo los registrados en esa tienda
-  const deG = x => !giro || tiendaDoc_(x, activos) === giro, enR = f => f >= r.desde && f <= r.hasta;
+  const deG = x => (!giro || tiendaDoc_(x, activos) === giro) && enLoc(x), enR = f => f >= r.desde && f <= r.hasta;
   rows_('Abonos').forEach(a => { if (!a.anulado && enR(a.fecha) && deG(a)) k.cobros += a.monto; });
   rows_('Compras').forEach(c => { if (!c.anulada && !c.proyectoId && !esSaldoIniC_(c) && enR(c.fecha) && deG(c)) k.compras += c.total; }); // las compras de un evento van a su evento
   rows_('Pagos').forEach(p => { if (!p.anulado && enR(p.fecha) && deG(p)) k.pagos += p.monto; });
-  const anul = rows_('Ventas').filter(v => v.anulada && !v.corregida && enR(v.fecha)); // las editadas no cuentan como anuladas
+  const anul = rows_('Ventas').filter(v => v.anulada && !v.corregida && enR(v.fecha) && enLoc(v)); // las editadas no cuentan como anuladas
   k.anuladas = giro ? (() => { const tv = tiendasVentas_(anul, null, activos); return anul.filter(v => tv[v.id] === giro).length; })() : anul.length;
   if (!giro) k.clientesNuevos = rows_('Clientes').filter(c => enR(c.creado)).length;
   k.ticket = vs.length ? k.ventas / vs.length : 0;
@@ -7267,10 +7268,10 @@ function gastoProyecto_(u, d) {
   }
   if (!rec.descripcion) throw new Error('Escribe qué fue el gasto');
   if (!(rec.monto > 0)) throw new Error('El monto debe ser mayor a cero');
-  if (prev && (prev.caja || rec.caja) && (Math.abs(prev.monto - rec.monto) > 0.004 || !!prev.caja !== rec.caja) && idMs_(prev.id) <= ventanaCaja_(cajaPorTienda_() ? tiendaDoc_(prev, girosActivos_()) : '').desdeMs) // la caja de la tienda donde se pagó
+  if (prev && (prev.caja || rec.caja) && (Math.abs(prev.monto - rec.monto) > 0.004 || !!prev.caja !== rec.caja) && idMs_(prev.id) <= ventanaCaja_(cajaPorTienda_() ? tiendaDoc_(prev, tiendasAct_()) : '').desdeMs) // la caja de la tienda donde se pagó
     throw new Error('Este gasto ya entró en un cierre de caja. Para cambiar el monto o si se pagó con la caja, anúlalo y regístralo de nuevo.');
   if (prev) rec.id = prev.id;
-  else { Object.assign(rec, { usuarioId: u.id, anulado: false, creado: ahora_() }); const act = girosActivos_(); if (act.length > 1) rec.sucursal = tiendaReq_(u, d) || act[0]; } // de qué caja sale
+  else { Object.assign(rec, { usuarioId: u.id, anulado: false, creado: ahora_() }); const act = tiendasAct_(); if (act.length > 1) rec.sucursal = tiendaReq_(u, d) || act[0]; } // de qué caja sale
   const g = upsert_('ProyectoGastos', rec);
   if (mover) moverStock_({ [mover.pid]: -mover.cant }, 'proyecto', g.id, u, p.nombre);
   tocarProyecto_(p.id);
