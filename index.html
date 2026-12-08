@@ -5932,7 +5932,7 @@ document.addEventListener('change', async e => {
   try { const r = await api('panelBeta', { clave: c.dataset.beta, id: c.dataset.neg, on: c.checked }); betaAplicar(c.dataset.beta, r); toast(c.checked ? 'Encendida para este negocio' : 'Apagada para este negocio', 'ok'); }
   catch (x) { c.checked = !c.checked; err(x); }
 });
-function betaAplicar(k, r) { if (!P.d) return; P.d.betaTodos = r.todos; (P.d.negocios || []).forEach(n => { const a = (n.beta || []).filter(x => x !== k); n.beta = r.negocios.indexOf(n.id) >= 0 ? a.concat(k) : a; }); }
+function betaAplicar(k, r) { if (r && r.aviso) toast(r.aviso, 'ok', 8000); if (!P.d) return; P.d.betaTodos = r.todos; (P.d.negocios || []).forEach(n => { const a = (n.beta || []).filter(x => x !== k); n.beta = r.negocios.indexOf(n.id) >= 0 ? a.concat(k) : a; }); }
 ACC.panelBetaLista = () => {
   const h = hoja({ titulo: 'Funciones en prueba', ancho: 1, html: '' });
   const pinta = () => {

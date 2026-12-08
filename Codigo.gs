@@ -29,7 +29,7 @@ const URL_APP = 'https://app.molinasoluciones.com/'; // dirección pública de l
 const CARPETA_DATOS = 'Gestión de Negocio VM – Datos';
 const VERSION = '1.9.116';
 // Revisión de las hojas: cuando cambia, cada negocio agrega solo las columnas nuevas (giro, anticipo…) la próxima vez que abre el programa
-const ESQUEMA = '1.9.117-r1'; // fijo: solo se cambia cuando cambian las columnas (al cambiarlo, cada negocio revisa sus encabezados una vez)
+const ESQUEMA = '1.9.125-r1'; // fijo: solo se cambia cuando cambian las columnas (al cambiarlo, cada negocio revisa sus encabezados una vez)
 const DIAS_FOTO = 90;               // las fotos de productos agotados y sin movimiento por más de estos días se borran solas
 /* PLAN PLUS (tienda en línea + fotos de productos)
  * Se activa aparte de la licencia: en la hoja «Licencias» pon «Sí» en la columna «plus»,
@@ -3311,19 +3311,25 @@ const betaLista_ = v => String(v || '').split(',').map(x => x.trim()).filter(x =
 function betaDe_(l) { return betaLista_(String(l && l.beta || '') + ',' + (PropertiesService.getScriptProperties().getProperty('BETA_TODOS') || '')); }
 // d: { clave, ids: [negocios donde queda encendida] } · { clave, todos: true|false } · { clave, id, on }
 function panelBeta_(d) {
+  let aviso = '';
   const k = String(d.clave || ''); if (!/^[a-z0-9_]{2,30}$/.test(k)) throw new Error('Función no válida');
   if (d.todos !== undefined) {
     const pr = PropertiesService.getScriptProperties(), t = betaLista_(pr.getProperty('BETA_TODOS')).filter(x => x !== k);
     pr.setProperty('BETA_TODOS', (d.todos ? t.concat(k) : t).join(','));
   } else {
-    const ids = d.ids ? (Array.isArray(d.ids) ? d.ids : []).map(String) : null;
+    const ids = d.ids ? (Array.isArray(d.ids) ? d.ids : []).map(String) : null, apagados = [];
     mRows_('Licencias').filter(l => ids ? true : l.id === d.id).forEach(l => {
       const a = betaLista_(l.beta), on = ids ? ids.indexOf(l.id) >= 0 : !!d.on, tiene = a.indexOf(k) >= 0;
       if (on === tiene) return;
+      if (k === 'sucursales' && !on) apagados.push(l);
       mSet_('Licencias', l, { beta: (on ? a.concat(k) : a.filter(x => x !== k)).join(',') });
       try { CacheService.getScriptCache().remove('L_' + l.id); } catch (e) {}
     });
+    // Sucursales: si alguno tenía existencia en sus sucursales, se avisa (se conserva y vuelve a verse al encender de nuevo)
+    const conExist = apagados.filter(l => { try { setNegocio_(l); return rows_('ExistSuc').some(x => Math.abs(Number(x.stock) || 0) > 0.0005); } catch (e) { return false; } finally { NEG = null; delete MEMO._ss; Object.keys(MEMO).forEach(m => { delete MEMO[m]; }); } });
+    if (conExist.length) aviso = 'Hay existencia en sucursales (' + conExist.map(l => l.negocio).join(', ') + '): se conserva y vuelve a verse al encender de nuevo';
   }
+  if (aviso) return { aviso: aviso, todos: betaLista_(PropertiesService.getScriptProperties().getProperty('BETA_TODOS')), negocios: mRows_('Licencias').filter(l => betaLista_(l.beta).indexOf(k) >= 0).map(l => l.id) };
   return { todos: betaLista_(PropertiesService.getScriptProperties().getProperty('BETA_TODOS')), negocios: mRows_('Licencias').filter(l => betaLista_(l.beta).indexOf(k) >= 0).map(l => l.id) };
 }
 /* ---- Panel › Revisar Tiendas Catrachas: lo que Vic marca para el directorio (no cambia la tienda del negocio) ----
