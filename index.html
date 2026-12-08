@@ -1909,7 +1909,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.127';
+const APP_VER = '1.9.128';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -2922,7 +2922,7 @@ ACC.mas = () => {
   const h = hoja({ titulo: 'Menú', cls: 'menu', html: `<div class="mgrid">${items.map(x => { const k = x.k, on = k === S.vista || (x.g && x.g === gAct);
     const n = x.g && x.g.id === 'gTienda' ? (S.pedidosNuevos || 0) + (puedeVer('mensajes') ? S.chatsNuevos || 0 : 0) : k === 'pedidos' ? S.pedidosNuevos : k === 'mensajes' ? S.chatsNuevos : k === 'sucursales' ? sucPendientes() : 0;
     return `<button class="mi ${on ? 'on' : ''}" data-a="ir" data-v="${k}">${miIcono(x.ico || k)}<span>${esc(x.t)}</span>${n ? `<b class="cnt">${n}</b>` : ''}</button>`; }).join('')}</div>
-    ${modoTienda() && !tiendaFija() ? `<button class="me-ay" data-a="cambiarTienda">${ic('store', 20)}<span><b>${modoSuc() ? 'Cambiar de local' : 'Cambiar de tienda'}</b><small>Estás en ${S.tienda ? esc(secNom(S.tienda)) : modoSuc() ? 'todos los locales' : 'todas las tiendas'}</small></span>${ic('right', 18)}</button>` : ''}
+    ${modoTienda() && !tiendaFija() ? `<button class="me-ay" data-a="cambiarTienda">${ic('store', 20)}<span><b>${modoSuc() ? 'Ver otro local' : 'Cambiar de tienda'}</b><small>${modoSuc() ? 'En Sucursales · ' : ''}Estás en ${S.tienda ? esc(secNom(S.tienda)) : modoSuc() ? 'todos los locales' : 'todas las tiendas'}</small></span>${ic('right', 18)}</button>` : ''}
     ${(S.negocios || []).length > 1 && !encargado() ? `<button class="me-ay" data-a="cambiarNegocio">${ic('refresh', 20)}<span><b>Cambiar de negocio</b><small>Estás en ${esc(S.config.nombre || '')} · tienes ${S.negocios.length} negocios</small></span>${ic('right', 18)}</button>` : ''}
     <button class="me-ay" data-a="ayuda">${ic('help', 20)}<span><b>Ayuda y novedades</b><small>Cómo se usa cada pantalla · versión ${APP_VER}</small></span>${ic('right', 18)}</button>
     <div class="me-row"><div class="av t-pri">${esc(iniciales(S.user.nombre))}</div><div class="tx"><b>${esc(S.user.nombre)}</b><small>${rolTxt()} · ${esc(S.config.nombre || '')}</small></div><button class="btn sm bad" data-a="logout">${ic('logout', 16)} Salir</button></div>` });
@@ -3345,6 +3345,7 @@ function prepararTienda() {
   const fija = tiendaFija();
   if (fija) { S.tienda = fija; return; }
   if (S.tienda !== undefined && (!S.tienda || tiendasOn().includes(S.tienda))) { if (!S.tienda && !puede('admin')) { S.tienda = tiendasOn()[0]; } return; }
+  if (modoSuc()) { S.tienda = 'P'; return; } // con sucursales, el dueño entra a la principal; los otros locales se ven desde el módulo Sucursales
   const g = LS.get(tiendaKey(), '');
   if (g === '*' && puede('admin')) { S.tienda = ''; return; }
   if (g && tiendasOn().includes(g)) { S.tienda = g; return; }
@@ -3353,10 +3354,10 @@ function prepararTienda() {
 function pillTienda() {
   if (!modoTienda()) return '';
   const t = S.tienda, fija = tiendaFija();
-  return `<button class="t-pill" ${fija ? '' : 'data-a="cambiarTienda"'} ${t ? `style="--sc:${secColor(t)}"` : ''}>${t ? `<i class="sd" style="background:${secColor(t)}"></i>${esc(secNom(t))}` : modoSuc() ? 'Todos los locales' : 'Todas las tiendas'}${fija ? '' : ' ' + ic('down', 14)}</button>`;
+  return `<button class="t-pill" ${fija ? '' : modoSuc() ? 'data-a="ir" data-v="sucursales"' : 'data-a="cambiarTienda"'} ${t ? `style="--sc:${secColor(t)}"` : ''}>${t ? `<i class="sd" style="background:${secColor(t)}"></i>${esc(secNom(t))}` : modoSuc() ? 'Todos los locales' : 'Todas las tiendas'}${fija ? '' : ' ' + ic('down', 14)}</button>`;
 }
-ACC.cambiarTienda = () => elegirTienda(false);
-ACC.repLocal = el => aplicarTienda(el.dataset.t || '');
+ACC.cambiarTienda = () => modoSuc() ? ir('sucursales') : elegirTienda(false); // con sucursales se cambia de local en el módulo Sucursales
+ACC.sucVer = el => { aplicarTienda(el.dataset.t || ''); ir('inicio'); };
 async function elegirTienda(alEntrar) {
   if (!S.user || S.vencidaVista || tiendaFija() || !modoTienda()) return; // solo con 2 o más tiendas (giros)
   const suc = modoSuc();
@@ -10451,8 +10452,7 @@ R.reportes = () => {
   const tab = S.f.rtab || 'resumen';
   const tabs = fija ? [['resumen', 'Resumen'], ['inventario', 'Inventario'], ['cuentas', 'Cuentas']]
     : [['resumen', 'Resumen'], ['equilibrio', 'Equilibrio']].concat(modOn('plazos') ? [['cartera', 'Cartera']] : [], multi ? [['secciones', 'Por tienda']] : [], [['diario', 'Diario'], ['cobrado', 'Cobrado'], ['ganancias', 'Ganancias'], ['inventario', 'Inventario'], ['cuentas', 'Cuentas']], sarOn() || (S.sar && S.sar.estado !== 'incompleto') ? [['sar', 'Libro SAR']] : []);
-  const locs = modoSuc() && dueno() ? `<div class="chips" style="margin:0 0 10px">${[{ id: '', nombre: 'Todos' }].concat(S.sucursales).map(x => `<button class="chip ${(S.tienda || '') === x.id ? 'on' : ''}" data-a="repLocal" data-t="${x.id}">${x.id === '' ? '🏬' : x.id === 'P' ? '🏠' : '📍'} ${esc(x.nombre)}</button>`).join('')}</div>` : ''; // con sucursales: cada reporte por local
-  $('#main').innerHTML = `${locs}<div class="seg tabs">${tabs.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-a="rtab" data-k="${k}">${t}</button>`).join('')}</div>${multi && REP_CON_SECCION.includes(tab) ? secSelector() : ''}<div id="rp"></div>`;
+  $('#main').innerHTML = `<div class="seg tabs">${tabs.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-a="rtab" data-k="${k}">${t}</button>`).join('')}</div>${multi && REP_CON_SECCION.includes(tab) ? secSelector() : ''}<div id="rp"></div>`;
   S.repCSV = null; // la descarga siempre es de la pestaña que se ve
   if (multi) secALaVista();
   return ({ resumen: repResumen, equilibrio: repEquilibrio, cartera: repCartera, secciones: repSecciones, diario: repDiario, cobrado: repCobrado, ganancias: repGanancias, inventario: repInventario, cuentas: repCuentas, sar: repLibroSAR })[tab]();
@@ -10899,8 +10899,11 @@ R.sucursales = async () => {
   if (tab === 'env') { $('#suc-b').innerHTML = tr.lista.length ? `<div class="list">${tr.lista.map(liTr).join('')}</div>` : `<div class="empty-big">📦<h3>Sin envíos todavía</h3><p>${du ? 'Envía mercadería de la principal a una sucursal: le llega como pedido y la acepta.' : 'Aquí verás lo que te manda la principal.'}</p></div>`; return; }
   const abPend = a => `<div class="suc-ln"><div class="tx"><b>Abono ${money(a.monto)} · ${esc(a.metodo)}</b><small>${esc(a.usuario || '')} · ${esc(fFechaC(a.fecha))}${a.nota ? ' · ' + esc(a.nota) : ''}</small>${a.foto ? `<a class="xs" href="${esc(fotoSrc(a.foto))}" target="_blank" rel="noopener">Ver comprobante</a>` : ''}</div>${du ? `<button class="btn sm" data-a="sucRechazar" data-id="${a.id}">Rechazar</button><button class="btn sm ok" data-a="sucConfirmar" data-id="${a.id}">Aceptar</button>` : bdg(ESTADO_AB, 'pendiente')}</div>`;
   if (du) {
-    const deben = cs.reduce((a, c) => a + c.saldo, 0), pend = cs.reduce((a, c) => a + c.porConfirmar, 0);
-    $('#suc-b').innerHTML = `<div class="kpis"><div class="kpi" style="--k:#e0243e"><small>Te deben las sucursales</small><b class="n">${money(deben)}</b><i>${cs.length === 1 ? '1 sucursal' : cs.length + ' sucursales'}</i></div><div class="kpi" style="--k:#d98a00"><small>Abonos por confirmar</small><b class="n">${money(pend)}</b><i>${(n => n === 1 ? '1 abono' : n + ' abonos')(cs.reduce((a, c) => a + c.abonosPend.length, 0))}</i></div></div>
+    const deben = cs.reduce((a, c) => a + c.saldo, 0), pend = cs.reduce((a, c) => a + c.porConfirmar, 0), act = S.tienda || '';
+    const verBtn = (id, emo, nom, sub) => `<button class="td-c ${act === id ? 'on' : ''}" data-a="sucVer" data-t="${id}" style="--sc:${id ? secColor(id) : '#7a3cff'}"><span class="td-emo"><span style="font-size:24px">${emo}</span></span><span class="td-tx"><b>${esc(nom)}</b><small>${act === id ? 'Lo estás viendo ahora' : sub}</small></span>${act === id ? '<span class="badge b-ok">Viendo</span>' : ic('right', 18)}</button>`;
+    $('#suc-b').innerHTML = `<div class="sec-t"><h3>👁 Ver los datos de un local</h3></div><p class="xs mut" style="margin:-4px 2px 8px">Ventas, caja, existencia, clientes y reportes del local que escojas. Para volver, entra aquí otra vez.</p>
+      <div class="td-g" style="margin-bottom:16px">${verBtn('P', '🏠', secNom('P'), 'Tu tienda principal')}${(S.sucursales || []).filter(x => x.id !== 'P').map(x => verBtn(x.id, '📍', x.nombre, 'Ver sus datos')).join('')}${verBtn('', '🏬', 'Todos los locales juntos', 'Ventas, caja e inventario sumados')}</div>
+      <div class="kpis"><div class="kpi" style="--k:#e0243e"><small>Te deben las sucursales</small><b class="n">${money(deben)}</b><i>${cs.length === 1 ? '1 sucursal' : cs.length + ' sucursales'}</i></div><div class="kpi" style="--k:#d98a00"><small>Abonos por confirmar</small><b class="n">${money(pend)}</b><i>${(n => n === 1 ? '1 abono' : n + ' abonos')(cs.reduce((a, c) => a + c.abonosPend.length, 0))}</i></div></div>
       ${cs.map(c => `<div class="suc-card" style="margin-bottom:12px"><div class="suc-row sp"><div class="suc-row"><div class="suc-emo">📍</div><div><b>${esc(c.nombre)}</b><div class="xs mut">${esc(S.usuarios.filter(u => u.sucursal === c.id && u.activo).map(u => u.nombre).join(', ') || 'Sin usuarios asignados')}</div></div></div><b class="n">${money(c.saldo)}</b></div>
         <div style="margin-top:8px">${c.abonosPend.map(abPend).join('')}${c.traslados.slice(0, 4).map(t => `<div class="suc-ln" data-a="sucVerEnvio" data-id="${t.id}"><div class="tx">Envío ${esc(t.numero)}<small>${esc(fFechaC(t.fecha))} · ${cant(unidades(t))} unidades</small></div>${bdg(ESTADO_TR, t.estado)} <b class="n">${money(t.total)}</b></div>`).join('')}</div></div>`).join('')}
       <button class="btn pri big" data-a="sucEnviar">📦 Enviar mercadería a una sucursal</button>`;
