@@ -2181,6 +2181,7 @@ function encuestaMostrar(en, intento) {
    Lo nuevo sale apagado para todos y Vic lo enciende por negocio desde el Panel (o lo publica para todos).
    Para usarlo en una función nueva: agregarla aquí (clave: [ícono, nombre, descripción]) y preguntar con beta('clave'). */
 const BETA = {
+  sucursales: ['store', 'Sucursales', 'Varias sucursales en el mismo negocio: cada local con su existencia, sus clientes y su caja. La principal envía mercadería y la sucursal la acepta; la sucursal abona y la principal confirma.'],
   apertura: ['lock', 'Apertura de caja', 'Al empezar el turno se abre la caja con el efectivo contado (quién, a qué hora y con cuánto). Ese monto es el fondo inicial de la caja y del cierre. Sin abrir, sale un aviso en Caja y en Inicio, pero se puede vender.'],
   respcorreo: ['send', 'Respaldo por correo quincenal', 'El día 1 y el 15 el administrador recibe en su correo un resumen y el Excel completo del negocio. Se enciende en Ajustes › Respaldo de mi negocio.']
 };
@@ -2247,7 +2248,7 @@ function apiUrl() { return LS.get('api', '') || API_URL_DEFAULT; }
 
 /* ===================== SERVIDOR ===================== */
 async function api(action, data, silent) {
-  if (S.tienda && TIENDA_ACC.has(action) && !(data && data.tienda !== undefined)) data = Object.assign({ tienda: S.tienda }, data || {});
+  if (S.tienda && (TIENDA_ACC.has(action) || modoSuc()) && !(data && data.tienda !== undefined)) data = Object.assign({ tienda: S.tienda }, data || {}); // con sucursales, todo se hace en el local elegido
   if (DEMO.on) return demoApi(action, data, silent);
   const url = apiUrl();
   if (!url) throw new Error('Configura primero la URL del servidor (Apps Script)');
@@ -2963,6 +2964,7 @@ function aplicarDatos(d) {
   if (d.usuario) { S.user = d.usuario; S.cobroVM = d.cobroVM || null; S.contratoVM = d.contratoVM || null; S.anuncio = d.anuncio || null; S.limpieza = d.limpieza || null; }
   if (d.version) S.version = d.version;
   if (d.beta) S.beta = d.beta; // funciones en prueba encendidas para este negocio (Panel › Funciones en prueba)
+  if (d.sucursales) S.sucursales = d.sucursales; // locales (función en prueba «sucursales»)
   if (S.user) prepararTienda();
   if (d.sar) S.sar = d.sar;
   if (d.rt) { S.rt = d.rt; setTimeout(() => rtConectar(S.rt), 0); }
@@ -3314,45 +3316,50 @@ ACC.cambiarNegocio = () => {
  * «Todas las tiendas». Un usuario con tienda asignada entra directo a la suya y no puede cambiarla (el servidor lo cumple). */
 const TIENDA_ACC = new Set(['bootstrap', 'inicio', 'ventas', 'venta', 'gastos', 'guardarGasto', 'abono', 'compra', 'compras', 'pago', 'caja', 'cerrarCaja', 'abrirCaja', 'pedidos', 'pendientes',
   'ordenGuardar', 'agendaGuardar', 'gastoProyecto', 'anticipoPedido', 'proyectoAInventario']); // también anticipos y gastos de proyecto: entran o salen de la caja de la tienda
-const modoTienda = () => !!(S.user && S.config) && girosOn().length > 1;
+// Sucursales (función en prueba): un negocio de un giro con sucursales trabaja por locales ('P' = principal, 'S1'… = sucursales)
+const modoSuc = () => !!(S.user && S.config) && beta('sucursales') && girosOn().length === 1 && (S.sucursales || []).length > 1;
+const tiendasOn = () => modoSuc() ? S.sucursales.map(x => x.id) : girosOn();
+const sucDe = id => (S.sucursales || []).find(x => x.id === id);
+const modoTienda = () => !!(S.user && S.config) && tiendasOn().length > 1;
 // «sucursal»: tienda asignada al usuario. El dueño (administrador sin tienda) ve todas; el encargado (administrador con tienda)
 // y los demás roles con tienda solo la suya. Si su tienda se apagó, trabaja en la principal (como el servidor)
-const tiendaFija = () => !modoTienda() || !S.user.sucursal ? '' : girosOn().includes(S.user.sucursal) ? S.user.sucursal : girosOn()[0];
+const tiendaFija = () => !modoTienda() ? '' : !S.user.sucursal ? (modoSuc() && S.user.rol !== 'admin' ? 'P' : '') : tiendasOn().includes(S.user.sucursal) ? S.user.sucursal : tiendasOn()[0];
 const encargado = () => puede('admin') && !!tiendaFija(); // administra solo su tienda
 const rolTxt = () => encargado() ? 'Encargado de ' + secNom(tiendaFija()) : ROLES[S.user.rol];
 const dueno = () => puede('admin') && !tiendaFija(); // administra todo el negocio
 const tiendaKey = () => 'tienda_' + (S.negocioId || '') + '_' + (S.user ? S.user.id : '');
-const enTiendaP = p => !S.tienda || giroDeP(p) === S.tienda;
+const enTiendaP = p => !S.tienda || modoSuc() || giroDeP(p) === S.tienda;
 // Decide la tienda al cargar los datos: la asignada, la que se recordó en este equipo o se pregunta al entrar
 function prepararTienda() {
   if (!modoTienda()) { S.tienda = undefined; S.elegirTienda = false; return; } // sin decidir: si luego se activa otro giro, se usa la tienda recordada o se pregunta
   const fija = tiendaFija();
   if (fija) { S.tienda = fija; return; }
-  if (S.tienda !== undefined && (!S.tienda || girosOn().includes(S.tienda))) { if (!S.tienda && !puede('admin')) { S.tienda = girosOn()[0]; } return; }
+  if (S.tienda !== undefined && (!S.tienda || tiendasOn().includes(S.tienda))) { if (!S.tienda && !puede('admin')) { S.tienda = tiendasOn()[0]; } return; }
   const g = LS.get(tiendaKey(), '');
   if (g === '*' && puede('admin')) { S.tienda = ''; return; }
-  if (g && girosOn().includes(g)) { S.tienda = g; return; }
-  S.tienda = puede('admin') ? '' : girosOn()[0]; S.elegirTienda = true;
+  if (g && tiendasOn().includes(g)) { S.tienda = g; return; }
+  S.tienda = puede('admin') ? '' : tiendasOn()[0]; S.elegirTienda = true;
 }
 function pillTienda() {
   if (!modoTienda()) return '';
   const t = S.tienda, fija = tiendaFija();
-  return `<button class="t-pill" ${fija ? '' : 'data-a="cambiarTienda"'} ${t ? `style="--sc:${secColor(t)}"` : ''}>${t ? `<i class="sd" style="background:${secColor(t)}"></i>${esc(secNom(t))}` : 'Todas las tiendas'}${fija ? '' : ' ' + ic('down', 14)}</button>`;
+  return `<button class="t-pill" ${fija ? '' : 'data-a="cambiarTienda"'} ${t ? `style="--sc:${secColor(t)}"` : ''}>${t ? `<i class="sd" style="background:${secColor(t)}"></i>${esc(secNom(t))}` : modoSuc() ? 'Todos los locales' : 'Todas las tiendas'}${fija ? '' : ' ' + ic('down', 14)}</button>`;
 }
 ACC.cambiarTienda = () => elegirTienda(false);
 async function elegirTienda(alEntrar) {
   if (!S.user || S.vencidaVista || tiendaFija() || !modoTienda()) return; // solo con 2 o más tiendas (giros)
-  const h = hoja({ titulo: '¿A qué tienda entras?', html: '<div id="tdas"><div class="empty">Cargando tus tiendas…</div></div>' });
+  const suc = modoSuc();
+  const h = hoja({ titulo: suc ? '¿Qué local quieres ver?' : '¿A qué tienda entras?', html: `<div id="tdas"><div class="empty">${suc ? 'Cargando tus locales…' : 'Cargando tus tiendas…'}</div></div>` });
   let d = null; try { d = await api('tiendas', {}, true); } catch (e) {}
-  const l = d && d.tiendas && d.tiendas.length ? d.tiendas : girosOn().map(id => ({ id, nombre: giroN(id) }));
+  const l = d && d.tiendas && d.tiendas.length ? d.tiendas : tiendasOn().map(id => ({ id, nombre: secNom(id) }));
   // Con una sola tienda (por ejemplo, si le quitaron un giro mientras tanto) no hay nada que elegir
   if (l.length < 2 || !modoTienda()) { h.cerrar(); if (!modoTienda()) { S.tienda = undefined; pintarHeader(); } return; }
   const rec = LS.get(tiendaKey(), '');
-  const card = t => `<button class="td-c ${S.tienda === t.id ? 'on' : ''}" data-t="${t.id}" style="--sc:${secColor(t.id)}"><span class="td-emo">${giroImg(t.id)}</span><span class="td-tx"><b>${esc(giroCorto(t.id))}</b>
+  const card = t => `<button class="td-c ${S.tienda === t.id ? 'on' : ''}" data-t="${t.id}" style="--sc:${secColor(t.id)}"><span class="td-emo">${suc ? `<span style="font-size:26px">${t.id === 'P' ? '🏠' : '📍'}</span>` : giroImg(t.id)}</span><span class="td-tx"><b>${esc(suc ? secNom(t.id) : giroCorto(t.id))}</b>
       ${t.hoy !== undefined ? `<small>Hoy <b class="n">${money(t.hoy)}</b> · ${t.n === 1 ? '1 venta' : t.n + ' ventas'}</small>` : ''}${t.caja !== undefined ? `<small>En caja <b class="n">${money(t.caja)}</b></small>` : ''}</span>
       ${t.pedidos ? `<span class="td-ped">${t.pedidos} ${t.pedidos === 1 ? 'pedido nuevo' : 'pedidos nuevos'}</span>` : ''}${ic('right', 18)}</button>`;
-  $('#tdas', h.el).innerHTML = `<p class="sm mut" style="margin:0 2px 12px">${esc(S.config.nombre || 'Tu negocio')} tiene ${l.length} tiendas. Elige con cuál vas a trabajar: verás solo sus ventas, su caja, sus pedidos y sus productos.</p>
-    <div class="td-g">${l.map(card).join('')}${puede('admin') ? `<button class="td-c td-all ${!S.tienda && !alEntrar ? 'on' : ''}" data-t="*"><span class="td-emo">${giroImg('tienda')}</span><span class="td-tx"><b>Todas las tiendas</b><small>El negocio completo, con los reportes por sección</small></span>${ic('right', 18)}</button>` : ''}</div>
+  $('#tdas', h.el).innerHTML = `<p class="sm mut" style="margin:0 2px 12px">${suc ? `${esc(S.config.nombre || 'Tu negocio')} tiene ${l.length} locales. Elige cuál quieres ver: sus ventas, su caja, su existencia y sus clientes.` : `${esc(S.config.nombre || 'Tu negocio')} tiene ${l.length} tiendas. Elige con cuál vas a trabajar: verás solo sus ventas, su caja, sus pedidos y sus productos.`}</p>
+    <div class="td-g">${puede('admin') && suc ? `<button class="td-c td-all ${!S.tienda && !alEntrar ? 'on' : ''}" data-t="*"><span class="td-emo"><span style="font-size:26px">🏬</span></span><span class="td-tx"><b>Todos los locales</b><small>Ventas, caja e inventario juntos</small></span>${ic('right', 18)}</button>` : ''}${l.map(card).join('')}${puede('admin') && !suc ? `<button class="td-c td-all ${!S.tienda && !alEntrar ? 'on' : ''}" data-t="*"><span class="td-emo">${giroImg('tienda')}</span><span class="td-tx"><b>Todas las tiendas</b><small>El negocio completo, con los reportes por sección</small></span>${ic('right', 18)}</button>` : ''}</div>
     <label class="chk" style="margin-top:12px"><input type="checkbox" id="td-rec" ${rec ? 'checked' : ''}> Recordar mi elección en este equipo</label>`;
   h.el.addEventListener('click', e => {
     const b = e.target.closest('[data-t]'); if (!b) return;
@@ -3361,6 +3368,8 @@ async function elegirTienda(alEntrar) {
     h.cerrar(); aplicarTienda(t);
   });
 }
+// Con sucursales: al cambiar de local se vuelven a pedir los productos (su existencia) y los clientes
+async function recargarLocal() { try { const d = await api('bootstrap', {}, true); S.productos = d.productos; S.clientes = d.clientes; guardarCache(); render(); } catch (e) {} }
 function aplicarTienda(t) {
   const cambio = (S.tienda || '') !== t;
   S.tienda = t;
@@ -3370,7 +3379,8 @@ function aplicarTienda(t) {
     if (S.ticket.items.length && !S.ticket.items.every(i => !i.productoId || enTiendaP(byId(S.productos, i.productoId) || {}))) toast('El ticket tiene productos de otra tienda: revísalo antes de cobrar', 'error', 5000);
   }
   pintarHeader(); pintarNav(); render();
-  toast(t ? 'Estás en ' + secNom(t) : 'Estás viendo todas las tiendas', 'ok');
+  toast(t ? 'Estás en ' + secNom(t) : modoSuc() ? 'Estás viendo todos los locales' : 'Estás viendo todas las tiendas', 'ok');
+  if (cambio && modoSuc()) recargarLocal(); // cada local tiene su existencia y sus clientes
 }
 let registrando = false;
 async function registrarse(ev) {
@@ -8997,7 +9007,7 @@ function vehBarEv(root, veh, cambio) {
   root.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.vb; if (!k) return; veh[k] = e.target.value; if (k === 'marca') { veh.modelo = ''; veh.anio = ''; } if (k === 'modelo') veh.anio = ''; cambio(); });
 }
 const vehNom = veh => [veh.marca, veh.modelo, veh.anio].filter(Boolean).join(' ');
-const vehOn = () => girosOn().includes('repuestos') && (!S.tienda || S.tienda === 'repuestos') && vehDe(S.productos.filter(p => p.activo)).length > 0;
+const vehOn = () => girosOn().includes('repuestos') && (!S.tienda || modoSuc() || S.tienda === 'repuestos') && vehDe(S.productos.filter(p => p.activo)).length > 0;
 function repFormHTML(p, st) {
   const ms = vehMarcas(S.productos);
   return `<div class="precio-box rp-box" id="pf-rep"><h4>${ic('wrench', 18)} Ficha del repuesto</h4>
@@ -10416,9 +10426,9 @@ ACC.rtab = el => { S.f.rtab = el.dataset.k; const r = R.reportes(); if (r && r.c
 const REP_CON_SECCION = ['resumen', 'inventario', 'cuentas'];
 const repMulti = () => girosOn().length > 1;
 const SEC_COL = { claro: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300'], oscuro: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300'] };
-function secColor(id) { const i = girosOn().indexOf(id), l = esOscuro() ? SEC_COL.oscuro : SEC_COL.claro; return i >= 0 && i < l.length ? l[i] : '#8a8296'; }
+function secColor(id) { const i = (modoSuc() ? tiendasOn() : girosOn()).indexOf(id), l = esOscuro() ? SEC_COL.oscuro : SEC_COL.claro; return i >= 0 && i < l.length ? l[i] : '#8a8296'; }
 const giroCorto = id => giroN(id).replace(/\s*\(.*\)\s*$/, ''); // «Compras en línea (Shein, Temu…)» → «Compras en línea»
-const secNom = id => giroCorto(id);
+const secNom = id => /^(P|S\d+)$/.test(id) && sucDe(id) ? sucDe(id).nombre : giroCorto(id); // con sucursales, el nombre del local
 const secSlug = id => norm(giroCorto(id)).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function secSelector() {
   const g = S.f.rgiro || '';
@@ -10768,21 +10778,21 @@ R.usuarios_bar = () => `<button class="hbtn" data-a="nuevoUsuario" aria-label="N
 R.usuarios = () => {
   const fila = u => `<div class="li ${u.activo ? '' : 'anul'}" data-a="editUsuario" data-id="${u.id}"><div class="av" style="background:${esc(u.color || 'var(--pri)')}">${esc(iniciales(u.nombre))}</div><div class="tx"><b>${esc(u.nombre)}${u.id === S.user.id ? ' (tú)' : ''}</b><small>${esc(S.multi ? fmtWA(u.usuario) : u.usuario)}${u.activo ? '' : ' · inactivo'}</small></div><div class="am"><span class="badge">${repMulti() && u.rol === 'admin' && tiendaDe(u) ? 'Encargado' : ROLES[u.rol]}</span></div></div>`;
   const roles = `<div class="panel" style="margin-top:14px"><h3>Roles</h3>${Object.keys(ROLES).filter(r => !['mesero', 'cocina'].includes(r) || modOn('mesas')).map(r => `<p class="sm" style="margin:6px 0"><b>${ROLES[r]}:</b> <span class="mut">${ROL_DESC[r]}</span></p>`).join('')}${repMulti() ? `<p class="sm" style="margin:6px 0"><b>Encargado:</b> <span class="mut">Administrador con una tienda asignada: maneja sus productos, precios, caja, gastos, usuarios, su tienda en línea y sus funciones. No ve las otras tiendas.</span></p>` : ''}</div>`;
-  if (!repMulti()) { // una sola tienda: la lista de siempre
+  if (!repMulti() && !modoSuc()) { // una sola tienda: la lista de siempre
     $('#main').innerHTML = `<p class="sm mut" style="margin:0 2px 12px">Cada persona entra con ${S.multi ? 'su WhatsApp y su PIN' : 'su usuario y contraseña'}. El rol define lo que puede hacer.</p>
     <div class="list">${S.usuarios.map(fila).join('')}</div>${roles}`;
     return;
   }
   // Varias tiendas: el dueño arriba y cada tienda con su gente (el encargado solo ve la suya)
   const fija = tiendaFija(), us = S.usuarios.filter(u => !u.ajeno);
-  const grp = (g, l) => `<div class="u-grp">${giroImg(g)}<div><b>${esc(secNom(g))}</b><small>${l.length === 1 ? '1 usuario' : l.length + ' usuarios'} · solo ve su tienda</small></div></div>${l.length ? `<div class="list">${l.map(fila).join('')}</div>` : `<div class="empty sm" style="padding:10px">Nadie asignado todavía${fija ? '' : '. Al crear un usuario elige esta tienda.'}</div>`}`;
+  const grp = (g, l) => `<div class="u-grp">${modoSuc() ? `<span style="font-size:22px">${g === 'P' ? '🏠' : '📍'}</span>` : giroImg(g)}<div><b>${esc(secNom(g))}</b><small>${l.length === 1 ? '1 usuario' : l.length + ' usuarios'} · solo ve ${modoSuc() ? 'su local' : 'su tienda'}</small></div></div>${l.length ? `<div class="list">${l.map(fila).join('')}</div>` : `<div class="empty sm" style="padding:10px">Nadie asignado todavía${fija ? '' : '. Al crear un usuario elige esta tienda.'}</div>`}`;
   const todos = us.filter(u => !tiendaDe(u));
   $('#main').innerHTML = `<p class="sm mut" style="margin:0 2px 4px">Cada persona entra con ${S.multi ? 'su WhatsApp y su PIN' : 'su usuario y contraseña'}. ${fija ? `Aquí ves a la gente de ${esc(secNom(fija))}.` : 'Cada tienda puede tener su propio <b>encargado</b>, que la administra aparte.'}</p>
     ${fija ? '' : `<div class="u-grp"><span class="av u-all">${ic('store', 16)}</span><div><b>Todo el negocio</b><small>Ve todas las tiendas y los reportes juntos</small></div></div><div class="list">${todos.map(fila).join('')}</div>`}
-    ${(fija ? [fija] : girosOn()).map(g => grp(g, us.filter(u => tiendaDe(u) === g))).join('')}${roles}`;
+    ${(fija ? [fija] : tiendasOn()).map(g => grp(g, us.filter(u => tiendaDe(u) === g))).join('')}${roles}`;
 };
 // Tienda asignada a un usuario ('' = todas)
-const tiendaDe = u => u && u.sucursal && girosOn().includes(u.sucursal) ? u.sucursal : '';
+const tiendaDe = u => u && u.sucursal && tiendasOn().includes(u.sucursal) ? u.sucursal : u && modoSuc() && u.rol !== 'admin' ? 'P' : '';
 ACC.nuevoUsuario = () => formUsuario(null);
 ACC.editUsuario = el => formUsuario(byId(S.usuarios, el.dataset.id));
 function formUsuario(u) {
@@ -10792,13 +10802,13 @@ function formUsuario(u) {
   const h = hoja({ titulo: nuevo ? 'Nuevo usuario' : 'Editar usuario', html: `<label class="fld"><span>Nombre</span><input id="uf-n" value="${esc(u.nombre || '')}"></label>
     <label class="fld"><span>${S.multi ? 'WhatsApp (con este entra)' : 'Usuario'}</span><input id="uf-u" ${S.multi ? 'type="tel" inputmode="tel" placeholder="9876-5432"' : 'autocapitalize="none"'} value="${esc(S.multi && u.usuario ? fmtWA(u.usuario).replace('+504 ', '') : u.usuario || '')}"></label>
     <div class="fld"><span>Rol</span><div class="roles" id="uf-r">${Object.keys(ROLES).filter(r => !['mesero', 'cocina'].includes(r) || modOn('mesas') || rol === r).map(r => `<button type="button" class="rol ${rol === r ? 'on' : ''}" data-r="${r}"><b>${ROLES[r]}</b><small>${ROL_DESC[r]}</small></button>`).join('')}</div></div>
-    ${repMulti() ? (tiendaFija() ? `<div class="fld"><span>Tienda</span><div class="chips"><span class="chip on"><i class="sd" style="background:${secColor(tiendaFija())}"></i>${esc(secNom(tiendaFija()))}</span></div><small class="hint">Los usuarios que creas quedan en tu tienda.</small></div>`
-      : `<div class="fld" id="uf-tw" ${u.id === S.user.id ? 'hidden' : ''}><span>Tienda</span><div class="chips wrap" id="uf-t">${[''].concat(girosOn()).map(id => `<button type="button" class="chip ${tienda === id ? 'on' : ''}" data-t="${id}">${id ? `<i class="sd" style="background:${secColor(id)}"></i>${esc(secNom(id))}` : 'Todas las tiendas'}</button>`).join('')}</div><small class="hint" id="uf-th"></small></div>`) : ''}
+    ${repMulti() || modoSuc() ? (tiendaFija() ? `<div class="fld"><span>${modoSuc() ? 'Local' : 'Tienda'}</span><div class="chips"><span class="chip on"><i class="sd" style="background:${secColor(tiendaFija())}"></i>${esc(secNom(tiendaFija()))}</span></div><small class="hint">Los usuarios que creas quedan en tu tienda.</small></div>`
+      : `<div class="fld" id="uf-tw" ${u.id === S.user.id ? 'hidden' : ''}><span>${modoSuc() ? 'Local' : 'Tienda'}</span><div class="chips wrap" id="uf-t">${[''].concat(tiendasOn()).map(id => `<button type="button" class="chip ${tienda === id ? 'on' : ''}" data-t="${id}">${id ? `<i class="sd" style="background:${secColor(id)}"></i>${esc(secNom(id))}` : modoSuc() ? 'Todos los locales' : 'Todas las tiendas'}</button>`).join('')}</div><small class="hint" id="uf-th"></small></div>`) : ''}
     <div class="fld"><span>Color</span><div class="cols" id="uf-c">${cols.map(c => `<button type="button" style="background:${c}" class="${c === color ? 'on' : ''}" data-c="${c}"></button>`).join('')}</div></div>
     <label class="fld"><span>${nuevo ? (S.multi ? 'PIN (4 a 6 números)' : 'Contraseña') : (S.multi ? 'Nuevo PIN (déjalo vacío para no cambiarlo)' : 'Nueva contraseña (opcional)')}</span>${pw(`id="uf-p" ${S.multi ? 'inputmode="numeric" maxlength="6"' : ''} autocomplete="new-password"`)}</label>
     ${!nuevo ? `<label class="sw-row"><input type="checkbox" id="uf-a" ${u.activo ? 'checked' : ''}><span class="sw"></span><div><b>Puede entrar al sistema</b></div></label>` : ''}` });
   // Qué significa la tienda elegida con este rol (el administrador con tienda es el encargado de esa tienda)
-  const pista = () => { const th = $('#uf-th', h.el); if (!th) return; th.innerHTML = !tienda ? (rol === 'admin' ? 'Administra todo el negocio y ve todas las tiendas.' : 'Puede trabajar en cualquier tienda.')
+  const pista = () => { const th = $('#uf-th', h.el); if (!th) return; th.innerHTML = !tienda ? (rol === 'admin' ? (modoSuc() ? 'Es dueño: administra todo el negocio y ve todos los locales.' : 'Administra todo el negocio y ve todas las tiendas.') : modoSuc() ? 'Trabaja en la principal.' : 'Puede trabajar en cualquier tienda.')
     : rol === 'admin' ? `<b style="color:var(--pri)">Encargado de ${esc(secNom(tienda))}</b><br>Maneja sus productos, precios, caja, gastos, usuarios, su tienda en línea y sus funciones. No ve las otras tiendas.`
     : `Entra directo a ${esc(secNom(tienda))} y solo ve lo suyo: ventas, caja, pedidos y productos.`; };
   $('#uf-r', h.el).addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; rol = b.dataset.r; $$('#uf-r .rol', h.el).forEach(x => x.classList.toggle('on', x === b)); pista(); });
@@ -10806,7 +10816,7 @@ function formUsuario(u) {
   pista();
   $('#uf-c', h.el).addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; color = b.dataset.c; $$('#uf-c button', h.el).forEach(x => x.classList.toggle('on', x === b)); });
   h.botones([{ t: 'Guardar', cls: 'pri', fn: async () => {
-    const g = await api('guardarUsuario', { registro: { id: u.id, nombre: $('#uf-n', h.el).value, usuario: $('#uf-u', h.el).value, rol, color, activo: $('#uf-a', h.el) ? $('#uf-a', h.el).checked : true, tienda: repMulti() ? (tiendaFija() || (u.id === S.user.id ? '' : tienda)) : undefined }, clave: $('#uf-p', h.el).value.trim() });
+    const g = await api('guardarUsuario', { registro: { id: u.id, nombre: $('#uf-n', h.el).value, usuario: $('#uf-u', h.el).value, rol, color, activo: $('#uf-a', h.el) ? $('#uf-a', h.el).checked : true, tienda: repMulti() || modoSuc() ? (tiendaFija() || (u.id === S.user.id ? '' : tienda)) : undefined }, clave: $('#uf-p', h.el).value.trim() });
     const i = S.usuarios.findIndex(x => x.id === g.id); if (i >= 0) S.usuarios[i] = g; else S.usuarios.push(g);
     if (g.id === S.user.id) Object.assign(S.user, g);
     guardarCache(); h.cerrar(); toast('Usuario guardado', 'ok'); R.usuarios();
@@ -10815,6 +10825,23 @@ function formUsuario(u) {
 }
 
 /* ===================== AJUSTES ===================== */
+/* ---- Sucursales (función en prueba): locales del negocio ---- */
+function sucAjHTML() {
+  const l = S.sucursales && S.sucursales.length ? S.sucursales : [{ id: 'P', nombre: 'Principal' }];
+  return `<p class="sm mut" style="margin:0 0 10px">Cada local lleva su existencia, sus clientes y su caja. Para que alguien trabaje en una sucursal, asígnale el local en Usuarios.</p>
+    <div class="list" id="suc-l">${l.map(x => `<div class="li" data-id="${x.id}"><div class="av t-morado" style="font-size:18px">${x.id === 'P' ? '🏠' : '📍'}</div><div class="tx" style="flex:1"><input class="suc-n" value="${esc(x.nombre)}" maxlength="40" aria-label="Nombre del local"></div>${x.id === 'P' ? '<small class="mut">Principal</small>' : '<label class="chk sm"><input type="checkbox" class="suc-a" checked> Activa</label>'}</div>`).join('')}</div>
+    <label class="fld" style="margin-top:10px"><span>Nueva sucursal</span><input id="suc-nueva" placeholder="Ej. Sucursal Centro" maxlength="40"></label>
+    <button class="btn pri" data-a="sucGuardar">Guardar</button>`;
+}
+ACC.sucGuardar = async () => {
+  const filas = $$('#suc-l .li'), pr = filas.find(f => f.dataset.id === 'P');
+  const lista = filas.filter(f => f.dataset.id !== 'P').map(f => ({ id: f.dataset.id, nombre: $('.suc-n', f).value, activa: $('.suc-a', f).checked }));
+  const nueva = $('#suc-nueva').value.trim(); if (nueva) lista.push({ nombre: nueva, activa: true });
+  const r = await api('guardarSucursales', { lista, nomPrincipal: pr ? $('.suc-n', pr).value : undefined });
+  S.sucursales = r.length > 1 ? r : [];
+  S.tienda = undefined; prepararTienda(); S.elegirTienda = false; guardarCache(); pintarHeader(); pintarNav(); render();
+  toast('Sucursales guardadas', 'ok');
+};
 R.ajustes = () => {
   const c = S.config, adm = dueno(), modo = LS.get('modoColor', 'auto'); // el encargado de una tienda no cambia lo del negocio completo
   const sec = (id, icn, t, html, sub) => `<section class="panel aj" id="aj-${id}"><div class="aj-h"><i class="${colorDe(id)}">${ic(icn, 20)}</i><div><h3>${t}</h3>${sub ? `<small>${sub}</small>` : ''}</div></div>${html}</section>`;
@@ -10833,6 +10860,7 @@ R.ajustes = () => {
     <label class="fld"><span>Mensaje al pie del comprobante</span><input data-k="mensajeRecibo" value="${v('mensajeRecibo')}" maxlength="120"></label>
     <div class="fld"><span>Tamaño del papel para imprimir</span><div class="input-row"><select data-k="papel">${PAPELES.map(([val, t]) => `<option value="${val}" ${papelCfg() === val ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="btn" data-a="imprimirPrueba" type="button">${ic('print', 18)} Probar</button></div><small class="hint">Para la impresora térmica pequeña elige 58 mm; para una impresora de hojas, Carta.</small></div>
     <button class="btn pri" data-a="guardarAj" data-s="negocio">Guardar</button>`);
+  if (adm && beta('sucursales') && girosOn().length === 1) h += sec('sucursales', 'store', 'Sucursales', sucAjHTML(), modoSuc() ? (S.sucursales.length - 1) + (S.sucursales.length === 2 ? ' sucursal' : ' sucursales') + ' además de la principal' : 'Agrega tu primera sucursal');
   if (adm && modOn('mascotas')) h += sec('vet', 'paw', 'Veterinaria: recetas y vacunas', `<p class="sm mut" style="margin:0 0 10px">Así salen tus recetas y los recordatorios de vacunas que mandas por WhatsApp.</p>
     <div class="f2"><label class="fld"><span>Veterinario que firma las recetas</span><input data-k="vetNombre" value="${v('vetNombre')}" maxlength="80" placeholder="Ej. Dra. Andrea Paz"></label><label class="fld"><span>Registro profesional</span><input data-k="vetRegistro" value="${v('vetRegistro')}" maxlength="40" placeholder="Opcional"></label></div>
     <div class="fld"><span>Firma (opcional)</span><div class="row"><div class="firma-prev">${c.vetFirma ? `<img src="${esc(c.vetFirma)}" alt="Firma">` : 'Sin firma'}</div><label class="btn">${ic('image', 18)} Subir firma<input type="file" accept="image/*" id="aj-firma" hidden></label>${c.vetFirma ? `<button class="btn ghost" data-a="quitarFirma">${ic('trash', 18)}</button>` : ''}</div><small class="hint">Firma en una hoja blanca y tómale una foto de cerca. Si no subes firma, sale tu nombre.</small></div>
