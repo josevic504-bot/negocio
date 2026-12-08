@@ -132,5 +132,38 @@ ok('su saldo se va con él a S1', r.ok && r.data.cobrar.some(c => c.id === cliP.
 r = await api('abono', { clienteId: cliP.id, monto: 10, metodo: 'Efectivo' }, TK);
 ok('ahora Kevin sí le cobra', r.ok, r);
 
+// ---------- Tarea 4: movimientos, caja y reportes por local ----------
+const hoyL = new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10);
+const vS1 = () => filas('Ventas').filter(v => !v.anulada && v.fecha.slice(0, 10) === hoyL && v.sucursal === 'S1');
+const vP = () => filas('Ventas').filter(v => !v.anulada && v.fecha.slice(0, 10) === hoyL && (v.sucursal || 'P') === 'P');
+ok('las ventas de Kevin quedan en S1', vS1().length >= 2 && vS1().every(v => v.usuarioId === kev.id || v.usuarioId === filas('Usuarios').find(u => u.nombre === 'Javier').id));
+ok('las ventas del dueño en Todos quedan en P', vP().length >= 1 && vP().every(v => v.sucursal === 'P'), vP().map(v => v.sucursal));
+let ck = await api('caja', {}, TK);
+const efS1 = vS1().filter(v => v.metodo === 'Efectivo').reduce((a, v) => a + v.recibido - v.cambio, 0);
+ok('la caja de Kevin solo cuenta lo de S1', ck.ok && ck.data.tienda === 'S1' && Math.abs(ck.data.k.ventas - efS1) < 0.01, ck.data && { k: ck.data.k.ventas, efS1, t: ck.data.tienda });
+let cd = await api('caja', {}, TOK);
+ok('el dueño en Todos ve una caja por local', cd.ok && (cd.data.cajas || []).map(c => c.id).join(',') === 'P,S1', cd.data && cd.data.cajas);
+const espS1 = ck.data.fondo + ck.data.k.ventas + ck.data.k.cobros - ck.data.k.gastos - ck.data.k.pagos - ck.data.k.compras;
+const cajaPAntes = (await api('caja', { tienda: 'P' }, TOK)).data.k;
+r = await api('cerrarCaja', { contado: Math.round(espS1 * 100) / 100 }, TK);
+ok('Kevin cierra la caja de S1', r.ok && filas('Cierres').slice(-1)[0].sucursal === 'S1', r);
+const cajaPDesp = (await api('caja', { tienda: 'P' }, TOK)).data.k;
+ok('el cierre de S1 no toca la caja de P', cajaPDesp.ventas === cajaPAntes.ventas, { a: cajaPAntes.ventas, d: cajaPDesp.ventas });
+let rp = await api('reporte', { desde: hoyL, hasta: hoyL, tienda: 'S1' }, TOK);
+const totS1 = vS1().reduce((a, v) => a + v.total, 0), totP = vP().reduce((a, v) => a + v.total, 0);
+ok('reporte del dueño en S1 trae solo S1', rp.ok && Math.abs(rp.data.kpi.ventas - totS1) < 0.01, rp.data && { k: rp.data.kpi.ventas, totS1 });
+rp = await api('reporte', { desde: hoyL, hasta: hoyL }, TOK);
+ok('reporte del dueño en Todos suma P+S1', rp.ok && Math.abs(rp.data.kpi.ventas - totS1 - totP) < 0.01, rp.data && { k: rp.data.kpi.ventas, totS1, totP });
+rp = await api('reporte', { desde: hoyL, hasta: hoyL }, TM);
+ok('reporte de la encargada de S1 trae solo S1', rp.ok && Math.abs(rp.data.kpi.ventas - totS1) < 0.01, rp.data && rp.data.kpi.ventas);
+const s1Antes = es().stock, pAntesC = stockP();
+r = await api('compra', { items: [{ productoId: PID, cantidad: 6, costo: P0.costo }], metodo: 'Efectivo' }, TM);
+ok('una compra de la encargada de S1 sube la existencia de S1', r.ok && es().stock === s1Antes + 6 && stockP() === pAntesC, { r: r.ok || r.error, s1: es().stock, p: stockP() });
+ok('la compra queda en S1', filas('Compras').slice(-1)[0].sucursal === 'S1');
+r = await api('guardarGasto', { registro: { categoria: 'Otros', detalle: 'Agua', monto: 50, metodo: 'Efectivo', fechaGasto: hoyL } }, TK);
+ok('un gasto de Kevin queda en S1', r.ok && filas('Gastos').slice(-1)[0].sucursal === 'S1', r);
+r = await api('ordenGuardar', { registro: { cliente: 'Pedro', equipo: 'Moto CG150', falla: 'Frenos', items: [{ productoId: PID, cantidad: 1 }] } }, TK);
+ok('Kevin abre una orden de taller con un repuesto', r.ok, r);
+
 console.log(`\n${pasadas} pasadas, ${fallidas} fallidas`);
 process.exit(fallidas ? 1 : 0);
