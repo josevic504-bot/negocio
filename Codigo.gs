@@ -38,7 +38,7 @@ const DIAS_FOTO = 90;               // las fotos de productos agotados y sin mov
  */
 
 const SCHEMA_M = {
-  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta','sesiones','respCorreo','respUltimo'],
+  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta','sesiones','respCorreo','respUltimo','maxSuc'],
   Accesos:     ['whatsapp','negocioId','usuarioId','activo'],
   // Panel Molina (súper admin): soporte, seguimiento y pagos de licencias
   Soporte:     ['id','negocioId','negocio','dueno','whatsapp','motivo','modulo','estado','version','diaPrueba','ultimo','ultimoTexto','deCliente','sinLeerAdm','sinLeerCli','creado'],
@@ -1445,6 +1445,7 @@ function bootstrap_(u, d) {
   if (MULTI_NEGOCIO && NEG) { try { r.enlace = enlaceAsegurar_(NEG.lic); } catch (e) { r.enlace = ''; } }
   if (MULTI_NEGOCIO && NEG) { try { r.beta = betaDe_(NEG.lic); } catch (e) { r.beta = []; } } // funciones en prueba encendidas para este negocio
   r.sucursales = esSuc_() ? sucursalesCfg_() : []; // locales (principal y sucursales) con la función «sucursales»
+  if (sucOn_()) r.maxSuc = maxSucDe_(NEG && NEG.lic); // cuántas sucursales puede tener (lo decide el Panel)
   if (MULTI_NEGOCIO && NEG && !SOLO_VER && u.rol === 'admin' && !encargado_(u)) { try { const en = encuestaToca_(NEG.lic); if (en) r.encuesta = en; } catch (e) {} }
   if (MULTI_NEGOCIO && NEG && d && d.inicio) { try { ingresoCliente_(u, d); } catch (e) {} }
   if (u.rol === 'admin' && !encargado_(u)) { try { const lz = limpiezaEstado_(r.licencia); if (lz) r.limpieza = lz; } catch (e) {} }
@@ -3215,6 +3216,7 @@ function rutaPanel_(a, d) {
     case 'panelVendedorLigar':     return panelVendedorLigar_(d);
     case 'panelTCMarcar':          return panelTCMarcar_(d);
     case 'panelBeta':              return panelBeta_(d);
+    case 'panelMaxSuc':            return panelMaxSuc_(d);
     case 'panelCerrarSesiones':    return panelCerrarSesiones_(d);
     case 'panelErrores':           return panelErrores_();
     case 'panelErrorEstado':       return panelErrorEstado_(d);
@@ -3328,6 +3330,14 @@ function panelCerrarSesiones_(d) {
 const betaLista_ = v => String(v || '').split(',').map(x => x.trim()).filter(x => /^[a-z0-9_]{2,30}$/.test(x)).filter((x, i, a) => a.indexOf(x) === i);
 function betaDe_(l) { return betaLista_(String(l && l.beta || '') + ',' + (PropertiesService.getScriptProperties().getProperty('BETA_TODOS') || '')); }
 // d: { clave, ids: [negocios donde queda encendida] } · { clave, todos: true|false } · { clave, id, on }
+// Cuántas sucursales puede tener un negocio (lo decide Molina desde el Panel; sin decidir = 1)
+function maxSucDe_(l) { const v = l ? l.maxSuc : ''; return v === '' || v === null || v === undefined || !isFinite(Number(v)) ? 1 : Math.max(0, Math.floor(Number(v))); }
+function panelMaxSuc_(d) {
+  const n = Number(d.n); if (d.n === '' || d.n === null || !Number.isInteger(n) || n < 0 || n > 50) throw new Error('Escribe un número de 0 a 50');
+  const l = licDe_(d.id); mSet_('Licencias', l, { maxSuc: n });
+  try { CacheService.getScriptCache().remove('L_' + l.id); } catch (e) {}
+  return { id: l.id, maxSuc: n };
+}
 function panelBeta_(d) {
   let aviso = '';
   const k = String(d.clave || ''); if (!/^[a-z0-9_]{2,30}$/.test(k)) throw new Error('Función no válida');
@@ -3414,6 +3424,7 @@ function panelFicha_(l, segs) {
   o.salud = saludDe_(o, l.nProductos, l.nClientes); o.respaldo = l.respaldo || '';
   o.pasos = pasosDe_(l); // primeros pasos guardados la última vez que entró (1.9.83)
   o.beta = betaLista_(l.beta); // funciones en prueba encendidas solo para este negocio
+  o.maxSuc = maxSucDe_(l); // cuántas sucursales puede tener
   o.ins = equiposVivos_(l).map(e => e.o).filter((v, i, a) => a.indexOf(v) === i); // con qué lo abren (Play, APK, navegador…)
   // ¿Toca contactarlo hoy?
   if (est === 'prueba' && dia >= 3 && !hecho('dia3')) o.contactar = 'dia3';
@@ -8965,6 +8976,8 @@ function guardarSucursales_(u, d) {
     }
     else out.push({ id: 'S' + (++n), nombre: nombre, activa: x.activa !== false });
   });
+  const max = maxSucDe_(NEG && NEG.lic), antes = viejas.filter(x => x.activa !== false).length, ahora = out.filter(x => x.activa).length;
+  if (ahora > max && ahora > antes) throw new Error('Tu negocio puede tener ' + max + (max === 1 ? ' sucursal' : ' sucursales') + '. Para tener más, escríbenos a Molina Soluciones Digitales (WhatsApp 3313-0265).');
   const reg = { sucursales: JSON.stringify(out) };
   if (d.nomPrincipal !== undefined) reg.nomPrincipal = txt_(d.nomPrincipal, 40).trim();
   guardarConfig_(reg);

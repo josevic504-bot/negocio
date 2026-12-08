@@ -1909,7 +1909,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.128';
+const APP_VER = '1.9.129';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -2975,6 +2975,7 @@ function aplicarDatos(d) {
   if (d.version) S.version = d.version;
   if (d.beta) S.beta = d.beta; // funciones en prueba encendidas para este negocio (Panel › Funciones en prueba)
   if (d.sucursales) S.sucursales = d.sucursales; // locales (función en prueba «sucursales»)
+  if (d.maxSuc !== undefined) S.maxSuc = d.maxSuc; // cuántas sucursales puede tener (lo decide el Panel)
   if (S.user) prepararTienda();
   if (d.sar) S.sar = d.sar;
   if (d.rt) { S.rt = d.rt; setTimeout(() => rtConectar(S.rt), 0); }
@@ -4092,7 +4093,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 30; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 31; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -5947,13 +5948,17 @@ const betaNegs = k => ((P.d && P.d.negocios) || []).filter(n => (n.beta || []).i
 function panelBetaFicha(n) {
   const ks = Object.keys(BETA); if (!ks.length) return '';
   return `<div class="sec-t"><h3>Funciones en prueba</h3></div><div class="list">${ks.map(k => { const [ico, nom] = BETA[k], todos = betaTodosP().indexOf(k) >= 0, on = todos || (n.beta || []).indexOf(k) >= 0;
-    return `<label class="li" style="cursor:pointer"><div class="av t-morado" style="font-size:18px">${ico}</div><div class="tx"><b>${esc(nom)}</b><small>${todos ? 'publicada para todos' : on ? 'encendida' : 'apagada'}</small></div><input type="checkbox" data-beta="${k}" data-neg="${esc(n.id)}" ${on ? 'checked' : ''} ${todos ? 'disabled' : ''} style="width:22px;height:22px;accent-color:var(--pri)"></label>`; }).join('')}</div><small class="hint">También se encienden desde Marketing › Funciones en prueba.</small>`;
+    return `<label class="li" style="cursor:pointer"><div class="av t-morado" style="font-size:18px">${ico}</div><div class="tx"><b>${esc(nom)}</b><small>${todos ? 'publicada para todos' : on ? 'encendida' : 'apagada'}</small></div><input type="checkbox" data-beta="${k}" data-neg="${esc(n.id)}" ${on ? 'checked' : ''} ${todos ? 'disabled' : ''} style="width:22px;height:22px;accent-color:var(--pri)"></label>${k === 'sucursales' ? `<div class="li"><div class="av t-morado" style="font-size:18px">🔢</div><div class="tx"><b>Máx. sucursales</b><small>Sin decidir: 1</small></div><div class="qty"><button type="button" data-a="pMaxSuc" data-neg="${esc(n.id)}" data-d="-1" aria-label="Menos">−</button><b class="n" id="pmx-${esc(n.id)}">${n.maxSuc === undefined ? 1 : n.maxSuc}</b><button type="button" data-a="pMaxSuc" data-neg="${esc(n.id)}" data-d="1" aria-label="Más">+</button></div></div>` : ''}`; }).join('')}</div><small class="hint">También se encienden desde Marketing › Funciones en prueba.</small>`;
 }
 document.addEventListener('change', async e => {
   const c = e.target.closest && e.target.closest('[data-beta][data-neg]'); if (!c) return;
   try { const r = await api('panelBeta', { clave: c.dataset.beta, id: c.dataset.neg, on: c.checked }); betaAplicar(c.dataset.beta, r); toast(c.checked ? 'Encendida para este negocio' : 'Apagada para este negocio', 'ok'); }
   catch (x) { c.checked = !c.checked; err(x); }
 });
+ACC.pMaxSuc = async el => {
+  const n = ((P.d && P.d.negocios) || []).find(x => x.id === el.dataset.neg) || {}, v = Math.max(0, Math.min(50, (n.maxSuc === undefined ? 1 : n.maxSuc) + Number(el.dataset.d)));
+  try { const r = await api('panelMaxSuc', { id: el.dataset.neg, n: v }); n.maxSuc = r.maxSuc; const b = document.getElementById('pmx-' + el.dataset.neg); if (b) b.textContent = r.maxSuc; toast('Puede tener ' + r.maxSuc + (r.maxSuc === 1 ? ' sucursal' : ' sucursales'), 'ok'); } catch (x) { err(x); }
+};
 function betaAplicar(k, r) { if (r && r.aviso) toast(r.aviso, 'ok', 8000); if (!P.d) return; P.d.betaTodos = r.todos; (P.d.negocios || []).forEach(n => { const a = (n.beta || []).filter(x => x !== k); n.beta = r.negocios.indexOf(n.id) >= 0 ? a.concat(k) : a; }); }
 ACC.panelBetaLista = () => {
   const h = hoja({ titulo: 'Funciones en prueba', ancho: 1, html: '' });
@@ -10870,7 +10875,9 @@ function sucAjHTML() {
   const l = S.sucursales && S.sucursales.length ? S.sucursales : [{ id: 'P', nombre: 'Principal' }];
   return `<p class="sm mut" style="margin:0 0 10px">Cada local lleva su existencia, sus clientes y su caja. Para que alguien trabaje en una sucursal, asígnale el local en Usuarios.</p>
     <div class="list" id="suc-l">${l.map(x => `<div class="li" data-id="${x.id}" style="flex-wrap:wrap"><div class="av t-morado" style="font-size:18px">${x.id === 'P' ? '🏠' : '📍'}</div><div class="tx" style="flex:1"><input class="suc-n" value="${esc(x.nombre)}" maxlength="40" aria-label="Nombre del local"></div>${x.id === 'P' ? '<small class="mut">Principal</small>' : `<div class="row" style="gap:6px;flex-wrap:wrap;width:100%;padding-left:52px;margin-top:6px">${x.cargaCerrada ? `<button type="button" class="btn sm ghost" data-a="sucCargaAbrir" data-id="${x.id}">Abrir carga inicial</button>` : `<button type="button" class="btn sm" data-a="sucCarga" data-id="${x.id}">📥 Carga inicial</button><button type="button" class="btn sm ghost" data-a="sucCargaCerrar" data-id="${x.id}">Cerrar carga</button>`}<button type="button" class="btn sm bad" data-a="sucDesactivar" data-id="${x.id}">Desactivar</button></div>`}</div>`).join('')}</div>
-    <label class="fld" style="margin-top:10px"><span>Nueva sucursal</span><input id="suc-nueva" placeholder="Ej. Sucursal Centro" maxlength="40"></label>
+    ${(() => { const max = S.maxSuc === undefined ? 1 : S.maxSuc, usa = l.filter(x => x.id !== 'P').length; // el límite lo pone Molina desde el Panel
+      return `<p class="xs mut" style="margin:10px 2px 0">Tu negocio puede tener <b>${max} ${max === 1 ? 'sucursal' : 'sucursales'}</b> · usas ${usa}.</p>` + (usa < max ? `<label class="fld" style="margin-top:8px"><span>Nueva sucursal</span><input id="suc-nueva" placeholder="Ej. Sucursal Centro" maxlength="40"></label>`
+        : `<div class="aviso info sm" style="margin-top:8px">${ic('info', 18)}<div><small>Para tener más sucursales, escríbenos a Molina Soluciones Digitales por WhatsApp (3313-0265).</small></div></div>`); })()}
     <button class="btn pri" data-a="sucGuardar">Guardar</button>`;
 }
 // Pendientes de la pantalla Sucursales (para el número del menú): abonos por confirmar (dueño) o envíos por recibir (sucursal)
@@ -11068,7 +11075,7 @@ ACC.sucRechazar = async el => {
 ACC.sucGuardar = async () => {
   const filas = $$('#suc-l .li'), pr = filas.find(f => f.dataset.id === 'P');
   const lista = filas.filter(f => f.dataset.id !== 'P').map(f => ({ id: f.dataset.id, nombre: $('.suc-n', f).value, activa: true })); // para desactivar está el botón «Desactivar»
-  const nueva = $('#suc-nueva').value.trim(); if (nueva) lista.push({ nombre: nueva, activa: true });
+  const nueva = ($('#suc-nueva') || { value: '' }).value.trim(); if (nueva) lista.push({ nombre: nueva, activa: true });
   const r = await api('guardarSucursales', { lista, nomPrincipal: pr ? $('.suc-n', pr).value : undefined });
   S.sucursales = r.length > 1 ? r : [];
   S.tienda = undefined; prepararTienda(); S.elegirTienda = false; guardarCache(); pintarHeader(); pintarNav(); render();
