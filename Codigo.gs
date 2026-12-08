@@ -73,6 +73,8 @@ let SOLO_VER = false; // modo soporte desde el Panel: se puede ver todo, pero na
 // Sucursales: local de la solicitud ('' = todos los locales, solo el dueño; 'P' = principal; 'S1'… = sucursal)
 // y local cuya existencia se lee y se mueve ('' = la principal, en Productos.stock; 'S1'… = en ExistSuc)
 let LOC = '', LOC_STOCK = '';
+// Sucursales: la solicitud es de un negocio con sucursales (SUC_REQ) y local cuyos clientes se ven ('' = todos)
+let SUC_REQ = false, LOC_CLI = '';
 
 const TZ = 'America/Tegucigalpa';
 const SESION_SEG = 21600; // 6 horas (máximo permitido por CacheService)
@@ -333,7 +335,7 @@ function json_(o) {
 
 function route_(req) {
   Object.keys(MEMO).forEach(k => { delete MEMO[k]; });
-  NEG = null; SOLO_VER = false; LOC = ''; LOC_STOCK = '';
+  NEG = null; SOLO_VER = false; LOC = ''; LOC_STOCK = ''; SUC_REQ = false; LOC_CLI = '';
   const a = req.action, d = req.data || {};
   // Servidor de Google cerrado: los datos ya viven en Supabase (propiedad MIGRADO = si, la pone cambioFinal() de Exportar.gs)
   if (a !== 'info' && String(PropertiesService.getScriptProperties().getProperty('MIGRADO') || '') === 'si') throw new Error('El programa se actualizó. Cierra la app y vuelve a abrirla.');
@@ -367,7 +369,7 @@ function route_(req) {
   if (a.indexOf('panel') === 0) { panelAuth_(req); if (a === 'panelSalir') d._tok = String(req.panel || ''); return PANEL_LECTURA.indexOf(a) >= 0 ? rutaPanel_(a, d) : lock_(() => rutaPanel_(a, d)); }
   const u = auth_(req.token);
   const enc = encargado_(u), suc = esSuc_();
-  if (suc) { LOC = tiendaReq_(u, d); LOC_STOCK = /^S/.test(LOC) ? LOC : ''; }
+  if (suc) { SUC_REQ = true; LOC = tiendaReq_(u, d); LOC_STOCK = /^S/.test(LOC) ? LOC : ''; LOC_CLI = LOC; }
   if (enc) {
     if (SOLO_DUENO.indexOf(a) >= 0) throw new Error('Esto solo lo puede hacer el dueño del negocio');
     if (!suc && ['reporte', 'inventario', 'cuentas'].indexOf(a) >= 0) d.giro = enc; // sus reportes siempre son de su tienda
@@ -394,6 +396,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'inicio':          return inicio_(u, d);
     case 'tiendas':         return tiendas_(u);
     case 'guardarSucursales': return lock_(() => guardarSucursales_(u, d));
+    case 'clienteLocal':    return lock_(() => clienteLocal_(u, d));
     case 'tiendaVisitas':   return tiendaVisitas_(u, d);
     case 'tiendaEnlace':    return lock_(() => tiendaEnlace_(u, d));
     case 'pendientes':      return pendientes_(u, d);
@@ -644,6 +647,7 @@ function rows_(name) {
     MEMO[name] = data;
   }
   if (LOC_STOCK && name === 'Productos') return conExistSuc_(MEMO[name], LOC_STOCK);
+  if (LOC_CLI && name === 'Clientes') return MEMO[name].filter(c => (c.sucursal || 'P') === LOC_CLI).map(o => Object.assign({}, o)); // cada local ve solo sus clientes
   return MEMO[name].map(o => Object.assign({}, o));
 }
 // Sucursales: la existencia de una sucursal vive en ExistSuc (id «S1|producto»); la de la principal, en Productos.stock
@@ -751,6 +755,7 @@ function newId_(name) {
 
 function upsert_(name, rec) {
   noVer_();
+  if (SUC_REQ && name === 'Clientes' && !rec.id && rec.sucursal === undefined) rec = Object.assign({}, rec, { sucursal: LOC || 'P' }); // cliente nuevo: del local donde se crea
   if (LOC_STOCK && name === 'Productos') { rec = Object.assign({}, rec); ['stock', 'variantes', 'lotes', 'caduca'].forEach(k => { delete rec[k]; }); } // en una sucursal nunca se pisa la existencia de la principal
   const s = sh_(name), h = SCHEMA[name];
   const r = rec.id ? findRow_(s, rec.id) : 0;
@@ -4500,6 +4505,7 @@ function guardar_(u, d) {
     if (r.referencias !== undefined) r.referencias = String(r.referencias || '').split(/\n/).map(x => txt_(x, 120)).filter(Boolean).slice(0, 4).join('\n');
   }
   if (ent === 'Clientes') {
+    if (SUC_REQ) { delete r.sucursal; if (r.id && !rows_('Clientes').some(c => c.id === r.id)) throw new Error('Cliente no encontrado'); } // el local se cambia solo con «Pasar a otro local»
     if (u.rol !== 'admin') delete r.limite; // el límite de crédito lo pone solo el administrador
     if (r.limite !== undefined) r.limite = Math.max(0, r2_(r.limite));
     if (r.telefono !== undefined) r.telefono = txt_(r.telefono, 30);
@@ -6941,7 +6947,7 @@ function antiguedad_(lista, campoTercero, campoFecha) {
 function cuentas_(u, d) {
   req_(u, ['admin']);
   const cm = porId_(rows_('Clientes')), pv = porId_(rows_('Proveedores'));
-  let vs = rows_('Ventas').filter(v => !v.anulada && v.saldo > 0.004 && v.clienteId), cs = rows_('Compras').filter(c => !c.anulada && c.saldo > 0.004 && c.proveedorId);
+  let vs = rows_('Ventas').filter(v => !v.anulada && v.saldo > 0.004 && v.clienteId && (!LOC_CLI || cm[v.clienteId])), cs = rows_('Compras').filter(c => !c.anulada && c.saldo > 0.004 && c.proveedorId);
   // Por sección: el saldo de cada factura se reparte según lo que tiene de cada sección
   const giro = giroValido_(d.giro);
   if (giro) {
@@ -8601,6 +8607,17 @@ function tiendasAct_(cfg) {
   if (g.length > 1) return g;
   return esSuc_(cfg) ? sucursalesCfg_(cfg).map(x => x.id) : g;
 }
+// El dueño pasa un cliente a otro local; sus facturas con saldo se van con él (las cobra el nuevo local)
+function clienteLocal_(u, d) {
+  req_(u, ['admin']);
+  if (!esSuc_()) throw new Error('Las sucursales no están activas');
+  if (tiendaAsignada_(u, tiendasAct_())) throw new Error('Esto solo lo puede hacer el dueño del negocio');
+  const loc = String(d.local || ''); if (sucursalesCfg_().map(x => x.id).indexOf(loc) < 0) throw new Error('Ese local no existe');
+  const c = rows_('Clientes').find(x => x.id === d.id); if (!c) throw new Error('Cliente no encontrado');
+  upsert_('Clientes', { id: c.id, sucursal: loc });
+  rows_('Ventas').filter(v => v.clienteId === c.id && !v.anulada && v.saldo > 0.004).forEach(v => upsert_('Ventas', { id: v.id, sucursal: loc }));
+  return { id: c.id, sucursal: loc };
+}
 const nomLocal_ = (id, cfg) => { const x = sucursalesCfg_(cfg).find(s => s.id === id); return x ? x.nombre : id; };
 // El dueño crea, renombra y desactiva sucursales. Un id nunca se reusa ni se borra (los movimientos lo guardan)
 function guardarSucursales_(u, d) {
@@ -8642,7 +8659,7 @@ function tiendaAsignada_(u, act) {
 // Encargado de tienda: administrador con una tienda asignada. Administra solo esa tienda ('' = no es encargado)
 function encargado_(u) { return u && u.rol === 'admin' ? tiendaAsignada_(u, tiendasAct_()) : ''; }
 // Lo que solo hace el dueño del negocio (afecta a todo el negocio, a la licencia o a la contabilidad)
-const SOLO_DUENO = ['guardarSucursales', 'borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'respaldo', 'respCorreoPedir', 'respCorreoConfirmar', 'respCorreoApagar', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
+const SOLO_DUENO = ['guardarSucursales', 'clienteLocal', 'borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'respaldo', 'respCorreoPedir', 'respCorreoConfirmar', 'respCorreoApagar', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
   'contratoVer', 'contratoFirmar', 'diario', 'historial', 'guardarDistribucion', 'anularDistribucion', 'guardarSAR', 'libroSAR',
   'contabilidad', 'contabPlan', 'guardarCuenta', 'guardarMapeo', 'guardarAsiento', 'anularAsiento', 'cerrarPeriodo', 'guardarConcil'];
 // Tiendas que salen en la tienda en línea: las activas menos las apagadas (si se apagaron todas, salen todas)
