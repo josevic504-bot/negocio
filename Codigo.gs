@@ -4592,10 +4592,11 @@ function carpetaFotos_() {
 
 function subirFoto_(u, d) {
   noVer_(); // en modo soporte (solo ver) no se suben archivos al negocio
-  const art = d.tipo === 'articulo';
-  req_(u, art ? ['admin','cajero'] : ['admin','bodega']);
+  const art = d.tipo === 'articulo', abs = d.tipo === 'abonosuc';
+  req_(u, art || abs ? ['admin','cajero'] : ['admin','bodega']);
+  if (abs && !esSuc_()) throw new Error('Las sucursales no están activas');
   if (art && girosActivos_().indexOf('compras') < 0) throw new Error('Esta opción es del giro Compras en línea');
-  if (!plus_() && !art && !(d.tipo === 'factura' && girosActivos_().indexOf('compras') >= 0)) throw new Error('Las fotos de productos son parte del plan Plus'); // la foto de la factura y las del artículo de compras en línea van sin Plus
+  if (!plus_() && !art && !abs && !(d.tipo === 'factura' && girosActivos_().indexOf('compras') >= 0)) throw new Error('Las fotos de productos son parte del plan Plus'); // la foto de la factura y las del artículo de compras en línea van sin Plus
   const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(String(d.data || ''));
   if (!m) throw new Error('La foto no es válida');
   if (m[2].length > 900000) throw new Error('La foto es muy pesada');
@@ -6629,6 +6630,7 @@ function inicio_(u, d) {
       out.proyectos = desc_(pj, 'actualizado').slice(0, 3).map(p => { const c = calcProyecto_(p, dt.G[p.id] || [], dt.P[p.id] || [], cfg); return { id: p.id, nombre: p.nombre, semaforo: c.semaforo, pct: c.pct, costo: c.costo, unidades: c.unidades }; });
     }
   }
+  if (SUC_REQ && u.rol !== 'bodega') { try { out.suc = sucInicio_(u); } catch (e) {} } // sucursales: cuenta entre locales y envíos
   if (u.rol === 'bodega') {
     const pm = porId_(rows_('Productos'));
     out.movimientos = desc_(rowsDesde_('Inventario', vent), 'fecha').slice(0, 8)
@@ -6948,7 +6950,10 @@ function inventario_(u, d) {
     movimientos: desc_(rows_('Inventario'), 'fecha').filter(m => !d.giro || gp[m.productoId] === d.giro).filter(m => !suc || !LOC || (m.sucursal || 'P') === LOC).slice(0, 150)
       .map(m => ({ fecha: m.fecha, tipo: m.tipo, cantidad: m.cantidad, stock: m.stock, nombre: pm[m.productoId] ? pm[m.productoId].nombre : '—', nota: m.nota, usuario: us[m.usuarioId] ? us[m.usuarioId].nombre : '', sucursal: suc ? m.sucursal || 'P' : undefined }))
   };
-  if (locs) out.productos.forEach(p => { p.porLocal = porLocal(pm[p.id]); });
+  if (locs) {
+    const cam = {}; rows_('Traslados').filter(t => t.estado === 'camino').forEach(t => parseJ_(t.items, []).forEach(x => { cam[x.productoId] = r3_((cam[x.productoId] || 0) + (Number(x.cantidad) || 0)); }));
+    out.productos.forEach(p => { p.porLocal = porLocal(pm[p.id]); p.enCamino = cam[p.id] || 0; });
+  }
   return out;
 }
 
@@ -8736,7 +8741,7 @@ function abonoSucCrear_(u, d) {
   const metodo = METODOS_SUC.indexOf(d.metodo) >= 0 ? d.metodo : ''; if (!metodo) throw new Error('Elige cómo pagas');
   const c = cuentaSuc_(suc), libre = r2_(c.saldo - c.porConfirmar);
   if (monto > libre + 0.004) throw new Error('El abono no puede ser mayor a lo que debes' + (c.porConfirmar ? ' (menos lo que está por confirmar)' : '') + ': ' + libre.toFixed(2));
-  const foto = String(d.foto || ''); if (foto && !/^https:\/\//.test(foto)) throw new Error('La foto no es válida');
+  const foto = String(d.foto || ''); if (foto && !/^[\w\-.\/:]{4,300}$/.test(foto)) throw new Error('La foto no es válida');
   return upsert_('AbonosSuc', { fecha: ahora_(), sucursal: suc, monto: monto, metodo: metodo, foto: foto, nota: txt_(d.nota, 200), estado: 'pendiente', motivo: '', usuarioId: u.id,
     confirmadoPor: '', confirmadoEl: '', creado: ahora_(), anulacion: '', confMs: '' });
 }
@@ -8749,6 +8754,19 @@ function abonoSucResolver_(u, d) {
   if (d.aceptar) return upsert_('AbonosSuc', { id: a.id, estado: 'confirmado', confirmadoPor: u.id, confirmadoEl: ahora_(), confMs: marca_() });
   const motivo = txt_(d.motivo, 200); if (!motivo) throw new Error('Escribe por qué rechazas el abono');
   return upsert_('AbonosSuc', { id: a.id, estado: 'rechazado', motivo: motivo, confirmadoPor: u.id, confirmadoEl: ahora_(), anulacion: marca_() });
+}
+// Inicio: el dueño ve cuánto le deben las sucursales; la sucursal, cuánto debe y qué envíos tiene por recibir
+function sucInicio_(u) {
+  const fija = esDueno_(u) ? '' : tiendaAsignada_(u, tiendasAct_());
+  const items = t => parseJ_(t.items, []).reduce((a, x) => a + (Number(x.cantidad) || 0), 0);
+  if (esDueno_(u)) {
+    const locales = sucursalesCfg_().filter(x => x.id !== 'P').map(x => { const c = cuentaSuc_(x.id); return { id: x.id, nombre: x.nombre, saldo: c.saldo, porConfirmar: c.porConfirmar, nPend: c.abonosPend.length }; });
+    return { deben: r2_(locales.reduce((a, x) => a + x.saldo, 0)), porConfirmar: r2_(locales.reduce((a, x) => a + x.porConfirmar, 0)), nPend: locales.reduce((a, x) => a + x.nPend, 0),
+      enCamino: rows_('Traslados').filter(t => t.estado === 'camino').length, locales: locales };
+  }
+  if (!/^S/.test(fija)) return null;
+  const c = cuentaSuc_(fija);
+  return { local: fija, debe: c.saldo, porConfirmar: c.porConfirmar, porRecibir: desc_(rows_('Traslados').filter(t => t.destino === fija && t.estado === 'camino'), 'fecha').map(t => ({ id: t.id, numero: t.numero, fecha: t.fecha, n: items(t), total: t.total })) };
 }
 // Envíos: el dueño ve todos; la sucursal, solo los suyos
 function traslados_(u, d) {

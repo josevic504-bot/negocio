@@ -247,7 +247,13 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 }
 /* ===== Etiquetas ===== */
 .badge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:500;background:var(--pri2);color:var(--pri);white-space:nowrap}
-.vit-inf{display:flex;justify-content:space-between;gap:10px;margin:10px 0 2px;font-size:13px;color:var(--mut)}.vit-inf span{display:inline-flex;align-items:center;gap:5px}.lote-r{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.lote-r:last-of-type{border-bottom:0}.lote-r b{display:block;font-size:14px}.lote-r small{color:var(--mut);font-size:12px}.c-bad{color:var(--bad)!important}.c-warn{color:var(--warn)!important}.rec-li .tx small{display:block;white-space:normal}.b-ok{background:var(--okb);color:var(--ok)}.b-warn{background:var(--warnb);color:var(--warn)}.b-bad{background:var(--badb);color:var(--bad)}.b-info{background:var(--infob);color:var(--info)}.b-mut{background:color-mix(in srgb,var(--mut) 14%,transparent);color:var(--mut)}
+.vit-inf{display:flex;justify-content:space-between;gap:10px;margin:10px 0 2px;font-size:13px;color:var(--mut)}.vit-inf span{display:inline-flex;align-items:center;gap:5px}.lote-r{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.lote-r:last-of-type{border-bottom:0}.lote-r b{display:block;font-size:14px}.lote-r small{color:var(--mut);font-size:12px}.c-bad{color:var(--bad)!important}.c-warn{color:var(--warn)!important}.rec-li .tx small{display:block;white-space:normal}.b-ok{background:var(--okb);color:var(--ok)}
+.suc-card{position:relative;z-index:3;max-width:560px;margin:0 auto 16px;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh);padding:14px 16px}
+.suc-card.av-env{background:linear-gradient(135deg,var(--warnb),var(--card));border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+.suc-row{display:flex;align-items:center;gap:10px}.suc-row.sp{justify-content:space-between}.suc-big{font:600 22px var(--font);font-variant-numeric:tabular-nums}
+.suc-emo{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:20px;background:var(--pri2);flex:none}
+.suc-ln{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}.suc-ln:first-child{border-top:0}.suc-ln .tx{flex:1;min-width:0}.suc-ln .tx small{display:block;color:var(--mut);font-size:12.5px}
+.suc-loc{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}.suc-loc span{flex:none;border-radius:8px;padding:2px 7px;background:var(--bg);font-size:11.5px;color:var(--mut);white-space:nowrap}.suc-loc span b{margin-left:4px;color:var(--ink)}.suc-loc .tot{background:var(--warnb)}.b-warn{background:var(--warnb);color:var(--warn)}.b-bad{background:var(--badb);color:var(--bad)}.b-info{background:var(--infob);color:var(--info)}.b-mut{background:color-mix(in srgb,var(--mut) 14%,transparent);color:var(--mut)}
 /* ===== Vender ===== */
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .pc{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;cursor:pointer;box-shadow:var(--sh);position:relative;text-align:left;padding:0;font:inherit;color:inherit;display:flex;flex-direction:column}
@@ -1903,7 +1909,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.124';
+const APP_VER = '1.9.125';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -2629,7 +2635,8 @@ const VISTAS = {
   ventas:      { t: 'Ventas', i: 'doc', roles: ['admin', 'cajero'] },
   reportes:    { t: 'Reportes', i: 'chart', roles: ['admin'] },
   usuarios:    { t: 'Usuarios', i: 'user', roles: ['admin'] },
-  ajustes:     { t: 'Ajustes', i: 'gear', roles: TODOS }
+  ajustes:     { t: 'Ajustes', i: 'gear', roles: TODOS },
+  sucursales:  { t: 'Sucursales', i: 'store', roles: ['admin', 'cajero'], si: () => modoSuc() && (dueno() || /^S/.test(tiendaFija())) } // función en prueba: envíos y cuenta entre locales
 };
 const NAV_PC = ['inicio', 'vender', 'mesas', 'cocina', 'pedidos', 'mascotas', 'agenda', 'vacunas', 'ordenes', 'encargos', 'mensajes', 'tienda', 'productos', 'vencimientos', 'cuentas', 'lotes', 'recompra', 'clientes', 'compras', 'gastos', 'caja', 'reportes'];
 const R = {}; // funciones que pintan cada vista
@@ -2649,7 +2656,7 @@ const GRUPOS = [
   { id: 'gPatio', get t() { return VISTAS.ordenes.c; }, ico: 'ordenes', m: ['ordenes', 'lavadores'] }
 ];
 // Primero lo propio del giro, después lo que todos usan; cualquier pantalla nueva que no esté aquí sale al final
-const MENU_ORDEN = ['mesas', 'cocina', 'gMascotas', 'gPatio', 'agenda', 'encargos', 'gSus', 'lotes', 'recompra', 'proyectos', 'gVentas', 'gTienda', 'gProductos', 'clientes', 'gCompras', 'gCaja', 'reportes', 'gAjustes', 'contabilidad'];
+const MENU_ORDEN = ['mesas', 'cocina', 'gMascotas', 'gPatio', 'agenda', 'encargos', 'gSus', 'lotes', 'recompra', 'proyectos', 'gVentas', 'gTienda', 'gProductos', 'clientes', 'gCompras', 'sucursales', 'gCaja', 'reportes', 'gAjustes', 'contabilidad'];
 const TAB_NOM = { ventas: 'Historial', tienda: 'Mi tienda' };
 const grupoDe = v => GRUPOS.find(g => g.m.includes(v)) || null;
 const grupoVis = g => g.m.filter(puedeVer);
@@ -2733,7 +2740,7 @@ function pintarHeader() {
       <div class="hero-c">${monograma()}<div class="hero-name">${esc(S.config.nombre || 'Mi Negocio')}</div>${modoTienda() && !S.config.eslogan ? '' : `<div class="hero-tag">${esc(S.config.eslogan || giroNombre() || 'Gestión de negocio')}</div>`}${pillTienda()}</div></div>`;
   } else {
     const extra = (R[S.vista + '_bar'] && R[S.vista + '_bar']()) || '';
-    $('#hdr').innerHTML = `<div class="bar"><div class="bar-in"><button class="hbtn" data-a="ir" data-v="inicio" aria-label="Volver">${ic('left', 22)}</button><div class="bar-t">${esc(v.t)}${modoTienda() ? `<small class="bar-st">${S.tienda ? esc(secNom(S.tienda)) : 'Todas las tiendas'}</small>` : ''}</div>${demo}${extra}<button class="hbtn" data-a="ayuda" aria-label="Ayuda">${ic('help', 20)}${S.soporteNuevos ? `<span class="dot">${S.soporteNuevos}</span>` : ''}</button><button class="hbtn" data-a="mas" aria-label="Menú">${ic('grid', 20)}</button></div></div>`;
+    $('#hdr').innerHTML = `<div class="bar"><div class="bar-in"><button class="hbtn" data-a="ir" data-v="inicio" aria-label="Volver">${ic('left', 22)}</button><div class="bar-t">${esc(v.t)}${modoTienda() ? `<small class="bar-st">${S.tienda ? esc(secNom(S.tienda)) : modoSuc() ? 'Todos los locales' : 'Todas las tiendas'}</small>` : ''}</div>${demo}${extra}<button class="hbtn" data-a="ayuda" aria-label="Ayuda">${ic('help', 20)}${S.soporteNuevos ? `<span class="dot">${S.soporteNuevos}</span>` : ''}</button><button class="hbtn" data-a="mas" aria-label="Menú">${ic('grid', 20)}</button></div></div>`;
   }
 }
 function pintarNav() {
@@ -2904,15 +2911,15 @@ function firmarContrato(c) {
 ACC.ir = el => { cerrarHojas(); ir(el.dataset.v, el.dataset.p ? JSON.parse(el.dataset.p) : {}); };
 // Dibujo de cada botón del menú (los de Canva; si no hay, el ícono con color)
 function miIcono(k) {
-  const img = k === 'proyectos' && modOn('cotizaciones') ? 'cotizaciones' : k === 'ordenes' && VISTAS.ordenes.i === 'bed' ? 'hospedaje' : (VISTAS[k] && ICI[VISTAS[k].i] === k) || ['pedidos', 'mensajes', 'tienda', 'productos', 'precios', 'proyectos', 'clientes', 'proveedores', 'compras', 'gastos', 'caja', 'ventas', 'reportes', 'usuarios', 'ajustes', 'agenda', 'mascotas', 'vacunas', 'ordenes', 'encargos', 'vencimientos', 'cuentas', 'vender', 'lotes', 'recompra'].includes(k) ? k : '';
+  const img = k === 'proyectos' && modOn('cotizaciones') ? 'cotizaciones' : k === 'ordenes' && VISTAS.ordenes.i === 'bed' ? 'hospedaje' : (VISTAS[k] && ICI[VISTAS[k].i] === k) || ['pedidos', 'mensajes', 'tienda', 'productos', 'precios', 'proyectos', 'clientes', 'proveedores', 'compras', 'gastos', 'caja', 'ventas', 'reportes', 'usuarios', 'ajustes', 'agenda', 'mascotas', 'vacunas', 'ordenes', 'encargos', 'vencimientos', 'cuentas', 'vender', 'lotes', 'recompra', 'sucursales'].includes(k) ? k : '';
   return img ? `<i class="ci-img">${icImg(img)}</i>` : `<i class="${colorDe(k)}">${ic(VISTAS[k] ? VISTAS[k].i : 'grid')}</i>`;
 }
 ACC.mas = () => {
   const items = menuItems(), gAct = grupoDe(S.vista);
   const h = hoja({ titulo: 'Menú', cls: 'menu', html: `<div class="mgrid">${items.map(x => { const k = x.k, on = k === S.vista || (x.g && x.g === gAct);
-    const n = x.g && x.g.id === 'gTienda' ? (S.pedidosNuevos || 0) + (puedeVer('mensajes') ? S.chatsNuevos || 0 : 0) : k === 'pedidos' ? S.pedidosNuevos : k === 'mensajes' ? S.chatsNuevos : 0;
+    const n = x.g && x.g.id === 'gTienda' ? (S.pedidosNuevos || 0) + (puedeVer('mensajes') ? S.chatsNuevos || 0 : 0) : k === 'pedidos' ? S.pedidosNuevos : k === 'mensajes' ? S.chatsNuevos : k === 'sucursales' ? sucPendientes() : 0;
     return `<button class="mi ${on ? 'on' : ''}" data-a="ir" data-v="${k}">${miIcono(x.ico || k)}<span>${esc(x.t)}</span>${n ? `<b class="cnt">${n}</b>` : ''}</button>`; }).join('')}</div>
-    ${modoTienda() && !tiendaFija() ? `<button class="me-ay" data-a="cambiarTienda">${ic('store', 20)}<span><b>Cambiar de tienda</b><small>Estás en ${S.tienda ? esc(secNom(S.tienda)) : 'todas las tiendas'}</small></span>${ic('right', 18)}</button>` : ''}
+    ${modoTienda() && !tiendaFija() ? `<button class="me-ay" data-a="cambiarTienda">${ic('store', 20)}<span><b>${modoSuc() ? 'Cambiar de local' : 'Cambiar de tienda'}</b><small>Estás en ${S.tienda ? esc(secNom(S.tienda)) : modoSuc() ? 'todos los locales' : 'todas las tiendas'}</small></span>${ic('right', 18)}</button>` : ''}
     ${(S.negocios || []).length > 1 && !encargado() ? `<button class="me-ay" data-a="cambiarNegocio">${ic('refresh', 20)}<span><b>Cambiar de negocio</b><small>Estás en ${esc(S.config.nombre || '')} · tienes ${S.negocios.length} negocios</small></span>${ic('right', 18)}</button>` : ''}
     <button class="me-ay" data-a="ayuda">${ic('help', 20)}<span><b>Ayuda y novedades</b><small>Cómo se usa cada pantalla · versión ${APP_VER}</small></span>${ic('right', 18)}</button>
     <div class="me-row"><div class="av t-pri">${esc(iniciales(S.user.nombre))}</div><div class="tx"><b>${esc(S.user.nombre)}</b><small>${rolTxt()} · ${esc(S.config.nombre || '')}</small></div><button class="btn sm bad" data-a="logout">${ic('logout', 16)} Salir</button></div>` });
@@ -4080,7 +4087,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 29; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 30; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -6947,7 +6954,7 @@ R.inicio = () => {
   const vacio = rol === 'admin' && !S.productos.length ? `<div class="aviso info">${ic('box', 20)}<div><b>Empieza agregando tus productos.</b><small>Puedes cargar productos de ejemplo de tu tipo de negocio y editarlos.</small></div><button class="btn sm pri" data-a="ir" data-v="productos">Productos</button></div>` : '';
   const ofAvisos = puede('admin', 'cajero') && 'Notification' in window && Notification.permission !== 'denied' && !avisosOn() && LS.get('avisosOferta', '') !== 'no' && !DEMO.on ? `<div class="aviso info">${ic('bell', 20)}<div><b>Recibe avisos en este teléfono.</b><small>Pedidos nuevos, mensajes, vencimientos y un resumen cada mañana, aunque la app esté cerrada.</small></div><div class="row"><button class="btn sm pri" data-a="avisosActivar">Activar</button><button class="btn sm ghost icon" data-a="avisosCerrar" aria-label="Cerrar">${ic('x', 16)}</button></div></div>` : '';
   const avSus = d.sus && susOn() && (d.sus.vencidas || d.sus.hoy || d.sus.semana) ? `<div class="aviso avi-sus">${ic('tv', 20)}<div><b>${d.sus.semana + d.sus.hoy ? `${d.sus.dias === 7 ? 'Vencen esta semana' : 'Vencen en ' + d.sus.dias + ' días'}: ${d.sus.semana + d.sus.hoy} ${d.sus.semana + d.sus.hoy === 1 ? 'suscripción' : 'suscripciones'} · ${money(d.sus.montoSemana)}` : `${d.sus.vencidas} ${d.sus.vencidas === 1 ? 'suscripción vencida' : 'suscripciones vencidas'} · ${money(d.sus.montoVencidas)}`}</b><small>${d.sus.vencidas && (d.sus.semana + d.sus.hoy) ? d.sus.vencidas + ' ya vencidas. ' : ''}Recuérdales por WhatsApp y renueva con un toque.</small></div><button class="btn sm pri" data-a="ir" data-v="vencimientos">Ver</button></div>` : '';
-  m.innerHTML = `<div class="hg"><div><div id="red-slot">${barraRedHTML()}</div>${anuncioHTML()}${today}${rol === 'admin' ? avisoNegativos() : ''}${rol === 'admin' ? pasosCard(d) : ''}${bannerCobro()}${bannerContrato()}${rol === 'admin' ? cuentaBtn() : ''}${bannerPrueba()}${avisoSAR()}</div><div class="tiles">${tiles}</div></div><div class="hg1">${tarjetaPrueba(d)}${ofAvisos}${avSus}${avisoVacunas(d)}${avisoPagosCot(d)}${vacio}${aviso}${listas}</div>`;
+  m.innerHTML = `<div class="hg"><div><div id="red-slot">${barraRedHTML()}</div>${anuncioHTML()}${today}${sucInicioHTML(d)}${rol === 'admin' ? avisoNegativos() : ''}${rol === 'admin' ? pasosCard(d) : ''}${bannerCobro()}${bannerContrato()}${rol === 'admin' ? cuentaBtn() : ''}${bannerPrueba()}${avisoSAR()}</div><div class="tiles">${tiles}</div></div><div class="hg1">${tarjetaPrueba(d)}${ofAvisos}${avSus}${avisoVacunas(d)}${avisoPagosCot(d)}${vacio}${aviso}${listas}</div>`;
   if (rol === 'admin') setTimeout(() => finPruebaModal(d), 600);
 };
 function avisoPagosCot(d) {
@@ -9790,7 +9797,7 @@ ACC.verCliente = async el => {
     S.cuentaVentas = d.ventas; S.cuentaAbonos = d.abonos; S.cuentaCliId = c.id;
     h.b.innerHTML = `<div class="cli-h"><div class="av ${colorDe(c.nombre)} lg">${esc(iniciales(c.nombre))}</div><div class="tx"><b>${esc(c.telefono || 'Sin teléfono')}</b><small>${esc([c.direccion, c.dni ? 'DNI ' + c.dni : '', c.rtn ? 'RTN ' + c.rtn : ''].filter(Boolean).join(' · '))}</small></div></div>
       <div class="kpis"><div class="kpi" style="--k:${d.saldo > 0 ? '#f25c05' : '#00b56e'}"><small>Saldo</small><b class="n">${money(d.saldo)}</b><i>${c.limite ? 'Límite ' + money(c.limite) : 'Sin límite'}</i></div><div class="kpi"><small>Ha comprado</small><b class="n">${money(d.totalComprado)}</b><i>${d.compras} compras${d.ultima ? ' · última ' + hace(d.ultima) : ''}</i></div></div>
-      <div class="acciones">${d.saldo > 0 ? `<button class="btn acc" data-a="abonar" data-id="${c.id}">${ic('coin', 18)} Abonar</button>` : ''}${c.telefono ? `<a class="btn wa" href="${waLink(c.telefono, d.saldo > 0 ? plantilla(S.config.msjCobro, { cliente: c.nombre.split(' ')[0], saldo: money(d.saldo), negocio: S.config.nombre }) : '')}" target="_blank" rel="noopener">${ic('wa', 18)} ${d.saldo > 0 ? 'Recordar saldo' : 'WhatsApp'}</a>` : ''}${S.user.rol === 'admin' || S.user.rol === 'cajero' ? `<button class="btn" data-a="reciboCli" data-id="${c.id}">${ic('doc', 18)} Recibo</button>` : ''}<button class="btn" data-a="editCliente" data-id="${c.id}">${ic('edit', 18)} Editar</button></div>
+      <div class="acciones">${d.saldo > 0 ? `<button class="btn acc" data-a="abonar" data-id="${c.id}">${ic('coin', 18)} Abonar</button>` : ''}${modoSuc() && dueno() ? `<button class="btn" data-a="cliLocal" data-id="${c.id}">📍 ${esc(secNom(c.sucursal || 'P'))} · Pasar a otro local</button>` : ''}${c.telefono ? `<a class="btn wa" href="${waLink(c.telefono, d.saldo > 0 ? plantilla(S.config.msjCobro, { cliente: c.nombre.split(' ')[0], saldo: money(d.saldo), negocio: S.config.nombre }) : '')}" target="_blank" rel="noopener">${ic('wa', 18)} ${d.saldo > 0 ? 'Recordar saldo' : 'WhatsApp'}</a>` : ''}${S.user.rol === 'admin' || S.user.rol === 'cajero' ? `<button class="btn" data-a="reciboCli" data-id="${c.id}">${ic('doc', 18)} Recibo</button>` : ''}<button class="btn" data-a="editCliente" data-id="${c.id}">${ic('edit', 18)} Editar</button></div>
       ${plzFicha(c, d)}
       ${pend.length ? `<div class="sec-t"><h3>Facturas pendientes</h3></div><div class="list">${pend.map(v => `<div class="li" data-a="cuentaVenta" data-id="${v.id}"><div class="av t-naranja">${ic('doc', 20)}</div><div class="tx"><b>${esc(v.numero)}</b><small>${esc(fFechaC(v.fecha))} · total ${money(v.total)}</small>${v.nota ? `<small style="white-space:normal">${esc(v.nota)}</small>` : ''}</div><div class="am n">${money(v.saldo)}<small>pendiente</small></div></div>`).join('')}</div>` : ''}
       <div class="sec-t"><h3>Historial</h3></div><div class="list">${hist.map(x => x.t === 'v'
@@ -9799,6 +9806,12 @@ ACC.verCliente = async el => {
   };
   S.hCli = { h, pinta };
   try { await pinta(); } catch (e) { err(e); h.cerrar(); }
+};
+// Sucursales: el dueño pasa un cliente a otro local (su saldo se va con él)
+ACC.cliLocal = el => {
+  const c = byId(S.clientes, el.dataset.id); if (!c) return;
+  const h = hoja({ titulo: 'Pasar a otro local', cls: 'chica', html: `<p class="conf">${esc(c.nombre)} es de <b>${esc(secNom(c.sucursal || 'P'))}</b>. Si tiene saldo, su cuenta por cobrar se va con él.</p><div class="list">${(S.sucursales || []).filter(x => x.id !== (c.sucursal || 'P')).map(x => `<div class="li" data-l="${x.id}"><div class="av t-morado">${x.id === 'P' ? '🏠' : '📍'}</div><div class="tx"><b>${esc(x.nombre)}</b></div>${ic('right', 18)}</div>`).join('')}</div>` });
+  h.el.addEventListener('click', async e => { const b = e.target.closest('[data-l]'); if (!b) return; try { await api('clienteLocal', { id: c.id, local: b.dataset.l }); c.sucursal = b.dataset.l; h.cerrar(); cerrarHojas(); toast(c.nombre + ' pasó a ' + secNom(b.dataset.l), 'ok'); if (S.vista === 'clientes') R.clientes(); } catch (er) { toast(er.message, 'error'); } });
 };
 ACC.editCliente = el => formCliente(byId(S.clientes, el.dataset.id), () => { cerrarHojas(); if (S.vista === 'clientes') R.clientes(); });
 ACC.cuentaVenta = el => { const v = (S.cuentaVentas || []).find(x => x.id === el.dataset.id); if (v) detalleVenta(v); };
@@ -10744,15 +10757,17 @@ async function repInventario() {
   const giro = S.f.rgiro || '';
   const d = await api('inventario', { giro }, true);
   if (!enRep('inventario') || (S.f.rgiro || '') !== giro) return;
-  const act = d.productos.filter(p => p.activo && (!giro || p.giro === giro));
+  const locI = d.productos.some(p => p.porLocal); // con sucursales, el dueño en «Todos» ve la existencia de cada local
+  if (locI) d.productos.forEach(p => { p.stockP = p.stock; p.stock = Object.values(p.porLocal).reduce((a, x) => a + x, 0); p.valorCosto = Math.max(0, p.stock) * p.costo; p.valorVenta = Math.max(0, p.stock) * p.precio; });
+  const act = d.productos.filter(p => p.activo && (!giro || p.giro === giro) && (S.f.iord !== 'camino' || p.enCamino > 0));
   if (giro && !act.length) { $('#rp').innerHTML = `<div class="empty" style="margin-top:14px">${esc(secNom(giro))} no tiene productos con existencia: sus artículos son servicios (no llevan inventario). Sus ventas y ganancias están en Resumen y en «Por sección».</div>`; S.repCSV = null; return; }
   const vc = act.reduce((a, p) => a + p.valorCosto, 0), vv = act.reduce((a, p) => a + p.valorVenta, 0);
   const alcanza = p => p.vendidos30 > 0 ? Math.floor(Math.max(0, p.stock) / (p.vendidos30 / 30)) : null;
   const orden = S.f.iord || 'valor';
   const l = act.slice().sort((a, b) => orden === 'valor' ? b.valorCosto - a.valorCosto : orden === 'vendidos' ? b.vendidos30 - a.vendidos30 : (alcanza(a) === null ? 1e9 : alcanza(a)) - (alcanza(b) === null ? 1e9 : alcanza(b)));
   $('#rp').innerHTML = `<div class="kpis k4" style="margin-top:12px"><div class="kpi" style="--k:${serie(0)}"><small>Inventario al costo</small><b class="n">${money(vc)}</b><i>${act.length} productos</i></div><div class="kpi" style="--k:#6a1fe0"><small>A precio de venta</small><b class="n">${money(vv)}</b></div><div class="kpi" style="--k:#00b56e"><small>Ganancia esperada</small><b class="n pos">${money(vv - vc)}</b><i>si se vende todo (con ISV)</i></div><div class="kpi" style="--k:var(--warn)"><small>Por agotarse</small><b>${act.filter(p => p.stock <= p.stockMin).length}</b><i>${act.filter(p => p.stock <= 0).length} agotados</i></div></div>
-    <div class="chips" style="margin-bottom:10px">${[['valor', 'Más valor'], ['vendidos', 'Más vendidos (30 días)'], ['alcanza', 'Se acaban primero']].map(([k, t]) => `<button class="chip ${orden === k ? 'on' : ''}" data-a="iord" data-k="${k}">${t}</button>`).join('')}</div>
-    <div class="tabla inv"><div class="tr th"><span>Producto</span><span>Hay</span><span>Valor</span><span>Vendidos 30 d</span><span>Alcanza</span></div>${l.map(p => { const a = alcanza(p); return `<div class="tr" data-a="verProducto" data-id="${p.id}"><span><b>${esc(p.nombre)}</b><small>${esc(p.categoria)}</small></span><span class="n"><span class="badge ${p.stock <= 0 ? 'b-bad' : p.stock <= p.stockMin ? 'b-warn' : 'b-ok'}">${cant(p.stock)}</span></span><span class="n">${money(p.valorCosto)}</span><span class="n">${cant(p.vendidos30)}</span><span class="n">${a === null ? '<i class="mut">sin ventas</i>' : a + ' días'}</span></div>`; }).join('')}</div>
+    <div class="chips" style="margin-bottom:10px">${[['valor', 'Más valor'], ['vendidos', 'Más vendidos (30 días)'], ['alcanza', 'Se acaban primero']].concat(locI ? [['camino', 'En camino']] : []).map(([k, t]) => `<button class="chip ${orden === k ? 'on' : ''}" data-a="iord" data-k="${k}">${t}</button>`).join('')}</div>
+    <div class="tabla inv"><div class="tr th"><span>Producto</span><span>Hay</span><span>Valor</span><span>Vendidos 30 d</span><span>Alcanza</span></div>${l.map(p => { const a = alcanza(p); return `<div class="tr" data-a="verProducto" data-id="${p.id}"><span><b>${esc(p.nombre)}</b><small>${esc(p.categoria)}</small>${p.porLocal ? `<span class="suc-loc">${Object.keys(p.porLocal).map(l => `<span>${esc(secNom(l))}<b>${cant(p.porLocal[l])}</b></span>`).join('')}${p.enCamino ? `<span>En camino<b>${cant(p.enCamino)}</b></span>` : ''}<span class="tot">Total<b>${cant(p.stock)}</b></span></span>` : ''}</span><span class="n"><span class="badge ${p.stock <= 0 ? 'b-bad' : p.stock <= p.stockMin ? 'b-warn' : 'b-ok'}">${cant(p.stock)}</span></span><span class="n">${money(p.valorCosto)}</span><span class="n">${cant(p.vendidos30)}</span><span class="n">${a === null ? '<i class="mut">sin ventas</i>' : a + ' días'}</span></div>`; }).join('')}</div>
     <div class="sec-t"><h3>Últimos movimientos</h3></div><div class="list">${d.movimientos.slice(0, 40).map(m => `<div class="li"><div class="av ${m.cantidad >= 0 ? 't-verde' : 't-rojo'}">${ic(m.cantidad >= 0 ? 'down' : 'up', 20)}</div><div class="tx"><b>${esc(m.nombre)}</b><small>${esc(cap(m.tipo))}${m.nota ? ' · ' + esc(m.nota) : ''} · ${esc(fFechaC(m.fecha))}${m.usuario ? ' · ' + esc(m.usuario) : ''}</small></div><div class="am n ${m.cantidad >= 0 ? 'pos' : 'neg'}">${m.cantidad > 0 ? '+' : ''}${cant(m.cantidad)}</div></div>`).join('')}</div>`;
   S.repCSV = () => csv(`inventario-${giro ? secSlug(giro) + '-' : ''}${hoy()}.csv`, [['Código', 'Producto', 'Categoría'].concat(repMulti() ? ['Sección'] : [], ['Existencia', 'Mínimo', 'Costo', 'Precio', 'Valor al costo', 'Valor a precio', 'Vendidos 30 días'])].concat(d.productos.filter(p => !giro || p.giro === giro).map(p => [p.codigo, p.nombre, p.categoria].concat(repMulti() ? [giroCorto(p.giro)] : [], [p.stock, p.stockMin, p.costo, p.precio, p.valorCosto, p.valorVenta, p.vendidos30]))));
 }
@@ -10833,6 +10848,135 @@ function sucAjHTML() {
     <label class="fld" style="margin-top:10px"><span>Nueva sucursal</span><input id="suc-nueva" placeholder="Ej. Sucursal Centro" maxlength="40"></label>
     <button class="btn pri" data-a="sucGuardar">Guardar</button>`;
 }
+// Pendientes de la pantalla Sucursales (para el número del menú): abonos por confirmar (dueño) o envíos por recibir (sucursal)
+const sucPendientes = () => { const x = S.inicio && S.inicio.suc; return !x || !modoSuc() ? 0 : x.locales ? x.nPend || 0 : (x.porRecibir || []).length; };
+const ESTADO_TR = { camino: ['En camino', 'b-info'], aceptado: ['Aceptado', 'b-ok'], parcial: ['Aceptado en parte', 'b-warn'], anulado: ['Anulado', 'b-mut'] };
+const ESTADO_AB = { pendiente: ['Por confirmar', 'b-warn'], confirmado: ['Confirmado', 'b-ok'], rechazado: ['Rechazado', 'b-bad'] };
+const bdg = (m, k) => { const x = m[k] || [k, 'b-mut']; return `<span class="badge ${x[1]}">${esc(x[0])}</span>`; };
+const unidades = t => (t.items || []).reduce((a, x) => a + (Number(x.cantidad) || 0), 0);
+// Inicio: tarjeta del dueño (lo que le deben) y de la sucursal (envíos por recibir y lo que debe)
+function sucInicioHTML(d) {
+  const x = d && d.suc; if (!x || !modoSuc()) return '';
+  if (x.locales) return `<div class="suc-card"><div class="suc-row sp"><div class="suc-row"><div class="suc-emo">${icImg('sucursales')}</div><div><b>Sucursales</b><div class="xs mut">${x.locales.length === 1 ? esc(x.locales[0].nombre) + ' te debe' : 'Te deben tus sucursales'}</div></div></div><div class="suc-big">${money(x.deben)}</div></div>
+    ${x.nPend || x.enCamino ? `<div class="row" style="margin:10px 0 4px">${x.nPend ? `<span class="badge b-warn">${x.nPend === 1 ? '1 abono por confirmar' : x.nPend + ' abonos por confirmar'}</span>` : ''}${x.enCamino ? `<span class="badge b-info">${x.enCamino === 1 ? '1 envío en camino' : x.enCamino + ' envíos en camino'}</span>` : ''}</div>` : ''}
+    <div class="row" style="margin-top:10px"><button class="btn pri" style="flex:1" data-a="sucEnviar">📦 Enviar a sucursal</button><button class="btn" style="flex:1" data-a="ir" data-v="sucursales">${x.nPend ? 'Confirmar abono' : 'Ver cuentas'}</button></div></div>`;
+  return `${(x.porRecibir || []).map(t => `<div class="suc-card av-env"><div class="suc-row"><div class="suc-emo" style="background:#ffe8b8">📦</div><div style="flex:1"><b>Te llegó un envío</b><div class="xs mut">${esc(t.numero)} de la principal · ${t.n === 1 ? '1 unidad' : cant(t.n) + ' unidades'} · ${money(t.total)}</div></div><button class="btn sm pri" data-a="sucRecibir" data-id="${t.id}">Revisar</button></div></div>`).join('')}
+    <div class="suc-card"><div class="suc-row sp"><div><div class="xs mut">Debes a la principal</div><div class="suc-big ${x.debe > 0 ? 'neg' : ''}">${money(x.debe)}</div>${x.porConfirmar ? `<span class="badge b-warn">${money(x.porConfirmar)} por confirmar</span>` : ''}</div><button class="btn" data-a="sucAbonar">Abonar</button></div></div>`;
+}
+// Pantalla Sucursales: Resumen · Envíos · Locales (solo el dueño)
+R.sucursales_bar = () => dueno() ? `<button class="hbtn" data-a="sucEnviar" aria-label="Enviar a sucursal">${ic('plus', 22)}</button>` : '';
+R.sucursales = async () => {
+  const tab = S.f.sucT || 'res', m = $('#main'), du = dueno();
+  m.innerHTML = `<div class="seg full" style="margin-bottom:12px">${[['res', 'Resumen'], ['env', 'Envíos']].concat(du ? [['loc', 'Locales']] : []).map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-a="sucTab" data-k="${k}">${t}</button>`).join('')}</div><div id="suc-b"><div class="empty">Cargando…</div></div>`;
+  if (tab === 'loc') { $('#suc-b').innerHTML = `<section class="panel">${sucAjHTML()}</section>`; return; }
+  const [cs, tr] = await Promise.all([api('cuentasSuc', {}, true), api('traslados', {}, true)]);
+  if (S.vista !== 'sucursales' || (S.f.sucT || 'res') !== tab) return;
+  S.sucCs = cs; S.sucTr = tr.lista;
+  const liTr = t => `<div class="li" data-a="sucVerEnvio" data-id="${t.id}"><div class="av t-azul">📦</div><div class="tx"><b>${esc(t.numero)} · ${esc(t.destinoNom)}</b><small>${esc(fFechaC(t.fecha))} · ${cant(unidades(t))} unidades${t.estado === 'parcial' ? ' · aceptado ' + cant(t.items.reduce((a, x) => a + (Number(x.recibido) || 0), 0)) + ' de ' + cant(unidades(t)) : ''}</small></div><div class="am n">${money(t.total)}<small>${bdg(ESTADO_TR, t.estado)}</small></div></div>`;
+  if (tab === 'env') { $('#suc-b').innerHTML = tr.lista.length ? `<div class="list">${tr.lista.map(liTr).join('')}</div>` : `<div class="empty-big">📦<h3>Sin envíos todavía</h3><p>${du ? 'Envía mercadería de la principal a una sucursal: le llega como pedido y la acepta.' : 'Aquí verás lo que te manda la principal.'}</p></div>`; return; }
+  const abPend = a => `<div class="suc-ln"><div class="tx"><b>Abono ${money(a.monto)} · ${esc(a.metodo)}</b><small>${esc(a.usuario || '')} · ${esc(fFechaC(a.fecha))}${a.nota ? ' · ' + esc(a.nota) : ''}</small>${a.foto ? `<a class="xs" href="${esc(fotoSrc(a.foto))}" target="_blank" rel="noopener">Ver comprobante</a>` : ''}</div>${du ? `<button class="btn sm" data-a="sucRechazar" data-id="${a.id}">Rechazar</button><button class="btn sm ok" data-a="sucConfirmar" data-id="${a.id}">Aceptar</button>` : bdg(ESTADO_AB, 'pendiente')}</div>`;
+  if (du) {
+    const deben = cs.reduce((a, c) => a + c.saldo, 0), pend = cs.reduce((a, c) => a + c.porConfirmar, 0);
+    $('#suc-b').innerHTML = `<div class="kpis"><div class="kpi" style="--k:#e0243e"><small>Te deben las sucursales</small><b class="n">${money(deben)}</b><i>${cs.length === 1 ? '1 sucursal' : cs.length + ' sucursales'}</i></div><div class="kpi" style="--k:#d98a00"><small>Abonos por confirmar</small><b class="n">${money(pend)}</b><i>${(n => n === 1 ? '1 abono' : n + ' abonos')(cs.reduce((a, c) => a + c.abonosPend.length, 0))}</i></div></div>
+      ${cs.map(c => `<div class="suc-card" style="margin-bottom:12px"><div class="suc-row sp"><div class="suc-row"><div class="suc-emo">📍</div><div><b>${esc(c.nombre)}</b><div class="xs mut">${esc(S.usuarios.filter(u => u.sucursal === c.id && u.activo).map(u => u.nombre).join(', ') || 'Sin usuarios asignados')}</div></div></div><b class="n">${money(c.saldo)}</b></div>
+        <div style="margin-top:8px">${c.abonosPend.map(abPend).join('')}${c.traslados.slice(0, 4).map(t => `<div class="suc-ln" data-a="sucVerEnvio" data-id="${t.id}"><div class="tx">Envío ${esc(t.numero)}<small>${esc(fFechaC(t.fecha))} · ${cant(unidades(t))} unidades</small></div>${bdg(ESTADO_TR, t.estado)} <b class="n">${money(t.total)}</b></div>`).join('')}</div></div>`).join('')}
+      <button class="btn pri big" data-a="sucEnviar">📦 Enviar mercadería a una sucursal</button>`;
+    return;
+  }
+  const c = cs[0] || { saldo: 0, porConfirmar: 0, abonosPend: [], movimientos: [] }, porRec = tr.lista.filter(t => t.estado === 'camino');
+  $('#suc-b').innerHTML = `${porRec.map(t => `<div class="suc-card av-env" style="margin-bottom:12px"><div class="suc-row"><div class="suc-emo" style="background:#ffe8b8">📦</div><div style="flex:1"><b>Envío por recibir · ${esc(t.numero)}</b><div class="xs mut">${cant(unidades(t))} unidades · ${money(t.total)}</div></div><button class="btn sm pri" data-a="sucRecibir" data-id="${t.id}">Revisar</button></div></div>`).join('')}
+    <div class="kpis"><div class="kpi" style="--k:#e0243e"><small>Debes a la principal</small><b class="n">${money(c.saldo)}</b></div><div class="kpi" style="--k:#d98a00"><small>Por confirmar</small><b class="n">${money(c.porConfirmar)}</b></div></div>
+    <button class="btn pri big" data-a="sucAbonar" style="margin-bottom:14px">Registrar abono a la principal</button>
+    <div class="sec-t"><h3>Movimientos</h3></div><div class="panel">${c.movimientos.length ? c.movimientos.map(x => `<div class="suc-ln"><div class="tx">${x.tipo === 'envío' ? 'Envío ' + esc(x.numero) + ' aceptado' : 'Abono ' + esc(x.metodo)}<small>${esc(fFechaC(x.fecha))}${x.motivo ? ' · ' + esc(x.motivo) : ''}</small></div>${x.tipo === 'abono' ? bdg(ESTADO_AB, x.estado) : ''}<b class="n ${x.tipo === 'abono' && x.estado === 'confirmado' ? 'pos' : ''}">${x.tipo === 'envío' ? '+ ' : '− '}${money(x.monto)}</b></div>`).join('') : '<div class="empty">Todavía no hay movimientos</div>'}</div>`;
+};
+ACC.sucTab = el => { S.f.sucT = el.dataset.k; R.sucursales(); };
+const sucRefrescar = () => { S.inicio = null; if (S.vista === 'sucursales') R.sucursales(); else if (S.vista === 'inicio') render(); };
+// Enviar mercadería (solo el dueño): sale de la principal y le llega a la sucursal como pedido
+ACC.sucEnviar = async () => {
+  if (!dueno()) return;
+  const locs = (S.sucursales || []).filter(x => x.id !== 'P');
+  const pr = (await api('bootstrap', { tienda: 'P' }, true)).productos.filter(p => p.activo && p.tipo === 'producto');
+  const st = { dest: locs[0] ? locs[0].id : '', items: [], otro: false, q: '', nota: '', clave: 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) };
+  const h = hoja({ titulo: 'Enviar a sucursal', ancho: 1, html: '<div id="se-b"></div>' });
+  const tot = () => st.items.reduce((a, i) => a + i.cantidad * (st.otro ? num(i.precio) : i.costo), 0);
+  const pinta = () => {
+    const q = norm(st.q), res = q ? pr.filter(p => norm(p.nombre + ' ' + p.codigo).includes(q) && !st.items.some(i => i.productoId === p.id)).slice(0, 6) : [];
+    $('#se-b', h.el).innerHTML = `<div class="fld"><span>¿A qué sucursal?</span><div class="chips wrap">${locs.map(x => `<button type="button" class="chip ${st.dest === x.id ? 'on' : ''}" data-se="dest" data-id="${x.id}">📍 ${esc(x.nombre)}</button>`).join('')}</div></div>
+      <label class="fld"><span>Agregar producto</span><input id="se-q" value="${esc(st.q)}" placeholder="Busca por nombre o código" autocomplete="off"></label>
+      ${res.length ? `<div class="list" style="margin-bottom:10px">${res.map(p => `<div class="li" data-se="add" data-id="${p.id}"><div class="tx"><b>${esc(p.nombre)}</b><small>Tienes ${cant(p.stock)} · al costo ${money(p.costo)}</small></div>${ic('plus', 18)}</div>`).join('')}</div>` : ''}
+      <div class="panel">${st.items.length ? st.items.map((i, k) => `<div class="suc-ln"><div class="tx"><b>${esc(i.nombre)}</b><small>Tienes ${cant(i.hay)} · al costo ${money(i.costo)}</small>${st.otro ? `<input class="se-p" data-k="${k}" inputmode="decimal" value="${esc(String(i.precio))}" style="margin-top:4px;max-width:120px" aria-label="Precio">` : ''}</div><div class="qty"><button type="button" data-se="q" data-k="${k}" data-d="-1">−</button><span>${cant(i.cantidad)}</span><button type="button" data-se="q" data-k="${k}" data-d="1">+</button></div></div>`).join('') : '<div class="empty">Agrega los productos que vas a enviar</div>'}</div>
+      <div class="suc-row sp" style="margin:12px 0 4px"><span class="xs mut">Precio del envío</span><div class="chips"><button type="button" class="chip ${!st.otro ? 'on' : ''}" data-se="otro" data-v="0">Al costo</button><button type="button" class="chip ${st.otro ? 'on' : ''}" data-se="otro" data-v="1">Otro precio</button></div></div>
+      <div class="suc-row sp"><span>${st.items.length} productos · ${cant(st.items.reduce((a, i) => a + i.cantidad, 0))} unidades</span><b class="suc-big">${money(tot())}</b></div>
+      <p class="xs mut">Sale de tu existencia ahora. Al aceptarlo, la sucursal queda debiendo esto a la principal.</p>
+      <label class="fld"><span>Nota (opcional)</span><input id="se-n" value="${esc(st.nota)}" maxlength="200"></label>`;
+    const qi = $('#se-q', h.el); qi.addEventListener('input', () => { st.q = qi.value; const pos = qi.selectionStart; pinta(); const n = $('#se-q', h.el); n.focus(); n.setSelectionRange(pos, pos); });
+    $('#se-n', h.el).addEventListener('input', e => { st.nota = e.target.value; });
+    $$('.se-p', h.el).forEach(x => x.addEventListener('change', () => { st.items[+x.dataset.k].precio = num(x.value); pinta(); }));
+  };
+  h.el.addEventListener('click', e => {
+    const b = e.target.closest('[data-se]'); if (!b) return; const a = b.dataset.se;
+    if (a === 'dest') st.dest = b.dataset.id;
+    if (a === 'add') { const p = pr.find(x => x.id === b.dataset.id); if (p) st.items.push({ productoId: p.id, nombre: p.nombre, costo: Number(p.costo) || 0, precio: Number(p.costo) || 0, hay: p.stock, cantidad: 1 }); st.q = ''; }
+    if (a === 'q') { const i = st.items[+b.dataset.k]; i.cantidad = Math.max(0, i.cantidad + Number(b.dataset.d)); if (!i.cantidad) st.items.splice(+b.dataset.k, 1); }
+    if (a === 'otro') st.otro = b.dataset.v === '1';
+    pinta();
+  });
+  pinta();
+  h.botones([{ t: '📦 Enviar', cls: 'pri', fn: async () => {
+    if (!st.dest) throw new Error('Elige la sucursal'); if (!st.items.length) throw new Error('Agrega los productos que vas a enviar');
+    const r = await api('trasladoCrear', { destino: st.dest, nota: st.nota, items: st.items.map(i => ({ productoId: i.productoId, cantidad: i.cantidad, precio: st.otro ? num(i.precio) : undefined })), clave: st.clave });
+    h.cerrar(); toast('Envío ' + r.numero + ' en camino a ' + r.destinoNom, 'ok'); recargarLocal(); sucRefrescar();
+  } }]);
+};
+// La sucursal revisa lo que le llegó y acepta
+ACC.sucRecibir = async el => {
+  const tr = (await api('traslados', {}, true)).lista, t = tr.find(x => x.id === el.dataset.id); if (!t) return toast('El envío ya no está', 'error');
+  const rec = t.items.map(x => x.cantidad);
+  const h = hoja({ titulo: 'Envío por recibir', html: '<div id="sr-b"></div>' });
+  const pinta = () => { const n = rec.reduce((a, x) => a + x, 0), tot = t.items.reduce((a, x, k) => a + rec[k] * x.precio, 0);
+    $('#sr-b', h.el).innerHTML = `<p class="xs mut" style="margin-top:0">${esc(t.numero)} de la principal · ${esc(fFechaC(t.fecha))}${t.nota ? ' · ' + esc(t.nota) : ''}</p>
+      <div class="aviso info sm">${ic('info', 18)}<div><small>Marca lo que te llegó. Si falta algo o vino dañado, baja la cantidad: lo que no aceptes regresa al inventario de la principal.</small></div></div>
+      <div class="panel" style="margin-top:10px">${t.items.map((x, k) => `<div class="suc-ln"><span class="badge ${rec[k] === x.cantidad ? 'b-ok' : 'b-warn'}">${rec[k] === x.cantidad ? '✓' : '!'}</span><div class="tx"><b>${esc(x.nombre)}</b><small>Enviaron ${cant(x.cantidad)} · ${money(x.precio)} c/u${rec[k] !== x.cantidad ? ' · recibiste ' + cant(rec[k]) : ''}</small></div><div class="qty"><button type="button" data-k="${k}" data-d="-1">−</button><span>${cant(rec[k])}</span><button type="button" data-k="${k}" data-d="1">+</button></div></div>`).join('')}</div>
+      <label class="fld"><span>Nota para la principal</span><input id="sr-n" maxlength="200" placeholder="Ej. Una llanta venía rajada"></label>
+      <div class="suc-row sp"><span>Aceptas ${cant(n)} de ${cant(unidades(t))}</span><b class="suc-big">${money(tot)}</b></div><p class="xs mut">Esto entra a tu inventario y a tu cuenta con la principal.</p>`; };
+  h.el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = +b.dataset.k; rec[k] = Math.min(t.items[k].cantidad, Math.max(0, rec[k] + Number(b.dataset.d))); const nota = $('#sr-n', h.el).value; pinta(); $('#sr-n', h.el).value = nota; });
+  pinta();
+  h.botones([{ t: '✓ Aceptar lo recibido', cls: 'ok', fn: async () => {
+    const r = await api('trasladoRecibir', { id: t.id, recibido: Object.assign({}, rec), nota: $('#sr-n', h.el).value });
+    h.cerrar(); toast(r.estado === 'aceptado' ? 'Envío aceptado' : 'Envío aceptado en parte', 'ok'); recargarLocal(); sucRefrescar();
+  } }]);
+};
+ACC.sucVerEnvio = el => {
+  const t = (S.sucTr || []).find(x => x.id === el.dataset.id) || ((S.sucCs || []).map(c => c.traslados).flat()).find(x => x && x.id === el.dataset.id); if (!t) return;
+  if (t.estado === 'camino' && !dueno()) return ACC.sucRecibir(el);
+  const h = hoja({ titulo: 'Envío ' + esc(t.numero), html: `<div class="kv"><div><small>Para</small>${esc(t.destinoNom)}</div><div><small>Fecha</small>${esc(fFechaC(t.fecha))}</div><div><small>Estado</small>${bdg(ESTADO_TR, t.estado)}</div></div>
+    <div class="tks">${t.items.map(x => `<div class="tk"><div class="tx"><b>${esc(x.nombre)}</b><small>${cant(x.cantidad)} × ${money(x.precio)}${t.estado === 'parcial' || t.estado === 'aceptado' ? ' · recibido ' + cant(x.recibido) : ''}</small></div></div>`).join('')}</div>
+    <div class="tots"><div class="tot g"><span>${t.estado === 'camino' ? 'Total enviado' : 'Total aceptado'}</span><b class="n">${money(t.total)}</b></div></div>${t.nota ? `<p class="sm mut">${esc(t.nota)}</p>` : ''}${t.notaRecibe ? `<p class="sm"><b>Nota de la sucursal:</b> ${esc(t.notaRecibe)}</p>` : ''}${t.anulacion ? `<p class="sm mut">Anulado: ${esc(t.anulacion.replace(/^\S+ · /, ''))}</p>` : ''}` });
+  if (dueno() && t.estado === 'camino') h.botones([{ t: 'Anular envío', cls: 'bad', fn: async () => {
+    const motivo = await pedirTexto('Anular envío', { msg: 'Todo regresa a la existencia de la principal.', label: '¿Por qué lo anulas?', si: 'Anular', peligro: 1 }); if (!motivo) return;
+    await api('trasladoAnular', { id: t.id, motivo }); h.cerrar(); toast('Envío anulado', 'ok'); recargarLocal(); sucRefrescar();
+  } }]);
+};
+// La sucursal abona a la principal (queda por confirmar)
+ACC.sucAbonar = () => {
+  const st = { metodo: 'Efectivo', foto: '', clave: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) };
+  const h = hoja({ titulo: 'Registrar abono', html: `<label class="fld"><span>Monto</span><input id="sa-m" inputmode="decimal" placeholder="0.00"></label>
+    <div class="fld"><span>¿Cómo pagas?</span><div class="chips wrap" id="sa-mt">${['Efectivo', 'Transferencia', 'Tigo Money'].map(x => `<button type="button" class="chip ${x === st.metodo ? 'on' : ''}" data-m="${x}">${x === 'Efectivo' ? '💵' : x === 'Transferencia' ? '🏦' : '📱'} ${x}</button>`).join('')}</div></div>
+    <div class="fld"><span>Foto del comprobante (opcional en efectivo)</span><div class="row"><div class="logo-prev" id="sa-fp">${ic('cam', 22)}</div><label class="btn">${ic('image', 18)} Elegir foto<input type="file" accept="image/*" id="sa-f" hidden></label></div></div>
+    <label class="fld"><span>Nota (opcional)</span><input id="sa-n" maxlength="200" placeholder="Ej. Depósito del día"></label>
+    <div class="aviso info sm">${ic('info', 18)}<div><small>Queda <b>por confirmar</b> hasta que la principal lo acepte. En efectivo sale de la caja de esta sucursal.</small></div></div>` });
+  $('#sa-mt', h.el).addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; st.metodo = b.dataset.m; $$('#sa-mt .chip', h.el).forEach(x => x.classList.toggle('on', x === b)); });
+  $('#sa-f', h.el).addEventListener('change', async e => { if (!e.target.files[0]) return; try { loader(true); const d = await comprimirImagen(e.target.files[0], 1200); st.foto = (await api('subirFoto', { data: d, tipo: 'abonosuc' }, true)).foto; $('#sa-fp', h.el).innerHTML = `<img src="${esc(fotoSrc(st.foto))}" alt="">`; } catch (er) { toast(er.message, 'error'); } finally { loader(false); } });
+  h.botones([{ t: 'Enviar abono a la principal', cls: 'pri', fn: async () => {
+    await api('abonoSucCrear', { monto: num($('#sa-m', h.el).value), metodo: st.metodo, foto: st.foto, nota: $('#sa-n', h.el).value, clave: st.clave });
+    h.cerrar(); toast('Abono enviado: queda por confirmar', 'ok'); sucRefrescar();
+  } }]);
+};
+ACC.sucConfirmar = async el => { await api('abonoSucResolver', { id: el.dataset.id, aceptar: true }); toast('Abono confirmado', 'ok'); sucRefrescar(); };
+ACC.sucRechazar = async el => {
+  const motivo = await pedirTexto('Rechazar abono', { msg: 'Si era en efectivo, el dinero regresa a la caja de la sucursal.', label: '¿Por qué lo rechazas?', si: 'Rechazar', peligro: 1 }); if (!motivo) return;
+  await api('abonoSucResolver', { id: el.dataset.id, aceptar: false, motivo }); toast('Abono rechazado', 'ok'); sucRefrescar();
+};
 ACC.sucGuardar = async () => {
   const filas = $$('#suc-l .li'), pr = filas.find(f => f.dataset.id === 'P');
   const lista = filas.filter(f => f.dataset.id !== 'P').map(f => ({ id: f.dataset.id, nombre: $('.suc-n', f).value, activa: $('.suc-a', f).checked }));
