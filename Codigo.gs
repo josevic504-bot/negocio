@@ -397,6 +397,10 @@ function rutaUsuario_(a, u, d, req) {
     case 'tiendas':         return tiendas_(u);
     case 'guardarSucursales': return lock_(() => guardarSucursales_(u, d));
     case 'clienteLocal':    return lock_(() => clienteLocal_(u, d));
+    case 'traslados':       return traslados_(u, d);
+    case 'trasladoCrear':   return lock_(() => unaVez_('tr', d, () => trasladoCrear_(u, d)));
+    case 'trasladoRecibir': return lock_(() => trasladoRecibir_(u, d));
+    case 'trasladoAnular':  return lock_(() => trasladoAnular_(u, d));
     case 'tiendaVisitas':   return tiendaVisitas_(u, d);
     case 'tiendaEnlace':    return lock_(() => tiendaEnlace_(u, d));
     case 'pendientes':      return pendientes_(u, d);
@@ -8618,6 +8622,81 @@ function clienteLocal_(u, d) {
   upsert_('Clientes', { id: c.id, sucursal: loc });
   rows_('Ventas').filter(v => v.clienteId === c.id && !v.anulada && v.saldo > 0.004).forEach(v => upsert_('Ventas', { id: v.id, sucursal: loc }));
   return { id: c.id, sucursal: loc };
+}
+/* ===== Sucursales: envíos y cuenta entre locales =====
+ * La principal envía mercadería (sale de su existencia y queda «en camino»); la sucursal la recibe: lo aceptado entra a
+ * su existencia y queda debiéndolo a la principal; lo que no acepta regresa a la principal. */
+// Corre fn moviendo la existencia de otro local ('' = principal). Único lugar que cambia LOC_STOCK dentro de una solicitud
+function conLocal_(loc, fn) { const a = LOC_STOCK; LOC_STOCK = /^S/.test(loc) ? loc : ''; try { return fn(); } finally { LOC_STOCK = a; } }
+const esDueno_ = u => u && u.rol === 'admin' && !tiendaAsignada_(u, tiendasAct_());
+function sucReq_() { if (!esSuc_()) throw new Error('Las sucursales no están activas en tu negocio'); }
+const trasPublico_ = t => Object.assign({}, t, { items: parseJ_(t.items, []), destinoNom: nomLocal_(t.destino) });
+function trasladoCrear_(u, d) {
+  sucReq_();
+  if (!esDueno_(u)) throw new Error('Solo el dueño puede enviar mercadería a una sucursal');
+  const dest = String(d.destino || '');
+  if (!/^S/.test(dest) || sucursalesCfg_().map(x => x.id).indexOf(dest) < 0) throw new Error('Elige la sucursal');
+  const its = Array.isArray(d.items) ? d.items : [];
+  if (!its.length) throw new Error('Agrega los productos que vas a enviar');
+  const pm = porId_(conLocal_('', () => rows_('Productos'))), cambios = {}, items = [], pide = {};
+  its.forEach(i => {
+    const p = pm[i && i.productoId];
+    if (!p || !p.activo) throw new Error('Uno de los productos ya no existe');
+    if (p.tipo !== 'producto') throw new Error('«' + p.nombre + '» no controla existencias');
+    const n = r3_(i.cantidad); if (!(n > 0)) throw new Error('Escribe la cantidad de «' + p.nombre + '»');
+    const V = varsDe_(p), vk = V ? varKey_(p, i.variante) : '';
+    if (V && !vk) throw new Error('Elige la opción de «' + p.nombre + '»');
+    const k = p.id + (vk ? SEPV + vk : ''), hay = vk ? Number(V[vk].s) || 0 : Number(p.stock) || 0;
+    pide[k] = r3_((pide[k] || 0) + n);
+    if (pide[k] > hay + 0.0005) throw new Error('No hay suficiente «' + p.nombre + (vk ? ' · ' + vk : '') + '» en la principal (hay ' + hay + ')');
+    const precio = i.precio !== undefined && i.precio !== '' && esNum_(i.precio) ? Math.max(0, r2_(i.precio)) : r2_(Number(p.costo) || 0);
+    cambios[k] = r3_((cambios[k] || 0) - n);
+    items.push({ productoId: p.id, variante: vk, nombre: p.nombre, cantidad: n, precio: precio, recibido: 0 });
+  });
+  const cfg = config_(), num = (Number(cfg.seqE) || 0) + 1; guardarConfig_({ seqE: String(num) });
+  const t = upsert_('Traslados', { numero: 'E-' + String(num).padStart(4, '0'), fecha: ahora_(), destino: dest, items: JSON.stringify(items),
+    total: r2_(items.reduce((a, x) => a + x.cantidad * x.precio, 0)), estado: 'camino', nota: txt_(d.nota, 200), notaRecibe: '', usuarioId: u.id, recibidoPor: '', recibidoEl: '', anulacion: '', creado: ahora_() });
+  conLocal_('', () => moverStock_(cambios, 'envío', t.id, u, t.numero + ' a ' + nomLocal_(dest)));
+  return trasPublico_(t);
+}
+function trasladoRecibir_(u, d) {
+  sucReq_();
+  const t = rows_('Traslados').find(x => x.id === d.id); if (!t) throw new Error('El envío no existe');
+  if (!esDueno_(u) && tiendaAsignada_(u, tiendasAct_()) !== t.destino) throw new Error('Este envío es de otra sucursal');
+  if (t.estado !== 'camino') throw new Error(t.estado === 'anulado' ? 'Este envío se anuló' : 'Este envío ya se recibió');
+  const items = parseJ_(t.items, []), rec = d.recibido || {}, entra = {}, vuelve = {};
+  items.forEach((x, i) => {
+    const n = rec[i] === undefined || rec[i] === '' ? x.cantidad : r3_(rec[i]);
+    if (!(n >= 0) || n > x.cantidad + 0.0005) throw new Error('Revisa la cantidad recibida de «' + x.nombre + '» (se enviaron ' + x.cantidad + ')');
+    x.recibido = n; const k = x.productoId + (x.variante ? SEPV + x.variante : '');
+    if (n > 0) entra[k] = r3_((entra[k] || 0) + n);
+    if (x.cantidad - n > 0.0005) vuelve[k] = r3_((vuelve[k] || 0) + x.cantidad - n);
+  });
+  const nota = txt_(d.nota, 200), todo = !Object.keys(vuelve).length;
+  const r = upsert_('Traslados', { id: t.id, items: JSON.stringify(items), total: r2_(items.reduce((a, x) => a + x.recibido * x.precio, 0)), estado: todo ? 'aceptado' : 'parcial',
+    notaRecibe: nota, recibidoPor: u.id, recibidoEl: ahora_() });
+  conLocal_(t.destino, () => moverStock_(entra, 'envío recibido', t.id, u, t.numero + ' de la principal'));
+  if (!todo) conLocal_('', () => moverStock_(vuelve, 'envío devuelto', t.id, u, t.numero + ' · no aceptado' + (nota ? ' · ' + nota : '')));
+  return trasPublico_(r);
+}
+function trasladoAnular_(u, d) {
+  sucReq_();
+  if (!esDueno_(u)) throw new Error('Solo el dueño puede anular un envío');
+  const t = rows_('Traslados').find(x => x.id === d.id); if (!t) throw new Error('El envío no existe');
+  if (t.estado !== 'camino') throw new Error('Solo se puede anular un envío que todavía no se recibió');
+  const motivo = txt_(d.motivo, 200); if (!motivo) throw new Error('Escribe por qué anulas el envío');
+  const vuelve = {}; parseJ_(t.items, []).forEach(x => { const k = x.productoId + (x.variante ? SEPV + x.variante : ''); vuelve[k] = r3_((vuelve[k] || 0) + x.cantidad); });
+  const r = upsert_('Traslados', { id: t.id, estado: 'anulado', anulacion: ahora_() + ' · ' + motivo });
+  conLocal_('', () => moverStock_(vuelve, 'anulación', t.id, u, 'Anulación ' + t.numero + ' · ' + motivo));
+  return trasPublico_(r);
+}
+// Envíos: el dueño ve todos; la sucursal, solo los suyos
+function traslados_(u, d) {
+  sucReq_();
+  const fija = esDueno_(u) ? '' : tiendaAsignada_(u, tiendasAct_());
+  if (!esDueno_(u) && !/^S/.test(fija)) return { lista: [], enCamino: 0 };
+  const l = desc_(rows_('Traslados').filter(t => !fija || t.destino === fija), 'fecha');
+  return { lista: l.slice(0, 100).map(trasPublico_), enCamino: l.filter(t => t.estado === 'camino').length };
 }
 const nomLocal_ = (id, cfg) => { const x = sucursalesCfg_(cfg).find(s => s.id === id); return x ? x.nombre : id; };
 // El dueño crea, renombra y desactiva sucursales. Un id nunca se reusa ni se borra (los movimientos lo guardan)
