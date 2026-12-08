@@ -29,7 +29,7 @@ const URL_APP = 'https://app.molinasoluciones.com/'; // dirección pública de l
 const CARPETA_DATOS = 'Gestión de Negocio VM – Datos';
 const VERSION = '1.9.116';
 // Revisión de las hojas: cuando cambia, cada negocio agrega solo las columnas nuevas (giro, anticipo…) la próxima vez que abre el programa
-const ESQUEMA = '1.9.125-r1'; // fijo: solo se cambia cuando cambian las columnas (al cambiarlo, cada negocio revisa sus encabezados una vez)
+const ESQUEMA = '1.9.126-r1'; // fijo: solo se cambia cuando cambian las columnas (al cambiarlo, cada negocio revisa sus encabezados una vez)
 const DIAS_FOTO = 90;               // las fotos de productos agotados y sin movimiento por más de estos días se borran solas
 /* PLAN PLUS (tienda en línea + fotos de productos)
  * Se activa aparte de la licencia: en la hoja «Licencias» pon «Sí» en la columna «plus»,
@@ -74,7 +74,7 @@ let SOLO_VER = false; // modo soporte desde el Panel: se puede ver todo, pero na
 // y local cuya existencia se lee y se mueve ('' = la principal, en Productos.stock; 'S1'… = en ExistSuc)
 let LOC = '', LOC_STOCK = '';
 // Sucursales: la solicitud es de un negocio con sucursales (SUC_REQ) y local cuyos clientes se ven ('' = todos)
-let SUC_REQ = false, LOC_CLI = '';
+let SUC_REQ = false, LOC_CLI = '', LOC_VER = ''; // LOC_VER: sucursal fija del usuario (solo ve los productos que tiene su local)
 
 const TZ = 'America/Tegucigalpa';
 const SESION_SEG = 21600; // 6 horas (máximo permitido por CacheService)
@@ -122,7 +122,7 @@ const SCHEMA = {
   Comandas:       ['id','cuentaId','tipo','mesa','zona','cliente','items','estado','meseroId','creada','actualizado','lista','usuarioId','pedidoId'],
   // Sucursales (función en prueba «sucursales»): existencia de cada sucursal (la principal sigue en Productos.stock),
   // envíos de la principal a una sucursal y abonos de la sucursal a la principal (la principal los confirma)
-  ExistSuc:       ['id','productoId','sucursal','stock','variantes','actualizado'],
+  ExistSuc:       ['id','productoId','sucursal','stock','variantes','actualizado','precio'],
   Traslados:      ['id','numero','fecha','destino','items','total','estado','nota','notaRecibe','usuarioId','recibidoPor','recibidoEl','anulacion','creado'],
   AbonosSuc:      ['id','fecha','sucursal','monto','metodo','foto','nota','estado','motivo','usuarioId','confirmadoPor','confirmadoEl','creado','anulacion','confMs'],
   Config:         ['clave','valor']
@@ -335,7 +335,7 @@ function json_(o) {
 
 function route_(req) {
   Object.keys(MEMO).forEach(k => { delete MEMO[k]; });
-  NEG = null; SOLO_VER = false; LOC = ''; LOC_STOCK = ''; SUC_REQ = false; LOC_CLI = '';
+  NEG = null; SOLO_VER = false; LOC = ''; LOC_STOCK = ''; SUC_REQ = false; LOC_CLI = ''; LOC_VER = '';
   const a = req.action, d = req.data || {};
   // Servidor de Google cerrado: los datos ya viven en Supabase (propiedad MIGRADO = si, la pone cambioFinal() de Exportar.gs)
   if (a !== 'info' && String(PropertiesService.getScriptProperties().getProperty('MIGRADO') || '') === 'si') throw new Error('El programa se actualizó. Cierra la app y vuelve a abrirla.');
@@ -369,7 +369,8 @@ function route_(req) {
   if (a.indexOf('panel') === 0) { panelAuth_(req); if (a === 'panelSalir') d._tok = String(req.panel || ''); return PANEL_LECTURA.indexOf(a) >= 0 ? rutaPanel_(a, d) : lock_(() => rutaPanel_(a, d)); }
   const u = auth_(req.token);
   const enc = encargado_(u), suc = esSuc_();
-  if (suc) { SUC_REQ = true; if (SOLO_DUENO.indexOf(a) < 0) { LOC = tiendaReq_(u, d); LOC_STOCK = /^S/.test(LOC) ? LOC : ''; LOC_CLI = LOC; } } // lo de todo el negocio (respaldo, limpieza…) no depende del local elegido
+  if (suc) { SUC_REQ = true; if (SOLO_DUENO.indexOf(a) < 0) { LOC = tiendaReq_(u, d); LOC_STOCK = /^S/.test(LOC) ? LOC : ''; LOC_CLI = LOC; LOC_VER = LOC_STOCK && tiendaAsignada_(u, tiendasAct_()) === LOC_STOCK ? LOC_STOCK : ''; } } // lo de todo el negocio (respaldo, limpieza…) no depende del local elegido
+  if (LOC_VER && SUC_NO.indexOf(a) >= 0) throw new Error('Esto lo maneja la principal'); // la sucursal no hace lo de la principal (proyectos, pedidos en línea, crear productos)
   // Encargado de una sucursal que se desactivó o con la función apagada: nunca pasa a ser dueño
   if (u.rol === 'admin' && /^S\d+$/.test(String(u.sucursal || '')) && tiendasAct_().indexOf(u.sucursal) < 0 && SOLO_DUENO.indexOf(a) >= 0) throw new Error('Esto solo lo puede hacer el dueño del negocio');
   if (enc) {
@@ -406,6 +407,9 @@ function rutaUsuario_(a, u, d, req) {
     case 'cuentasSuc':      return cuentasSuc_(u, d);
     case 'abonoSucCrear':   return lock_(() => unaVez_('as', d, () => abonoSucCrear_(u, d)));
     case 'abonoSucResolver': return lock_(() => abonoSucResolver_(u, d));
+    case 'sucCarga':        return lock_(() => sucCarga_(u, d));
+    case 'sucCargaCerrar':  return lock_(() => sucCargaCerrar_(u, d));
+    case 'sucDesactivar':   return lock_(() => sucDesactivar_(u, d));
     case 'tiendaVisitas':   return tiendaVisitas_(u, d);
     case 'tiendaEnlace':    return lock_(() => tiendaEnlace_(u, d));
     case 'pendientes':      return pendientes_(u, d);
@@ -655,7 +659,7 @@ function rows_(name) {
     }
     MEMO[name] = data;
   }
-  if (LOC_STOCK && name === 'Productos') return conExistSuc_(MEMO[name], LOC_STOCK);
+  if (LOC_STOCK && name === 'Productos') { const l = conExistSuc_(MEMO[name], LOC_STOCK); if (!LOC_VER) return l; const ex = existSuc_(LOC_VER); return l.filter(p => p.tipo !== 'producto' || ex[p.id]); } // la sucursal solo ve lo que tiene (lo recibido o cargado)
   if (LOC_CLI && name === 'Clientes') return MEMO[name].filter(c => (c.sucursal || 'P') === LOC_CLI).map(o => Object.assign({}, o)); // cada local ve solo sus clientes
   return MEMO[name].map(o => Object.assign({}, o));
 }
@@ -665,12 +669,20 @@ function existSuc_(suc) {
   if (!MEMO[k]) { const o = {}; rows_('ExistSuc').forEach(x => { if (x.sucursal === suc) o[x.productoId] = x; }); MEMO[k] = o; }
   return MEMO[k];
 }
+// Guarda el precio de un producto en una sucursal ('' o 0 = vuelve al precio de la principal)
+function precioSuc_(suc, id, v) {
+  const n = v === '' || v === null || v === undefined ? 0 : r2_(v);
+  if (!isFinite(n) || n < 0 || n > 1e9) throw new Error('El precio de la sucursal no es válido');
+  const e = existSuc_(suc)[id];
+  upsert_('ExistSuc', e ? { id: e.id, precio: n } : { id: suc + '|' + id, productoId: id, sucursal: suc, stock: 0, variantes: '', actualizado: ahora_(), precio: n });
+}
 // Productos con la existencia (y la existencia por opción) del local: sin fila en ExistSuc, todo en 0
 function conExistSuc_(lista, suc) {
   const ex = existSuc_(suc);
   return lista.map(o => {
     const p = Object.assign({}, o); if (p.tipo !== 'producto') return p;
     const e = ex[p.id]; p.stock = e ? Number(e.stock) || 0 : 0;
+    p.precioP = p.precio; p.precioSuc = e && Number(e.precio) > 0 ? Number(e.precio) : ''; if (p.precioSuc) p.precio = p.precioSuc; // precio de la sucursal (vacío = el de la principal)
     const V = varsDe_(o);
     if (V) { const E = e ? parseJ_(e.variantes, {}) || {} : {}; Object.keys(V).forEach(k => { V[k].s = Number(E[k] && E[k].s) || 0; }); p.variantes = JSON.stringify(V); }
     p.lotes = ''; return p;
@@ -765,7 +777,7 @@ function newId_(name) {
 function upsert_(name, rec) {
   noVer_();
   if (SUC_REQ && name === 'Clientes' && !rec.id && rec.sucursal === undefined) rec = Object.assign({}, rec, { sucursal: LOC || 'P' }); // cliente nuevo: del local donde se crea
-  if (LOC_STOCK && name === 'Productos') { rec = Object.assign({}, rec); ['stock', 'variantes', 'lotes', 'caduca'].forEach(k => { delete rec[k]; }); } // en una sucursal nunca se pisa la existencia de la principal
+  if (LOC_STOCK && name === 'Productos') { rec = Object.assign({}, rec); ['stock', 'variantes', 'lotes', 'caduca', 'precioP', 'precioSuc'].forEach(k => { delete rec[k]; }); } // en una sucursal nunca se pisa la existencia de la principal
   const s = sh_(name), h = SCHEMA[name];
   const r = rec.id ? findRow_(s, rec.id) : 0;
   let full = rec;
@@ -1390,9 +1402,11 @@ function saldosClientes_() {
   for (let i = 0; i < cli.length; i++) { if (!anul[i] && saldo[i] > 0.004 && cli[i]) m[cli[i]] = r2_((m[cli[i]] || 0) + saldo[i]); }
   return m;
 }
+// Con sucursales: lo que debe el local elegido (en «Todos», todo el negocio)
+const enLocal_ = x => !SUC_REQ || !LOC || (x.sucursal || 'P') === LOC;
 function saldosProveedores_() {
   const m = {};
-  rows_('Compras').forEach(c => { if (!c.anulada && c.saldo > 0.004 && c.proveedorId) m[c.proveedorId] = r2_((m[c.proveedorId] || 0) + c.saldo); });
+  rows_('Compras').forEach(c => { if (!c.anulada && c.saldo > 0.004 && c.proveedorId && enLocal_(c)) m[c.proveedorId] = r2_((m[c.proveedorId] || 0) + c.saldo); });
   return m;
 }
 
@@ -1624,7 +1638,7 @@ function esEliminada_(l) { return String(l && l.estado || '').trim().toLowerCase
 }
 
 function setNegocio_(lic) {
-  if (!NEG || NEG.id !== lic.id) { delete MEMO._ss; LOC = ''; LOC_STOCK = ''; LOC_CLI = ''; SUC_REQ = false; } // lo de una sucursal nunca pasa a otro negocio ni a las tareas programadas
+  if (!NEG || NEG.id !== lic.id) { delete MEMO._ss; LOC = ''; LOC_STOCK = ''; LOC_CLI = ''; SUC_REQ = false; LOC_VER = ''; } // lo de una sucursal nunca pasa a otro negocio ni a las tareas programadas
   NEG = { id: lic.id, hojaId: lic.hojaId, lic: lic };
 }
 
@@ -4407,6 +4421,12 @@ function guardar_(u, d) {
   const r = Object.assign({}, d.registro || {});
   const prev = r.id ? rows_(ent).find(x => x.id === r.id) : null;
   if (r.id && !prev) throw new Error('El registro ya no existe');
+  if (ent === 'Productos' && LOC_STOCK) { // en una sucursal: su precio va aparte; la sucursal no crea productos ni cambia los datos de la principal
+    if (LOC_VER && !prev) throw new Error('Los productos los crea la principal: pídele que te los envíe');
+    if (prev && r.precioSuc !== undefined) precioSuc_(LOC_STOCK, prev.id, r.precioSuc);
+    delete r.precioSuc;
+    if (LOC_VER) return rows_('Productos').find(p => p.id === prev.id);
+  }
   if (r.nombre !== undefined) r.nombre = txt_(r.nombre, 80);
   if (!prev && !r.nombre) throw new Error('El nombre es obligatorio');
   if (!prev) { r.creado = ahora_(); if (r.activo === undefined) r.activo = true; }
@@ -4676,6 +4696,11 @@ function precios_(u, d) {
   const pm = porId_(rows_('Productos'));
   const l = Array.isArray(d.cambios) ? d.cambios : [];
   if (!l.length) throw new Error('No hay precios para cambiar');
+  if (LOC_STOCK) { // en una sucursal, los precios que se cambian son los de la sucursal
+    l.forEach(x => { const p = x && typeof x === 'object' ? pm[x.id] : null; if (!p) throw new Error('Un producto ya no existe'); if (!esNum_(x.precio) || !(r2_(x.precio) > 0)) throw new Error('Precio no válido en «' + p.nombre + '»'); });
+    l.forEach(x => precioSuc_(LOC_STOCK, x.id, x.precio));
+    return { productos: rows_('Productos'), cambiados: l.length };
+  }
   const actP = girosActivos_(), fija = tiendaAsignada_(u, actP);
   const upds = l.map(x => {
     const p = x && typeof x === 'object' ? pm[x.id] : null;
@@ -5476,7 +5501,7 @@ function plazoEstado_(v) {
 function carteraPlazos_(u, d) {
   req_(u, ['admin','cajero']);
   const cm = porId_(rows_('Clientes'));
-  const ventas = rows_('Ventas').filter(v => v.plazo && !v.anulada && !v.corregida).map(v => ({ id: v.id, numero: v.numero, fecha: v.fecha, clienteId: v.clienteId, cliente: cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || '', telefono: cm[v.clienteId] ? cm[v.clienteId].telefono || '' : '', total: v.total, recibido: v.recibido, metodoPrima: v.metodo, saldo: v.saldo, plazo: v.plazo }));
+  const ventas = rows_('Ventas').filter(v => v.plazo && !v.anulada && !v.corregida && enLocal_(v)).map(v => ({ id: v.id, numero: v.numero, fecha: v.fecha, clienteId: v.clienteId, cliente: cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || '', telefono: cm[v.clienteId] ? cm[v.clienteId].telefono || '' : '', total: v.total, recibido: v.recibido, metodoPrima: v.metodo, saldo: v.saldo, plazo: v.plazo }));
   const ids = {}; ventas.forEach(v => { ids[v.id] = 1; });
   const abonos = rows_('Abonos').filter(a => !a.anulado && parseJ_(a.aplicado, []).some(x => ids[x.id])).map(a => ({ id: a.id, fecha: a.fecha, metodo: a.metodo, monto: a.monto, aplicado: a.aplicado }));
   return { ventas: ventas, abonos: abonos };
@@ -5569,6 +5594,7 @@ function compra_(u, d) {
     if (margen !== null && !(margen >= 0 && margen <= 10000)) margen = null;
     let p;
     if (i.nuevo) {
+      if (LOC_VER) throw new Error('Los productos los crea la principal: pídele que te los envíe');
       const n = i.nuevo, nombre = txt_(n.nombre, 80), clave = nombre.toLowerCase(), codigo = txt_(n.codigo, 40);
       if (!nombre) throw new Error('Escribe el nombre del producto nuevo');
       if (nombres[clave]) throw new Error(nombres[clave]._nuevo ? '«' + nombre + '» está dos veces en la compra' : 'Ya existe un producto llamado «' + nombres[clave].nombre + '». Búscalo en la lista para agregarlo.');
@@ -5671,7 +5697,14 @@ function compras_(u, d) {
   const ids = {};
   l.forEach(x => { x.detalle = []; ids[x.id] = x; });
   rows_('CompraDetalle').forEach(x => { if (ids[x.compraId]) ids[x.compraId].detalle.push(x); });
-  const act = l.filter(x => !x.anulada), lista = desc_(l, 'fecha');
+  const act = l.filter(x => !x.anulada);
+  if (SUC_REQ && /^S/.test(t) && !d.proveedorId) // sucursal: cada envío aceptado de la principal es una compra al crédito a la «Principal» (su saldo va en la cuenta con la principal)
+    rows_('Traslados').filter(x => x.destino === t && (x.estado === 'aceptado' || x.estado === 'parcial')).forEach(x => {
+      const f = x.recibidoEl || x.fecha; if ((r.desde && f < r.desde) || (r.hasta && f > r.hasta)) return;
+      l.push({ id: x.id, numero: x.numero, fecha: f, proveedorId: '', proveedor: nomLocal_('P'), factura: '', total: x.total, saldo: 0, metodo: 'Crédito', anulada: false, nota: x.notaRecibe || x.nota || '', envio: true, sucursal: t,
+        detalle: parseJ_(x.items, []).filter(i => i.recibido > 0).map(i => ({ productoId: i.productoId, descripcion: i.nombre + (i.variante ? ' · ' + i.variante : ''), cantidad: i.recibido, costo: i.precio, total: r2_(i.recibido * i.precio) })) });
+    });
+  const lista = desc_(l, 'fecha');
   return { lista: lista.slice(0, 300), n: l.length, recortada: lista.length > 300,
     resumen: { total: r2_(act.reduce((a, x) => a + x.total, 0)), n: act.length, pendiente: r2_(act.reduce((a, x) => a + x.saldo, 0)) } };
 }
@@ -6630,8 +6663,9 @@ function inicio_(u, d) {
     const gastosMes = rowsDesde_('Gastos', vent).filter(g => !g.anulado && g.fechaGasto.slice(0, 7) === mes && deT(g));
     const vs = ventasMes.reduce((a, v) => a + v.total, 0), gb = ventasMes.reduce((a, v) => a + v.total - v.isv - v.costo, 0), gs = gastosMes.reduce((a, g) => a + g.monto, 0);
     out.mes = { ventas: r2_(vs), ganancia: r2_(gb - gs), gastos: r2_(gs), n: ventasMes.length };
-    const sp = encargado_(u) ? {} : saldosProveedores_();
+    const sp = encargado_(u) && !SUC_REQ ? {} : saldosProveedores_();
     out.porPagar = { total: r2_(Object.keys(sp).reduce((a, k) => a + sp[k], 0)), proveedores: Object.keys(sp).length };
+    if (SUC_REQ && /^S/.test(t)) { const dp = cuentaSuc_(t).saldo; if (dp > 0.004) { out.porPagar.total = r2_(out.porPagar.total + dp); out.porPagar.proveedores++; out.porPagar.principal = dp; } } // la sucursal también le debe a la principal
     if (!t) out.aviso = resumenMeses_().find(m => !m.enCurso && m.pendiente > 0.009) || null;
   }
   if (u.rol === 'admin' || u.rol === 'bodega') {
@@ -6909,7 +6943,8 @@ function diario_(u, d) {
   const mes = /^\d{4}-\d{2}$/.test(String(d.mes || '')) ? d.mes : hoy_().slice(0, 7);
   const us = porId_(rows_('Usuarios')), cm = porId_(rows_('Clientes')), pv = porId_(rows_('Proveedores'));
   const det = {};
-  const ventas = rows_('Ventas').filter(v => v.fecha.slice(0, 7) === mes);
+  const lf = SUC_REQ && /^(P|S\d+)$/.test(String(d.local || '')) ? String(d.local) : '', enL = x => !lf || (x.sucursal || 'P') === lf; // con sucursales: el diario de un local
+  const ventas = rows_('Ventas').filter(v => v.fecha.slice(0, 7) === mes && enL(v));
   ventas.forEach(v => { det[v.id] = []; });
   rows_('VentaDetalle').forEach(x => { if (det[x.ventaId]) det[x.ventaId].push(x.descripcion + (x.cantidad !== 1 ? ' ×' + x.cantidad : '')); });
   const mov = ventas.map(v => ({ id: v.id, fecha: v.fecha, tipo: 'venta', numero: v.numero, concepto: (det[v.id].join(', ') || 'Venta') + (v.corregida ? ' (antes de editarla)' : v.corrige ? ' (editada)' : ''), categoria: 'Venta',
@@ -6918,7 +6953,7 @@ function diario_(u, d) {
   // Ventas editadas: lo que se cobró AL EDITARLA (p. ej. estaba al crédito y se cambió a pagada días después) cuenta el día
   // en que entró el dinero, no el día de la venta. Antes ese cobro salía con la fecha vieja y no sumaba a lo recibido de hoy.
   const vTodas = rows_('Ventas'), vPorId = porId_(vTodas), cobV = x => x.metodo === 'Crédito' ? (Number(x.recibido) || 0) : r2_(x.total - (Number(x.anticipo) || 0));
-  vTodas.filter(v => v.corrige && !v.anulada && !v.corregida).forEach(v => {
+  vTodas.filter(v => v.corrige && !v.anulada && !v.corregida && enL(v)).forEach(v => {
     const cadena = [v]; let x = v, tope = 0; while (x.corrige && vPorId[x.corrige] && tope++ < 30) { x = vPorId[x.corrige]; cadena.unshift(x); }
     const partes = [{ f: v.fecha, m: cobV(cadena[0]) }];
     for (let k = 1; k < cadena.length; k++) {
@@ -6930,20 +6965,20 @@ function diario_(u, d) {
     partes.slice(1).forEach((q, k) => { if (q.m > 0.004 && q.f.slice(0, 7) === mes) mov.push({ id: v.id + '-ed' + k, fecha: q.f, tipo: 'cobro', numero: v.numero, concepto: 'Cobro al editar la venta ' + v.numero, categoria: 'Cobro', deVenta: true,
       tercero: v.clienteId && cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || 'Consumidor final', metodo: v.metodo === 'Crédito' ? 'Efectivo' : v.metodo, usuario: parseJ_(v.edicion, {}).por || '', monto: q.m, cobrado: q.m, anulado: false }); });
   });
-  rows_('Abonos').filter(a => a.fecha.slice(0, 7) === mes).forEach(a => mov.push({ id: a.id, fecha: a.fecha, tipo: 'cobro', numero: '', concepto: 'Abono a cuenta', categoria: 'Cobro',
+  rows_('Abonos').filter(a => a.fecha.slice(0, 7) === mes && enL(a)).forEach(a => mov.push({ id: a.id, fecha: a.fecha, tipo: 'cobro', numero: '', concepto: 'Abono a cuenta', categoria: 'Cobro',
     tercero: cm[a.clienteId] ? cm[a.clienteId].nombre : 'Cliente', metodo: a.metodo, usuario: us[a.usuarioId] ? us[a.usuarioId].nombre : '', monto: a.monto, cobrado: a.monto, anulado: a.anulado }));
-  rows_('Gastos').filter(g => g.fechaGasto.slice(0, 7) === mes).forEach(g => mov.push({ id: g.id,
+  rows_('Gastos').filter(g => g.fechaGasto.slice(0, 7) === mes && enL(g)).forEach(g => mov.push({ id: g.id,
     fecha: g.fechaGasto + 'T' + (String(g.creado).slice(0, 10) === g.fechaGasto ? String(g.creado).slice(11, 16) : '00:00'),
     tipo: 'gasto', numero: '', concepto: g.detalle, categoria: g.categoria, tercero: g.proveedor, metodo: g.metodo, usuario: us[g.usuarioId] ? us[g.usuarioId].nombre : '',
     monto: g.monto, cobrado: g.monto, anulado: g.anulado }));
   const pj = porId_(rows_('Proyectos'));
-  rows_('ProyectoGastos').filter(g => g.caja && String(g.dia).slice(0, 7) === mes).forEach(g => mov.push({ id: g.id,
+  rows_('ProyectoGastos').filter(g => g.caja && String(g.dia).slice(0, 7) === mes && (!lf || lf === 'P')).forEach(g => mov.push({ id: g.id,
     fecha: g.dia + 'T' + (String(g.creado).slice(0, 10) === g.dia ? String(g.creado).slice(11, 16) : '00:00'),
     tipo: 'gasto', numero: '', concepto: g.descripcion + (pj[g.proyectoId] ? ' · proyecto ' + pj[g.proyectoId].nombre : ''), categoria: 'Proyecto · ' + g.categoria, tercero: '', metodo: 'Efectivo',
     usuario: us[g.usuarioId] ? us[g.usuarioId].nombre : '', monto: g.monto, cobrado: g.monto, anulado: g.anulado, proyecto: true }));
-  rows_('Compras').filter(c => c.fecha.slice(0, 7) === mes).forEach(c => mov.push({ id: c.id, fecha: c.fecha, tipo: 'compra', numero: c.numero, concepto: 'Compra de mercadería' + (c.factura ? ' · Fact. ' + c.factura : ''),
+  rows_('Compras').filter(c => c.fecha.slice(0, 7) === mes && enL(c)).forEach(c => mov.push({ id: c.id, fecha: c.fecha, tipo: 'compra', numero: c.numero, concepto: 'Compra de mercadería' + (c.factura ? ' · Fact. ' + c.factura : ''),
     categoria: 'Compra', tercero: pv[c.proveedorId] ? pv[c.proveedorId].nombre : '', metodo: c.metodo, usuario: us[c.usuarioId] ? us[c.usuarioId].nombre : '', monto: c.total, cobrado: c.metodo === 'Crédito' ? 0 : c.total, anulado: c.anulada }));
-  rows_('Pagos').filter(p => p.fecha.slice(0, 7) === mes).forEach(p => mov.push({ id: p.id, fecha: p.fecha, tipo: 'pago', numero: '', concepto: 'Pago a proveedor', categoria: 'Pago',
+  rows_('Pagos').filter(p => p.fecha.slice(0, 7) === mes && enL(p)).forEach(p => mov.push({ id: p.id, fecha: p.fecha, tipo: 'pago', numero: '', concepto: 'Pago a proveedor', categoria: 'Pago',
     tercero: pv[p.proveedorId] ? pv[p.proveedorId].nombre : '', metodo: p.metodo, usuario: us[p.usuarioId] ? us[p.usuarioId].nombre : '', monto: p.monto, cobrado: p.monto, anulado: p.anulado }));
   mov.sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0);
   const resumen = resumenMeses_(true).find(x => x.mes === mes) || { mes: mes, ventas: 0, isv: 0, costo: 0, gastos: 0, n: 0, utilidad: 0, pendiente: 0, asignado: 0, enCurso: mes >= hoy_().slice(0, 7) };
@@ -6955,7 +6990,7 @@ function inventario_(u, d) {
   const prods = rows_('Productos').filter(p => p.tipo === 'producto');
   const desde = diasAtras_(30) + 'T00:00';
   const vend = {};
-  const vids = new Set(rows_('Ventas').filter(v => !v.anulada && v.fecha >= desde).map(v => v.id));
+  const vids = new Set(rows_('Ventas').filter(v => !v.anulada && v.fecha >= desde && enLocal_(v)).map(v => v.id)); // con sucursales: lo vendido en el local elegido
   rows_('VentaDetalle').forEach(x => { if (vids.has(x.ventaId) && x.productoId) vend[x.productoId] = r3_((vend[x.productoId] || 0) + x.cantidad); });
   const pm = porId_(prods), us = porId_(rows_('Usuarios')), activos = girosActivos_();
   const gp = {}; prods.forEach(p => { gp[p.id] = giroDeProd_(p, activos); });
@@ -8639,7 +8674,7 @@ function sucursalesCfg_(cfg) {
   cfg = cfg || config_();
   const l = parseJ_(cfg.sucursales, []);
   return [{ id: 'P', nombre: String(cfg.nomPrincipal || '') || 'Principal', activa: true }]
-    .concat((Array.isArray(l) ? l : []).filter(x => x && /^S\d+$/.test(x.id) && x.activa !== false).map(x => ({ id: x.id, nombre: String(x.nombre || x.id), activa: true })));
+    .concat((Array.isArray(l) ? l : []).filter(x => x && /^S\d+$/.test(x.id) && x.activa !== false).map(x => ({ id: x.id, nombre: String(x.nombre || x.id), activa: true, cargaCerrada: !!x.cargaCerrada })));
 }
 // ¿El negocio trabaja por sucursales? (la función encendida y al menos una sucursal activa)
 function esSuc_(cfg) { cfg = cfg || config_(); return sucOn_(cfg) && sucursalesCfg_(cfg).length > 1; }
@@ -8665,7 +8700,7 @@ function clienteLocal_(u, d) {
  * La principal envía mercadería (sale de su existencia y queda «en camino»); la sucursal la recibe: lo aceptado entra a
  * su existencia y queda debiéndolo a la principal; lo que no acepta regresa a la principal. */
 // Corre fn moviendo la existencia de otro local ('' = principal). Junto con conDocLocal_, los únicos lugares que cambian LOC_STOCK dentro de una solicitud
-function conLocal_(loc, fn) { const a = LOC_STOCK; LOC_STOCK = /^S/.test(loc) ? loc : ''; try { return fn(); } finally { LOC_STOCK = a; } }
+function conLocal_(loc, fn) { const a = LOC_STOCK, v = LOC_VER; LOC_STOCK = /^S/.test(loc) ? loc : ''; LOC_VER = ''; try { return fn(); } finally { LOC_STOCK = a; LOC_VER = v; } }
 // Anular o editar un documento (venta, compra, abono, pago, gasto): todo se hace en SU local, no en el que eligió quien lo pide.
 // Lo que se devuelve a la app (productos, clientes) se vuelve a leer en el local de quien lo pidió.
 function conDocLocal_(u, x, que, fn) {
@@ -8786,6 +8821,94 @@ function abonoSucResolver_(u, d) {
   const motivo = txt_(d.motivo, 200); if (!motivo) throw new Error('Escribe por qué rechazas el abono');
   return upsert_('AbonosSuc', { id: a.id, estado: 'rechazado', motivo: motivo, confirmadoPor: u.id, confirmadoEl: ahora_(), anulacion: marca_() });
 }
+/* ===== Sucursales: carga inicial =====
+ * La mercadería que la sucursal ya tenía cuando empezó a usar el programa. No sale de la principal ni crea deuda.
+ * La hace el dueño o el encargado de esa sucursal hasta que el dueño la cierra (la puede volver a abrir). */
+function sucCfgSet_(suc, cambio) {
+  const prev = parseJ_(config_().sucursales, []), l = Array.isArray(prev) ? prev : [];
+  const x = l.find(o => o && o.id === suc); if (!x) throw new Error('Esa sucursal no existe');
+  Object.assign(x, cambio); guardarConfig_({ sucursales: JSON.stringify(l) });
+}
+function sucCarga_(u, d) {
+  sucReq_();
+  const suc = String(d.sucursal || ''), loc = sucursalesCfg_().find(x => x.id === suc && x.id !== 'P');
+  if (!loc) throw new Error('Elige la sucursal');
+  if (!esDueno_(u) && !(u.rol === 'admin' && tiendaAsignada_(u, tiendasAct_()) === suc)) throw new Error('La carga inicial la hace el dueño o el encargado de la sucursal');
+  if (loc.cargaCerrada) throw new Error('La carga inicial de ' + loc.nombre + ' ya se cerró. Pídele al dueño que la vuelva a abrir.');
+  const its = Array.isArray(d.items) ? d.items.slice(0, 500) : [];
+  if (!its.length) throw new Error('Agrega los productos de la carga');
+  const prods = conLocal_('', () => rows_('Productos')), pm = porId_(prods), pc = {};
+  prods.forEach(p => { if (p.codigo) pc[String(p.codigo).trim().toLowerCase()] = p; });
+  const faltan = [], cambios = {};
+  its.forEach(i => {
+    const p = i && i.productoId ? pm[i.productoId] : pc[String((i && i.codigo) || '').trim().toLowerCase()];
+    if (!p || !p.activo) { faltan.push(String((i && (i.codigo || i.nombre)) || '?').slice(0, 40)); return; }
+    if (p.tipo !== 'producto') throw new Error('«' + p.nombre + '» no controla existencias');
+    const n = r3_(i.cantidad); if (!(n > 0)) throw new Error('Escribe la cantidad de «' + p.nombre + '»');
+    const V = varsDe_(p), vk = V ? varKey_(p, i.variante) : '';
+    if (V && !vk) throw new Error('Elige la opción de «' + p.nombre + '»');
+    const k = p.id + (vk ? SEPV + vk : ''); cambios[k] = r3_((cambios[k] || 0) + n);
+  });
+  if (faltan.length) throw new Error('Estos códigos no están en el catálogo de la principal: ' + faltan.slice(0, 15).join(', ') + (faltan.length > 15 ? '…' : '') + '. La principal debe crearlos primero.');
+  conLocal_(suc, () => moverStock_(cambios, 'carga inicial', '', u, 'Carga inicial de ' + loc.nombre));
+  return { cargados: Object.keys(cambios).length, productos: rows_('Productos') };
+}
+function sucCargaCerrar_(u, d) {
+  sucReq_();
+  if (!esDueno_(u)) throw new Error('Solo el dueño cierra la carga inicial');
+  const suc = String(d.sucursal || ''); if (!sucursalesCfg_().some(x => x.id === suc && x.id !== 'P')) throw new Error('Elige la sucursal');
+  sucCfgSet_(suc, { cargaCerrada: !d.abrir });
+  return sucursalesCfg_();
+}
+/* ===== Sucursales: desactivar =====
+ * Lo que tiene la sucursal regresa a la principal y baja su deuda (al precio del último envío; si nunca se envió, al costo).
+ * Lo que falte queda como cliente deudor de la principal a nombre del responsable que escoja el dueño. */
+function sucDesactivar_(u, d) {
+  sucReq_();
+  if (!esDueno_(u)) throw new Error('Solo el dueño desactiva una sucursal');
+  const suc = String(d.id || ''), loc = sucursalesCfg_().find(x => x.id === suc && x.id !== 'P');
+  if (!loc) throw new Error('Esa sucursal no existe o ya está desactivada');
+  if (rows_('Traslados').some(t => t.destino === suc && t.estado === 'camino')) throw new Error('Hay envíos en camino a ' + loc.nombre + ': que los reciba o anúlalos primero');
+  if (rows_('AbonosSuc').some(a => a.sucursal === suc && a.estado === 'pendiente')) throw new Error(loc.nombre + ' tiene abonos por confirmar: confírmalos o recházalos primero');
+  const nombre = txt_(d.responsable, 80).trim();
+  const cli = d.clienteId ? rows_('Clientes').find(c => c.id === d.clienteId) : null;
+  if (!cli && !nombre) throw new Error('Escribe el nombre del responsable');
+  // Precio del último envío de cada producto (y opción)
+  const precio = {};
+  rows_('Traslados').filter(t => t.destino === suc && (t.estado === 'aceptado' || t.estado === 'parcial')).sort((a, b) => String(a.recibidoEl || a.fecha).localeCompare(String(b.recibidoEl || b.fecha)))
+    .forEach(t => parseJ_(t.items, []).forEach(x => { precio[x.productoId + (x.variante ? SEPV + x.variante : '')] = Number(x.precio) || 0; precio[x.productoId] = Number(x.precio) || 0; }));
+  const pm = porId_(conLocal_('', () => rows_('Productos'))), ex = existSuc_(suc), sale = {}, entra = {};
+  let valor = 0, n = 0;
+  Object.keys(ex).forEach(id => {
+    const p = pm[id], e = ex[id]; if (!p || p.tipo !== 'producto') return;
+    const V = varsDe_(p), E = V ? parseJ_(e.variantes, {}) || {} : null;
+    const partes = V ? Object.keys(V).map(k => [id + SEPV + k, Number(E[k] && E[k].s) || 0]) : [[id, Number(e.stock) || 0]];
+    partes.forEach(([k, q]) => { if (!(q > 0.0005)) return; sale[k] = -q; entra[k] = q; n += q;
+      const pr = precio[k] !== undefined ? precio[k] : precio[id] !== undefined ? precio[id] : Number(p.costo) || 0; valor = r2_(valor + q * pr); });
+  });
+  if (Object.keys(sale).length) {
+    conLocal_(suc, () => moverStock_(sale, 'devolución a la principal', '', u, 'Al desactivar ' + loc.nombre));
+    conLocal_('', () => moverStock_(entra, 'devolución de sucursal', '', u, 'Regresa de ' + loc.nombre));
+  }
+  const deuda = cuentaSuc_(suc).saldo, devol = r2_(Math.max(0, Math.min(valor, deuda))), resto = r2_(Math.max(0, deuda - devol));
+  const ab = (monto, metodo, nota) => upsert_('AbonosSuc', { fecha: ahora_(), sucursal: suc, monto: monto, metodo: metodo, foto: '', nota: nota, estado: 'confirmado', motivo: '', usuarioId: u.id,
+    confirmadoPor: u.id, confirmadoEl: ahora_(), creado: ahora_(), anulacion: '', confMs: marca_() });
+  if (devol > 0.004) ab(devol, 'Devolución de mercadería', 'Al desactivar la sucursal: ' + r3_(n) + ' unidades regresan a la principal');
+  let clienteId = '';
+  if (resto > 0.004) {
+    let c = cli;
+    if (!c) { const k = nombre.toLowerCase(); c = rows_('Clientes').find(x => (x.sucursal || 'P') === 'P' && String(x.nombre).trim().toLowerCase() === k) || upsert_('Clientes', { nombre: nombre, telefono: '', activo: true, creado: ahora_(), sucursal: 'P' }); }
+    else if ((c.sucursal || 'P') !== 'P') upsert_('Clientes', { id: c.id, sucursal: 'P' });
+    const seq = (Number(config_().seqSI) || 0) + 1; guardarConfig_({ seqSI: String(seq) });
+    appendRows_('Ventas', [{ id: newId_('Ventas'), numero: 'SI-' + String(seq).padStart(5, '0'), fecha: ahora_(), clienteId: c.id, clienteNombre: c.nombre, usuarioId: u.id,
+      subtotal: resto, descuento: 0, isv: 0, total: resto, costo: 0, metodo: 'Crédito', recibido: 0, cambio: 0, saldo: resto, anulada: false, sucursal: 'P',
+      nota: txt_('Saldo de ' + loc.nombre + ' al desactivarla', 200), clave: PREF_SALDO_INI + '_SUC_' + suc + '_' + Date.now(), interes: 0, plazo: '', recibo: '', usado: 0, pagoRec: '' }]);
+    ab(resto, 'Pasa a cliente', 'Queda como deuda de ' + c.nombre);
+    clienteId = c.id;
+  }
+  sucCfgSet_(suc, { activa: false });
+  return { valor: valor, unidades: n, devuelto: devol, saldoCliente: resto, clienteId: clienteId, sucursales: sucursalesCfg_() };
+}
 // Inicio: el dueño ve cuánto le deben las sucursales; la sucursal, cuánto debe y qué envíos tiene por recibir
 function sucInicio_(u) {
   const fija = esDueno_(u) ? '' : tiendaAsignada_(u, tiendasAct_());
@@ -8814,7 +8937,7 @@ function guardarSucursales_(u, d) {
   if (!sucOn_()) throw new Error('Las sucursales todavía no están disponibles para tu negocio');
   const cfg = config_(), prev = parseJ_(cfg.sucursales, []), viejas = Array.isArray(prev) ? prev.filter(x => x && /^S\d+$/.test(x.id)) : [];
   let n = viejas.reduce((m, x) => Math.max(m, Number(x.id.slice(1)) || 0), 0);
-  const lista = Array.isArray(d.lista) ? d.lista : [], out = viejas.map(x => ({ id: x.id, nombre: x.nombre, activa: x.activa !== false }));
+  const lista = Array.isArray(d.lista) ? d.lista : [], out = viejas.map(x => Object.assign({}, x, { activa: x.activa !== false })); // conserva lo demás (carga inicial cerrada)
   lista.forEach(x => {
     const nombre = txt_(x && x.nombre, 40).trim(); if (!nombre) throw new Error('Escribe el nombre de la sucursal');
     const ya = x.id ? out.find(o => o.id === x.id) : null;
@@ -8848,9 +8971,12 @@ function tiendaAsignada_(u, act) {
 // Encargado de tienda: administrador con una tienda asignada. Administra solo esa tienda ('' = no es encargado)
 function encargado_(u) { return u && u.rol === 'admin' ? tiendaAsignada_(u, tiendasAct_()) : ''; }
 // Lo que solo hace el dueño del negocio (afecta a todo el negocio, a la licencia o a la contabilidad)
-const SOLO_DUENO = ['guardarSucursales', 'clienteLocal', 'borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'respaldo', 'respCorreoPedir', 'respCorreoConfirmar', 'respCorreoApagar', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
+const SOLO_DUENO = ['guardarSucursales', 'sucDesactivar', 'sucCargaCerrar', 'clienteLocal', 'borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'respaldo', 'respCorreoPedir', 'respCorreoConfirmar', 'respCorreoApagar', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
   'contratoVer', 'contratoFirmar', 'diario', 'historial', 'guardarDistribucion', 'anularDistribucion', 'guardarSAR', 'libroSAR',
   'contabilidad', 'contabPlan', 'guardarCuenta', 'guardarMapeo', 'guardarAsiento', 'anularAsiento', 'cerrarPeriodo', 'guardarConcil'];
+// Lo que la sucursal no hace: es de la principal (proyectos, pedidos y tienda en línea, cargar productos de Excel)
+const SUC_NO = ['proyectos', 'proyecto', 'guardarProyecto', 'estadoProyecto', 'duplicarProyecto', 'gastoProyecto', 'anularGastoProyecto', 'productoProyecto', 'quitarProductoProyecto', 'proyectoAInventario',
+  'pedidos', 'estadoPedido', 'editarPedido', 'eliminarPedido', 'anticipoPedido', 'pedidoManual', 'pedidoNegocio', 'pedidoPago', 'importarProductos', 'importarDeshacer', 'tiendaVisitas', 'tiendaEnlace'];
 // Tiendas que salen en la tienda en línea: las activas menos las apagadas (si se apagaron todas, salen todas)
 function girosLinea_(cfg) {
   cfg = cfg || config_();
