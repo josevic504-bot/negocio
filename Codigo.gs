@@ -124,11 +124,11 @@ const SCHEMA = {
   // envíos de la principal a una sucursal y abonos de la sucursal a la principal (la principal los confirma)
   ExistSuc:       ['id','productoId','sucursal','stock','variantes','actualizado'],
   Traslados:      ['id','numero','fecha','destino','items','total','estado','nota','notaRecibe','usuarioId','recibidoPor','recibidoEl','anulacion','creado'],
-  AbonosSuc:      ['id','fecha','sucursal','monto','metodo','foto','nota','estado','motivo','usuarioId','confirmadoPor','confirmadoEl','creado'],
+  AbonosSuc:      ['id','fecha','sucursal','monto','metodo','foto','nota','estado','motivo','usuarioId','confirmadoPor','confirmadoEl','creado','anulacion','confMs'],
   Config:         ['clave','valor']
 };
 const PREFIJO = { Usuarios:'U', Productos:'R', Clientes:'C', Proveedores:'B', Ventas:'V', VentaDetalle:'D', Abonos:'A', Compras:'K', CompraDetalle:'E',
-  Pagos:'G', Gastos:'X', Inventario:'I', Pedidos:'P', Cierres:'Z', Distribuciones:'Q', Proyectos:'J', ProyectoGastos:'Y', ProyectoProductos:'W', Chats:'H', Mensajes:'M', Ordenes:'O', Agenda:'T', Cuentas:'N', Suscripciones:'S', PlanCuentas:'F', Asientos:'L', Mascotas:'A', Consultas:'Q', Vacunas:'Y', Cotizaciones:'Z', MesaCuentas:'MC', Comandas:'CM', Lavadores:'LV', LavMovs:'LM', Asistencia:'AS', ExistSuc:'ES', Traslados:'TR', AbonosSuc:'AB' };
+  Pagos:'G', Gastos:'X', Inventario:'I', Pedidos:'P', Cierres:'Z', Distribuciones:'Q', Proyectos:'J', ProyectoGastos:'Y', ProyectoProductos:'W', Chats:'H', Mensajes:'M', Ordenes:'O', Agenda:'T', Cuentas:'N', Suscripciones:'S', PlanCuentas:'F', Asientos:'L', Mascotas:'A', Consultas:'Q', Vacunas:'Y', Cotizaciones:'Z', MesaCuentas:'MC', Comandas:'CM', Lavadores:'LV', LavMovs:'LM', Asistencia:'AS', ExistSuc:'ES', Traslados:'T', AbonosSuc:'A' }; // idMs_ lee la fecha desde el 2.º carácter: las tablas que se leen por ventana de tiempo llevan prefijo de 1 letra
 const NUMS = new Set(['interes','usado','paquete','recetaExtra','sinLeer','margen','precio','costo','stock','stockMin','limite','subtotal','descuento','isv','total','recibido','cambio','saldo','cantidad','monto',
   'envio','fondo','ventas','cobros','gastos','pagos','esperado','contado','diferencia','costoUnit','peso','presupuesto','precioAnt','anticipo','garantia','temperatura','validez','precioEsp','minEsp','rinde','personas']);
 const BOOLS = new Set(['activo','anulada','anulado','tienda','caja','deCliente']);
@@ -401,6 +401,9 @@ function rutaUsuario_(a, u, d, req) {
     case 'trasladoCrear':   return lock_(() => unaVez_('tr', d, () => trasladoCrear_(u, d)));
     case 'trasladoRecibir': return lock_(() => trasladoRecibir_(u, d));
     case 'trasladoAnular':  return lock_(() => trasladoAnular_(u, d));
+    case 'cuentasSuc':      return cuentasSuc_(u, d);
+    case 'abonoSucCrear':   return lock_(() => unaVez_('as', d, () => abonoSucCrear_(u, d)));
+    case 'abonoSucResolver': return lock_(() => abonoSucResolver_(u, d));
     case 'tiendaVisitas':   return tiendaVisitas_(u, d);
     case 'tiendaEnlace':    return lock_(() => tiendaEnlace_(u, d));
     case 'pendientes':      return pendientes_(u, d);
@@ -6428,6 +6431,12 @@ function cajaCalc_(w, tienda) {
   rows_('Compras').forEach(c => { if (c.metodo === 'Efectivo') mira(c, c.anulada, true, s => { k.compras += s * c.total; }); });
   // Gastos de proyectos pagados con el efectivo de la caja (cuentan como gasto en efectivo)
   rows_('ProyectoGastos').forEach(g => { if (g.caja) mira(g, g.anulado, true, s => { k.gastos += s * g.monto; k.proyectos += s * g.monto; }); }); // su tienda: la anotada o la principal
+  // Sucursales: el abono en efectivo de una sucursal sale de su caja al registrarse (si se rechaza, regresa) y entra a la de la principal al confirmarse
+  if (SUC_REQ) todas('AbonosSuc').forEach(a => {
+    if (a.metodo !== 'Efectivo') return;
+    if (!tienda || a.sucursal === tienda) mira(a, a.estado === 'rechazado', true, s => { k.pagos += s * a.monto; });
+    if ((!tienda || tienda === 'P') && a.estado === 'confirmado' && en(Number(a.confMs) || 0)) k.cobros += a.monto;
+  });
   Object.keys(k).forEach(x => { k[x] = r2_(k[x]); });
   return k;
 }
@@ -8689,6 +8698,51 @@ function trasladoAnular_(u, d) {
   const r = upsert_('Traslados', { id: t.id, estado: 'anulado', anulacion: ahora_() + ' · ' + motivo });
   conLocal_('', () => moverStock_(vuelve, 'anulación', t.id, u, 'Anulación ' + t.numero + ' · ' + motivo));
   return trasPublico_(r);
+}
+// Cuenta de una sucursal con la principal: lo aceptado de los envíos menos los abonos confirmados
+function cuentaSuc_(suc) {
+  const tr = rows_('Traslados').filter(t => t.destino === suc && (t.estado === 'aceptado' || t.estado === 'parcial'));
+  const ab = rows_('AbonosSuc').filter(a => a.sucursal === suc);
+  const conf = ab.filter(a => a.estado === 'confirmado'), pend = ab.filter(a => a.estado === 'pendiente');
+  const movs = tr.map(t => ({ tipo: 'envío', id: t.id, fecha: t.recibidoEl || t.fecha, numero: t.numero, monto: t.total, estado: t.estado }))
+    .concat(ab.map(a => ({ tipo: 'abono', id: a.id, fecha: a.fecha, monto: a.monto, metodo: a.metodo, estado: a.estado, nota: a.nota, motivo: a.motivo, foto: a.foto })));
+  return { saldo: r2_(tr.reduce((s, t) => s + t.total, 0) - conf.reduce((s, a) => s + a.monto, 0)), porConfirmar: r2_(pend.reduce((s, a) => s + a.monto, 0)),
+    abonosPend: pend.map(a => Object.assign({}, a)), movimientos: desc_(movs, 'fecha').slice(0, 60) };
+}
+function cuentasSuc_(u, d) {
+  sucReq_();
+  const fija = esDueno_(u) ? '' : tiendaAsignada_(u, tiendasAct_());
+  if (!esDueno_(u) && !/^S/.test(fija)) throw new Error('Esta cuenta es de las sucursales');
+  const us = porId_(rows_('Usuarios'));
+  return sucursalesCfg_().filter(x => x.id !== 'P' && (!fija || x.id === fija)).map(x => {
+    const c = cuentaSuc_(x.id); c.abonosPend.forEach(a => { a.usuario = us[a.usuarioId] ? us[a.usuarioId].nombre : ''; });
+    return Object.assign({ id: x.id, nombre: x.nombre }, c, { traslados: desc_(rows_('Traslados').filter(t => t.destino === x.id), 'fecha').slice(0, 30).map(trasPublico_) });
+  });
+}
+const METODOS_SUC = ['Efectivo', 'Transferencia', 'Tigo Money'];
+// La sucursal abona a la principal: queda por confirmar (en efectivo sale de su caja desde ya)
+function abonoSucCrear_(u, d) {
+  sucReq_();
+  const suc = esDueno_(u) ? '' : tiendaAsignada_(u, tiendasAct_());
+  if (!/^S/.test(suc)) throw new Error('El abono lo registra la sucursal');
+  req_(u, ['admin', 'cajero']);
+  const monto = r2_(d.monto); if (!(monto > 0)) throw new Error('El monto debe ser mayor a cero');
+  const metodo = METODOS_SUC.indexOf(d.metodo) >= 0 ? d.metodo : ''; if (!metodo) throw new Error('Elige cómo pagas');
+  const c = cuentaSuc_(suc), libre = r2_(c.saldo - c.porConfirmar);
+  if (monto > libre + 0.004) throw new Error('El abono no puede ser mayor a lo que debes' + (c.porConfirmar ? ' (menos lo que está por confirmar)' : '') + ': ' + libre.toFixed(2));
+  const foto = String(d.foto || ''); if (foto && !/^https:\/\//.test(foto)) throw new Error('La foto no es válida');
+  return upsert_('AbonosSuc', { fecha: ahora_(), sucursal: suc, monto: monto, metodo: metodo, foto: foto, nota: txt_(d.nota, 200), estado: 'pendiente', motivo: '', usuarioId: u.id,
+    confirmadoPor: '', confirmadoEl: '', creado: ahora_(), anulacion: '', confMs: '' });
+}
+// El dueño confirma (baja la deuda; en efectivo entra a la caja de la principal) o rechaza con motivo (el efectivo regresa a la sucursal)
+function abonoSucResolver_(u, d) {
+  sucReq_();
+  if (!esDueno_(u)) throw new Error('Solo el dueño confirma los abonos de las sucursales');
+  const a = rows_('AbonosSuc').find(x => x.id === d.id); if (!a) throw new Error('El abono no existe');
+  if (a.estado !== 'pendiente') throw new Error('Este abono ya se resolvió');
+  if (d.aceptar) return upsert_('AbonosSuc', { id: a.id, estado: 'confirmado', confirmadoPor: u.id, confirmadoEl: ahora_(), confMs: marca_() });
+  const motivo = txt_(d.motivo, 200); if (!motivo) throw new Error('Escribe por qué rechazas el abono');
+  return upsert_('AbonosSuc', { id: a.id, estado: 'rechazado', motivo: motivo, confirmadoPor: u.id, confirmadoEl: ahora_(), anulacion: marca_() });
 }
 // Envíos: el dueño ve todos; la sucursal, solo los suyos
 function traslados_(u, d) {
