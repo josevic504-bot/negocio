@@ -643,7 +643,25 @@ function rows_(name) {
     }
     MEMO[name] = data;
   }
+  if (LOC_STOCK && name === 'Productos') return conExistSuc_(MEMO[name], LOC_STOCK);
   return MEMO[name].map(o => Object.assign({}, o));
+}
+// Sucursales: la existencia de una sucursal vive en ExistSuc (id «S1|producto»); la de la principal, en Productos.stock
+function existSuc_(suc) {
+  const k = '_es_' + suc;
+  if (!MEMO[k]) { const o = {}; rows_('ExistSuc').forEach(x => { if (x.sucursal === suc) o[x.productoId] = x; }); MEMO[k] = o; }
+  return MEMO[k];
+}
+// Productos con la existencia (y la existencia por opción) del local: sin fila en ExistSuc, todo en 0
+function conExistSuc_(lista, suc) {
+  const ex = existSuc_(suc);
+  return lista.map(o => {
+    const p = Object.assign({}, o); if (p.tipo !== 'producto') return p;
+    const e = ex[p.id]; p.stock = e ? Number(e.stock) || 0 : 0;
+    const V = varsDe_(o);
+    if (V) { const E = e ? parseJ_(e.variantes, {}) || {} : {}; Object.keys(V).forEach(k => { V[k].s = Number(E[k] && E[k].s) || 0; }); p.variantes = JSON.stringify(V); }
+    p.lotes = ''; return p;
+  });
 }
 
 /* ===== Lectura por ventana de tiempo =====
@@ -694,6 +712,7 @@ function invalidar_(name) {
   if (EN_LOCK && CACHE_HOJAS.indexOf(name) >= 0 && INV_LOCK.indexOf(ck_(name)) < 0) INV_LOCK.push(ck_(name));
   delete MEMO[name];
   Object.keys(MEMO).forEach(k => { if (k.indexOf('_w_' + name + '_') === 0 || k.indexOf('_c_' + name + '_') === 0) delete MEMO[k]; });
+  if (name === 'ExistSuc') Object.keys(MEMO).forEach(k => { if (k.indexOf('_es_') === 0) delete MEMO[k]; });
   if (name === 'Ventas' || name === 'Gastos' || name === 'Distribuciones') { try { CacheService.getScriptCache().remove('RM_' + (NEG ? NEG.id : '')); } catch (e) {} }
   try { const cs = CacheService.getScriptCache(); cs.remove(ck_(name)); cs.put('V' + ck_(name), String(Date.now()) + Math.random(), 21600); } catch (e) {}
 }
@@ -732,6 +751,7 @@ function newId_(name) {
 
 function upsert_(name, rec) {
   noVer_();
+  if (LOC_STOCK && name === 'Productos') { rec = Object.assign({}, rec); ['stock', 'variantes', 'lotes', 'caduca'].forEach(k => { delete rec[k]; }); } // en una sucursal nunca se pisa la existencia de la principal
   const s = sh_(name), h = SCHEMA[name];
   const r = rec.id ? findRow_(s, rec.id) : 0;
   let full = rec;
@@ -4708,6 +4728,14 @@ function moverStock_(cambios, tipo, refId, u, nota, fecha, costos) {
     mov.push({ id: newId_('Inventario'), fecha: f, productoId: id, tipo: tipo, cantidad: n, stock: cur[id], refId: refId || '', usuarioId: u ? u.id : '', nota: nota || '', variante: vk,
       costo: r4_(costos && costos[id] !== undefined ? costos[id] : p.costo) }); // costo unitario del momento
   });
+  if (LOC_STOCK) { // sucursal: la existencia va a ExistSuc y el kardex anota el local
+    const t = ahora_();
+    Object.keys(cur).forEach(id => { const row = { id: LOC_STOCK + '|' + id, productoId: id, sucursal: LOC_STOCK, stock: cur[id], actualizado: t }; if (vars[id]) row.variantes = JSON.stringify(vars[id]); upsert_('ExistSuc', row); });
+    mov.forEach(m => { m.sucursal = LOC_STOCK; });
+    Object.keys(LOTE_ENT).forEach(k => { delete LOTE_ENT[k]; }); Object.keys(LOTE_SIN).forEach(k => { delete LOTE_SIN[k]; });
+    appendRows_('Inventario', mov);
+    return;
+  }
   Object.keys(cur).forEach(id => { const upd = { id: id, stock: cur[id] }; if (vars[id]) upd.variantes = JSON.stringify(vars[id]);
     const lt = lotesMover_(pm[id], cur[id], ks.filter(k => k.split(SEPV)[0] === id).reduce((a, k) => r3_(a + (Number(cambios[k]) || 0)), 0), tipo);
     if (lt) { upd.lotes = lt.lotes; upd.caduca = lt.caduca; }
@@ -6885,12 +6913,17 @@ function inventario_(u, d) {
   rows_('VentaDetalle').forEach(x => { if (vids.has(x.ventaId) && x.productoId) vend[x.productoId] = r3_((vend[x.productoId] || 0) + x.cantidad); });
   const pm = porId_(prods), us = porId_(rows_('Usuarios')), activos = girosActivos_();
   const gp = {}; prods.forEach(p => { gp[p.id] = giroDeProd_(p, activos); });
-  return {
+  const suc = esSuc_(), locs = suc && !LOC ? sucursalesCfg_().map(x => x.id) : null;
+  const exs = locs ? locs.filter(l => l !== 'P').reduce((o, l) => { o[l] = existSuc_(l); return o; }, {}) : null;
+  const porLocal = p => { const o = { P: p.stock }; Object.keys(exs).forEach(l => { o[l] = exs[l][p.id] ? Number(exs[l][p.id].stock) || 0 : 0; }); return o; };
+  const out = {
     productos: prods.filter(p => { const f = tiendaAsignada_(u, activos); return !f || gp[p.id] === f; }).map(p => ({ id: p.id, codigo: p.codigo, nombre: p.nombre, categoria: p.categoria, stock: p.stock, stockMin: p.stockMin, costo: p.costo, precio: p.precio, activo: p.activo,
       icono: p.icono, foto: p.foto, valorCosto: r2_(Math.max(0, p.stock) * p.costo), valorVenta: r2_(Math.max(0, p.stock) * p.precio), vendidos30: vend[p.id] || 0, giro: gp[p.id] })),
-    movimientos: desc_(rows_('Inventario'), 'fecha').filter(m => !d.giro || gp[m.productoId] === d.giro).slice(0, 150)
-      .map(m => ({ fecha: m.fecha, tipo: m.tipo, cantidad: m.cantidad, stock: m.stock, nombre: pm[m.productoId] ? pm[m.productoId].nombre : '—', nota: m.nota, usuario: us[m.usuarioId] ? us[m.usuarioId].nombre : '' }))
+    movimientos: desc_(rows_('Inventario'), 'fecha').filter(m => !d.giro || gp[m.productoId] === d.giro).filter(m => !suc || !LOC || (m.sucursal || 'P') === LOC).slice(0, 150)
+      .map(m => ({ fecha: m.fecha, tipo: m.tipo, cantidad: m.cantidad, stock: m.stock, nombre: pm[m.productoId] ? pm[m.productoId].nombre : '—', nota: m.nota, usuario: us[m.usuarioId] ? us[m.usuarioId].nombre : '', sucursal: suc ? m.sucursal || 'P' : undefined }))
   };
+  if (locs) out.productos.forEach(p => { p.porLocal = porLocal(pm[p.id]); });
+  return out;
 }
 
 function antiguedad_(lista, campoTercero, campoFecha) {
