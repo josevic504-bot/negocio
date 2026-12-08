@@ -280,7 +280,7 @@ function RECORDATORIOS_(ids) {
   return out;
 }`;
   const B = new Function('SpreadsheetApp', 'Utilities', 'CacheService', 'LockService', 'Logger', 'ContentService', 'PropertiesService', 'DriveApp', 'MailApp', 'Session', 'ScriptApp', 'UrlFetchApp',
-    SRC + RECORD_SRC + '\nfunction NEG_(){return NEG;}\nfunction LIMPIAR_(){Object.keys(MEMO).forEach(function(k){delete MEMO[k];});NEG=null;}\nreturn {' + EXP.map(n => n + ':' + n).concat(OPC.map(n => n + ':(typeof ' + n + "==='function'?" + n + ':null)')).join(',') + '};')(
+    SRC + RECORD_SRC + '\nfunction NEG_(){return NEG;}\nfunction LIMPIAR_(){Object.keys(MEMO).forEach(function(k){delete MEMO[k];});NEG=null;if(typeof LOC!=="undefined"){LOC="";LOC_STOCK="";LOC_CLI="";SUC_REQ=false;}}\nreturn {' + EXP.map(n => n + ':' + n).concat(OPC.map(n => n + ':(typeof ' + n + "==='function'?" + n + ':null)')).join(',') + '};')(
     SpreadsheetApp, Utilities, CacheService, LockService, Logger, ContentService, PropertiesService, DriveApp, MailApp, Session, ScriptApp, UrlFetchApp);
   SCHEMA = B.SCHEMA; SCHEMA_M = B.SCHEMA_M; NUMS = B.NUMS; BOOLS = B.BOOLS; SOLO_FECHA = B.SOLO_FECHA;
 
