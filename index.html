@@ -10419,7 +10419,7 @@ R.reportes = () => {
   if (S.params.giro !== undefined) { S.f.rgiro = S.params.giro; delete S.params.giro; }
   if ((S.tienda || '') !== (S.f.rgiroT || '')) { S.f.rgiro = S.tienda || ''; S.f.rgiroT = S.tienda || ''; }
   const fija = tiendaFija(), multi = repMulti() && !fija; // el encargado ve los reportes de su tienda (el servidor lo cumple)
-  if (fija) S.f.rgiro = fija;
+  if (fija && !modoSuc()) S.f.rgiro = fija; // con sucursales el local ya va en cada solicitud; la sección es otra cosa (giro)
   else if (!multi) S.f.rgiro = '';
   else if (S.f.rgiro && !girosOn().includes(S.f.rgiro)) S.f.rgiro = '';
   if (!multi && S.f.rtab === 'secciones') S.f.rtab = 'resumen';
