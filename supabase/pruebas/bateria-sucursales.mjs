@@ -266,6 +266,25 @@ ok('la cuenta entre locales no aparece en las cuentas por cobrar de clientes', r
 rp = await api('reporte', { desde: hoyL, hasta: hoyL }, TOK);
 ok('los abonos entre locales no son ventas ni cobros del reporte', rp.ok && rp.data.kpi.ventas === rpC0.ventas && rp.data.kpi.cobros === rpC0.cobros && rp.data.kpi.gastos === rpC0.gastos, { a: rpC0, d: rp.data.kpi });
 
+// ---------- Tarea 9 (servidor): datos para Inicio, inventario en camino y foto del abono ----------
+r = await api('inicio', {}, TK);
+ok('Inicio de Kevin trae su cuenta y envíos por recibir', r.ok && r.data.suc && typeof r.data.suc.debe === 'number' && Array.isArray(r.data.suc.porRecibir), r.data && r.data.suc);
+r = await api('trasladoCrear', { destino: 'S1', items: [{ productoId: A.id, cantidad: 1 }] }, TOK);
+const T3x = r.data;
+r = await api('inicio', {}, TK);
+ok('el envío nuevo sale por recibir en el Inicio de Kevin', r.data.suc.porRecibir.some(x => x.id === T3x.id && x.numero === T3x.numero), r.data.suc);
+r = await api('inicio', {}, TOK);
+ok('Inicio del dueño trae lo que deben las sucursales', r.ok && r.data.suc && typeof r.data.suc.deben === 'number' && r.data.suc.enCamino >= 1 && r.data.suc.locales.length === 1, r.data && r.data.suc);
+r = await api('inventario', {}, TOK);
+ok('inventario en Todos trae lo que va en camino', r.ok && r.data.productos.find(p => p.id === A.id).enCamino === 1, r.data.productos.find(p => p.id === A.id));
+r = await api('subirFoto', { data: 'data:image/jpeg;base64,' + 'A'.repeat(200), tipo: 'abonosuc' }, TK);
+ok('Kevin puede subir la foto del comprobante de su abono', r.ok && r.data.foto, r);
+const fotoId = r.data && r.data.foto;
+r = await api('abonoSucCrear', { monto: 1, metodo: 'Transferencia', foto: fotoId }, TK);
+ok('el abono acepta la foto subida', r.ok && r.data.foto === fotoId, r);
+r = await api('clienteLocal', { id: cliK.id, local: 'P' }, TOK);
+ok('el dueño regresa un cliente a la principal', r.ok);
+
 // ---------- Tarea 7: datos, respaldo y aviso del Panel ----------
 r = await api('misDatos', {}, TOK);
 ok('misDatos trae ExistSuc, Traslados y AbonosSuc', r.ok && (r.data.ExistSuc || []).length && (r.data.Traslados || []).length && (r.data.AbonosSuc || []).length, r.ok && Object.keys(r.data));
