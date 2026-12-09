@@ -618,6 +618,10 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .pf-img{width:96px;height:96px;border-radius:24px;overflow:hidden;flex:none;background:var(--bg)}
 .pf-img img{width:100%;height:100%;object-fit:cover}
 .pf-img span{width:100%;height:100%;display:grid;place-items:center;color:#fff;font-size:44px;background:linear-gradient(135deg,var(--t1),var(--t2));font-family:var(--serif)}
+.pf-fotos{display:flex;gap:10px;flex:none}.pf-img{position:relative}.pf-img .tg{position:absolute;left:6px;bottom:6px;width:auto;height:auto;display:block;background:rgba(0,0,0,.6);color:#fff;font:700 10px var(--font,system-ui);padding:2px 7px;border-radius:999px}
+.pf-img .q{position:absolute;top:5px;right:5px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:12px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0}
+.pf-img.vac{border:2px dashed color-mix(in srgb,var(--pri) 35%,transparent);background:var(--card);display:grid;place-items:center;text-align:center;color:var(--pri);font-size:11.5px;font-weight:700;cursor:pointer}.pf-img.vac i{display:block;font-style:normal;font-size:24px;line-height:1}.pf-img.vac small{display:block;font-weight:400;color:var(--mut);font-size:10.5px}
+@media (max-width:560px){.pf-top:has(.pf-fotos .pf-img+.pf-img){flex-wrap:wrap}.pf-top:has(.pf-fotos .pf-img+.pf-img)>.grow{flex-basis:100%}}
 .emojis{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;max-height:84px;overflow-y:auto}
 .emojis button{border:1px solid transparent;background:var(--bg);border-radius:10px;width:34px;height:34px;font-size:19px;cursor:pointer;padding:0}
 .emojis button.on{border-color:var(--pri);background:var(--pri2)}
@@ -882,7 +886,13 @@ body.en-tienda{padding-bottom:110px}
 .prod-big .ph{aspect-ratio:4/3;border-radius:22px;overflow:hidden;display:grid;place-items:center;color:#fff;position:relative;background:linear-gradient(135deg,var(--t1),var(--t2))}
 .prod-big .ph .emo{font-size:90px}.prod-big .ph .ini{font:600 60px var(--serif)}
 .prod-big .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.prod-big .ph:has(img){aspect-ratio:auto;height:min(58vh,440px);background:#fff;border:1px solid var(--line)} /* al abrir el artículo la foto se ve completa (sin recortar), en un cuadro más alto con fondo blanco */
+.prod-big .ph:has(img){aspect-ratio:auto;height:min(58vh,440px);background:#fff;border:1px solid var(--line)}
+.pg{position:relative}.pg-tr{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:22px;gap:0}.pg-tr::-webkit-scrollbar{display:none}.pg-tr .ph{flex:0 0 100%;scroll-snap-align:center}
+.pg-n{position:absolute;top:10px;left:10px;z-index:2;background:rgba(0,0,0,.55);color:#fff;font:700 11.5px var(--font,system-ui);padding:3px 9px;border-radius:999px}
+.pg-ar{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.9);color:#333;font-size:20px;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15)}.pg-ar.a{left:10px}.pg-ar.b{right:10px}
+.pg-dt{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:2;pointer-events:none}.pg-dt i{width:8px;height:8px;border-radius:99px;background:rgba(0,0,0,.25);transition:width .2s}.pg-dt i.on{background:var(--pri);width:20px}
+.pg-mi{display:flex;gap:8px;margin:10px 0 2px}.pg-mi button{width:56px;height:56px;border-radius:12px;overflow:hidden;border:0;padding:0;opacity:.55;cursor:pointer;background:var(--card2,#f6f6f8)}.pg-mi button img{width:100%;height:100%;object-fit:cover}.pg-mi button.on{opacity:1;outline:2px solid var(--pri);outline-offset:2px}
+.pc .f2n{position:absolute;bottom:9px;left:9px;z-index:2;background:rgba(0,0,0,.55);color:#fff;font:700 10.5px var(--font,system-ui);padding:2px 7px;border-radius:999px} /* al abrir el artículo la foto se ve completa (sin recortar), en un cuadro más alto con fondo blanco */
 .prod-n{font:600 26px/1.15 var(--serif);margin:14px 0 4px}.prod-p{font-size:22px;font-weight:700;color:var(--pri)}.prod-p small{font-size:13px;color:var(--mut);font-weight:400}
 .prod-d{color:var(--mut);line-height:1.5}
 /* ===== Tienda en línea · diseño elegante ===== */
@@ -1934,7 +1944,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.133';
+const APP_VER = '1.9.134';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -7349,6 +7359,25 @@ function prodFoto(p, extra) {
   const src = fotoSrc(p.foto);
   return `<div class="ph ${colorDe(p.categoria)}">${iluProd(p)}${src ? `<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${extra || ''}</div>`;
 }
+// Tienda en línea (1.9.134): con 2 fotos, el producto abierto se desliza (o se tocan las miniaturas)
+function prodGaleria(p) {
+  const fs = [p.foto, p.foto2].map(fotoSrc).filter(Boolean);
+  if (fs.length < 2) return prodFoto(p);
+  const un = src => `<div class="ph ${colorDe(p.categoria)}"><img src="${esc(src)}" alt="${esc(p.nombre)}" loading="lazy" onerror="this.remove()"></div>`;
+  return `<div class="pg"><div class="pg-tr">${fs.map(un).join('')}</div><span class="pg-n">1 / ${fs.length}</span><button type="button" class="pg-ar a" aria-label="Foto anterior" hidden>‹</button><button type="button" class="pg-ar b" aria-label="Foto siguiente">›</button><div class="pg-dt">${fs.map((x, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div></div>
+    <div class="pg-mi">${fs.map((x, i) => `<button type="button" class="${i ? '' : 'on'}" data-pg="${i}" aria-label="Ver foto ${i + 1}"><img src="${esc(x)}" alt=""></button>`).join('')}</div>`;
+}
+function galeriaEventos(el) {
+  const tr = $('.pg-tr', el); if (!tr) return;
+  const n = tr.children.length, ir = i => tr.scrollTo({ left: Math.max(0, Math.min(n - 1, i)) * tr.clientWidth, behavior: 'smooth' });
+  const marca = () => { const i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)); $('.pg-n', el).textContent = (i + 1) + ' / ' + n;
+    $$('.pg-dt i', el).forEach((d, k) => d.classList.toggle('on', k === i)); $$('.pg-mi button', el).forEach((b, k) => b.classList.toggle('on', k === i));
+    $('.pg-ar.a', el).hidden = i === 0; $('.pg-ar.b', el).hidden = i === n - 1; };
+  tr.addEventListener('scroll', () => requestAnimationFrame(marca), { passive: true });
+  const cur = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+  $('.pg-ar.a', el).addEventListener('click', () => ir(cur() - 1)); $('.pg-ar.b', el).addEventListener('click', () => ir(cur() + 1));
+  $$('.pg-mi button', el).forEach(b => b.addEventListener('click', () => ir(+b.dataset.pg)));
+}
 function pintarCartBar() {
   const b = $('#v-bar'); if (!b) return;
   if (!S.ticket.items.length) { b.innerHTML = ''; return; }
@@ -9200,15 +9229,15 @@ function restForm(el, p, ctrl, costo, precio, actMg) {
 function formProducto(p, onSave, pre) {
   const nuevo = !p;
   p = p || Object.assign({ tipo: 'producto', unidad: 'unidad', tienda: true, activo: true, tasaIsv: '', icono: '', categoria: S.f.pcat || '' }, pre || {});
-  const st = { foto: p.foto || '', fotoNueva: null, icono: p.icono || '' };
+  const st = { fotos: [p.foto, p.foto2].filter(Boolean).map(f => ({ f: f, n: null })), icono: p.icono || '' }; // hasta 2 fotos (1.9.134): la primera es la principal
   // Repuestos (1.9.94): ficha con «Es para», marca, nº de parte, para qué sirve y a qué vehículos le queda
   const esRep = girosOn().includes('repuestos') && (girosOn().length === 1 || giroDeP(p) === 'repuestos' || (nuevo && S.tienda === 'repuestos'));
   if (esRep) { const c0 = compatDe(p); st.vt = p.compat ? c0.t : 'carro'; st.veh = c0.v.map(x => x.slice()); if (!st.veh.length && nuevo) st.veh.push(['', '', '', '']); }
   const isvG = Math.round(num(S.config.isv) * 100);
   const enSucP = !nuevo && modoSuc() && /^S/.test(S.tienda || '') && p.precioP !== undefined && !p.sucursal; // (los que creó la sucursal tienen un solo precio) // el dueño viendo una sucursal: el precio de la principal y el de la sucursal van aparte
   const h = hoja({ titulo: nuevo ? 'Nuevo producto' : 'Editar producto', ancho: 1, html: `${sucUser() && (nuevo || p.sucursal) ? `<div class="aviso info sm" style="margin-bottom:10px">${ic('info', 18)}<div><small>Este producto es solo de <b>${esc(secNom(tiendaFija()))}</b>: la principal no lo ve.</small></div></div>` : ''}
-    <div class="pf-top"><div class="pf-img" id="pf-img"></div><div class="grow">
-      ${S.plus ? `<div class="row">${esTactil() ? `<label class="btn sm pri">${ic('cam', 16)} Tomar foto<input type="file" accept="image/*" capture="environment" id="pf-cam" hidden></label><label class="btn sm">${ic('image', 16)} Galería<input type="file" accept="image/*" id="pf-file" hidden></label>` : `<label class="btn sm">${ic('image', 16)} Subir foto<input type="file" accept="image/*" id="pf-file" hidden></label>`}<button class="btn sm ghost" data-a="pfQuitarFoto" ${st.foto ? '' : 'hidden'} id="pf-qf">Quitar foto</button></div>${nuevo ? '' : '<small class="hint">Si el producto se agota y pasa 3 meses sin movimiento, la foto se borra sola.</small>'}`
+    <div class="pf-top"><div class="pf-fotos" id="pf-img"></div><div class="grow">
+      ${S.plus ? `<div class="row"><span id="pf-subir" style="display:contents">${esTactil() ? `<label class="btn sm pri">${ic('cam', 16)} Tomar foto<input type="file" accept="image/*" capture="environment" id="pf-cam" hidden></label><label class="btn sm">${ic('image', 16)} Galería<input type="file" accept="image/*" id="pf-file" hidden></label>` : `<label class="btn sm">${ic('image', 16)} Subir foto<input type="file" accept="image/*" id="pf-file" hidden></label>`}</span><button type="button" class="btn sm" data-a="pfPrincipal" id="pf-prin" hidden>⇄ Hacer principal la foto 2</button></div><small class="hint" id="pf-fh"></small>${nuevo ? '' : '<small class="hint">Si el producto se agota y pasa 3 meses sin movimiento, las fotos se borran solas.</small>'}`
         : `<div class="row"><span class="badge b-mut">${ic('lock', 13)} Fotos con Plus</span><button class="btn sm ghost" data-a="plusInfo">Ver Plus</button></div>`}
       <div class="emojis" id="pf-emo">${EMOJIS.map(e => `<button type="button" data-e="${e}" class="${st.icono === e ? 'on' : ''}">${e}</button>`).join('')}<input id="pf-emo-in" maxlength="4" placeholder="Otro" value="${EMOJIS.includes(st.icono) ? '' : esc(st.icono)}"></div></div></div>
     <label class="fld"><span>Nombre *</span><input id="pf-nom" maxlength="80" value="${esc(p.nombre || '')}" placeholder="Ej. ${esc(PASO_EJ[S.config.giro] || 'Camiseta básica')}"></label>
@@ -9260,7 +9289,15 @@ function formProducto(p, onSave, pre) {
     </details>` });
   $('#pf-isv', h.el).value = p.tasaIsv || '';
   if (!nuevo && (p.tasaIsv || (p.unidad && p.unidad !== 'unidad') || !p.activo || (S.plus && !p.tienda))) $('#pf-more', h.el).open = true;
-  const img = () => { const src = st.fotoNueva || fotoSrc(st.foto); $('#pf-img', h.el).innerHTML = src ? `<img src="${esc(src)}" alt="">` : `<span class="${colorDe($('#pf-cat', h.el).value || p.categoria)}">${st.icono ? esc(st.icono) : esc(iniciales($('#pf-nom', h.el).value || '?'))}</span>`; const q = $('#pf-qf', h.el); if (q) q.hidden = !(st.foto || st.fotoNueva); };
+  const img = () => {
+    const fs = st.fotos, dos = fs.length > 1, tile = (x, i) => `<div class="pf-img"><img src="${esc(x.n || fotoSrc(x.f))}" alt="">${S.plus || x.n ? `<span class="tg">${i ? 'Foto 2' : dos ? 'Principal' : 'Foto'}</span><button type="button" class="q" data-a="pfQuitarFoto" data-i="${i}" aria-label="Quitar foto">✕</button>` : ''}</div>`;
+    $('#pf-img', h.el).innerHTML = (fs.length ? fs.map(tile).join('') : `<div class="pf-img"><span class="${colorDe($('#pf-cat', h.el).value || p.categoria)}">${st.icono ? esc(st.icono) : esc(iniciales($('#pf-nom', h.el).value || '?'))}</span></div>`)
+      + (S.plus && fs.length === 1 ? `<label class="pf-img vac"><div><i>＋</i>Foto 2<small>opcional</small></div><input type="file" accept="image/*" id="pf-f2" hidden></label>` : '');
+    const sb = $('#pf-subir', h.el); if (sb) sb.hidden = dos, sb.style.display = dos ? 'none' : 'contents';
+    const pr = $('#pf-prin', h.el); if (pr) pr.hidden = !dos;
+    const fh = $('#pf-fh', h.el); if (fh) fh.textContent = dos ? 'Ya tienes las 2 fotos. Para cambiar una, quítala con ✕ y sube otra.' : 'Puedes poner hasta 2 fotos. La principal es la que sale en el catálogo; en el producto tu cliente desliza para ver la otra.';
+    const f2 = $('#pf-f2', h.el); if (f2) f2.addEventListener('change', () => ponerFoto(f2));
+  };
   img();
   $('#pf-emo', h.el).addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; st.icono = st.icono === b.dataset.e ? '' : b.dataset.e; $$('#pf-emo [data-e]', h.el).forEach(x => x.classList.toggle('on', x.dataset.e === st.icono)); $('#pf-emo-in', h.el).value = ''; img(); });
   $('#pf-emo-in', h.el).addEventListener('input', e => { st.icono = e.target.value.trim(); $$('#pf-emo [data-e]', h.el).forEach(x => x.classList.remove('on')); img(); });
@@ -9273,8 +9310,11 @@ function formProducto(p, onSave, pre) {
   $('#pf-cat', h.el).addEventListener('input', codPh); codPh();
   const pg = $('#pf-giro', h.el); if (pg) pg.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; $$('.chip', pg).forEach(c => c.classList.toggle('on', c === b)); codPh(); });
   // Foto del producto: «Tomar foto» abre la cámara directo (celular); «Galería» elige una guardada
-  ['#pf-file', '#pf-cam'].forEach(sel => { const file = $(sel, h.el); if (file) file.addEventListener('change', async () => { if (!file.files[0]) return; try { st.fotoNueva = await comprimirImagen(file.files[0], DEMO.on ? 360 : 800); img(); } catch (e) { err(e); } file.value = ''; }); });
-  ACC.pfQuitarFoto = () => { st.foto = ''; st.fotoNueva = null; img(); };
+  // Cada foto nueva llena el primer espacio libre (hasta 2)
+  async function ponerFoto(file) { if (!file.files[0]) return; try { const d = await comprimirImagen(file.files[0], DEMO.on ? 360 : 800); if (st.fotos.length < 2) st.fotos.push({ f: '', n: d }); img(); } catch (e) { err(e); } file.value = ''; }
+  ['#pf-file', '#pf-cam'].forEach(sel => { const file = $(sel, h.el); if (file) file.addEventListener('change', () => ponerFoto(file)); });
+  ACC.pfQuitarFoto = b => { st.fotos.splice(+(b && b.dataset.i) || 0, 1); img(); };
+  ACC.pfPrincipal = () => { st.fotos.reverse(); img(); };
   if (esRep) repFormEventos(h.el, st);
   ACC.pfScan = () => escanearCodigo(c => { $('#pf-cod', h.el).value = c; }, true);
   ACC.pfAjuste = () => ajusteStock(byId(S.productos, p.id), np => { $('.stk-now b', h.el).textContent = cant(np.stock); });
@@ -9375,8 +9415,9 @@ function formProducto(p, onSave, pre) {
     if ($('#pf-rinde', h.el)) reg.rinde = parseInt($('#pf-rinde', h.el).value, 10) || 0;
     if ($('#pf-gar', h.el)) reg.garantia = parseInt($('#pf-gar', h.el).value, 10) || 0;
     if (leerSus) { const sv = leerSus(); if (sv.plataforma || sv.incluye || p.plataforma || p.incluye) Object.assign(reg, sv); }
-    if (st.fotoNueva) { const f = await api('subirFoto', { data: st.fotoNueva }); reg.foto = f.foto; }
-    else if (!st.foto && p.foto) reg.foto = '';
+    { const fs = []; for (const x of st.fotos) fs.push(x.n ? (await api('subirFoto', { data: x.n })).foto : x.f); // solo se mandan las fotos que cambiaron
+      if ((fs[0] || '') !== (p.foto || '')) reg.foto = fs[0] || '';
+      if ((fs[1] || '') !== (p.foto2 || '')) reg.foto2 = fs[1] || ''; }
     if (!reg.id) delete reg.id;
     if (enSucP) { const v = $('#pf-psuc', h.el).value.trim(); reg.precioSuc = v && num(v) > 0 ? r2(num(v)) : ''; }
     const g = await api('guardar', { entidad: 'Productos', registro: reg });
@@ -15018,6 +15059,9 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.134', fecha: '2026-12-09', items: [
+    { i: 'image', t: 'Ahora tus productos aceptan 2 fotos', d: 'Al crear o editar un producto, junto a la foto principal aparece «Foto 2». La principal es la que sale en el catálogo; en la tienda en línea tu cliente desliza o toca las miniaturas para ver la otra. Con «Hacer principal» cambias el orden.' }
+  ] },
   { v: '1.9.119', fecha: '2026-12-04', items: [
     { i: 'save', t: 'La app para Android, también en tablets', d: 'En Ajustes › App para Android puedes descargarla cuando quieras, o copiar el enlace para abrirlo en otro teléfono o tablet. Ahora las tablets también reciben el aviso para descargarla.' }
   ] },
@@ -16150,7 +16194,7 @@ function gridTienda() {
   const vr = $('#t-vres'); if (vr) vr.remove();
   if (veh && veh.marca && !g.hidden) g.insertAdjacentHTML('beforebegin', `<div class="rp-res" id="t-vres"><b>Para tu ${esc(vehNom(veh))}</b> · ${l.length} ${l.length === 1 ? 'repuesto' : 'repuestos'}</div>`);
   const bq = p => { if (!veh || !veh.marca || p.g !== 'repuestos') return ''; const x = leQueda(p, veh); return x === 'si' ? '<span class="rp-ok">✓ Le queda</span>' : x === 'univ' ? '<span class="rp-ok u">Universal</span>' : ''; };
-  g.innerHTML = l.map(p => `<div class="pc sp-card ${p.agotado ? 'dis' : ''}" data-p="${p.id}">${prodFoto(p, (p.nuevo && !p.agotado ? '<span class="nw">Nuevo</span>' : '') + bq(p) + (enCarrito(p.id) ? `<span class="qn">${enCarrito(p.id)}</span>` : '') + (p.agotado ? '<span class="st out">Agotado</span>' : p.stock !== undefined ? `<span class="st">${cant(p.stock)} disp.</span>` : ''))}
+  g.innerHTML = l.map(p => `<div class="pc sp-card ${p.agotado ? 'dis' : ''}" data-p="${p.id}">${prodFoto(p, (p.foto2 && p.foto ? '<span class="f2n">📷 2</span>' : '') + (p.nuevo && !p.agotado ? '<span class="nw">Nuevo</span>' : '') + bq(p) + (enCarrito(p.id) ? `<span class="qn">${enCarrito(p.id)}</span>` : '') + (p.agotado ? '<span class="st out">Agotado</span>' : p.stock !== undefined ? `<span class="st">${cant(p.stock)} disp.</span>` : ''))}
     <div class="bd">${p.sub || p.categoria ? `<div class="cat">${esc(p.sub || p.categoria)}</div>` : ''}<div class="nm">${esc(p.nombre)}</div>${p.g === 'repuestos' && (p.parte || p.marcaRep) ? `<div class="rp-np">${esc([p.marcaRep, p.parte ? 'Nº ' + p.parte : ''].filter(Boolean).join(' · '))}</div>` : ''}${comprasOn() && p.g === 'compras' && !p.agotado && !p.serv ? '<div class="sp-ya">● Entrega inmediata</div>' : ''}${p.ops.find(tieneHex) ? tonos(p) : p.ops.length ? `<div class="sp-op">${esc(p.ops[0].v.join(' · '))}</div>` : ''}<div class="row"><div class="pr n">${p.vars && desdeT(p) < Math.max(...Object.values(p.vars).map(x => x.p || p.precio), p.precio) ? '<small style="font-weight:500;opacity:.7">desde </small>' : ''}${money(p.vars ? desdeT(p) : p.precio)}</div>${p.agotado ? '' : `<button class="sp-add" data-add="${p.id}" aria-label="Agregar">${ic('plus', 16)}</button>`}</div>${p.precioEsp ? `<div class="sp-esp">${money(p.precioEsp)} desde ${p.minEsp} piezas</div>` : ''}</div></div>`).join('') || (oculto ? '' : vacioTienda(q));
   barTienda();
 }
@@ -16216,9 +16260,10 @@ function tProducto(id, ed) {
   let fotoP = ''; // Manualidades: imagen que manda el cliente para su producto
   const fotoHTML = cfg.foto && !ed ? `<div class="fld" style="margin-top:12px"><span>Tu imagen (opcional)</span><div class="rf-fotos" id="tp-fo"></div><small class="mut xs">Mándanos la foto o el diseño que quieres. La tienda la revisa antes de hacerlo.</small></div>` : '';
   const notaHTML = cfg.nota && !ed ? `<label class="fld" style="margin-top:14px"><span>${esc(cfg.nota)}${cfg.notaReq ? '' : ' (opcional)'}</span><input id="tp-no" maxlength="80" placeholder="${esc(cfg.notaEj || '')}" ${cfg.notaReq ? 'inputmode="text" autocomplete="off"' : ''}></label>` : '';
-  const h = hoja({ titulo: '', cls: 'prod-h', html: `${ed ? `<div class="ed-ped">${ed.k ? 'Cambiando este producto' : 'Cambiando tu pedido ' + esc(ed.numero)}</div>` : ''}<div class="prod-big">${prodFoto(p)}</div><h2 class="prod-n">${esc(p.nombre)}</h2>${catHTML}${p.precioEsp ? '' : `<div class="prod-p n">${p.vars && desdeT(p) < Math.max(...Object.values(p.vars).map(x => x.p || p.precio), p.precio) ? '<small>desde </small>' : ''}${money(p.vars ? desdeT(p) : p.precio)}${p.unidad && p.unidad !== 'unidad' ? ` <small>por ${esc(p.unidad)}</small>` : ''}</div>`}
+  const h = hoja({ titulo: '', cls: 'prod-h', html: `${ed ? `<div class="ed-ped">${ed.k ? 'Cambiando este producto' : 'Cambiando tu pedido ' + esc(ed.numero)}</div>` : ''}<div class="prod-big">${prodGaleria(p)}</div><h2 class="prod-n">${esc(p.nombre)}</h2>${catHTML}${p.precioEsp ? '' : `<div class="prod-p n">${p.vars && desdeT(p) < Math.max(...Object.values(p.vars).map(x => x.p || p.precio), p.precio) ? '<small>desde </small>' : ''}${money(p.vars ? desdeT(p) : p.precio)}${p.unidad && p.unidad !== 'unidad' ? ` <small>por ${esc(p.unidad)}</small>` : ''}</div>`}
     ${p.descripcion ? `<p class="prod-d">${esc(p.descripcion)}</p>` : ''}${tRepFicha(p)}${T.info.negocio.chat && !ed ? `<button type="button" class="preg-b" id="tp-preg">${ic('chat', 17)} ¿Tienes una pregunta sobre este producto? <b>Escríbenos</b></button>` : ''}${p.codigo ? `<div class="cat-cod">Cód.: ${esc(p.codigo)}</div>` : ''}${espHTML}${p.agotado ? '<p class="neg"><b>Agotado por ahora</b></p>' : p.stock !== undefined ? `<p class="sm mut">${cant(p.stock)} disponibles</p>` : ''}
     ${p.agotado ? '' : `<div class="tp-ya" id="tp-ya" hidden></div>${opsHTML}${citaHTML}${cfg.foto && !ed ? `<div class="pers-box"><b>✨ Personalízalo</b>${notaHTML}${fotoHTML}</div>` : notaHTML}<div class="row" style="justify-content:center;margin:16px 0 4px"><div class="qty big"><button data-d="-1">−</button><span id="tp-n">1</span><button data-d="1">+</button></div></div>`}` });
+  galeriaEventos(h.el);
   const guardarEd = async cantidad => {
     if (ed.k) { // Aún en el carrito: la línea cambia de opción o cantidad y se une a otra igual
       delete T.cart[ed.k];

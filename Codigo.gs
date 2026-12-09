@@ -81,7 +81,7 @@ const SESION_SEG = 21600; // 6 horas (máximo permitido por CacheService)
 
 const SCHEMA = {
   Usuarios:       ['id','usuario','nombre','rol','color','hash','salt','activo','creado','sucursal'],
-  Productos:      ['id','codigo','nombre','categoria','tipo','unidad','precio','costo','margen','stock','stockMin','tasaIsv','icono','foto','fotoFecha','descripcion','tienda','activo','creado','opciones','plataforma','entrega','incluye','caduca','garantia','giro','sub','lema','puntos','precioEsp','minEsp','variantes','rinde','lotes','parte','alterno','marcaRep','compat','despiece','receta','recetaExtra','paquete','sucursal'],
+  Productos:      ['id','codigo','nombre','categoria','tipo','unidad','precio','costo','margen','stock','stockMin','tasaIsv','icono','foto','foto2','fotoFecha','descripcion','tienda','activo','creado','opciones','plataforma','entrega','incluye','caduca','garantia','giro','sub','lema','puntos','precioEsp','minEsp','variantes','rinde','lotes','parte','alterno','marcaRep','compat','despiece','receta','recetaExtra','paquete','sucursal'],
   PlanCuentas:    ['id','codigo','nombre','tipo','naturaleza','padre','activo','creado'],
   Asientos:       ['id','numero','fecha','tipo','concepto','lineas','ref','usuarioId','anulado','anulacion','creado'],
   Conciliacion:   ['id','mes','saldoBanco','marcados','nota','actualizado','listo'],
@@ -950,7 +950,7 @@ const RESP_FECHA = { Ventas: 'fecha', Abonos: 'fecha', Compras: 'fecha', Pagos: 
   Asientos: 'fecha', Cotizaciones: 'fecha', Consultas: 'fecha', Vacunas: 'fecha', Ordenes: 'creado', Agenda: 'dia', LavMovs: 'creado', Asistencia: 'dia' };
 const RESP_HIJAS = { VentaDetalle: ['Ventas', 'ventaId'], CompraDetalle: ['Compras', 'compraId'] };
 const RESP_COMPLETAS = ['Productos', 'Clientes', 'Proveedores', 'Mascotas', 'Lavadores', 'PlanCuentas', 'Conciliacion', 'Cuentas', 'Suscripciones', 'Proyectos', 'ProyectoGastos', 'ProyectoProductos'];
-const RESP_QUITAR = { Productos: ['foto', 'fotoFecha'], Cuentas: ['clave'], Suscripciones: ['pin'], Pedidos: ['comprobante'] };
+const RESP_QUITAR = { Productos: ['foto', 'foto2', 'fotoFecha'], Cuentas: ['clave'], Suscripciones: ['pin'], Pedidos: ['comprobante'] };
 const RESP_POR_DIA = 3;
 function respaldo_(u, d) {
   req_(u, ['admin']); noVer_();
@@ -1144,7 +1144,7 @@ function borrarDatos_(u, d) {
   if (norm_(d.confirmar) !== norm_(NEG.lic.negocio)) throw new Error('El nombre no coincide. Escríbelo tal como aparece en Ajustes.');
   pinOk_(u, d.pin);
   const todo = d.alcance === 'todo';
-  if (todo) rows_('Productos').forEach(p => { if (p.foto) borrarFoto_(p.foto); });
+  if (todo) rows_('Productos').forEach(p => { if (p.foto) borrarFoto_(p.foto); if (p.foto2) borrarFoto_(p.foto2); });
   const tablas = Object.keys(SCHEMA).filter(t => TABLAS_BASE.indexOf(t) < 0 && (todo || TABLAS_CATALOGO.indexOf(t) < 0));
   tablas.forEach(vaciarHoja_);
   mSet_('Licencias', NEG.lic, { ultimaVenta: '', ventas7: '0' }); CacheService.getScriptCache().remove('L_' + NEG.id);
@@ -1265,7 +1265,7 @@ function limpiarPrueba_(u, d) {
   Object.keys(neto).forEach(k => { if (!neto[k]) delete neto[k]; });
   del.Inventario = invDel;
   // Fotos de los productos y comprobantes que se van
-  rows_('Productos').forEach(p => { if (R.has(p.id) && p.foto) try { borrarFoto_(p.foto); } catch (e) {} });
+  rows_('Productos').forEach(p => { if (R.has(p.id)) [p.foto, p.foto2].forEach(f => { if (f) try { borrarFoto_(f); } catch (e) {} }); });
   rows_('Pedidos').forEach(p => { if (P.has(p.id) && p.comprobante) try { borrarFoto_(p.comprobante); } catch (e) {} });
   // Lo que se conserva y apuntaba a una venta borrada queda sin venta
   ['Pedidos', 'Ordenes', 'Agenda', 'Consultas'].forEach(t => rows_(t).forEach(r => { if (r.ventaId && V.has(r.ventaId) && !del[t].has(r.id)) upsert_(t, { id: r.id, ventaId: '' }); }));
@@ -3789,6 +3789,7 @@ function importarDeshacer_(u, d) {
         if (usado) { upsert_('Productos', { id: p.id, activo: false }); res.desactivados++; return; }
         rows_('Inventario').filter(y => y.productoId === p.id).forEach(y => deleteRow_('Inventario', y.id));
         if (p.foto) borrarFoto_(p.foto);
+        if (p.foto2) borrarFoto_(p.foto2);
         deleteRow_('Productos', p.id); res.borrados++; return;
       }
       const reg = { id: p.id }; CAMPOS_IMP.forEach(k => { if (x.antes && x.antes[k] !== undefined) reg[k] = x.antes[k]; });
@@ -4483,6 +4484,14 @@ function guardar_(u, d) {
     delete r.isv;
     if (r.foto && String(r.foto).length > 60000) throw new Error('La foto es muy pesada');
     if (r.foto && (!prev || r.foto !== prev.foto)) { if (!plus_()) throw new Error('Las fotos de productos son parte del plan Plus'); if (!fotoPropia_(r.foto)) throw new Error('La foto no es válida. Súbela de nuevo.'); r.fotoFecha = ahora_(); }
+    // Segunda foto (1.9.134): mismas reglas que la principal
+    if (r.foto2 && String(r.foto2).length > 60000) throw new Error('La foto es muy pesada');
+    if (r.foto2 && (!prev || r.foto2 !== prev.foto2) && !(prev && r.foto2 === prev.foto)) { if (!plus_()) throw new Error('Las fotos de productos son parte del plan Plus'); if (!fotoPropia_(r.foto2)) throw new Error('La foto no es válida. Súbela de nuevo.'); r.fotoFecha = ahora_(); }
+    if (r.foto !== undefined || r.foto2 !== undefined) { // sin principal, la segunda pasa a ser la principal
+      const f1 = r.foto !== undefined ? r.foto : prev ? prev.foto : '', f2 = r.foto2 !== undefined ? r.foto2 : prev ? prev.foto2 : '';
+      if (!f1 && f2) { r.foto = f2; r.foto2 = ''; }
+      else if (f1 && f1 === f2) r.foto2 = '';
+    }
     if (r.foto === '') r.fotoFecha = '';
     if (r.opciones !== undefined) r.opciones = opciones_(r.opciones);
     if (r.plataforma !== undefined) r.plataforma = txt_(r.plataforma, 40);
@@ -4535,7 +4544,10 @@ function guardar_(u, d) {
     if (r.tienda === undefined && !prev) r.tienda = true;
     // Unificar la categoría con las existentes (evita "Bebidas" y "bebidas")
     if (r.categoria) { const ex = rows_('Productos').find(p => p.categoria.toLowerCase() === r.categoria.toLowerCase()); if (ex) r.categoria = ex.categoria; }
-    if (prev && prev.foto && r.foto !== undefined && r.foto !== prev.foto) borrarFoto_(prev.foto);
+    if (prev && (r.foto !== undefined || r.foto2 !== undefined)) { // borra solo las fotos que ya no usa (al cambiar el orden no se borra nada)
+      const quedan = [r.foto !== undefined ? r.foto : prev.foto, r.foto2 !== undefined ? r.foto2 : prev.foto2];
+      [prev.foto, prev.foto2].forEach(f => { if (f && quedan.indexOf(f) < 0) borrarFoto_(f); });
+    }
     let g = upsert_('Productos', r);
     if (LOC_STOCK) g = rows_('Productos').find(p => p.id === g.id) || g; // en una sucursal: la existencia (y por opción) es la de la sucursal
     if (prev && r.costo !== undefined && Math.abs((Number(prev.costo) || 0) - r.costo) > 0.00005) refrescarRecetas_([g.id]); // los platos que llevan esta pieza toman su costo nuevo
@@ -4592,7 +4604,7 @@ function eliminar_(u, d) {
   if (ent === 'Proveedores') usado = rows_('Compras').some(x => x.proveedorId === d.id) || rows_('Pagos').some(x => x.proveedorId === d.id);
   if (ent === 'Cuentas') usado = rows_('Suscripciones').some(x => x.cuentaId === d.id);
   if (usado) { upsert_(ent, { id: d.id, activo: false }); return { desactivado: true }; }
-  if (ent === 'Productos') { const p = rows_('Productos').find(x => x.id === d.id); if (p && p.foto) borrarFoto_(p.foto); }
+  if (ent === 'Productos') { const p = rows_('Productos').find(x => x.id === d.id); if (p && p.foto) borrarFoto_(p.foto); if (p && p.foto2) borrarFoto_(p.foto2); }
   deleteRow_(ent, d.id);
   return { eliminado: true };
 }
@@ -4746,7 +4758,7 @@ function limpiarFotos_(forzar) {
   const limite = diasAtras_(DIAS_FOTO) + 'T00:00';
   // Con sucursales: se mira la existencia de la principal y de cada sucursal (nunca solo la del local de la solicitud)
   const enSuc = {}; rows_('ExistSuc').forEach(e => { if (Number(e.stock) > 0) enSuc[e.productoId] = 1; });
-  const conFoto = conLocal_('', () => rows_('Productos')).filter(p => p.foto && !(p.tipo === 'producto' && (Number(p.stock) > 0 || enSuc[p.id])));
+  const conFoto = conLocal_('', () => rows_('Productos')).filter(p => (p.foto || p.foto2) && !(p.tipo === 'producto' && (Number(p.stock) > 0 || enSuc[p.id])));
   if (!conFoto.length) return 0;
   const ultimo = {};
   const marca = (id, f) => { if (id && f && (!ultimo[id] || f > ultimo[id])) ultimo[id] = f; };
@@ -4757,7 +4769,7 @@ function limpiarFotos_(forzar) {
   let n = 0;
   conFoto.forEach(p => {
     const ref = [ultimo[p.id] || '', p.creado || '', p.fotoFecha || ''].sort().pop();
-    if (ref && ref < limite) { borrarFoto_(p.foto); upsert_('Productos', { id: p.id, foto: '', fotoFecha: '' }); n++; }
+    if (ref && ref < limite) { if (p.foto) borrarFoto_(p.foto); if (p.foto2) borrarFoto_(p.foto2); upsert_('Productos', { id: p.id, foto: '', foto2: '', fotoFecha: '' }); n++; }
   });
   return n;
 }
@@ -7516,7 +7528,7 @@ function tiendaInfo_(d) {
         anticipo: Math.max(0, Math.min(100, Number(cfg.comprasAnticipo) || 0)), dias: cfg.comprasDias, tiendas: cfg.comprasTiendas } : null },
     productos: rows_('Productos').filter(p => p.activo && p.tienda && !p.sucursal && activos.indexOf(giroDeProd_(p, todosG)) >= 0).map(p => {
       const o = { id: p.id, nombre: p.nombre, categoria: p.categoria, precio: p.precio, icono: p.icono, foto: p.foto, descripcion: p.descripcion, unidad: p.unidad, opciones: p.opciones || '', g: giroDeProd_(p, todosG) };
-      if (p.sub) o.sub = p.sub; if (p.lema) o.lema = p.lema; if (p.puntos) o.puntos = p.puntos; if (p.codigo && catOn && !/^EJ\d/.test(p.codigo) && !esCodAuto_(p.codigo)) o.codigo = p.codigo; // el comprador solo ve el código que el negocio escribió, no el automático
+      if (p.foto2) o.foto2 = p.foto2; if (p.sub) o.sub = p.sub; if (p.lema) o.lema = p.lema; if (p.puntos) o.puntos = p.puntos; if (p.codigo && catOn && !/^EJ\d/.test(p.codigo) && !esCodAuto_(p.codigo)) o.codigo = p.codigo; // el comprador solo ve el código que el negocio escribió, no el automático
       if (p.precioEsp > 0 && p.minEsp > 1) { o.precioEsp = p.precioEsp; o.minEsp = p.minEsp; }
       const V = varsDe_(p);
       if (V) { o.vars = {}; Object.keys(V).forEach(k => { const x = {}; if (Number(V[k].p) > 0) x.p = r2_(V[k].p); if (p.tipo === 'producto' && !sin) x.n = Math.max(0, Math.floor(Number(V[k].s) || 0)); o.vars[k] = x; }); }
