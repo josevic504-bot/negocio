@@ -174,6 +174,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh)}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:14px;box-shadow:var(--sh)}
 .sec-t{display:flex;align-items:baseline;justify-content:space-between;margin:18px 2px 10px}.sec-t h3{margin:0;font-size:17px}
+.cta-its{display:flex;flex-direction:column;gap:1px;margin-top:4px}.cta-its span{display:flex;align-items:baseline;gap:8px;font-size:12.5px;line-height:1.35;color:var(--mut)}.cta-its u{flex:1;min-width:0;text-decoration:none}.cta-its em{flex-shrink:0;font-style:normal;white-space:nowrap;font-weight:500;color:var(--ink)}
 .sec-t a{color:var(--pri);font-size:13.5px;cursor:pointer;text-decoration:none;font-weight:500;display:inline-flex;align-items:center;gap:5px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:13px 14px;box-shadow:var(--sh);position:relative;overflow:hidden}
@@ -1933,7 +1934,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.132';
+const APP_VER = '1.9.133';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -9881,7 +9882,7 @@ ACC.verCliente = async el => {
       <div class="kpis"><div class="kpi" style="--k:${d.saldo > 0 ? '#f25c05' : '#00b56e'}"><small>Saldo</small><b class="n">${money(d.saldo)}</b><i>${c.limite ? 'Límite ' + money(c.limite) : 'Sin límite'}</i></div><div class="kpi"><small>Ha comprado</small><b class="n">${money(d.totalComprado)}</b><i>${d.compras} compras${d.ultima ? ' · última ' + hace(d.ultima) : ''}</i></div></div>
       <div class="acciones">${d.saldo > 0 ? `<button class="btn acc" data-a="abonar" data-id="${c.id}">${ic('coin', 18)} Abonar</button>` : ''}${modoSuc() && dueno() ? `<button class="btn" data-a="cliLocal" data-id="${c.id}">📍 ${esc(secNom(c.sucursal || 'P'))} · Pasar a otro local</button>` : ''}${c.telefono ? `<a class="btn wa" href="${waLink(c.telefono, d.saldo > 0 ? plantilla(S.config.msjCobro, { cliente: c.nombre.split(' ')[0], saldo: money(d.saldo), negocio: S.config.nombre }) : '')}" target="_blank" rel="noopener">${ic('wa', 18)} ${d.saldo > 0 ? 'Recordar saldo' : 'WhatsApp'}</a>` : ''}${S.user.rol === 'admin' || S.user.rol === 'cajero' ? `<button class="btn" data-a="reciboCli" data-id="${c.id}">${ic('doc', 18)} Recibo</button>` : ''}<button class="btn" data-a="editCliente" data-id="${c.id}">${ic('edit', 18)} Editar</button></div>
       ${plzFicha(c, d)}
-      ${pend.length ? `<div class="sec-t"><h3>Facturas pendientes</h3></div><div class="list">${pend.map(v => `<div class="li" data-a="cuentaVenta" data-id="${v.id}"><div class="av t-naranja">${ic('doc', 20)}</div><div class="tx"><b>${esc(v.numero)}</b><small>${esc(fFechaC(v.fecha))} · total ${money(v.total)}</small>${v.nota ? `<small style="white-space:normal">${esc(v.nota)}</small>` : ''}</div><div class="am n">${money(v.saldo)}<small>pendiente</small></div></div>`).join('')}</div>` : ''}
+      ${pend.length ? `<div class="sec-t"><h3>Facturas pendientes</h3><a data-a="cliEstadoCta" data-id="${c.id}">${ic('doc', 16)} Estado de cuenta</a></div><div class="list">${pend.map(v => `<div class="li" data-a="cuentaVenta" data-id="${v.id}"><div class="av t-naranja">${ic('doc', 20)}</div><div class="tx"><b>${esc(v.numero)}</b><small>${esc(fFechaC(v.fecha))} · total ${money(v.total)}</small>${ctaItems(v)}${v.nota ? `<small style="white-space:normal">${esc(v.nota)}</small>` : ''}</div><div class="am n">${money(v.saldo)}<small>pendiente</small></div></div>`).join('')}</div>` : ''}
       <div class="sec-t"><h3>Historial</h3></div><div class="list">${hist.map(x => x.t === 'v'
         ? `<div class="li ${x.v.anulada ? 'anul' : ''}" data-a="cuentaVenta" data-id="${x.v.id}"><div class="av t-pri">${ic('bag', 20)}</div><div class="tx"><b>Compra ${esc(x.v.numero)}</b><small>${esc(fFechaC(x.f))} · ${esc(x.v.metodo)}${x.v.plazo ? ' · a plazos' : ''}${x.v.anulada ? ' · anulada' : ''}</small></div><div class="am n">${money(x.v.total)}</div></div>`
         : `<div class="li ${x.a.anulado ? 'anul' : ''}" data-a="verAbono" data-id="${x.a.id}" data-c="${c.id}"><div class="av t-verde">${ic('coin', 20)}</div><div class="tx"><b>Abono · ${esc(x.a.metodo)}</b><small>${esc(fFechaC(x.f))} ${fHora(x.f)}${x.a.anulado ? ' · anulado' : ''}</small></div><div class="am n pos">${money(x.a.monto)}${puede('admin') && !x.a.anulado ? `<small><a data-a="anularAbono" data-id="${x.a.id}" data-c="${c.id}">Anular</a></small>` : ''}</div></div>`).join('') || '<div class="empty">Sin compras todavía</div>'}</div>`;
@@ -9896,6 +9897,43 @@ ACC.cliLocal = el => {
   h.el.addEventListener('click', async e => { const b = e.target.closest('[data-l]'); if (!b) return; try { await api('clienteLocal', { id: c.id, local: b.dataset.l }); c.sucursal = b.dataset.l; h.cerrar(); cerrarHojas(); toast(c.nombre + ' pasó a ' + secNom(b.dataset.l), 'ok'); if (S.vista === 'clientes') R.clientes(); } catch (er) { toast(er.message, 'error'); } });
 };
 ACC.editCliente = el => formCliente(byId(S.clientes, el.dataset.id), () => { cerrarHojas(); if (S.vista === 'clientes') R.clientes(); });
+// 1.9.133: en la ficha del cliente, cada factura pendiente muestra sus productos, y el estado de cuenta los lista con lo pagado y el saldo
+function ctaItems(v, max = 3) {
+  const it = v.detalle || []; if (!it.length) return '';
+  return `<div class="cta-its">${it.slice(0, max).map(i => `<span><u>${cant(i.cantidad)} × ${esc(i.descripcion)}</u><em class="n">${money(i.total)}</em></span>`).join('')}${it.length > max ? `<span class="mut">+ ${it.length - max} producto${it.length - max > 1 ? 's' : ''} más</span>` : ''}</div>`;
+}
+function cliEstadoHtml(c, pend, abonos) {
+  const cfg = S.config, hoyL = parseLocal(hoy() + 'T12:00').toLocaleDateString('es-HN', { day: '2-digit', month: 'long', year: 'numeric' });
+  const tot = r2(pend.reduce((a, v) => a + num(v.total), 0)), sal = r2(pend.reduce((a, v) => a + num(v.saldo), 0)), abs = (abonos || []).filter(a => !a.anulado).sort((x, y) => x.fecha < y.fecha ? 1 : -1).slice(0, 10);
+  return `<div class="plz-ct"><style>.plz-ct{font:12.5px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;color:#1f1a24}.plz-ct .hd{display:flex;justify-content:space-between;gap:16px;border-bottom:3px solid var(--pri,#d10f6f);padding-bottom:8px;margin-bottom:10px}
+.plz-ct h1{font-family:var(--serif,Georgia,serif);font-size:26px;margin:0;color:var(--h1,#8e0a5a)}.plz-ct .hd small,.plz-ct .neg{color:#77707f;font-size:11.5px}.plz-ct .neg{text-align:right}.plz-ct .neg b{color:#1f1a24;font-size:13.5px}
+.plz-ct h3{font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--pri,#d10f6f);margin:14px 0 5px}.plz-ct .g2{display:grid;grid-template-columns:1fr 1fr;gap:3px 20px}.plz-ct .g2 span{color:#77707f}
+.plz-ct .cond{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.plz-ct .cond div{background:#fdf6f9;border-radius:8px;padding:6px 8px}.plz-ct .cond span{display:block;color:#77707f;font-size:10.5px}.plz-ct .cond b{font-size:14px}.plz-ct .cond .k b{color:var(--pri,#d10f6f)}
+.plz-ct .vt{border:1px solid #f1e3ea;border-radius:10px;margin-bottom:8px;overflow:hidden;break-inside:avoid}.plz-ct .vt-h{display:flex;justify-content:space-between;gap:8px;background:#fdf6f9;padding:6px 9px;font-size:12px}.plz-ct .vt-h span{color:#77707f}
+.plz-ct table{width:100%;border-collapse:collapse;font-size:11.5px}.plz-ct th{color:#77707f;font-weight:600;padding:4px 9px;text-align:right;border-bottom:1px solid #f1e3ea}.plz-ct td{padding:4px 9px;border-bottom:1px solid #f7eef3;text-align:right}.plz-ct th:nth-child(2),.plz-ct td:nth-child(2){text-align:left;width:60%}
+.plz-ct .vt-f{display:flex;justify-content:flex-end;gap:16px;padding:6px 9px;font-size:12px}.plz-ct .vt-f b{color:var(--pri,#d10f6f)}.plz-ct .ab td:nth-child(2){width:auto}
+.plz-ct .pie{margin-top:14px;font-size:10px;color:#77707f;text-align:center}@media (max-width:520px){.plz-ct .g2{grid-template-columns:1fr}.plz-ct .hd{flex-direction:column}.plz-ct .neg{text-align:left}}</style>
+  <div class="hd"><div><h1>Estado de cuenta</h1><small>Al ${esc(hoyL)}</small></div><div class="neg"><b>${esc(cfg.nombre || '')}</b>${cfg.rtn ? '<br>RTN ' + esc(fmtRtn(cfg.rtn)) : ''}${cfg.telefono ? '<br>Tel. ' + esc(cfg.telefono) : ''}</div></div>
+  <div class="g2"><div><span>Cliente:</span> ${esc(c.nombre || '')}</div>${c.telefono ? `<div><span>Teléfono:</span> ${esc(c.telefono)}</div>` : ''}${c.rtn ? `<div><span>RTN:</span> ${esc(fmtRtn(c.rtn))}</div>` : ''}</div>
+  <h3>Resumen</h3><div class="cond"><div><span>Facturas pendientes</span><b>${pend.length}</b></div><div><span>Ya pagado</span><b>${money(r2(tot - sal))}</b></div><div class="k"><span>Saldo pendiente</span><b>${money(sal)}</b></div></div>
+  <h3>Lo que tiene pendiente de pago</h3>${pend.map(v => `<div class="vt"><div class="vt-h"><b>${esc(v.factura || v.numero)}</b><span>${esc(fFechaC(v.fecha))}</span></div>
+    <table><thead><tr><th>Cant.</th><th>Producto</th><th>Precio</th><th>Total</th></tr></thead><tbody>${(v.detalle || []).map(i => `<tr><td>${cant(i.cantidad)}</td><td>${esc(i.descripcion)}</td><td>${money(i.precio)}</td><td>${money(i.total)}</td></tr>`).join('') || '<tr><td></td><td colspan="3">Sin detalle</td></tr>'}</tbody></table>
+    <div class="vt-f"><span>Total ${money(v.total)}</span><span>Pagado ${money(r2(num(v.total) - num(v.saldo)))}</span><b>Debe ${money(v.saldo)}</b></div></div>`).join('')}
+  ${abs.length ? `<h3>Últimos abonos</h3><table class="ab"><thead><tr><th>Fecha</th><th>Forma de pago</th><th>Monto</th></tr></thead><tbody>${abs.map(a => `<tr><td style="text-align:left">${esc(fFechaC(a.fecha))}</td><td>${esc(a.metodo || '')}</td><td>${money(a.monto)}</td></tr>`).join('')}</tbody></table>` : ''}
+  <div class="pie">Generado con Gestión de Negocio VM · Molina Soluciones Digitales</div></div>`;
+}
+function cliEstadoWa(c, pend) {
+  const sal = r2(pend.reduce((a, v) => a + num(v.saldo), 0));
+  return `Hola ${String(c.nombre || '').split(' ')[0]}, este es tu estado de cuenta en ${S.config.nombre || ''}:\n\n${pend.map(v => `*${v.factura || v.numero}* · ${fFechaC(v.fecha)}\n${(v.detalle || []).map(i => `• ${cant(i.cantidad)} × ${i.descripcion}: ${money(i.total)}`).join('\n')}\nDebe: ${money(v.saldo)} de ${money(v.total)}`).join('\n\n')}\n\n*Saldo total: ${money(sal)}*\nGracias.`;
+}
+ACC.cliEstadoCta = el => {
+  const c = byId(S.clientes, el.dataset.id); if (!c || S.cuentaCliId !== c.id) return;
+  const pend = (S.cuentaVentas || []).filter(v => !v.anulada && v.saldo > 0).sort((x, y) => x.fecha < y.fecha ? -1 : 1);
+  if (!pend.length) return toast('No tiene facturas pendientes', 'ok');
+  const html = cliEstadoHtml(c, pend, S.cuentaAbonos);
+  const h = hoja({ titulo: 'Estado de cuenta', ancho: 1, html: `<div class="plz-doc-prev">${html}</div>` });
+  h.botones([{ t: `${ic('print', 18)} Imprimir o guardar PDF`, cls: 'pri', fn: () => imprimirContrato(html) }].concat(c.telefono ? [{ t: `${ic('wa', 18)} Enviar por WhatsApp`, fn: () => window.open(waLink(c.telefono, cliEstadoWa(c, pend)), '_blank') }] : []));
+};
 ACC.cuentaVenta = el => { const v = (S.cuentaVentas || []).find(x => x.id === el.dataset.id); if (v) detalleVenta(v); };
 ACC.anularAbono = async el => {
   if (!(await confirmar('¿Anular este abono? El saldo del cliente vuelve a subir.', { si: 'Anular', peligro: 1 }))) return;
