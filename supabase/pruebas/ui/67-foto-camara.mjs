@@ -17,7 +17,7 @@ ok('Celular: botón «Galería» sin cámara forzada', (await pg.locator('#pf-fi
 await pg.evaluate(() => document.querySelector('#pf-cam').closest('.row').scrollIntoView({ block: 'center' })); await pg.waitForTimeout(300);
 await pg.screenshot({ path: OUT + '/67-foto-celular.png' });
 await cam.setInputFiles('/tmp/foto-prueba.png'); await pg.waitForTimeout(800);
-ok('Celular: la foto de la cámara aparece en el producto', (await pg.locator('#pf-img img').count()) === 1 && !(await pg.locator('#pf-qf').isHidden()));
+ok('Celular: la foto de la cámara aparece en el producto', (await pg.locator('#pf-img img').count()) === 1 && (await pg.locator('#pf-img [data-a="pfQuitarFoto"]').count()) === 1);
 await pg.locator('[data-a="pfQuitarFoto"]').click(); await pg.waitForTimeout(200);
 await pg.locator('#pf-file').setInputFiles('/tmp/foto-prueba.png'); await pg.waitForTimeout(800);
 ok('Celular: la foto de la galería también se pone', (await pg.locator('#pf-img img').count()) === 1);

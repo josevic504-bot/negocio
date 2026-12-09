@@ -29,7 +29,7 @@ const URL_APP = 'https://app.molinasoluciones.com/'; // dirección pública de l
 const CARPETA_DATOS = 'Gestión de Negocio VM – Datos';
 const VERSION = '1.9.116';
 // Revisión de las hojas: cuando cambia, cada negocio agrega solo las columnas nuevas (giro, anticipo…) la próxima vez que abre el programa
-const ESQUEMA = '1.9.117-r1'; // fijo: solo se cambia cuando cambian las columnas (al cambiarlo, cada negocio revisa sus encabezados una vez)
+const ESQUEMA = '1.9.127-r1'; // fijo: solo se cambia cuando cambian las columnas (al cambiarlo, cada negocio revisa sus encabezados una vez)
 const DIAS_FOTO = 90;               // las fotos de productos agotados y sin movimiento por más de estos días se borran solas
 /* PLAN PLUS (tienda en línea + fotos de productos)
  * Se activa aparte de la licencia: en la hoja «Licencias» pon «Sí» en la columna «plus»,
@@ -38,7 +38,7 @@ const DIAS_FOTO = 90;               // las fotos de productos agotados y sin mov
  */
 
 const SCHEMA_M = {
-  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta','sesiones','respCorreo','respUltimo'],
+  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta','sesiones','respCorreo','respUltimo','maxSuc'],
   Accesos:     ['whatsapp','negocioId','usuarioId','activo'],
   // Panel Molina (súper admin): soporte, seguimiento y pagos de licencias
   Soporte:     ['id','negocioId','negocio','dueno','whatsapp','motivo','modulo','estado','version','diaPrueba','ultimo','ultimoTexto','deCliente','sinLeerAdm','sinLeerCli','creado'],
@@ -70,19 +70,24 @@ const GRACIA_DEF = 5; // días después de la fecha de pago antes de pausar el p
 const MOTIVOS = { error: 'Error del programa', duda: 'No sé cómo hacer algo', prueba: 'Prueba y activación', idea: 'Sugerencia', app: 'App Android / instalación', otro: 'Otro' };
 let NEG = null; // negocio de la solicitud actual (modo multi)
 let SOLO_VER = false; // modo soporte desde el Panel: se puede ver todo, pero nada se guarda
+// Sucursales: local de la solicitud ('' = todos los locales, solo el dueño; 'P' = principal; 'S1'… = sucursal)
+// y local cuya existencia se lee y se mueve ('' = la principal, en Productos.stock; 'S1'… = en ExistSuc)
+let LOC = '', LOC_STOCK = '';
+// Sucursales: la solicitud es de un negocio con sucursales (SUC_REQ) y local cuyos clientes se ven ('' = todos)
+let SUC_REQ = false, LOC_CLI = '', LOC_VER = ''; // LOC_VER: sucursal fija del usuario (solo ve los productos que tiene su local)
 
 const TZ = 'America/Tegucigalpa';
 const SESION_SEG = 21600; // 6 horas (máximo permitido por CacheService)
 
 const SCHEMA = {
   Usuarios:       ['id','usuario','nombre','rol','color','hash','salt','activo','creado','sucursal'],
-  Productos:      ['id','codigo','nombre','categoria','tipo','unidad','precio','costo','margen','stock','stockMin','tasaIsv','icono','foto','fotoFecha','descripcion','tienda','activo','creado','opciones','plataforma','entrega','incluye','caduca','garantia','giro','sub','lema','puntos','precioEsp','minEsp','variantes','rinde','lotes','parte','alterno','marcaRep','compat','despiece','receta','recetaExtra','paquete'],
+  Productos:      ['id','codigo','nombre','categoria','tipo','unidad','precio','costo','margen','stock','stockMin','tasaIsv','icono','foto','foto2','fotoFecha','descripcion','tienda','activo','creado','opciones','plataforma','entrega','incluye','caduca','garantia','giro','sub','lema','puntos','precioEsp','minEsp','variantes','rinde','lotes','parte','alterno','marcaRep','compat','despiece','receta','recetaExtra','paquete','sucursal'],
   PlanCuentas:    ['id','codigo','nombre','tipo','naturaleza','padre','activo','creado'],
   Asientos:       ['id','numero','fecha','tipo','concepto','lineas','ref','usuarioId','anulado','anulacion','creado'],
   Conciliacion:   ['id','mes','saldoBanco','marcados','nota','actualizado','listo'],
   Cuentas:        ['id','plataforma','nombre','correo','clave','perfiles','costo','vence','nota','activo','creado'],
   Suscripciones:  ['id','ventaId','clienteId','cliente','telefono','productoId','producto','plataforma','cuentaId','perfil','pin','inicio','vence','meses','precio','estado','nota','creado','renueva'],
-  Clientes:       ['id','nombre','telefono','rtn','direccion','correo','limite','notas','activo','creado','equipo','dni','trabajo','referencias','aval'],
+  Clientes:       ['id','nombre','telefono','rtn','direccion','correo','limite','notas','activo','creado','equipo','dni','trabajo','referencias','aval','sucursal'],
   Proveedores:    ['id','nombre','telefono','contacto','rtn','direccion','notas','activo','creado'],
   Ventas:         ['id','numero','fecha','clienteId','usuarioId','subtotal','descuento','isv','total','costo','metodo','recibido','cambio','saldo','pedidoId','anulada','nota','factura','fiscal','anulacion','servicio','mesa','cocina','anticipo','corrige','corregida','edicion','sucursal','cotizacionId','mesero','clienteNombre','clave','interes','plazo','recibo','usado','pagoRec'],
   VentaDetalle:   ['id','ventaId','productoId','descripcion','cantidad','precio','costo','total','serie','garantia','giro'],
@@ -99,7 +104,7 @@ const SCHEMA = {
   CompraDetalle:  ['id','compraId','productoId','descripcion','cantidad','costo','total','precioAnt','precio'],
   Pagos:          ['id','fecha','proveedorId','monto','metodo','aplicado','usuarioId','nota','anulado','anulacion','sucursal'],
   Gastos:         ['id','fechaGasto','categoria','detalle','proveedor','monto','metodo','usuarioId','nota','anulado','creado','anulacion','giro','sucursal'],
-  Inventario:     ['id','fecha','productoId','tipo','cantidad','stock','refId','usuarioId','nota','costo','variante'],
+  Inventario:     ['id','fecha','productoId','tipo','cantidad','stock','refId','usuarioId','nota','costo','variante','sucursal'],
   Pedidos:        ['id','numero','fecha','nombre','telefono','clienteId','entrega','direccion','pago','items','subtotal','envio','total','estado','ventaId','nota','actualizado','anticipo','comprobante','pagoEstado','cita','hora','vehiculo','placa','citaId','presupuesto','cotiza','chatId','recibo','origen'],
   Cierres:        ['id','desde','hasta','usuarioId','fondo','ventas','cobros','gastos','pagos','esperado','contado','diferencia','nota','marca','sucursal','medios'],
   Distribuciones: ['id','mes','tipo','destino','detalle','monto','usuarioId','nota','anulado','creado'],
@@ -115,10 +120,15 @@ const SCHEMA = {
   MesaCuentas:    ['id','mesa','zona','estado','personas','meseroId','items','total','nota','abierta','actualizado','cerrada','ventaIds','usuarioId','tipo','cliente','telefono','pedidoId'],
   // Cocina: cada envío a cocina es una comanda (nueva → preparando → lista → entregada). items en JSON: { descripcion, cantidad, nota, quien }
   Comandas:       ['id','cuentaId','tipo','mesa','zona','cliente','items','estado','meseroId','creada','actualizado','lista','usuarioId','pedidoId'],
+  // Sucursales (función en prueba «sucursales»): existencia de cada sucursal (la principal sigue en Productos.stock),
+  // envíos de la principal a una sucursal y abonos de la sucursal a la principal (la principal los confirma)
+  ExistSuc:       ['id','productoId','sucursal','stock','variantes','actualizado','precio'],
+  Traslados:      ['id','numero','fecha','destino','items','total','estado','nota','notaRecibe','usuarioId','recibidoPor','recibidoEl','anulacion','creado'],
+  AbonosSuc:      ['id','fecha','sucursal','monto','metodo','foto','nota','estado','motivo','usuarioId','confirmadoPor','confirmadoEl','creado','anulacion','confMs'],
   Config:         ['clave','valor']
 };
 const PREFIJO = { Usuarios:'U', Productos:'R', Clientes:'C', Proveedores:'B', Ventas:'V', VentaDetalle:'D', Abonos:'A', Compras:'K', CompraDetalle:'E',
-  Pagos:'G', Gastos:'X', Inventario:'I', Pedidos:'P', Cierres:'Z', Distribuciones:'Q', Proyectos:'J', ProyectoGastos:'Y', ProyectoProductos:'W', Chats:'H', Mensajes:'M', Ordenes:'O', Agenda:'T', Cuentas:'N', Suscripciones:'S', PlanCuentas:'F', Asientos:'L', Mascotas:'A', Consultas:'Q', Vacunas:'Y', Cotizaciones:'Z', MesaCuentas:'MC', Comandas:'CM', Lavadores:'LV', LavMovs:'LM', Asistencia:'AS' };
+  Pagos:'G', Gastos:'X', Inventario:'I', Pedidos:'P', Cierres:'Z', Distribuciones:'Q', Proyectos:'J', ProyectoGastos:'Y', ProyectoProductos:'W', Chats:'H', Mensajes:'M', Ordenes:'O', Agenda:'T', Cuentas:'N', Suscripciones:'S', PlanCuentas:'F', Asientos:'L', Mascotas:'A', Consultas:'Q', Vacunas:'Y', Cotizaciones:'Z', MesaCuentas:'MC', Comandas:'CM', Lavadores:'LV', LavMovs:'LM', Asistencia:'AS', ExistSuc:'ES', Traslados:'T', AbonosSuc:'A' }; // idMs_ lee la fecha desde el 2.º carácter: las tablas que se leen por ventana de tiempo llevan prefijo de 1 letra
 const NUMS = new Set(['interes','usado','paquete','recetaExtra','sinLeer','margen','precio','costo','stock','stockMin','limite','subtotal','descuento','isv','total','recibido','cambio','saldo','cantidad','monto',
   'envio','fondo','ventas','cobros','gastos','pagos','esperado','contado','diferencia','costoUnit','peso','presupuesto','precioAnt','anticipo','garantia','temperatura','validez','precioEsp','minEsp','rinde','personas']);
 const BOOLS = new Set(['activo','anulada','anulado','tienda','caja','deCliente']);
@@ -325,7 +335,7 @@ function json_(o) {
 
 function route_(req) {
   Object.keys(MEMO).forEach(k => { delete MEMO[k]; });
-  NEG = null; SOLO_VER = false;
+  NEG = null; SOLO_VER = false; LOC = ''; LOC_STOCK = ''; SUC_REQ = false; LOC_CLI = ''; LOC_VER = '';
   const a = req.action, d = req.data || {};
   // Servidor de Google cerrado: los datos ya viven en Supabase (propiedad MIGRADO = si, la pone cambioFinal() de Exportar.gs)
   if (a !== 'info' && String(PropertiesService.getScriptProperties().getProperty('MIGRADO') || '') === 'si') throw new Error('El programa se actualizó. Cierra la app y vuelve a abrirla.');
@@ -358,10 +368,14 @@ function route_(req) {
   if (a === 'panelLogin') return panelLogin_(d, ipDe_(req));
   if (a.indexOf('panel') === 0) { panelAuth_(req); if (a === 'panelSalir') d._tok = String(req.panel || ''); return PANEL_LECTURA.indexOf(a) >= 0 ? rutaPanel_(a, d) : lock_(() => rutaPanel_(a, d)); }
   const u = auth_(req.token);
-  const enc = encargado_(u);
+  const enc = encargado_(u), suc = esSuc_();
+  if (suc) { SUC_REQ = true; if (SOLO_DUENO.indexOf(a) < 0) { LOC = tiendaReq_(u, d); LOC_STOCK = /^S/.test(LOC) ? LOC : ''; LOC_CLI = LOC; LOC_VER = LOC_STOCK && tiendaAsignada_(u, tiendasAct_()) === LOC_STOCK ? LOC_STOCK : ''; } } // lo de todo el negocio (respaldo, limpieza…) no depende del local elegido
+  if (LOC_VER && SUC_NO.indexOf(a) >= 0) throw new Error('Esto lo maneja la principal'); // la sucursal no hace lo de la principal (proyectos, pedidos en línea, crear productos)
+  // Encargado de una sucursal que se desactivó o con la función apagada: nunca pasa a ser dueño
+  if (u.rol === 'admin' && /^S\d+$/.test(String(u.sucursal || '')) && tiendasAct_().indexOf(u.sucursal) < 0 && SOLO_DUENO.indexOf(a) >= 0) throw new Error('Esto solo lo puede hacer el dueño del negocio');
   if (enc) {
     if (SOLO_DUENO.indexOf(a) >= 0) throw new Error('Esto solo lo puede hacer el dueño del negocio');
-    if (['reporte', 'inventario', 'cuentas'].indexOf(a) >= 0) d.giro = enc; // sus reportes siempre son de su tienda
+    if (!suc && ['reporte', 'inventario', 'cuentas'].indexOf(a) >= 0) d.giro = enc; // sus reportes siempre son de su tienda
   }
   const res = rutaUsuario_(a, u, d, req);
   return ['cajero', 'mesero', 'cocina'].indexOf(u.rol) >= 0 ? sinCostos_(res) : res;
@@ -384,6 +398,20 @@ function rutaUsuario_(a, u, d, req) {
     case 'bootstrap':       if (d) d._dev = String(req.dev || '').replace(/[^a-z0-9]/gi, '').slice(0, 16); return bootstrap_(u, d);
     case 'inicio':          return inicio_(u, d);
     case 'tiendas':         return tiendas_(u);
+    case 'guardarSucursales': return lock_(() => guardarSucursales_(u, d));
+    case 'clienteLocal':    return lock_(() => clienteLocal_(u, d));
+    case 'traslados':       return traslados_(u, d);
+    case 'trasladoCrear':   return lock_(() => unaVez_('tr', d, () => trasladoCrear_(u, d)));
+    case 'trasladoRecibir': return lock_(() => trasladoRecibir_(u, d));
+    case 'trasladoAnular':  return lock_(() => trasladoAnular_(u, d));
+    case 'cuentasSuc':      return cuentasSuc_(u, d);
+    case 'abonoSucCrear':   return lock_(() => unaVez_('as', d, () => abonoSucCrear_(u, d)));
+    case 'abonoSucResolver': return lock_(() => abonoSucResolver_(u, d));
+    case 'sucCarga':        return lock_(() => sucCarga_(u, d));
+    case 'sucCargaCerrar':  return lock_(() => sucCargaCerrar_(u, d));
+    case 'sucCatalogo':     return sucCatalogo_(u, d);
+    case 'sucDesactivar':   return lock_(() => sucDesactivar_(u, d));
+    case 'sucSaldoInicial': return lock_(() => sucSaldoInicial_(u, d));
     case 'tiendaVisitas':   return tiendaVisitas_(u, d);
     case 'tiendaEnlace':    return lock_(() => tiendaEnlace_(u, d));
     case 'pendientes':      return pendientes_(u, d);
@@ -508,6 +536,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'entregable':      return lock_(() => entregable_(u, d));
     case 'caja':            return caja_(u, d);
     case 'cerrarCaja':      return lock_(() => unaVez_('cc', d, () => cerrarCaja_(u, d)));
+    case 'abrirCaja':       return lock_(() => unaVez_('ac', d, () => abrirCaja_(u, d)));
     case 'reporte':         return reporte_(u, d);
     case 'diario':          return diario_(u, d);
     case 'historial':       return historial_(u);
@@ -632,7 +661,35 @@ function rows_(name) {
     }
     MEMO[name] = data;
   }
+  if (LOC_STOCK && name === 'Productos') { const l = conExistSuc_(MEMO[name], LOC_STOCK).filter(p => !p.sucursal || p.sucursal === LOC_STOCK); if (!LOC_VER) return l; const ex = existSuc_(LOC_VER); return l.filter(p => p.tipo !== 'producto' || p.sucursal === LOC_VER || ex[p.id]); } // la sucursal ve lo que tiene (recibido o cargado) y lo que ella creó
+  if (SUC_REQ && LOC === 'P' && name === 'Productos') return MEMO[name].filter(p => !p.sucursal); // los productos que creó una sucursal son solo de ella
+  if (LOC_CLI && name === 'Clientes') return MEMO[name].filter(c => (c.sucursal || 'P') === LOC_CLI).map(o => Object.assign({}, o)); // cada local ve solo sus clientes
   return MEMO[name].map(o => Object.assign({}, o));
+}
+// Sucursales: la existencia de una sucursal vive en ExistSuc (id «S1|producto»); la de la principal, en Productos.stock
+function existSuc_(suc) {
+  const k = '_es_' + suc;
+  if (!MEMO[k]) { const o = {}; rows_('ExistSuc').forEach(x => { if (x.sucursal === suc) o[x.productoId] = x; }); MEMO[k] = o; }
+  return MEMO[k];
+}
+// Guarda el precio de un producto en una sucursal ('' o 0 = vuelve al precio de la principal)
+function precioSuc_(suc, id, v) {
+  const n = v === '' || v === null || v === undefined ? 0 : r2_(v);
+  if (!isFinite(n) || n < 0 || n > 1e9) throw new Error('El precio de la sucursal no es válido');
+  const e = existSuc_(suc)[id];
+  upsert_('ExistSuc', e ? { id: e.id, precio: n } : { id: suc + '|' + id, productoId: id, sucursal: suc, stock: 0, variantes: '', actualizado: ahora_(), precio: n });
+}
+// Productos con la existencia (y la existencia por opción) del local: sin fila en ExistSuc, todo en 0
+function conExistSuc_(lista, suc) {
+  const ex = existSuc_(suc);
+  return lista.map(o => {
+    const p = Object.assign({}, o); if (p.tipo !== 'producto') return p;
+    const e = ex[p.id]; p.stock = e ? Number(e.stock) || 0 : 0;
+    p.precioP = p.precio; p.precioSuc = e && Number(e.precio) > 0 ? Number(e.precio) : ''; if (p.precioSuc) p.precio = p.precioSuc; // precio de la sucursal (vacío = el de la principal)
+    const V = varsDe_(o);
+    if (V) { const E = e ? parseJ_(e.variantes, {}) || {} : {}; Object.keys(V).forEach(k => { V[k].s = Number(E[k] && E[k].s) || 0; }); p.variantes = JSON.stringify(V); }
+    p.lotes = ''; return p;
+  });
 }
 
 /* ===== Lectura por ventana de tiempo =====
@@ -683,6 +740,7 @@ function invalidar_(name) {
   if (EN_LOCK && CACHE_HOJAS.indexOf(name) >= 0 && INV_LOCK.indexOf(ck_(name)) < 0) INV_LOCK.push(ck_(name));
   delete MEMO[name];
   Object.keys(MEMO).forEach(k => { if (k.indexOf('_w_' + name + '_') === 0 || k.indexOf('_c_' + name + '_') === 0) delete MEMO[k]; });
+  if (name === 'ExistSuc') Object.keys(MEMO).forEach(k => { if (k.indexOf('_es_') === 0) delete MEMO[k]; });
   if (name === 'Ventas' || name === 'Gastos' || name === 'Distribuciones') { try { CacheService.getScriptCache().remove('RM_' + (NEG ? NEG.id : '')); } catch (e) {} }
   try { const cs = CacheService.getScriptCache(); cs.remove(ck_(name)); cs.put('V' + ck_(name), String(Date.now()) + Math.random(), 21600); } catch (e) {}
 }
@@ -721,6 +779,8 @@ function newId_(name) {
 
 function upsert_(name, rec) {
   noVer_();
+  if (SUC_REQ && name === 'Clientes' && !rec.id && rec.sucursal === undefined) rec = Object.assign({}, rec, { sucursal: LOC || 'P' }); // cliente nuevo: del local donde se crea
+  if (LOC_STOCK && name === 'Productos') { rec = Object.assign({}, rec); ['stock', 'variantes', 'lotes', 'caduca', 'precioP', 'precioSuc'].forEach(k => { delete rec[k]; }); } // en una sucursal nunca se pisa la existencia de la principal
   const s = sh_(name), h = SCHEMA[name];
   const r = rec.id ? findRow_(s, rec.id) : 0;
   let full = rec;
@@ -890,7 +950,7 @@ const RESP_FECHA = { Ventas: 'fecha', Abonos: 'fecha', Compras: 'fecha', Pagos: 
   Asientos: 'fecha', Cotizaciones: 'fecha', Consultas: 'fecha', Vacunas: 'fecha', Ordenes: 'creado', Agenda: 'dia', LavMovs: 'creado', Asistencia: 'dia' };
 const RESP_HIJAS = { VentaDetalle: ['Ventas', 'ventaId'], CompraDetalle: ['Compras', 'compraId'] };
 const RESP_COMPLETAS = ['Productos', 'Clientes', 'Proveedores', 'Mascotas', 'Lavadores', 'PlanCuentas', 'Conciliacion', 'Cuentas', 'Suscripciones', 'Proyectos', 'ProyectoGastos', 'ProyectoProductos'];
-const RESP_QUITAR = { Productos: ['foto', 'fotoFecha'], Cuentas: ['clave'], Suscripciones: ['pin'], Pedidos: ['comprobante'] };
+const RESP_QUITAR = { Productos: ['foto', 'foto2', 'fotoFecha'], Cuentas: ['clave'], Suscripciones: ['pin'], Pedidos: ['comprobante'] };
 const RESP_POR_DIA = 3;
 function respaldo_(u, d) {
   req_(u, ['admin']); noVer_();
@@ -1084,7 +1144,7 @@ function borrarDatos_(u, d) {
   if (norm_(d.confirmar) !== norm_(NEG.lic.negocio)) throw new Error('El nombre no coincide. Escríbelo tal como aparece en Ajustes.');
   pinOk_(u, d.pin);
   const todo = d.alcance === 'todo';
-  if (todo) rows_('Productos').forEach(p => { if (p.foto) borrarFoto_(p.foto); });
+  if (todo) rows_('Productos').forEach(p => { if (p.foto) borrarFoto_(p.foto); if (p.foto2) borrarFoto_(p.foto2); });
   const tablas = Object.keys(SCHEMA).filter(t => TABLAS_BASE.indexOf(t) < 0 && (todo || TABLAS_CATALOGO.indexOf(t) < 0));
   tablas.forEach(vaciarHoja_);
   mSet_('Licencias', NEG.lic, { ultimaVenta: '', ventas7: '0' }); CacheService.getScriptCache().remove('L_' + NEG.id);
@@ -1205,7 +1265,7 @@ function limpiarPrueba_(u, d) {
   Object.keys(neto).forEach(k => { if (!neto[k]) delete neto[k]; });
   del.Inventario = invDel;
   // Fotos de los productos y comprobantes que se van
-  rows_('Productos').forEach(p => { if (R.has(p.id) && p.foto) try { borrarFoto_(p.foto); } catch (e) {} });
+  rows_('Productos').forEach(p => { if (R.has(p.id)) [p.foto, p.foto2].forEach(f => { if (f) try { borrarFoto_(f); } catch (e) {} }); });
   rows_('Pedidos').forEach(p => { if (P.has(p.id) && p.comprobante) try { borrarFoto_(p.comprobante); } catch (e) {} });
   // Lo que se conserva y apuntaba a una venta borrada queda sin venta
   ['Pedidos', 'Ordenes', 'Agenda', 'Consultas'].forEach(t => rows_(t).forEach(r => { if (r.ventaId && V.has(r.ventaId) && !del[t].has(r.id)) upsert_(t, { id: r.id, ventaId: '' }); }));
@@ -1261,7 +1321,7 @@ function guardarUsuario_(u, d) {
     const grupo = new Set(grupoDe_(NEG.lic).map(x => x.id));
     if (mRows_('Accesos').some(x => String(x.whatsapp) === r.usuario && !(x.negocioId === NEG.id && x.usuarioId === r.id) && !grupo.has(x.negocioId))) throw new Error('Ese WhatsApp ya está registrado en otra cuenta');
     // Un WhatsApp que ya entra a OTRO negocio del mismo dueño da acceso a ese negocio: solo el dueño (administrador sin tienda asignada) puede repetirlo
-    if (tiendaAsignada_(u, girosActivos_()) && mRows_('Accesos').some(x => String(x.whatsapp) === r.usuario && x.negocioId !== NEG.id && grupo.has(x.negocioId))) throw new Error('Ese WhatsApp ya entra a otro negocio del dueño. Solo el dueño puede agregarlo aquí.');
+    if (tiendaAsignada_(u, tiendasAct_()) && mRows_('Accesos').some(x => String(x.whatsapp) === r.usuario && x.negocioId !== NEG.id && grupo.has(x.negocioId))) throw new Error('Ese WhatsApp ya entra a otro negocio del dueño. Solo el dueño puede agregarlo aquí.');
   }
   if (/\s/.test(r.usuario)) throw new Error('El usuario no debe tener espacios');
   if (todos.some(x => x.usuario === r.usuario && x.id !== r.id)) throw new Error('Ese usuario ya existe');
@@ -1269,7 +1329,7 @@ function guardarUsuario_(u, d) {
   if (r.id === u.id && (r.rol !== 'admin' || r.activo === false)) throw new Error('No puedes quitarte el rol de administrador ni desactivarte');
   // Tienda asignada (con varios giros): quien tiene tienda solo ve la suya. Un administrador con tienda es el encargado
   // de esa tienda; el administrador sin tienda es el dueño y ve todas
-  const actU = girosActivos_(), encU = tiendaAsignada_(u, actU), prevU = r.id ? todos.find(x => x.id === r.id) : null;
+  const actU = tiendasAct_(), encU = tiendaAsignada_(u, actU), prevU = r.id ? todos.find(x => x.id === r.id) : null;
   if (r.id && !prevU) throw new Error('El usuario ya no existe');
   if (encU && prevU && prevU.id !== u.id && tiendaAsignada_(prevU, actU) !== encU) throw new Error('Ese usuario es de otra tienda');
   const suc = r.tienda !== undefined ? r.tienda : r.sucursal; delete r.tienda; delete r.sucursal;
@@ -1345,9 +1405,11 @@ function saldosClientes_() {
   for (let i = 0; i < cli.length; i++) { if (!anul[i] && saldo[i] > 0.004 && cli[i]) m[cli[i]] = r2_((m[cli[i]] || 0) + saldo[i]); }
   return m;
 }
+// Con sucursales: lo que debe el local elegido (en «Todos», todo el negocio)
+const enLocal_ = x => !SUC_REQ || !LOC || (x.sucursal || 'P') === LOC;
 function saldosProveedores_() {
   const m = {};
-  rows_('Compras').forEach(c => { if (!c.anulada && c.saldo > 0.004 && c.proveedorId) m[c.proveedorId] = r2_((m[c.proveedorId] || 0) + c.saldo); });
+  rows_('Compras').forEach(c => { if (!c.anulada && c.saldo > 0.004 && c.proveedorId && enLocal_(c)) m[c.proveedorId] = r2_((m[c.proveedorId] || 0) + c.saldo); });
   return m;
 }
 
@@ -1361,7 +1423,7 @@ function bootstrap_(u, d) {
   const r = {
     usuario: publico_(u),
     config: config_(),
-    usuarios: rows_('Usuarios').map(publico_).map(x => { const e = encargado_(u); if (e && tiendaAsignada_(x, girosActivos_()) !== e) { delete x.usuario; x.ajeno = true; } return x; }),
+    usuarios: rows_('Usuarios').map(publico_).map(x => { const e = encargado_(u); if (e && tiendaAsignada_(x, tiendasAct_()) !== e) { delete x.usuario; x.ajeno = true; } return x; }),
     productos: rows_('Productos'),
     clientes: ['bodega', 'mesero', 'cocina'].indexOf(u.rol) >= 0 ? [] : rows_('Clientes').map(c => { c.saldo = sc[c.id] || 0; return c; }),
     proveedores: ['cajero', 'mesero', 'cocina'].indexOf(u.rol) >= 0 ? [] : rows_('Proveedores').map(p => { p.saldo = sp[p.id] || 0; return p; }),
@@ -1383,6 +1445,8 @@ function bootstrap_(u, d) {
   if (MULTI_NEGOCIO && NEG) { try { const dsf = licDesfase_(r.config), upd = Object.assign({ ultimaConexion: ahora_().replace('T', ' ') }, dsf); if (d && d.app) upd.version = String(d.app).slice(0, 12); if (d && d.ins) { const eq = equiposAct_(NEG.lic, u, d); if (eq !== null) upd.equipos = eq; } if (d && d.vid && !NEG.lic.vid && u.rol === 'admin') upd.vid = String(d.vid).replace(/[^A-Za-z0-9]/g, '').slice(0, 24); mSet_('Licencias', NEG.lic, Object.assign(upd, usoLic_())); if (Object.keys(dsf).length) CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {} }
   if (MULTI_NEGOCIO && NEG) { try { r.enlace = enlaceAsegurar_(NEG.lic); } catch (e) { r.enlace = ''; } }
   if (MULTI_NEGOCIO && NEG) { try { r.beta = betaDe_(NEG.lic); } catch (e) { r.beta = []; } } // funciones en prueba encendidas para este negocio
+  r.sucursales = esSuc_() ? sucursalesCfg_() : []; // locales (principal y sucursales) con la función «sucursales»
+  if (sucOn_()) r.maxSuc = maxSucDe_(NEG && NEG.lic); // cuántas sucursales puede tener (lo decide el Panel)
   if (MULTI_NEGOCIO && NEG && !SOLO_VER && u.rol === 'admin' && !encargado_(u)) { try { const en = encuestaToca_(NEG.lic); if (en) r.encuesta = en; } catch (e) {} }
   if (MULTI_NEGOCIO && NEG && d && d.inicio) { try { ingresoCliente_(u, d); } catch (e) {} }
   if (u.rol === 'admin' && !encargado_(u)) { try { const lz = limpiezaEstado_(r.licencia); if (lz) r.limpieza = lz; } catch (e) {} }
@@ -1578,7 +1642,7 @@ function esEliminada_(l) { return String(l && l.estado || '').trim().toLowerCase
 }
 
 function setNegocio_(lic) {
-  if (!NEG || NEG.id !== lic.id) delete MEMO._ss;
+  if (!NEG || NEG.id !== lic.id) { delete MEMO._ss; LOC = ''; LOC_STOCK = ''; LOC_CLI = ''; SUC_REQ = false; LOC_VER = ''; } // lo de una sucursal nunca pasa a otro negocio ni a las tareas programadas
   NEG = { id: lic.id, hojaId: lic.hojaId, lic: lic };
 }
 
@@ -2602,7 +2666,7 @@ function cotResumen_() {
 // El anticipo entra a caja como un abono (sin venta todavía) ligado a la orden o encargo
 function anticipoRegistrar_(u, monto, clienteId, nota, ref, metodo, d) {
   metodo = ['Efectivo','Tarjeta','Transferencia'].indexOf(metodo) >= 0 ? metodo : 'Efectivo';
-  const act = girosActivos_(); // con varias tiendas, el anticipo entra a la caja de la tienda donde se recibió
+  const act = tiendasAct_(); // con varias tiendas, el anticipo entra a la caja de la tienda donde se recibió
   upsert_('Abonos', { fecha: ahora_(), clienteId: clienteId || '', monto: r2_(monto), metodo: metodo, aplicado: '[]', usuarioId: u.id, nota: txt_(nota, 200), anulado: false, ref: ref,
     sucursal: act.length > 1 ? (tiendaReq_(u, d || {}) || act[0]) : '' });
 }
@@ -3153,6 +3217,7 @@ function rutaPanel_(a, d) {
     case 'panelVendedorLigar':     return panelVendedorLigar_(d);
     case 'panelTCMarcar':          return panelTCMarcar_(d);
     case 'panelBeta':              return panelBeta_(d);
+    case 'panelMaxSuc':            return panelMaxSuc_(d);
     case 'panelCerrarSesiones':    return panelCerrarSesiones_(d);
     case 'panelErrores':           return panelErrores_();
     case 'panelErrorEstado':       return panelErrorEstado_(d);
@@ -3213,8 +3278,10 @@ function diasDesde_(f) { const ms = msDeLocal_(String(f || '').replace(' ', 'T')
  * { r: [{ t, n, c, f }], s: { prueba: { v, h }, mes: { v, h } } }  (t: prueba | mes · n: 1 a 5 · c: comentario · v: veces que dijo «ahora no» · h: no preguntar antes de)  */
 function encuestaDe_(l) { const x = parseJ_(l && l.encuesta, {}) || {}; return { r: Array.isArray(x.r) ? x.r : [], s: x.s && typeof x.s === 'object' ? x.s : {} }; }
 function encuestaToca_(l) {
+  const e = encuestaDe_(l);
+  if (e.s.ver) return { t: 'mes' }; // para verla una vez (aunque sea colaborador): Licencias.encuesta.s.ver = 1; se borra al responder o al decir «ahora no»
   if (esColab_(l)) return null;
-  const e = encuestaDe_(l), h = hoy_(), lic = licNegocio_(l), ya = t => e.r.some(x => x.t === t), pausa = t => { const s = e.s[t] || {}; return (Number(s.v) || 0) >= 2 || (s.h && s.h > h); };
+  const h = hoy_(), lic = licNegocio_(l), ya = t => e.r.some(x => x.t === t), pausa = t => { const s = e.s[t] || {}; return (Number(s.v) || 0) >= 2 || (s.h && s.h > h); };
   if (lic.estado === 'prueba' && diaPrueba_(l) >= 5 && !ya('prueba') && !pausa('prueba')) return { t: 'prueba', dia: diaPrueba_(l) };
   if (lic.estado === 'completa' && !ya('mes') && !pausa('mes')) {
     const p1 = mRows_('PagosLic').filter(p => p.negocioId === l.id && Number(p.monto) > 0).map(p => fecha10_(p.fecha)).sort()[0];
@@ -3226,6 +3293,7 @@ function encuestaGuardar_(u, d) {
   if (!MULTI_NEGOCIO || !NEG) return true;
   if (u.rol !== 'admin') throw new Error('Solo el administrador responde la encuesta');
   const t = d.t === 'mes' ? 'mes' : 'prueba', l = NEG.lic, e = encuestaDe_(l);
+  delete e.s.ver;
   if (d.omitir) { const s = e.s[t] || {}; e.s[t] = { v: (Number(s.v) || 0) + 1, h: addDiasIso_(hoy_(), 3) }; }
   else {
     const n = Math.round(Number(d.n)); if (!(n >= 1 && n <= 5)) throw new Error('Elige una carita');
@@ -3263,20 +3331,34 @@ function panelCerrarSesiones_(d) {
 const betaLista_ = v => String(v || '').split(',').map(x => x.trim()).filter(x => /^[a-z0-9_]{2,30}$/.test(x)).filter((x, i, a) => a.indexOf(x) === i);
 function betaDe_(l) { return betaLista_(String(l && l.beta || '') + ',' + (PropertiesService.getScriptProperties().getProperty('BETA_TODOS') || '')); }
 // d: { clave, ids: [negocios donde queda encendida] } · { clave, todos: true|false } · { clave, id, on }
+// Cuántas sucursales puede tener un negocio (lo decide Molina desde el Panel; sin decidir = 1)
+function maxSucDe_(l) { const v = l ? l.maxSuc : ''; return v === '' || v === null || v === undefined || !isFinite(Number(v)) ? 1 : Math.max(0, Math.floor(Number(v))); }
+function panelMaxSuc_(d) {
+  const n = Number(d.n); if (d.n === '' || d.n === null || !Number.isInteger(n) || n < 0 || n > 50) throw new Error('Escribe un número de 0 a 50');
+  const l = licDe_(d.id); mSet_('Licencias', l, { maxSuc: n });
+  try { CacheService.getScriptCache().remove('L_' + l.id); } catch (e) {}
+  return { id: l.id, maxSuc: n };
+}
 function panelBeta_(d) {
+  let aviso = '';
   const k = String(d.clave || ''); if (!/^[a-z0-9_]{2,30}$/.test(k)) throw new Error('Función no válida');
   if (d.todos !== undefined) {
     const pr = PropertiesService.getScriptProperties(), t = betaLista_(pr.getProperty('BETA_TODOS')).filter(x => x !== k);
     pr.setProperty('BETA_TODOS', (d.todos ? t.concat(k) : t).join(','));
   } else {
-    const ids = d.ids ? (Array.isArray(d.ids) ? d.ids : []).map(String) : null;
+    const ids = d.ids ? (Array.isArray(d.ids) ? d.ids : []).map(String) : null, apagados = [];
     mRows_('Licencias').filter(l => ids ? true : l.id === d.id).forEach(l => {
       const a = betaLista_(l.beta), on = ids ? ids.indexOf(l.id) >= 0 : !!d.on, tiene = a.indexOf(k) >= 0;
       if (on === tiene) return;
+      if (k === 'sucursales' && !on) apagados.push(l);
       mSet_('Licencias', l, { beta: (on ? a.concat(k) : a.filter(x => x !== k)).join(',') });
       try { CacheService.getScriptCache().remove('L_' + l.id); } catch (e) {}
     });
+    // Sucursales: si alguno tenía existencia en sus sucursales, se avisa (se conserva y vuelve a verse al encender de nuevo)
+    const conExist = apagados.filter(l => { try { setNegocio_(l); return rows_('ExistSuc').some(x => Math.abs(Number(x.stock) || 0) > 0.0005); } catch (e) { return false; } finally { NEG = null; delete MEMO._ss; Object.keys(MEMO).forEach(m => { delete MEMO[m]; }); } });
+    if (conExist.length) aviso = 'Hay existencia en sucursales (' + conExist.map(l => l.negocio).join(', ') + '): se conserva y vuelve a verse al encender de nuevo';
   }
+  if (aviso) return { aviso: aviso, todos: betaLista_(PropertiesService.getScriptProperties().getProperty('BETA_TODOS')), negocios: mRows_('Licencias').filter(l => betaLista_(l.beta).indexOf(k) >= 0).map(l => l.id) };
   return { todos: betaLista_(PropertiesService.getScriptProperties().getProperty('BETA_TODOS')), negocios: mRows_('Licencias').filter(l => betaLista_(l.beta).indexOf(k) >= 0).map(l => l.id) };
 }
 /* ---- Panel › Revisar Tiendas Catrachas: lo que Vic marca para el directorio (no cambia la tienda del negocio) ----
@@ -3343,6 +3425,7 @@ function panelFicha_(l, segs) {
   o.salud = saludDe_(o, l.nProductos, l.nClientes); o.respaldo = l.respaldo || '';
   o.pasos = pasosDe_(l); // primeros pasos guardados la última vez que entró (1.9.83)
   o.beta = betaLista_(l.beta); // funciones en prueba encendidas solo para este negocio
+  o.maxSuc = maxSucDe_(l); // cuántas sucursales puede tener
   o.ins = equiposVivos_(l).map(e => e.o).filter((v, i, a) => a.indexOf(v) === i); // con qué lo abren (Play, APK, navegador…)
   // ¿Toca contactarlo hoy?
   if (est === 'prueba' && dia >= 3 && !hecho('dia3')) o.contactar = 'dia3';
@@ -3706,6 +3789,7 @@ function importarDeshacer_(u, d) {
         if (usado) { upsert_('Productos', { id: p.id, activo: false }); res.desactivados++; return; }
         rows_('Inventario').filter(y => y.productoId === p.id).forEach(y => deleteRow_('Inventario', y.id));
         if (p.foto) borrarFoto_(p.foto);
+        if (p.foto2) borrarFoto_(p.foto2);
         deleteRow_('Productos', p.id); res.borrados++; return;
       }
       const reg = { id: p.id }; CAMPOS_IMP.forEach(k => { if (x.antes && x.antes[k] !== undefined) reg[k] = x.antes[k]; });
@@ -4282,7 +4366,8 @@ function guardar_(u, d) {
     req_(u, ['admin']);
     const reg = {};
     Object.keys(d.registro || {}).forEach(k => { if (CONFIG_EDITABLE.indexOf(k) >= 0) reg[k] = String(d.registro[k]); });
-    { const actC = girosActivos_(), cfg0 = config_(), enc = tiendaAsignada_(u, actC);
+    { if (SUC_REQ && tiendaAsignada_(u, tiendasAct_())) throw new Error('Esto solo lo puede cambiar el dueño del negocio'); // con sucursales, lo de todo el negocio es del dueño
+      const actC = girosActivos_(), cfg0 = config_(), enc = tiendaAsignada_(u, actC);
       if (enc) { // encargado: solo enciende o apaga su tienda en la página y sus funciones
         Object.keys(reg).forEach(k => { if (k !== 'tiendaOff' && k !== 'modTiendas') delete reg[k]; });
         if (!Object.keys(reg).length) throw new Error('Esto solo lo puede cambiar el dueño del negocio');
@@ -4351,6 +4436,17 @@ function guardar_(u, d) {
   const r = Object.assign({}, d.registro || {});
   const prev = r.id ? rows_(ent).find(x => x.id === r.id) : null;
   if (r.id && !prev) throw new Error('El registro ya no existe');
+  if (ent === 'Productos') delete r.sucursal; // de quién es el producto lo decide el servidor
+  if (ent === 'Productos' && LOC_STOCK) { // en una sucursal: su precio va aparte; de los productos de la principal solo cambia su precio; los suyos los maneja completos
+    if (prev && r.precioSuc !== undefined) precioSuc_(LOC_STOCK, prev.id, r.precioSuc);
+    delete r.precioSuc;
+    if (LOC_VER && prev && prev.sucursal !== LOC_VER) return rows_('Productos').find(p => p.id === prev.id);
+    if (LOC_VER && !prev) {
+      const cod = String(r.codigo || '').trim().toLowerCase(), dup = cod && conLocal_('', () => rows_('Productos')).find(p => !p.sucursal && p.activo && String(p.codigo || '').trim().toLowerCase() === cod);
+      if (dup) throw new Error('El código ' + r.codigo + ' ya es de «' + dup.nombre + '» de la principal: pídele que te lo envíe (o cárgalo en la carga inicial)');
+      r.sucursal = LOC_VER; // lo que crea la sucursal es solo de ella
+    }
+  }
   if (r.nombre !== undefined) r.nombre = txt_(r.nombre, 80);
   if (!prev && !r.nombre) throw new Error('El nombre es obligatorio');
   if (!prev) { r.creado = ahora_(); if (r.activo === undefined) r.activo = true; }
@@ -4388,6 +4484,14 @@ function guardar_(u, d) {
     delete r.isv;
     if (r.foto && String(r.foto).length > 60000) throw new Error('La foto es muy pesada');
     if (r.foto && (!prev || r.foto !== prev.foto)) { if (!plus_()) throw new Error('Las fotos de productos son parte del plan Plus'); if (!fotoPropia_(r.foto)) throw new Error('La foto no es válida. Súbela de nuevo.'); r.fotoFecha = ahora_(); }
+    // Segunda foto (1.9.134): mismas reglas que la principal
+    if (r.foto2 && String(r.foto2).length > 60000) throw new Error('La foto es muy pesada');
+    if (r.foto2 && (!prev || r.foto2 !== prev.foto2) && !(prev && r.foto2 === prev.foto)) { if (!plus_()) throw new Error('Las fotos de productos son parte del plan Plus'); if (!fotoPropia_(r.foto2)) throw new Error('La foto no es válida. Súbela de nuevo.'); r.fotoFecha = ahora_(); }
+    if (r.foto !== undefined || r.foto2 !== undefined) { // sin principal, la segunda pasa a ser la principal
+      const f1 = r.foto !== undefined ? r.foto : prev ? prev.foto : '', f2 = r.foto2 !== undefined ? r.foto2 : prev ? prev.foto2 : '';
+      if (!f1 && f2) { r.foto = f2; r.foto2 = ''; }
+      else if (f1 && f1 === f2) r.foto2 = '';
+    }
     if (r.foto === '') r.fotoFecha = '';
     if (r.opciones !== undefined) r.opciones = opciones_(r.opciones);
     if (r.plataforma !== undefined) r.plataforma = txt_(r.plataforma, 40);
@@ -4440,8 +4544,12 @@ function guardar_(u, d) {
     if (r.tienda === undefined && !prev) r.tienda = true;
     // Unificar la categoría con las existentes (evita "Bebidas" y "bebidas")
     if (r.categoria) { const ex = rows_('Productos').find(p => p.categoria.toLowerCase() === r.categoria.toLowerCase()); if (ex) r.categoria = ex.categoria; }
-    if (prev && prev.foto && r.foto !== undefined && r.foto !== prev.foto) borrarFoto_(prev.foto);
-    const g = upsert_('Productos', r);
+    if (prev && (r.foto !== undefined || r.foto2 !== undefined)) { // borra solo las fotos que ya no usa (al cambiar el orden no se borra nada)
+      const quedan = [r.foto !== undefined ? r.foto : prev.foto, r.foto2 !== undefined ? r.foto2 : prev.foto2];
+      [prev.foto, prev.foto2].forEach(f => { if (f && quedan.indexOf(f) < 0) borrarFoto_(f); });
+    }
+    let g = upsert_('Productos', r);
+    if (LOC_STOCK) g = rows_('Productos').find(p => p.id === g.id) || g; // en una sucursal: la existencia (y por opción) es la de la sucursal
     if (prev && r.costo !== undefined && Math.abs((Number(prev.costo) || 0) - r.costo) > 0.00005) refrescarRecetas_([g.id]); // los platos que llevan esta pieza toman su costo nuevo
     // Las existencias por opción se dejan como las escribió, y el total del producto queda igual a la suma (con su movimiento de inventario)
     if (varQuiere && g.tipo === 'producto') {
@@ -4465,6 +4573,7 @@ function guardar_(u, d) {
     if (r.referencias !== undefined) r.referencias = String(r.referencias || '').split(/\n/).map(x => txt_(x, 120)).filter(Boolean).slice(0, 4).join('\n');
   }
   if (ent === 'Clientes') {
+    if (SUC_REQ) { delete r.sucursal; if (r.id && !rows_('Clientes').some(c => c.id === r.id)) throw new Error('Cliente no encontrado'); } // el local se cambia solo con «Pasar a otro local»
     if (u.rol !== 'admin') delete r.limite; // el límite de crédito lo pone solo el administrador
     if (r.limite !== undefined) r.limite = Math.max(0, r2_(r.limite));
     if (r.telefono !== undefined) r.telefono = txt_(r.telefono, 30);
@@ -4495,7 +4604,7 @@ function eliminar_(u, d) {
   if (ent === 'Proveedores') usado = rows_('Compras').some(x => x.proveedorId === d.id) || rows_('Pagos').some(x => x.proveedorId === d.id);
   if (ent === 'Cuentas') usado = rows_('Suscripciones').some(x => x.cuentaId === d.id);
   if (usado) { upsert_(ent, { id: d.id, activo: false }); return { desactivado: true }; }
-  if (ent === 'Productos') { const p = rows_('Productos').find(x => x.id === d.id); if (p && p.foto) borrarFoto_(p.foto); }
+  if (ent === 'Productos') { const p = rows_('Productos').find(x => x.id === d.id); if (p && p.foto) borrarFoto_(p.foto); if (p && p.foto2) borrarFoto_(p.foto2); }
   deleteRow_(ent, d.id);
   return { eliminado: true };
 }
@@ -4538,10 +4647,11 @@ function carpetaFotos_() {
 
 function subirFoto_(u, d) {
   noVer_(); // en modo soporte (solo ver) no se suben archivos al negocio
-  const art = d.tipo === 'articulo';
-  req_(u, art ? ['admin','cajero'] : ['admin','bodega']);
+  const art = d.tipo === 'articulo', abs = d.tipo === 'abonosuc';
+  req_(u, art || abs ? ['admin','cajero'] : ['admin','bodega']);
+  if (abs && !esSuc_()) throw new Error('Las sucursales no están activas');
   if (art && girosActivos_().indexOf('compras') < 0) throw new Error('Esta opción es del giro Compras en línea');
-  if (!plus_() && !art && !(d.tipo === 'factura' && girosActivos_().indexOf('compras') >= 0)) throw new Error('Las fotos de productos son parte del plan Plus'); // la foto de la factura y las del artículo de compras en línea van sin Plus
+  if (!plus_() && !art && !abs && !(d.tipo === 'factura' && girosActivos_().indexOf('compras') >= 0)) throw new Error('Las fotos de productos son parte del plan Plus'); // la foto de la factura y las del artículo de compras en línea van sin Plus
   const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(String(d.data || ''));
   if (!m) throw new Error('La foto no es válida');
   if (m[2].length > 900000) throw new Error('La foto es muy pesada');
@@ -4617,6 +4727,11 @@ function precios_(u, d) {
   const pm = porId_(rows_('Productos'));
   const l = Array.isArray(d.cambios) ? d.cambios : [];
   if (!l.length) throw new Error('No hay precios para cambiar');
+  if (LOC_STOCK) { // en una sucursal, los precios que se cambian son los de la sucursal
+    l.forEach(x => { const p = x && typeof x === 'object' ? pm[x.id] : null; if (!p) throw new Error('Un producto ya no existe'); if (!esNum_(x.precio) || !(r2_(x.precio) > 0)) throw new Error('Precio no válido en «' + p.nombre + '»'); });
+    l.forEach(x => pm[x.id].sucursal === LOC_STOCK ? upsert_('Productos', { id: x.id, precio: r2_(x.precio) }) : precioSuc_(LOC_STOCK, x.id, x.precio)); // los suyos: su precio; los de la principal: el precio en la sucursal
+    return { productos: rows_('Productos'), cambiados: l.length };
+  }
   const actP = girosActivos_(), fija = tiendaAsignada_(u, actP);
   const upds = l.map(x => {
     const p = x && typeof x === 'object' ? pm[x.id] : null;
@@ -4641,7 +4756,9 @@ function limpiarFotos_(forzar) {
   if (!forzar && cfg.sysLimpieza === h) return 0;
   guardarConfig_({ sysLimpieza: h });
   const limite = diasAtras_(DIAS_FOTO) + 'T00:00';
-  const conFoto = rows_('Productos').filter(p => p.foto && !(p.tipo === 'producto' && Number(p.stock) > 0));
+  // Con sucursales: se mira la existencia de la principal y de cada sucursal (nunca solo la del local de la solicitud)
+  const enSuc = {}; rows_('ExistSuc').forEach(e => { if (Number(e.stock) > 0) enSuc[e.productoId] = 1; });
+  const conFoto = conLocal_('', () => rows_('Productos')).filter(p => (p.foto || p.foto2) && !(p.tipo === 'producto' && (Number(p.stock) > 0 || enSuc[p.id])));
   if (!conFoto.length) return 0;
   const ultimo = {};
   const marca = (id, f) => { if (id && f && (!ultimo[id] || f > ultimo[id])) ultimo[id] = f; };
@@ -4652,7 +4769,7 @@ function limpiarFotos_(forzar) {
   let n = 0;
   conFoto.forEach(p => {
     const ref = [ultimo[p.id] || '', p.creado || '', p.fotoFecha || ''].sort().pop();
-    if (ref && ref < limite) { borrarFoto_(p.foto); upsert_('Productos', { id: p.id, foto: '', fotoFecha: '' }); n++; }
+    if (ref && ref < limite) { if (p.foto) borrarFoto_(p.foto); if (p.foto2) borrarFoto_(p.foto2); upsert_('Productos', { id: p.id, foto: '', foto2: '', fotoFecha: '' }); n++; }
   });
   return n;
 }
@@ -4693,6 +4810,14 @@ function moverStock_(cambios, tipo, refId, u, nota, fecha, costos) {
     mov.push({ id: newId_('Inventario'), fecha: f, productoId: id, tipo: tipo, cantidad: n, stock: cur[id], refId: refId || '', usuarioId: u ? u.id : '', nota: nota || '', variante: vk,
       costo: r4_(costos && costos[id] !== undefined ? costos[id] : p.costo) }); // costo unitario del momento
   });
+  if (LOC_STOCK) { // sucursal: la existencia va a ExistSuc y el kardex anota el local
+    const t = ahora_();
+    Object.keys(cur).forEach(id => { const row = { id: LOC_STOCK + '|' + id, productoId: id, sucursal: LOC_STOCK, stock: cur[id], actualizado: t }; if (vars[id]) row.variantes = JSON.stringify(vars[id]); upsert_('ExistSuc', row); });
+    mov.forEach(m => { m.sucursal = LOC_STOCK; });
+    Object.keys(LOTE_ENT).forEach(k => { delete LOTE_ENT[k]; }); Object.keys(LOTE_SIN).forEach(k => { delete LOTE_SIN[k]; });
+    appendRows_('Inventario', mov);
+    return;
+  }
   Object.keys(cur).forEach(id => { const upd = { id: id, stock: cur[id] }; if (vars[id]) upd.variantes = JSON.stringify(vars[id]);
     const lt = lotesMover_(pm[id], cur[id], ks.filter(k => k.split(SEPV)[0] === id).reduce((a, k) => r3_(a + (Number(cambios[k]) || 0)), 0), tipo);
     if (lt) { upd.lotes = lt.lotes; upd.caduca = lt.caduca; }
@@ -5155,7 +5280,7 @@ function venta_(u, d, interno) {
     id: newId_('VentaDetalle') + k, ventaId: venta.id, productoId: i.productoId, descripcion: i.descripcion,
     cantidad: i.cantidad, precio: r2_(i.precio), costo: r4_(i.costo || 0), total: r2_(i.cantidad * i.precio), serie: i.serie || '', garantia: i.garantia || '', giro: gl[k] || gDom
   }));
-  if (girosActivos_(cfg).length > 1) venta.sucursal = ed && ed.tienda ? ed.tienda : tiendaReq_(u, d) || gDom;
+  if (tiendasAct_(cfg).length > 1) venta.sucursal = ed && ed.tienda ? ed.tienda : tiendaReq_(u, d) || (girosActivos_(cfg).length > 1 ? gDom : 'P'); // con sucursales, el dueño en «Todos» vende en la principal
   appendRows_('Ventas', [venta]);
   appendRows_('VentaDetalle', detalle);
   usoRec.forEach(y => { const rc = rows_('Ventas').find(x => x.id === y.id); upsert_('Ventas', { id: y.id, usado: r2_((Number(rc.usado) || 0) + y.m) }); });
@@ -5213,7 +5338,7 @@ function ventas_(u, d) {
   v.forEach(x => { x.detalle = []; ids[x.id] = x; });
   rows_('VentaDetalle').forEach(det => { if (ids[det.ventaId]) ids[det.ventaId].detalle.push(det); });
   const t = tiendaReq_(u, d);
-  if (t) { const act = girosActivos_(), tv = tiendasVentas_(v, [].concat.apply([], v.map(x => x.detalle)), act); v = v.filter(x => tv[x.id] === t); }
+  if (t) { const act = tiendasAct_(), tv = tiendasVentas_(v, [].concat.apply([], v.map(x => x.detalle)), act); v = v.filter(x => tv[x.id] === t); }
   // Ventas editadas: la versión anterior va dentro de la corregida y no se lista aparte
   v.forEach(x => { if (x.corrige && ids[x.corrige]) x.anterior = Object.assign({}, ids[x.corrige], { anterior: undefined }); });
   v = v.filter(x => !x.corregida);
@@ -5224,7 +5349,9 @@ function ventas_(u, d) {
       credito: r2_(act.filter(x => x.metodo === 'Crédito').reduce((a, x) => a + x.saldo, 0)) } };
 }
 
-function anularVenta_(u, d) {
+// Sucursales: se trabaja en el local del documento (quien tiene local solo toca los de su local)
+function anularVenta_(u, d) { return conDocLocal_(u, rows_('Ventas').find(x => x.id === d.id), 'Esta venta', () => anularVentaEn_(u, d)); }
+function anularVentaEn_(u, d) {
   req_(u, ['admin']);
   const v = rows_('Ventas').find(x => x.id === d.id);
   if (!v) throw new Error('La venta no existe');
@@ -5275,7 +5402,9 @@ function reciboDisp_(u, d) {
  *  - Crédito: los abonos que ya tenía pasan a la versión corregida.
  *  - Facturación SAR: la factura anterior queda anulada y la corregida lleva el número que sigue (así lo pide el SAR).
  * Todo se valida ANTES de tocar la original, para que nunca quede una venta anulada sin su reemplazo. */
-function editarVenta_(u, d) {
+// Sucursales: se trabaja en el local del documento (quien tiene local solo toca los de su local)
+function editarVenta_(u, d) { return conDocLocal_(u, rows_('Ventas').find(x => x.id === d.id), 'Esta venta', () => editarVentaEn_(u, d)); }
+function editarVentaEn_(u, d) {
   req_(u, ['admin']);
   const v = rows_('Ventas').find(x => x.id === d.id);
   if (!v) throw new Error('La venta no existe');
@@ -5403,7 +5532,7 @@ function plazoEstado_(v) {
 function carteraPlazos_(u, d) {
   req_(u, ['admin','cajero']);
   const cm = porId_(rows_('Clientes'));
-  const ventas = rows_('Ventas').filter(v => v.plazo && !v.anulada && !v.corregida).map(v => ({ id: v.id, numero: v.numero, fecha: v.fecha, clienteId: v.clienteId, cliente: cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || '', telefono: cm[v.clienteId] ? cm[v.clienteId].telefono || '' : '', total: v.total, recibido: v.recibido, metodoPrima: v.metodo, saldo: v.saldo, plazo: v.plazo }));
+  const ventas = rows_('Ventas').filter(v => v.plazo && !v.anulada && !v.corregida && enLocal_(v)).map(v => ({ id: v.id, numero: v.numero, fecha: v.fecha, clienteId: v.clienteId, cliente: cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || '', telefono: cm[v.clienteId] ? cm[v.clienteId].telefono || '' : '', total: v.total, recibido: v.recibido, metodoPrima: v.metodo, saldo: v.saldo, plazo: v.plazo }));
   const ids = {}; ventas.forEach(v => { ids[v.id] = 1; });
   const abonos = rows_('Abonos').filter(a => !a.anulado && parseJ_(a.aplicado, []).some(x => ids[x.id])).map(a => ({ id: a.id, fecha: a.fecha, metodo: a.metodo, monto: a.monto, aplicado: a.aplicado }));
   return { ventas: ventas, abonos: abonos };
@@ -5443,12 +5572,14 @@ function abono_(u, d) {
     resta = r2_(resta - x);
   });
   const metodo = ['Efectivo','Tarjeta','Transferencia'].indexOf(d.metodo) >= 0 ? d.metodo : 'Efectivo';
-  const a = upsert_('Abonos', { fecha: ahora_(), clienteId: cli.id, monto: monto, metodo: metodo, aplicado: JSON.stringify(aplicado), usuarioId: u.id, nota: txt_(d.nota, 200), anulado: false, sucursal: tiendaReq_(u, d) || (girosActivos_().length > 1 ? girosActivos_()[0] : '') });
+  const a = upsert_('Abonos', { fecha: ahora_(), clienteId: cli.id, monto: monto, metodo: metodo, aplicado: JSON.stringify(aplicado), usuarioId: u.id, nota: txt_(d.nota, 200), anulado: false, sucursal: tiendaReq_(u, d) || (tiendasAct_().length > 1 ? tiendasAct_()[0] : '') });
   if (moraV) { const pl = parseJ_(rows_('Ventas').find(v => v.id === moraV.id).plazo, {}); (pl.moras || []).forEach(m => { if (!m.ab && moraQ.some(q => q.n === m.n)) m.ab = a.id; }); upsert_('Ventas', { id: moraV.id, plazo: JSON.stringify(pl) }); }
   return { abono: a, saldo: saldosClientes_()[cli.id] || 0 };
 }
 
-function anularAbono_(u, d) {
+// Sucursales: se trabaja en el local del documento (quien tiene local solo toca los de su local)
+function anularAbono_(u, d) { return conDocLocal_(u, rows_('Abonos').find(x => x.id === d.id), 'Este abono', () => anularAbonoEn_(u, d)); }
+function anularAbonoEn_(u, d) {
   req_(u, ['admin']);
   const a = rows_('Abonos').find(x => x.id === d.id);
   if (!a) throw new Error('El abono no existe');
@@ -5501,7 +5632,7 @@ function compra_(u, d) {
       if (!(precio > 0)) throw new Error('Ponle el precio de venta a «' + nombre + '»');
       const tasa = ['', '0', '15', '18'].indexOf(String(n.tasaIsv === undefined ? '' : n.tasaIsv)) >= 0 ? String(n.tasaIsv === undefined ? '' : n.tasaIsv) : '';
       const actC = girosActivos_(), gN = tiendaReq_(u, d) || String(n.giro || ''); // en una tienda que no es la principal, el producto queda en esa tienda
-      p = { _nuevo: true, nombre: nombre, codigo: codigo, categoria: txt_(n.categoria, 40) || 'General', unidad: txt_(n.unidad, 20) || 'unidad', tasaIsv: tasa, tipo: 'producto', stock: 0, costo: 0, giro: actC.indexOf(gN) > 0 ? gN : '' };
+      p = { _nuevo: true, nombre: nombre, codigo: codigo, categoria: txt_(n.categoria, 40) || 'General', unidad: txt_(n.unidad, 20) || 'unidad', tasaIsv: tasa, tipo: 'producto', stock: 0, costo: 0, giro: actC.indexOf(gN) > 0 ? gN : '', sucursal: LOC_VER || '' }; // creado en una sucursal: solo de ella
       if (!p.codigo) p.codigo = codigoAuto_(p.giro || giroDeProd_(p, actC), codigos); // sin código → prefijo del giro + número
       nombres[clave] = p; codigos[p.codigo.toLowerCase()] = p;
     } else {
@@ -5537,14 +5668,14 @@ function compra_(u, d) {
     const x = i.p, cat = cats[x.categoria.toLowerCase()] || x.categoria;
     cats[cat.toLowerCase()] = cat;
     const g = upsert_('Productos', { codigo: x.codigo, nombre: x.nombre, categoria: cat, tipo: 'producto', unidad: x.unidad, precio: i.precio, costo: 0, margen: i.margen === null ? 0 : i.margen,
-      stock: 0, stockMin: 0, tasaIsv: x.tasaIsv, icono: '', foto: '', fotoFecha: '', descripcion: '', tienda: true, activo: true, creado: ahora_(), giro: x.giro || '' });
+      stock: 0, stockMin: 0, tasaIsv: x.tasaIsv, icono: '', foto: '', fotoFecha: '', descripcion: '', tienda: true, activo: true, creado: ahora_(), giro: x.giro || '', sucursal: x.sucursal || '' });
     i.p = g; nuevos.push(g.id);
   });
   const c = {
     id: newId_('Compras'), numero: siguiente_('C'), fecha: fecha, proveedorId: prov ? prov.id : '', factura: txt_(d.factura, 40),
     total: total, saldo: metodo === 'Crédito' ? total : 0, metodo: metodo, usuarioId: u.id, anulada: false, nota: txt_(d.nota, 200), proyectoId: pj ? pj.id : ''
   };
-  if (girosActivos_().length > 1) c.sucursal = tiendaReq_(u, d) || girosActivos_()[0];
+  if (tiendasAct_().length > 1) c.sucursal = tiendaReq_(u, d) || tiendasAct_()[0];
   appendRows_('Compras', [c]);
   items.forEach(i => { if (i.paquete && !pj && Number(i.p.paquete) !== i.paquete) upsert_('Productos', { id: i.p.id, paquete: i.paquete }); }); // la próxima compra ya sugiere ese tamaño
   appendRows_('CompraDetalle', items.map((i, k) => ({ id: newId_('CompraDetalle') + k, compraId: c.id, productoId: i.p.id, descripcion: i.p.nombre + (i.vk ? ' (' + i.vk + ')' : '') + (i.paquete ? ' · ' + fmtPaq_(i.cantidad, i.paquete) : ''),
@@ -5592,16 +5723,25 @@ function compras_(u, d) {
   const r = rango_(d);
   let l = rows_('Compras').filter(x => (!r.desde || x.fecha >= r.desde) && (!r.hasta || x.fecha <= r.hasta));
   if (d.proveedorId) l = l.filter(x => x.proveedorId === d.proveedorId);
-  const t = tiendaReq_(u, d); if (t) { const act = girosActivos_(); l = l.filter(x => tiendaDoc_(x, act) === t); }
+  const t = tiendaReq_(u, d); if (t) { const act = tiendasAct_(); l = l.filter(x => tiendaDoc_(x, act) === t); }
   const ids = {};
   l.forEach(x => { x.detalle = []; ids[x.id] = x; });
   rows_('CompraDetalle').forEach(x => { if (ids[x.compraId]) ids[x.compraId].detalle.push(x); });
-  const act = l.filter(x => !x.anulada), lista = desc_(l, 'fecha');
+  const act = l.filter(x => !x.anulada);
+  if (SUC_REQ && /^S/.test(t) && !d.proveedorId) // sucursal: cada envío aceptado de la principal es una compra al crédito a la «Principal» (su saldo va en la cuenta con la principal)
+    rows_('Traslados').filter(x => x.destino === t && (x.estado === 'aceptado' || x.estado === 'parcial')).forEach(x => {
+      const f = x.recibidoEl || x.fecha; if ((r.desde && f < r.desde) || (r.hasta && f > r.hasta)) return;
+      l.push({ id: x.id, numero: x.numero, fecha: f, proveedorId: '', proveedor: nomLocal_('P'), factura: '', total: x.total, saldo: 0, metodo: 'Crédito', anulada: false, nota: x.notaRecibe || x.nota || '', envio: true, sucursal: t,
+        detalle: parseJ_(x.items, []).filter(i => i.recibido > 0).map(i => ({ productoId: i.productoId, descripcion: i.nombre + (i.variante ? ' · ' + i.variante : ''), cantidad: i.recibido, costo: i.precio, total: r2_(i.recibido * i.precio) })) });
+    });
+  const lista = desc_(l, 'fecha'), env = l.filter(x => x.envio);
   return { lista: lista.slice(0, 300), n: l.length, recortada: lista.length > 300,
-    resumen: { total: r2_(act.reduce((a, x) => a + x.total, 0)), n: act.length, pendiente: r2_(act.reduce((a, x) => a + x.saldo, 0)) } };
+    resumen: { total: r2_(act.concat(env).reduce((a, x) => a + x.total, 0)), n: act.length + env.length, pendiente: r2_(act.reduce((a, x) => a + x.saldo, 0)) } };
 }
 
-function anularCompra_(u, d) {
+// Sucursales: se trabaja en el local del documento (quien tiene local solo toca los de su local)
+function anularCompra_(u, d) { return conDocLocal_(u, rows_('Compras').find(x => x.id === d.id), 'Esta compra', () => anularCompraEn_(u, d)); }
+function anularCompraEn_(u, d) {
   req_(u, ['admin']);
   const c = rows_('Compras').find(x => x.id === d.id);
   if (!c) throw new Error('La compra no existe');
@@ -5668,11 +5808,13 @@ function pago_(u, d) {
     resta = r2_(resta - x);
   });
   const metodo = ['Efectivo','Tarjeta','Transferencia'].indexOf(d.metodo) >= 0 ? d.metodo : 'Efectivo';
-  const p = upsert_('Pagos', { fecha: ahora_(), proveedorId: pr.id, monto: monto, metodo: metodo, aplicado: JSON.stringify(aplicado), usuarioId: u.id, nota: txt_(d.nota, 200), anulado: false, sucursal: tiendaReq_(u, d) || (girosActivos_().length > 1 ? girosActivos_()[0] : '') });
+  const p = upsert_('Pagos', { fecha: ahora_(), proveedorId: pr.id, monto: monto, metodo: metodo, aplicado: JSON.stringify(aplicado), usuarioId: u.id, nota: txt_(d.nota, 200), anulado: false, sucursal: tiendaReq_(u, d) || (tiendasAct_().length > 1 ? tiendasAct_()[0] : '') });
   return { pago: p, proveedores: proveedoresConSaldo_() };
 }
 
-function anularPago_(u, d) {
+// Sucursales: se trabaja en el local del documento (quien tiene local solo toca los de su local)
+function anularPago_(u, d) { return conDocLocal_(u, rows_('Pagos').find(x => x.id === d.id), 'Este pago', () => anularPagoEn_(u, d)); }
+function anularPagoEn_(u, d) {
   req_(u, ['admin']);
   const p = rows_('Pagos').find(x => x.id === d.id);
   if (!p) throw new Error('El pago no existe');
@@ -5721,7 +5863,7 @@ function gastos_(u, d) {
   const desde = String(d.desde || '').slice(0, 10), hasta = String(d.hasta || '').slice(0, 10);
   let l = rows_('Gastos').filter(g => (!desde || g.fechaGasto >= desde) && (!hasta || g.fechaGasto <= hasta));
   if (u.rol === 'cajero') l = l.filter(g => g.usuarioId === u.id);
-  const t = tiendaReq_(u, d); if (t) { const act = girosActivos_(); l = l.filter(g => tiendaDoc_(g, act) === t); }
+  const t = tiendaReq_(u, d); if (t) { const act = tiendasAct_(); l = l.filter(g => tiendaDoc_(g, act) === t); }
   return desc_(l.map(g => { g._k = g.fechaGasto + g.creado; return g; }), '_k');
 }
 
@@ -5755,16 +5897,18 @@ function guardarGasto_(u, d) {
   r.metodo = ['Efectivo','Tarjeta','Transferencia'].indexOf(r.metodo) >= 0 ? r.metodo : 'Efectivo';
   // Sección del gasto (solo si la tienda tiene varias): vacío = gasto general, que el reporte reparte entre las secciones
   if (r.giro === undefined) delete r.giro; else r.giro = girosActivos_().indexOf(String(r.giro)) >= 0 ? String(r.giro) : (prev && giroValido_(prev.giro) === String(r.giro) ? prev.giro : '');
-  if (prev && (prev.metodo === 'Efectivo' || r.metodo === 'Efectivo') && (Math.abs(prev.monto - r.monto) > 0.004 || prev.metodo !== r.metodo) && idMs_(prev.id) <= ventanaCaja_(cajaPorTienda_() ? tiendaDoc_(prev, girosActivos_()) : '').desdeMs) // con una caja por tienda: el cierre de SU tienda
+  if (prev && (prev.metodo === 'Efectivo' || r.metodo === 'Efectivo') && (Math.abs(prev.monto - r.monto) > 0.004 || prev.metodo !== r.metodo) && idMs_(prev.id) <= ventanaCaja_(cajaPorTienda_() ? tiendaDoc_(prev, tiendasAct_()) : '').desdeMs) // con una caja por tienda: el cierre de SU tienda
     throw new Error('Este gasto ya entró en un cierre de caja. Para cambiar el monto o la forma de pago, anúlalo y regístralo de nuevo.');
   if (!prev) { r.usuarioId = u.id; r.creado = ahora_(); r.anulado = false; }
   else { delete r.usuarioId; delete r.creado; delete r.anulado; }
-  if (!prev) { const act = girosActivos_(); delete r.tienda; if (act.length > 1) r.sucursal = tiendaReq_(u, d) || (r.giro && act.indexOf(r.giro) >= 0 ? r.giro : act[0]); } else { delete r.tienda; delete r.sucursal; } // de qué caja sale
+  if (!prev) { const act = tiendasAct_(); delete r.tienda; if (act.length > 1) r.sucursal = tiendaReq_(u, d) || (r.giro && act.indexOf(r.giro) >= 0 ? r.giro : act[0]); } else { delete r.tienda; delete r.sucursal; } // de qué caja sale
   const g = upsert_('Gastos', r);
   return { gasto: g, cats: catalogoGastos_() };
 }
 
-function anularGasto_(u, d) {
+// Sucursales: se trabaja en el local del documento (quien tiene local solo toca los de su local)
+function anularGasto_(u, d) { return conDocLocal_(u, rows_('Gastos').find(x => x.id === d.id), 'Este gasto', () => anularGastoEn_(u, d)); }
+function anularGastoEn_(u, d) {
   req_(u, ['admin']);
   const g = rows_('Gastos').find(x => x.id === d.id);
   if (!g) throw new Error('El gasto no existe');
@@ -5779,7 +5923,7 @@ function pedidos_(u, d) {
   req_(u, ['admin','cajero']);
   const lim = diasAtras_(45) + 'T00:00';
   let l = rows_('Pedidos').filter(p => ['nuevo','confirmado','listo','cotizar','cotizado'].indexOf(p.estado) >= 0 || p.fecha >= lim);
-  const t = tiendaReq_(u, d); if (t) { const act = girosActivos_(), pm = porId_(rows_('Productos')); l = l.filter(p => girosPedido_(p, pm, act).indexOf(t) >= 0); }
+  const t = tiendaReq_(u, d); if (t && SUC_REQ) { if (t !== 'P') l = []; } else if (t) { const act = girosActivos_(), pm = porId_(rows_('Productos')); l = l.filter(p => girosPedido_(p, pm, act).indexOf(t) >= 0); } // con sucursales, los pedidos en línea son de la principal
   const pagos = {}; rows_('Abonos').forEach(a => { if (a.ref && !a.anulado) pagos[a.ref] = r2_((pagos[a.ref] || 0) + (Number(a.monto) || 0)); });
   const enMesas = {}; if (modOn_('mesas')) { cuentasMesaActivas_().forEach(c => { if (c.pedidoId) enMesas[c.pedidoId] = c.id; }); rows_('Comandas').forEach(k => { if (k.pedidoId && !enMesas[k.pedidoId]) enMesas[k.pedidoId] = k.cuentaId; }); }
   const enPatio = {}; rows_('Ordenes').forEach(o => { if (o.citaId && ['recibido', 'proceso', 'listo'].indexOf(o.estado) >= 0) enPatio[o.citaId] = o.numero; });
@@ -5791,7 +5935,7 @@ function pendientes_(u, d) {
   if (config_().sysChats !== hoy_()) { try { lock_(() => limpiarChats_()); } catch (e) {} }
   if (config_().sysApartados !== hoy_()) { try { lock_(() => recordarApartados_()); } catch (e) {} }
   let n = rows_('Pedidos').filter(p => p.estado === 'nuevo' || p.estado === 'cotizar');
-  const t = tiendaReq_(u, d); if (t) { const act = girosActivos_(), pm = porId_(rows_('Productos')); n = n.filter(p => girosPedido_(p, pm, act).indexOf(t) >= 0); }
+  const t = tiendaReq_(u, d); if (t && SUC_REQ) { if (t !== 'P') n = []; } else if (t) { const act = girosActivos_(), pm = porId_(rows_('Productos')); n = n.filter(p => girosPedido_(p, pm, act).indexOf(t) >= 0); }
   let sop = 0; try { if (MULTI_NEGOCIO && NEG) sop = mRows_('Soporte').filter(c => c.negocioId === NEG.id && Number(c.sinLeerCli) > 0).length; } catch (e) {}
   const out = { nuevos: n.length, ultimo: n.length ? n.map(p => p.fecha).sort().pop() : '', mensajes: rows_('Chats').filter(c => c.sinLeer > 0).length, soporte: sop };
   try { out.avisos = avisosDia_(); } catch (e) {}
@@ -6353,7 +6497,7 @@ function cajaCalc_(w, tienda) {
   // Solo se leen los movimientos desde el último cierre (y, por si una anulación toca algo anterior, hasta 90 días atrás)
   const vent = Math.min(w.desdeMs, ventanaMs_()), todas = name => rowsDesde_(name, vent);
   // Con tienda: solo los movimientos de esa tienda (su caja)
-  const act = tienda ? girosActivos_() : null, tv = tienda ? tiendasVentas_(todas('Ventas'), todas('VentaDetalle'), act) : null;
+  const act = tienda ? tiendasAct_() : null, tv = tienda ? tiendasVentas_(todas('Ventas'), todas('VentaDetalle'), act) : null;
   const rows_ = name => !tienda ? todas(name) : todas(name).filter(x => (name === 'Ventas' ? tv[x.id] : tiendaDoc_(x, act)) === tienda);
   // signo: +1 entra efectivo, -1 sale. Devuelve true si el movimiento se cuenta normalmente.
   const mira = (x, anulado, efectivo, aplicar) => {
@@ -6375,6 +6519,12 @@ function cajaCalc_(w, tienda) {
   rows_('Compras').forEach(c => { if (c.metodo === 'Efectivo') mira(c, c.anulada, true, s => { k.compras += s * c.total; }); });
   // Gastos de proyectos pagados con el efectivo de la caja (cuentan como gasto en efectivo)
   rows_('ProyectoGastos').forEach(g => { if (g.caja) mira(g, g.anulado, true, s => { k.gastos += s * g.monto; k.proyectos += s * g.monto; }); }); // su tienda: la anotada o la principal
+  // Sucursales: el abono en efectivo de una sucursal sale de su caja al registrarse (si se rechaza, regresa) y entra a la de la principal al confirmarse
+  if (SUC_REQ) todas('AbonosSuc').forEach(a => {
+    if (a.metodo !== 'Efectivo') return;
+    if (!tienda || a.sucursal === tienda) mira(a, a.estado === 'rechazado', true, s => { k.pagos += s * a.monto; });
+    if ((!tienda || tienda === 'P') && a.estado === 'confirmado' && en(Number(a.confMs) || 0)) k.cobros += a.monto;
+  });
   Object.keys(k).forEach(x => { k[x] = r2_(k[x]); });
   return k;
 }
@@ -6382,7 +6532,7 @@ function cajaCalc_(w, tienda) {
 // Una sola caja justo después de haber usado una caja por tienda: cada tienda cuenta desde SU último cierre, así lo que
 // una tienda vendió antes del cierre de otra no se pierde ni se cuenta dos veces. Devuelve null si no hace falta.
 function cajaMixta_(hastaMs) {
-  const act = girosActivos_(); if (act.length < 2) return null;
+  const act = tiendasAct_(); if (act.length < 2) return null;
   const ci = rows_('Cierres'), gen = desc_(ci.filter(c => !c.sucursal), 'hasta')[0];
   if (!ci.some(c => c.sucursal && (!gen || c.hasta > gen.hasta))) return null;
   const k = {}; let desde = '';
@@ -6392,18 +6542,43 @@ function cajaMixta_(hastaMs) {
 // Tienda cuya caja se ve o se cierra: con una caja por tienda siempre hay una (la principal si se eligió «todas»)
 function tiendaCaja_(u, d) {
   if (!cajaPorTienda_()) return '';
-  const act = girosActivos_(), t = tiendaReq_(u, d), c = String((d && d.caja) || '');
+  const act = tiendasAct_(), t = tiendaReq_(u, d), c = String((d && d.caja) || '');
   return t || (act.indexOf(c) >= 0 ? c : act[0]);
+}
+/* ---- Apertura de caja (función en prueba «apertura», Panel › Funciones en prueba) ----
+ * Al empezar el turno se abre la caja con el efectivo contado. Se guarda en Config.sysAperturaCaja = { '<tienda o _>': { f, u, n, h, m, nota } }
+ * (m: marca en ms). Vale mientras sea posterior al último cierre de esa caja; ese monto es el fondo inicial de la caja y del cierre.
+ * No frena las ventas (decisión de Vic, 7 dic 2026): sin abrir solo sale el aviso en Caja y en Inicio. */
+const aperturaOn_ = () => !!(MULTI_NEGOCIO && NEG && betaDe_(NEG.lic).indexOf('apertura') >= 0);
+function aperturaDe_(t, w) {
+  if (!aperturaOn_()) return null;
+  const a = (parseJ_(config_().sysAperturaCaja, {}) || {})[t || '_'];
+  return a && Number(a.m) > (w || ventanaCaja_(t)).desdeMs ? a : null;
+}
+// Fondo inicial de una caja: el de la apertura si la caja está abierta; si no, el fijo de Ajustes
+function fondoDe_(t, w) { const a = aperturaDe_(t, w); return a ? Number(a.f) || 0 : (Number(config_().fondoCaja) || 0); }
+function abrirCaja_(u, d) {
+  req_(u, ['admin','cajero']); noVer_();
+  if (!aperturaOn_()) throw new Error('Esta función todavía no está disponible para tu negocio');
+  const t = tiendaCaja_(u, d), w = ventanaCaja_(t);
+  if (aperturaDe_(t, w)) throw new Error('Esta caja ya está abierta. Para empezar otro turno haz primero el cierre.');
+  if (!esNum_(d.fondo) || !(Number(d.fondo) >= 0)) throw new Error('Escribe con cuánto efectivo abres la caja');
+  const marca = Number(marca_()), todas = parseJ_(config_().sysAperturaCaja, {}) || {};
+  todas[t || '_'] = { f: r2_(d.fondo), u: u.id, n: txt_(u.nombre, 60), h: ahora_(), m: marca, nota: txt_(d.nota, 120) };
+  guardarConfig_({ sysAperturaCaja: JSON.stringify(todas) });
+  return caja_(u, Object.assign({}, d, { caja: t }));
 }
 function caja_(u, d) {
   req_(u, ['admin','cajero']);
   const t = tiendaCaja_(u, d), w = ventanaCaja_(t), cierres = w.cierres, mx = t ? null : cajaMixta_();
   const desde = mx ? mx.desde : w.desde, k = mx ? mx.k : cajaCalc_(w, t);
   const us = porId_(rows_('Usuarios'));
-  const r = { desde: desde, ahora: ahora_(), fondo: Number(config_().fondoCaja) || 0, k: k, ventasHoy: ventasDelDia_(hoy_(), t || tiendaReq_(u, d)), tienda: t,
+  const ap = aperturaDe_(t, w);
+  const r = { desde: desde, ahora: ahora_(), fondo: ap ? Number(ap.f) || 0 : (Number(config_().fondoCaja) || 0), k: k, ventasHoy: ventasDelDia_(hoy_(), t || tiendaReq_(u, d)), tienda: t,
     cierres: cierres.slice(0, 30).map(c => { c.usuario = us[c.usuarioId] ? us[c.usuarioId].nombre : ''; return c; }) };
   // El administrador en «todas las tiendas» ve cuánto debe haber en cada caja
-  if (t && !tiendaReq_(u, d)) r.cajas = girosActivos_().map(g => { const kk = cajaCalc_(ventanaCaja_(g), g); return { id: g, esperado: r2_(r.fondo + kk.ventas + kk.cobros - kk.gastos - kk.pagos - kk.compras), desde: ventanaCaja_(g).desde }; });
+  if (t && !tiendaReq_(u, d)) r.cajas = tiendasAct_().map(g => { const wg = ventanaCaja_(g), kk = cajaCalc_(wg, g); return { id: g, esperado: r2_(fondoDe_(g, wg) + kk.ventas + kk.cobros - kk.gastos - kk.pagos - kk.compras), desde: wg.desde }; });
+  if (aperturaOn_()) { r.aperturaOn = true; r.fondoCfg = Number(config_().fondoCaja) || 0; r.apertura = ap ? { f: Number(ap.f) || 0, n: ap.n, h: ap.h, nota: ap.nota || '' } : null; }
   return r;
 }
 
@@ -6412,7 +6587,7 @@ function ventasDelDia_(dia, tienda) {
   const cm = porId_(rows_('Clientes')), us = porId_(rows_('Usuarios')), pm = porId_(rows_('Pedidos'));
   const vent = msDeLocal_(dia + 'T00:00') - 60000;
   let v = rowsDesde_('Ventas', vent).filter(x => String(x.fecha).slice(0, 10) === dia && !x.corregida);
-  if (tienda) { const tv = tiendasVentas_(v, rowsDesde_('VentaDetalle', vent), girosActivos_()); v = v.filter(x => tv[x.id] === tienda); }
+  if (tienda) { const tv = tiendasVentas_(v, rowsDesde_('VentaDetalle', vent), tiendasAct_()); v = v.filter(x => tv[x.id] === tienda); }
   const ids = {};
   v.forEach(x => { x.detalle = []; ids[x.id] = x; });
   rowsDesde_('VentaDetalle', vent).forEach(x => { if (ids[x.ventaId]) ids[x.ventaId].detalle.push({ descripcion: x.descripcion, cantidad: x.cantidad, total: x.total, productoId: x.productoId }); });
@@ -6431,7 +6606,7 @@ function cerrarCaja_(u, d) {
   if (mx) w.desde = mx.desde;
   if (!esNum_(d.contado) || !(Number(d.contado) >= 0)) throw new Error('Escribe cuánto efectivo contaste');
   if (d.fondo !== undefined && d.fondo !== '' && (!esNum_(d.fondo) || Number(d.fondo) < 0)) throw new Error('El fondo de caja no es válido');
-  const fondo = d.fondo === undefined || d.fondo === '' ? (Number(config_().fondoCaja) || 0) : r2_(d.fondo);
+  const fondo = d.fondo === undefined || d.fondo === '' ? fondoDe_(t, w) : r2_(d.fondo);
   const contado = r2_(d.contado);
   const esperado = r2_(fondo + k.ventas + k.cobros - k.gastos - k.pagos - k.compras);
   // Tarjetas, transferencias y otros: lo que dice el sistema (s) y lo que el cajero dice que recibió (r; null = no lo revisó)
@@ -6455,7 +6630,7 @@ function cerrarCaja_(u, d) {
 function inicio_(u, d) {
   const h = hoy_(), mes = h.slice(0, 7), out = { rol: u.rol }, vent = ventanaMs_();
   // Modo tienda: todo lo de Inicio es de la tienda elegida (ventas, caja, pedidos, por cobrar, existencias, compras)
-  const t = tiendaReq_(u, d), act = t ? girosActivos_() : null;
+  const t = tiendaReq_(u, d), act = t ? tiendasAct_() : null;
   const tv = t ? tiendasVentas_(rowsDesde_('Ventas', vent), rowsDesde_('VentaDetalle', vent), act) : null;
   const deT = (x, hoja) => !t || (hoja === 'Ventas' ? tv[x.id] : tiendaDoc_(x, act)) === t;
   if (t) out.tienda = t;
@@ -6496,7 +6671,7 @@ function inicio_(u, d) {
     const cm = porId_(rows_('Clientes'));
     out.ultimas = desc_(rowsDesde_('Ventas', vent).filter(v => !v.corregida && deT(v, 'Ventas') && (u.rol === 'admin' || v.usuarioId === u.id)), 'fecha').slice(0, 5)
       .map(v => ({ id: v.id, numero: v.numero, fecha: v.fecha, total: v.total, metodo: v.metodo, anulada: v.anulada, cliente: v.clienteId && cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || 'Consumidor final' }));
-    const pmI = t ? porId_(rows_('Productos')) : null, pedT = p => !t || girosPedido_(p, pmI, act).indexOf(t) >= 0;
+    const pmI = t ? porId_(rows_('Productos')) : null, pedT = p => !t || (SUC_REQ ? t === 'P' : girosPedido_(p, pmI, act).indexOf(t) >= 0); // con sucursales, los pedidos en línea son de la principal
     const ped = rows_('Pedidos').filter(p => p.estado === 'nuevo' && pedT(p));
     out.pedidos = { nuevos: ped.length, total: r2_(ped.reduce((a, p) => a + p.total, 0)), activos: rows_('Pedidos').filter(p => ['confirmado','listo'].indexOf(p.estado) >= 0 && pedT(p)).length };
     if (!t) {
@@ -6508,20 +6683,23 @@ function inicio_(u, d) {
       out.porCobrar = { total: r2_(Object.keys(cs).reduce((a, k) => a + cs[k], 0)), clientes: Object.keys(cs).length };
     }
     // Con una caja por tienda: la de la tienda elegida, o la suma de todas las cajas en «todas las tiendas»
-    const cajasI = cajaPorTienda_() ? (t ? [t] : girosActivos_()) : [''];
-    out.caja = r2_(cajasI.reduce((tot, tc) => { const k = tc ? cajaCalc_(ventanaCaja_(tc), tc) : ((cajaMixta_() || {}).k || cajaCalc_(ventanaCaja_(''), '')); return tot + (Number(config_().fondoCaja) || 0) + k.ventas + k.cobros - k.gastos - k.pagos - k.compras; }, 0));
+    const cajasI = cajaPorTienda_() ? (t ? [t] : tiendasAct_()) : [''];
+    out.caja = r2_(cajasI.reduce((tot, tc) => { const k = tc ? cajaCalc_(ventanaCaja_(tc), tc) : ((cajaMixta_() || {}).k || cajaCalc_(ventanaCaja_(''), '')); return tot + fondoDe_(tc) + k.ventas + k.cobros - k.gastos - k.pagos - k.compras; }, 0));
+    // Apertura de caja (en prueba): aviso en Inicio si la caja todavía no se abrió
+    if (aperturaOn_() && u.rol !== 'bodega') out.cajaSinAbrir = cajasI.filter(tc => !aperturaDe_(tc)).length;
   }
   if (u.rol === 'admin') {
     const ventasMes = ventasNetas_(rowsDesde_('Ventas', vent).filter(v => !v.anulada && v.fecha.slice(0, 7) === mes && deT(v, 'Ventas')));
     const gastosMes = rowsDesde_('Gastos', vent).filter(g => !g.anulado && g.fechaGasto.slice(0, 7) === mes && deT(g));
     const vs = ventasMes.reduce((a, v) => a + v.total, 0), gb = ventasMes.reduce((a, v) => a + v.total - v.isv - v.costo, 0), gs = gastosMes.reduce((a, g) => a + g.monto, 0);
     out.mes = { ventas: r2_(vs), ganancia: r2_(gb - gs), gastos: r2_(gs), n: ventasMes.length };
-    const sp = encargado_(u) ? {} : saldosProveedores_();
+    const sp = encargado_(u) && !SUC_REQ ? {} : saldosProveedores_();
     out.porPagar = { total: r2_(Object.keys(sp).reduce((a, k) => a + sp[k], 0)), proveedores: Object.keys(sp).length };
+    if (SUC_REQ && /^S/.test(t)) { const dp = cuentaSuc_(t).saldo; if (dp > 0.004) { out.porPagar.total = r2_(out.porPagar.total + dp); out.porPagar.proveedores++; out.porPagar.principal = dp; } } // la sucursal también le debe a la principal
     if (!t) out.aviso = resumenMeses_().find(m => !m.enCurso && m.pendiente > 0.009) || null;
   }
   if (u.rol === 'admin' || u.rol === 'bodega') {
-    const prods = rows_('Productos').filter(p => p.activo && p.tipo === 'producto' && (!t || giroDeProd_(p, act) === t));
+    const prods = rows_('Productos').filter(p => p.activo && p.tipo === 'producto' && (!t || SUC_REQ || giroDeProd_(p, act) === t)); // con sucursales, la existencia ya es la del local
     const bajos = prods.filter(p => p.stock <= p.stockMin);
     out.stock = { bajos: bajos.length, agotados: prods.filter(p => p.stock <= 0).length, lista: bajos.sort((a, b) => a.stock - b.stock).slice(0, 6).map(p => ({ id: p.id, nombre: p.nombre, stock: p.stock, stockMin: p.stockMin, icono: p.icono, foto: p.foto })),
       valor: r2_(prods.reduce((a, p) => a + Math.max(0, p.stock) * p.costo, 0)), productos: prods.length };
@@ -6534,6 +6712,7 @@ function inicio_(u, d) {
       out.proyectos = desc_(pj, 'actualizado').slice(0, 3).map(p => { const c = calcProyecto_(p, dt.G[p.id] || [], dt.P[p.id] || [], cfg); return { id: p.id, nombre: p.nombre, semaforo: c.semaforo, pct: c.pct, costo: c.costo, unidades: c.unidades }; });
     }
   }
+  if (SUC_REQ && u.rol !== 'bodega') { try { out.suc = sucInicio_(u); } catch (e) {} } // sucursales: cuenta entre locales y envíos
   if (u.rol === 'bodega') {
     const pm = porId_(rows_('Productos'));
     out.movimientos = desc_(rowsDesde_('Inventario', vent), 'fecha').slice(0, 8)
@@ -6602,7 +6781,8 @@ function pasoMarca_(u, d) {
 function reporte_(u, d) {
   req_(u, ['admin']);
   const r = rango_({ desde: d.desde || hoy_(), hasta: d.hasta || hoy_() });
-  const ventas = ventasNetas_(rows_('Ventas').filter(v => !v.anulada && v.fecha >= r.desde && v.fecha <= r.hasta));
+  const enLoc = x => !SUC_REQ || !LOC || (x.sucursal || 'P') === LOC; // con sucursales: solo lo del local elegido (en «Todos», todo)
+  const ventas = ventasNetas_(rows_('Ventas').filter(v => !v.anulada && v.fecha >= r.desde && v.fecha <= r.hasta && enLoc(v)));
   const ids = new Set(ventas.map(v => v.id));
   const det = rows_('VentaDetalle').filter(x => ids.has(x.ventaId));
   // Factor de cada venta: lo que de verdad entró sin ISV, repartido entre sus líneas
@@ -6654,7 +6834,7 @@ function reporte_(u, d) {
     t.cantidad += i.cantidad; t.total += i.total; t.ganancia += neto - i.cantidad * i.costo;
   });
   // Comparativo por sección: ventas, costo, gastos propios y su parte de los gastos generales
-  const gastos = rows_('Gastos').filter(g => !g.anulado && g.fechaGasto >= r.desde.slice(0, 10) && g.fechaGasto <= r.hasta.slice(0, 10));
+  const gastos = rows_('Gastos').filter(g => !g.anulado && g.fechaGasto >= r.desde.slice(0, 10) && g.fechaGasto <= r.hasta.slice(0, 10) && enLoc(g));
   const secs = {};
   const sx = g => secs[g] || (secs[g] = { id: g, nombre: GIROS[g] ? GIROS[g].n : g, activa: activos.indexOf(g) >= 0, ventas: 0, isv: 0, costo: 0, n: 0, articulos: 0, propios: 0, top: {} });
   activos.forEach(sx);
@@ -6679,11 +6859,11 @@ function reporte_(u, d) {
     gastosCat[c] = (gastosCat[c] || 0) + m;
   });
   // Cobros, compras y pagos: con una sección elegida, solo los registrados en esa tienda
-  const deG = x => !giro || tiendaDoc_(x, activos) === giro, enR = f => f >= r.desde && f <= r.hasta;
+  const deG = x => (!giro || tiendaDoc_(x, activos) === giro) && enLoc(x), enR = f => f >= r.desde && f <= r.hasta;
   rows_('Abonos').forEach(a => { if (!a.anulado && enR(a.fecha) && deG(a)) k.cobros += a.monto; });
   rows_('Compras').forEach(c => { if (!c.anulada && !c.proyectoId && !esSaldoIniC_(c) && enR(c.fecha) && deG(c)) k.compras += c.total; }); // las compras de un evento van a su evento
   rows_('Pagos').forEach(p => { if (!p.anulado && enR(p.fecha) && deG(p)) k.pagos += p.monto; });
-  const anul = rows_('Ventas').filter(v => v.anulada && !v.corregida && enR(v.fecha)); // las editadas no cuentan como anuladas
+  const anul = rows_('Ventas').filter(v => v.anulada && !v.corregida && enR(v.fecha) && enLoc(v)); // las editadas no cuentan como anuladas
   k.anuladas = giro ? (() => { const tv = tiendasVentas_(anul, null, activos); return anul.filter(v => tv[v.id] === giro).length; })() : anul.length;
   if (!giro) k.clientesNuevos = rows_('Clientes').filter(c => enR(c.creado)).length;
   k.ticket = vs.length ? k.ventas / vs.length : 0;
@@ -6793,7 +6973,8 @@ function diario_(u, d) {
   const mes = /^\d{4}-\d{2}$/.test(String(d.mes || '')) ? d.mes : hoy_().slice(0, 7);
   const us = porId_(rows_('Usuarios')), cm = porId_(rows_('Clientes')), pv = porId_(rows_('Proveedores'));
   const det = {};
-  const ventas = rows_('Ventas').filter(v => v.fecha.slice(0, 7) === mes);
+  const lf = SUC_REQ && /^(P|S\d+)$/.test(String(d.local || d.tienda || '')) ? String(d.local || d.tienda) : '', enL = x => !lf || (x.sucursal || 'P') === lf; // con sucursales: el diario de un local
+  const ventas = rows_('Ventas').filter(v => v.fecha.slice(0, 7) === mes && enL(v));
   ventas.forEach(v => { det[v.id] = []; });
   rows_('VentaDetalle').forEach(x => { if (det[x.ventaId]) det[x.ventaId].push(x.descripcion + (x.cantidad !== 1 ? ' ×' + x.cantidad : '')); });
   const mov = ventas.map(v => ({ id: v.id, fecha: v.fecha, tipo: 'venta', numero: v.numero, concepto: (det[v.id].join(', ') || 'Venta') + (v.corregida ? ' (antes de editarla)' : v.corrige ? ' (editada)' : ''), categoria: 'Venta',
@@ -6802,7 +6983,7 @@ function diario_(u, d) {
   // Ventas editadas: lo que se cobró AL EDITARLA (p. ej. estaba al crédito y se cambió a pagada días después) cuenta el día
   // en que entró el dinero, no el día de la venta. Antes ese cobro salía con la fecha vieja y no sumaba a lo recibido de hoy.
   const vTodas = rows_('Ventas'), vPorId = porId_(vTodas), cobV = x => x.metodo === 'Crédito' ? (Number(x.recibido) || 0) : r2_(x.total - (Number(x.anticipo) || 0));
-  vTodas.filter(v => v.corrige && !v.anulada && !v.corregida).forEach(v => {
+  vTodas.filter(v => v.corrige && !v.anulada && !v.corregida && enL(v)).forEach(v => {
     const cadena = [v]; let x = v, tope = 0; while (x.corrige && vPorId[x.corrige] && tope++ < 30) { x = vPorId[x.corrige]; cadena.unshift(x); }
     const partes = [{ f: v.fecha, m: cobV(cadena[0]) }];
     for (let k = 1; k < cadena.length; k++) {
@@ -6814,20 +6995,20 @@ function diario_(u, d) {
     partes.slice(1).forEach((q, k) => { if (q.m > 0.004 && q.f.slice(0, 7) === mes) mov.push({ id: v.id + '-ed' + k, fecha: q.f, tipo: 'cobro', numero: v.numero, concepto: 'Cobro al editar la venta ' + v.numero, categoria: 'Cobro', deVenta: true,
       tercero: v.clienteId && cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || 'Consumidor final', metodo: v.metodo === 'Crédito' ? 'Efectivo' : v.metodo, usuario: parseJ_(v.edicion, {}).por || '', monto: q.m, cobrado: q.m, anulado: false }); });
   });
-  rows_('Abonos').filter(a => a.fecha.slice(0, 7) === mes).forEach(a => mov.push({ id: a.id, fecha: a.fecha, tipo: 'cobro', numero: '', concepto: 'Abono a cuenta', categoria: 'Cobro',
+  rows_('Abonos').filter(a => a.fecha.slice(0, 7) === mes && enL(a)).forEach(a => mov.push({ id: a.id, fecha: a.fecha, tipo: 'cobro', numero: '', concepto: 'Abono a cuenta', categoria: 'Cobro',
     tercero: cm[a.clienteId] ? cm[a.clienteId].nombre : 'Cliente', metodo: a.metodo, usuario: us[a.usuarioId] ? us[a.usuarioId].nombre : '', monto: a.monto, cobrado: a.monto, anulado: a.anulado }));
-  rows_('Gastos').filter(g => g.fechaGasto.slice(0, 7) === mes).forEach(g => mov.push({ id: g.id,
+  rows_('Gastos').filter(g => g.fechaGasto.slice(0, 7) === mes && enL(g)).forEach(g => mov.push({ id: g.id,
     fecha: g.fechaGasto + 'T' + (String(g.creado).slice(0, 10) === g.fechaGasto ? String(g.creado).slice(11, 16) : '00:00'),
     tipo: 'gasto', numero: '', concepto: g.detalle, categoria: g.categoria, tercero: g.proveedor, metodo: g.metodo, usuario: us[g.usuarioId] ? us[g.usuarioId].nombre : '',
     monto: g.monto, cobrado: g.monto, anulado: g.anulado }));
   const pj = porId_(rows_('Proyectos'));
-  rows_('ProyectoGastos').filter(g => g.caja && String(g.dia).slice(0, 7) === mes).forEach(g => mov.push({ id: g.id,
+  rows_('ProyectoGastos').filter(g => g.caja && String(g.dia).slice(0, 7) === mes && (!lf || lf === 'P')).forEach(g => mov.push({ id: g.id,
     fecha: g.dia + 'T' + (String(g.creado).slice(0, 10) === g.dia ? String(g.creado).slice(11, 16) : '00:00'),
     tipo: 'gasto', numero: '', concepto: g.descripcion + (pj[g.proyectoId] ? ' · proyecto ' + pj[g.proyectoId].nombre : ''), categoria: 'Proyecto · ' + g.categoria, tercero: '', metodo: 'Efectivo',
     usuario: us[g.usuarioId] ? us[g.usuarioId].nombre : '', monto: g.monto, cobrado: g.monto, anulado: g.anulado, proyecto: true }));
-  rows_('Compras').filter(c => c.fecha.slice(0, 7) === mes).forEach(c => mov.push({ id: c.id, fecha: c.fecha, tipo: 'compra', numero: c.numero, concepto: 'Compra de mercadería' + (c.factura ? ' · Fact. ' + c.factura : ''),
+  rows_('Compras').filter(c => c.fecha.slice(0, 7) === mes && enL(c)).forEach(c => mov.push({ id: c.id, fecha: c.fecha, tipo: 'compra', numero: c.numero, concepto: 'Compra de mercadería' + (c.factura ? ' · Fact. ' + c.factura : ''),
     categoria: 'Compra', tercero: pv[c.proveedorId] ? pv[c.proveedorId].nombre : '', metodo: c.metodo, usuario: us[c.usuarioId] ? us[c.usuarioId].nombre : '', monto: c.total, cobrado: c.metodo === 'Crédito' ? 0 : c.total, anulado: c.anulada }));
-  rows_('Pagos').filter(p => p.fecha.slice(0, 7) === mes).forEach(p => mov.push({ id: p.id, fecha: p.fecha, tipo: 'pago', numero: '', concepto: 'Pago a proveedor', categoria: 'Pago',
+  rows_('Pagos').filter(p => p.fecha.slice(0, 7) === mes && enL(p)).forEach(p => mov.push({ id: p.id, fecha: p.fecha, tipo: 'pago', numero: '', concepto: 'Pago a proveedor', categoria: 'Pago',
     tercero: pv[p.proveedorId] ? pv[p.proveedorId].nombre : '', metodo: p.metodo, usuario: us[p.usuarioId] ? us[p.usuarioId].nombre : '', monto: p.monto, cobrado: p.monto, anulado: p.anulado }));
   mov.sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0);
   const resumen = resumenMeses_(true).find(x => x.mes === mes) || { mes: mes, ventas: 0, isv: 0, costo: 0, gastos: 0, n: 0, utilidad: 0, pendiente: 0, asignado: 0, enCurso: mes >= hoy_().slice(0, 7) };
@@ -6839,16 +7020,24 @@ function inventario_(u, d) {
   const prods = rows_('Productos').filter(p => p.tipo === 'producto');
   const desde = diasAtras_(30) + 'T00:00';
   const vend = {};
-  const vids = new Set(rows_('Ventas').filter(v => !v.anulada && v.fecha >= desde).map(v => v.id));
+  const vids = new Set(rows_('Ventas').filter(v => !v.anulada && v.fecha >= desde && enLocal_(v)).map(v => v.id)); // con sucursales: lo vendido en el local elegido
   rows_('VentaDetalle').forEach(x => { if (vids.has(x.ventaId) && x.productoId) vend[x.productoId] = r3_((vend[x.productoId] || 0) + x.cantidad); });
   const pm = porId_(prods), us = porId_(rows_('Usuarios')), activos = girosActivos_();
   const gp = {}; prods.forEach(p => { gp[p.id] = giroDeProd_(p, activos); });
-  return {
+  const suc = esSuc_(), locs = suc && !LOC ? sucursalesCfg_().map(x => x.id) : null;
+  const exs = locs ? locs.filter(l => l !== 'P').reduce((o, l) => { o[l] = existSuc_(l); return o; }, {}) : null;
+  const porLocal = p => { const o = { P: p.stock }; Object.keys(exs).forEach(l => { o[l] = exs[l][p.id] ? Number(exs[l][p.id].stock) || 0 : 0; }); return o; };
+  const out = {
     productos: prods.filter(p => { const f = tiendaAsignada_(u, activos); return !f || gp[p.id] === f; }).map(p => ({ id: p.id, codigo: p.codigo, nombre: p.nombre, categoria: p.categoria, stock: p.stock, stockMin: p.stockMin, costo: p.costo, precio: p.precio, activo: p.activo,
       icono: p.icono, foto: p.foto, valorCosto: r2_(Math.max(0, p.stock) * p.costo), valorVenta: r2_(Math.max(0, p.stock) * p.precio), vendidos30: vend[p.id] || 0, giro: gp[p.id] })),
-    movimientos: desc_(rows_('Inventario'), 'fecha').filter(m => !d.giro || gp[m.productoId] === d.giro).slice(0, 150)
-      .map(m => ({ fecha: m.fecha, tipo: m.tipo, cantidad: m.cantidad, stock: m.stock, nombre: pm[m.productoId] ? pm[m.productoId].nombre : '—', nota: m.nota, usuario: us[m.usuarioId] ? us[m.usuarioId].nombre : '' }))
+    movimientos: desc_(rows_('Inventario'), 'fecha').filter(m => !giroValido_(d.giro) || gp[m.productoId] === d.giro).filter(m => !suc || !LOC || (m.sucursal || 'P') === LOC).slice(0, 150)
+      .map(m => ({ fecha: m.fecha, tipo: m.tipo, cantidad: m.cantidad, stock: m.stock, nombre: pm[m.productoId] ? pm[m.productoId].nombre : '—', nota: m.nota, usuario: us[m.usuarioId] ? us[m.usuarioId].nombre : '', sucursal: suc ? m.sucursal || 'P' : undefined }))
   };
+  if (locs) {
+    const cam = {}; rows_('Traslados').filter(t => t.estado === 'camino').forEach(t => parseJ_(t.items, []).forEach(x => { cam[x.productoId] = r3_((cam[x.productoId] || 0) + (Number(x.cantidad) || 0)); }));
+    out.productos.forEach(p => { p.porLocal = porLocal(pm[p.id]); p.enCamino = cam[p.id] || 0; });
+  }
+  return out;
 }
 
 function antiguedad_(lista, campoTercero, campoFecha) {
@@ -6866,7 +7055,7 @@ function antiguedad_(lista, campoTercero, campoFecha) {
 function cuentas_(u, d) {
   req_(u, ['admin']);
   const cm = porId_(rows_('Clientes')), pv = porId_(rows_('Proveedores'));
-  let vs = rows_('Ventas').filter(v => !v.anulada && v.saldo > 0.004 && v.clienteId), cs = rows_('Compras').filter(c => !c.anulada && c.saldo > 0.004 && c.proveedorId);
+  let vs = rows_('Ventas').filter(v => !v.anulada && v.saldo > 0.004 && v.clienteId && (!LOC_CLI || cm[v.clienteId])), cs = rows_('Compras').filter(c => !c.anulada && c.saldo > 0.004 && c.proveedorId);
   // Por sección: el saldo de cada factura se reparte según lo que tiene de cada sección
   const giro = giroValido_(d.giro);
   if (giro) {
@@ -7186,10 +7375,10 @@ function gastoProyecto_(u, d) {
   }
   if (!rec.descripcion) throw new Error('Escribe qué fue el gasto');
   if (!(rec.monto > 0)) throw new Error('El monto debe ser mayor a cero');
-  if (prev && (prev.caja || rec.caja) && (Math.abs(prev.monto - rec.monto) > 0.004 || !!prev.caja !== rec.caja) && idMs_(prev.id) <= ventanaCaja_(cajaPorTienda_() ? tiendaDoc_(prev, girosActivos_()) : '').desdeMs) // la caja de la tienda donde se pagó
+  if (prev && (prev.caja || rec.caja) && (Math.abs(prev.monto - rec.monto) > 0.004 || !!prev.caja !== rec.caja) && idMs_(prev.id) <= ventanaCaja_(cajaPorTienda_() ? tiendaDoc_(prev, tiendasAct_()) : '').desdeMs) // la caja de la tienda donde se pagó
     throw new Error('Este gasto ya entró en un cierre de caja. Para cambiar el monto o si se pagó con la caja, anúlalo y regístralo de nuevo.');
   if (prev) rec.id = prev.id;
-  else { Object.assign(rec, { usuarioId: u.id, anulado: false, creado: ahora_() }); const act = girosActivos_(); if (act.length > 1) rec.sucursal = tiendaReq_(u, d) || act[0]; } // de qué caja sale
+  else { Object.assign(rec, { usuarioId: u.id, anulado: false, creado: ahora_() }); const act = tiendasAct_(); if (act.length > 1) rec.sucursal = tiendaReq_(u, d) || act[0]; } // de qué caja sale
   const g = upsert_('ProyectoGastos', rec);
   if (mover) moverStock_({ [mover.pid]: -mover.cant }, 'proyecto', g.id, u, p.nombre);
   tocarProyecto_(p.id);
@@ -7337,9 +7526,9 @@ function tiendaInfo_(d) {
       catalogo: catOn, secciones: secOn ? parseJ_(cfg.tiendaSecciones, {}) : {}, ordenCats: secOn ? [].concat.apply([], secGiros.map(g => GIROS[g].cats)) : [], porSecciones: secOn, girosSec: secGiros,
       compras: activos.indexOf('compras') >= 0 && Number(cfg.comprasCambio) > 0 ? { cambio: Number(cfg.comprasCambio) || 0, recargo: Math.max(0, Number(cfg.comprasRecargo) || 0), envio: Math.max(0, Number(cfg.comprasEnvio) || 0),
         anticipo: Math.max(0, Math.min(100, Number(cfg.comprasAnticipo) || 0)), dias: cfg.comprasDias, tiendas: cfg.comprasTiendas } : null },
-    productos: rows_('Productos').filter(p => p.activo && p.tienda && activos.indexOf(giroDeProd_(p, todosG)) >= 0).map(p => {
+    productos: rows_('Productos').filter(p => p.activo && p.tienda && !p.sucursal && activos.indexOf(giroDeProd_(p, todosG)) >= 0).map(p => {
       const o = { id: p.id, nombre: p.nombre, categoria: p.categoria, precio: p.precio, icono: p.icono, foto: p.foto, descripcion: p.descripcion, unidad: p.unidad, opciones: p.opciones || '', g: giroDeProd_(p, todosG) };
-      if (p.sub) o.sub = p.sub; if (p.lema) o.lema = p.lema; if (p.puntos) o.puntos = p.puntos; if (p.codigo && catOn && !/^EJ\d/.test(p.codigo) && !esCodAuto_(p.codigo)) o.codigo = p.codigo; // el comprador solo ve el código que el negocio escribió, no el automático
+      if (p.foto2) o.foto2 = p.foto2; if (p.sub) o.sub = p.sub; if (p.lema) o.lema = p.lema; if (p.puntos) o.puntos = p.puntos; if (p.codigo && catOn && !/^EJ\d/.test(p.codigo) && !esCodAuto_(p.codigo)) o.codigo = p.codigo; // el comprador solo ve el código que el negocio escribió, no el automático
       if (p.precioEsp > 0 && p.minEsp > 1) { o.precioEsp = p.precioEsp; o.minEsp = p.minEsp; }
       const V = varsDe_(p);
       if (V) { o.vars = {}; Object.keys(V).forEach(k => { const x = {}; if (Number(V[k].p) > 0) x.p = r2_(V[k].p); if (p.tipo === 'producto' && !sin) x.n = Math.max(0, Math.floor(Number(V[k].s) || 0)); o.vars[k] = x; }); }
@@ -8502,6 +8691,322 @@ function seccionesDe_(docs, det, activos, pm, campo) {
   return { lin: lin, peso: peso };
 }
 const giroValido_ = g => (g && own_(GIROS, String(g)) ? String(g) : '');
+/* ===== Sucursales (función en prueba «sucursales») =====
+ * Un negocio de un solo giro puede tener sucursales: cada local trabaja como una «tienda» del modo tienda
+ * (usuario asignado, su caja, sus ventas). Los locales son 'P' (principal) y 'S1', 'S2'… (Config.sucursales). */
+function sucOn_(cfg) {
+  if (!MULTI_NEGOCIO || !NEG || !NEG.lic) return false;
+  try { if (betaDe_(NEG.lic).indexOf('sucursales') < 0) return false; } catch (e) { return false; }
+  return girosActivos_(cfg).length === 1;
+}
+// Locales activos: la principal primero y después las sucursales activas
+function sucursalesCfg_(cfg) {
+  cfg = cfg || config_();
+  const l = parseJ_(cfg.sucursales, []);
+  return [{ id: 'P', nombre: String(cfg.nomPrincipal || '') || 'Principal', activa: true }]
+    .concat((Array.isArray(l) ? l : []).filter(x => x && /^S\d+$/.test(x.id) && x.activa !== false).map(x => ({ id: x.id, nombre: String(x.nombre || x.id), activa: true, cargaCerrada: !!x.cargaCerrada })));
+}
+// ¿El negocio trabaja por sucursales? (la función encendida y al menos una sucursal activa)
+function esSuc_(cfg) { cfg = cfg || config_(); return sucOn_(cfg) && sucursalesCfg_(cfg).length > 1; }
+// Tiendas donde se trabaja: los giros (con 2 o más) o los locales (con sucursales); si no, el único giro
+function tiendasAct_(cfg) {
+  cfg = cfg || config_();
+  const g = girosActivos_(cfg);
+  if (g.length > 1) return g;
+  return esSuc_(cfg) ? sucursalesCfg_(cfg).map(x => x.id) : g;
+}
+// El dueño pasa un cliente a otro local; sus facturas con saldo se van con él (las cobra el nuevo local)
+function clienteLocal_(u, d) {
+  req_(u, ['admin']);
+  if (!esSuc_()) throw new Error('Las sucursales no están activas');
+  if (tiendaAsignada_(u, tiendasAct_())) throw new Error('Esto solo lo puede hacer el dueño del negocio');
+  const loc = String(d.local || ''); if (sucursalesCfg_().map(x => x.id).indexOf(loc) < 0) throw new Error('Ese local no existe');
+  const c = rows_('Clientes').find(x => x.id === d.id); if (!c) throw new Error('Cliente no encontrado');
+  upsert_('Clientes', { id: c.id, sucursal: loc });
+  rows_('Ventas').filter(v => v.clienteId === c.id && !v.anulada && v.saldo > 0.004).forEach(v => upsert_('Ventas', { id: v.id, sucursal: loc }));
+  return { id: c.id, sucursal: loc };
+}
+/* ===== Sucursales: envíos y cuenta entre locales =====
+ * La principal envía mercadería (sale de su existencia y queda «en camino»); la sucursal la recibe: lo aceptado entra a
+ * su existencia y queda debiéndolo a la principal; lo que no acepta regresa a la principal. */
+// Corre fn moviendo la existencia de otro local ('' = principal). Junto con conDocLocal_, los únicos lugares que cambian LOC_STOCK dentro de una solicitud
+function conLocal_(loc, fn) { const a = LOC_STOCK, v = LOC_VER; LOC_STOCK = /^S/.test(loc) ? loc : ''; LOC_VER = ''; try { return fn(); } finally { LOC_STOCK = a; LOC_VER = v; } }
+// Anular o editar un documento (venta, compra, abono, pago, gasto): todo se hace en SU local, no en el que eligió quien lo pide.
+// Lo que se devuelve a la app (productos, clientes) se vuelve a leer en el local de quien lo pidió.
+function conDocLocal_(u, x, que, fn) {
+  if (!SUC_REQ || !x) return fn();
+  const loc = /^S\d+$/.test(x.sucursal) ? x.sucursal : 'P', fija = tiendaAsignada_(u, tiendasAct_());
+  if (fija && fija !== loc) throw new Error(que + ' es de otro local');
+  const a = [LOC, LOC_STOCK, LOC_CLI];
+  LOC = loc; LOC_STOCK = /^S/.test(loc) ? loc : ''; LOC_CLI = loc;
+  let r; try { r = fn(); } finally { LOC = a[0]; LOC_STOCK = a[1]; LOC_CLI = a[2]; }
+  if (r && Array.isArray(r.productos)) r.productos = rows_('Productos');
+  if (r && Array.isArray(r.clientes)) r.clientes = rows_('Clientes');
+  return r;
+}
+const esDueno_ = u => u && u.rol === 'admin' && !tiendaAsignada_(u, tiendasAct_());
+function sucReq_() { if (!esSuc_()) throw new Error('Las sucursales no están activas en tu negocio'); }
+const trasPublico_ = t => Object.assign({}, t, { items: parseJ_(t.items, []), destinoNom: nomLocal_(t.destino) });
+function trasladoCrear_(u, d) {
+  sucReq_();
+  if (!esDueno_(u)) throw new Error('Solo el dueño puede enviar mercadería a una sucursal');
+  const dest = String(d.destino || '');
+  if (!/^S/.test(dest) || sucursalesCfg_().map(x => x.id).indexOf(dest) < 0) throw new Error('Elige la sucursal');
+  const its = Array.isArray(d.items) ? d.items : [];
+  if (!its.length) throw new Error('Agrega los productos que vas a enviar');
+  const pm = porId_(conLocal_('', () => rows_('Productos'))), cambios = {}, items = [], pide = {};
+  its.forEach(i => {
+    const p = pm[i && i.productoId];
+    if (!p || !p.activo) throw new Error('Uno de los productos ya no existe');
+    if (p.tipo !== 'producto') throw new Error('«' + p.nombre + '» no controla existencias');
+    const n = r3_(i.cantidad); if (!(n > 0)) throw new Error('Escribe la cantidad de «' + p.nombre + '»');
+    const V = varsDe_(p), vk = V ? varKey_(p, i.variante) : '';
+    if (V && !vk) throw new Error('Elige la opción de «' + p.nombre + '»');
+    const k = p.id + (vk ? SEPV + vk : ''), hay = vk ? Number(V[vk].s) || 0 : Number(p.stock) || 0;
+    pide[k] = r3_((pide[k] || 0) + n);
+    if (pide[k] > hay + 0.0005) throw new Error('No hay suficiente «' + p.nombre + (vk ? ' · ' + vk : '') + '» en la principal (hay ' + hay + ')');
+    const precio = i.precio !== undefined && i.precio !== '' && esNum_(i.precio) ? Math.max(0, r2_(i.precio)) : r2_(Number(p.costo) || 0);
+    cambios[k] = r3_((cambios[k] || 0) - n);
+    items.push({ productoId: p.id, variante: vk, nombre: p.nombre, cantidad: n, precio: precio, recibido: 0 });
+  });
+  const cfg = config_(), num = (Number(cfg.seqE) || 0) + 1; guardarConfig_({ seqE: String(num) });
+  const t = upsert_('Traslados', { numero: 'E-' + String(num).padStart(4, '0'), fecha: ahora_(), destino: dest, items: JSON.stringify(items),
+    total: r2_(items.reduce((a, x) => a + x.cantidad * x.precio, 0)), estado: 'camino', nota: txt_(d.nota, 200), notaRecibe: '', usuarioId: u.id, recibidoPor: '', recibidoEl: '', anulacion: '', creado: ahora_() });
+  conLocal_('', () => moverStock_(cambios, 'envío', t.id, u, t.numero + ' a ' + nomLocal_(dest)));
+  return trasPublico_(t);
+}
+function trasladoRecibir_(u, d) {
+  sucReq_();
+  const t = rows_('Traslados').find(x => x.id === d.id); if (!t) throw new Error('El envío no existe');
+  if (!esDueno_(u) && tiendaAsignada_(u, tiendasAct_()) !== t.destino) throw new Error('Este envío es de otra sucursal');
+  if (t.estado !== 'camino') throw new Error(t.estado === 'anulado' ? 'Este envío se anuló' : 'Este envío ya se recibió');
+  const items = parseJ_(t.items, []), rec = d.recibido || {}, entra = {}, vuelve = {};
+  items.forEach((x, i) => {
+    const n = rec[i] === undefined || rec[i] === '' ? x.cantidad : r3_(rec[i]);
+    if (!(n >= 0) || n > x.cantidad + 0.0005) throw new Error('Revisa la cantidad recibida de «' + x.nombre + '» (se enviaron ' + x.cantidad + ')');
+    x.recibido = n; const k = x.productoId + (x.variante ? SEPV + x.variante : '');
+    if (n > 0) entra[k] = r3_((entra[k] || 0) + n);
+    if (x.cantidad - n > 0.0005) vuelve[k] = r3_((vuelve[k] || 0) + x.cantidad - n);
+  });
+  const nota = txt_(d.nota, 200), todo = !Object.keys(vuelve).length;
+  const r = upsert_('Traslados', { id: t.id, items: JSON.stringify(items), total: r2_(items.reduce((a, x) => a + x.recibido * x.precio, 0)), estado: todo ? 'aceptado' : 'parcial',
+    notaRecibe: nota, recibidoPor: u.id, recibidoEl: ahora_() });
+  conLocal_(t.destino, () => moverStock_(entra, 'envío recibido', t.id, u, t.numero + ' de la principal'));
+  if (!todo) conLocal_('', () => moverStock_(vuelve, 'envío devuelto', t.id, u, t.numero + ' · no aceptado' + (nota ? ' · ' + nota : '')));
+  return trasPublico_(r);
+}
+function trasladoAnular_(u, d) {
+  sucReq_();
+  if (!esDueno_(u)) throw new Error('Solo el dueño puede anular un envío');
+  const t = rows_('Traslados').find(x => x.id === d.id); if (!t) throw new Error('El envío no existe');
+  if (t.estado !== 'camino') throw new Error('Solo se puede anular un envío que todavía no se recibió');
+  const motivo = txt_(d.motivo, 200); if (!motivo) throw new Error('Escribe por qué anulas el envío');
+  const vuelve = {}; parseJ_(t.items, []).forEach(x => { const k = x.productoId + (x.variante ? SEPV + x.variante : ''); vuelve[k] = r3_((vuelve[k] || 0) + x.cantidad); });
+  const r = upsert_('Traslados', { id: t.id, estado: 'anulado', anulacion: ahora_() + ' · ' + motivo });
+  conLocal_('', () => moverStock_(vuelve, 'anulación', t.id, u, 'Anulación ' + t.numero + ' · ' + motivo));
+  return trasPublico_(r);
+}
+// Cuenta de una sucursal con la principal: lo aceptado de los envíos menos los abonos confirmados
+function cuentaSuc_(suc) {
+  const cfgS = (parseJ_(config_().sucursales, []) || []).find(x => x && x.id === suc) || {}, si = r2_(Number(cfgS.saldoIni) || 0); // saldo con el que empezó la cuenta (lo pone el dueño)
+  const tr = rows_('Traslados').filter(t => t.destino === suc && (t.estado === 'aceptado' || t.estado === 'parcial'));
+  const ab = rows_('AbonosSuc').filter(a => a.sucursal === suc);
+  const conf = ab.filter(a => a.estado === 'confirmado'), pend = ab.filter(a => a.estado === 'pendiente');
+  const movs = tr.map(t => ({ tipo: 'envío', id: t.id, fecha: t.recibidoEl || t.fecha, numero: t.numero, monto: t.total, estado: t.estado }))
+    .concat(ab.map(a => ({ tipo: 'abono', id: a.id, fecha: a.fecha, monto: a.monto, metodo: a.metodo, estado: a.estado, nota: a.nota, motivo: a.motivo, foto: a.foto })))
+    .concat(si ? [{ tipo: 'saldo inicial', id: 'SI', fecha: cfgS.saldoIniFecha || '', monto: si, estado: 'aceptado' }] : []);
+  return { saldoIni: si, saldo: r2_(si + tr.reduce((s, t) => s + t.total, 0) - conf.reduce((s, a) => s + a.monto, 0)), porConfirmar: r2_(pend.reduce((s, a) => s + a.monto, 0)),
+    abonosPend: pend.map(a => Object.assign({}, a)), movimientos: desc_(movs, 'fecha').slice(0, 60) };
+}
+function cuentasSuc_(u, d) {
+  sucReq_();
+  const fija = esDueno_(u) ? '' : tiendaAsignada_(u, tiendasAct_());
+  if (!esDueno_(u) && !/^S/.test(fija)) throw new Error('Esta cuenta es de las sucursales');
+  const us = porId_(rows_('Usuarios'));
+  return sucursalesCfg_().filter(x => x.id !== 'P' && (!fija || x.id === fija)).map(x => {
+    const c = cuentaSuc_(x.id); c.abonosPend.forEach(a => { a.usuario = us[a.usuarioId] ? us[a.usuarioId].nombre : ''; });
+    return Object.assign({ id: x.id, nombre: x.nombre }, c, { traslados: desc_(rows_('Traslados').filter(t => t.destino === x.id), 'fecha').slice(0, 30).map(trasPublico_) });
+  });
+}
+const METODOS_SUC = ['Efectivo', 'Transferencia', 'Tigo Money'];
+// Saldo inicial: lo que la sucursal ya le debía a la principal antes de usar el programa (solo el dueño; se puede corregir)
+function sucSaldoInicial_(u, d) {
+  sucReq_();
+  if (!esDueno_(u)) throw new Error('Solo el dueño pone el saldo inicial de una sucursal');
+  const suc = String(d.sucursal || ''); if (!sucursalesCfg_().some(x => x.id === suc && x.id !== 'P')) throw new Error('Elige la sucursal');
+  const m = Number(d.monto); if (d.monto === '' || d.monto === null || !isFinite(m) || m < 0 || m > 1e9) throw new Error('Escribe un monto válido (0 o más)');
+  sucCfgSet_(suc, { saldoIni: r2_(m), saldoIniFecha: ahora_(), saldoIniPor: u.id });
+  return cuentaSuc_(suc);
+}
+// La sucursal abona a la principal: queda por confirmar (en efectivo sale de su caja desde ya)
+function abonoSucCrear_(u, d) {
+  sucReq_();
+  const suc = esDueno_(u) ? '' : tiendaAsignada_(u, tiendasAct_());
+  if (!/^S/.test(suc)) throw new Error('El abono lo registra la sucursal');
+  req_(u, ['admin', 'cajero']);
+  const monto = r2_(d.monto); if (!(monto > 0)) throw new Error('El monto debe ser mayor a cero');
+  const metodo = METODOS_SUC.indexOf(d.metodo) >= 0 ? d.metodo : ''; if (!metodo) throw new Error('Elige cómo pagas');
+  const c = cuentaSuc_(suc), libre = r2_(c.saldo - c.porConfirmar);
+  if (monto > libre + 0.004) throw new Error('El abono no puede ser mayor a lo que debes' + (c.porConfirmar ? ' (menos lo que está por confirmar)' : '') + ': ' + libre.toFixed(2));
+  const foto = String(d.foto || ''); if (foto && !/^[\w\-.\/:]{4,300}$/.test(foto)) throw new Error('La foto no es válida');
+  return upsert_('AbonosSuc', { fecha: ahora_(), sucursal: suc, monto: monto, metodo: metodo, foto: foto, nota: txt_(d.nota, 200), estado: 'pendiente', motivo: '', usuarioId: u.id,
+    confirmadoPor: '', confirmadoEl: '', creado: ahora_(), anulacion: '', confMs: '' });
+}
+// El dueño confirma (baja la deuda; en efectivo entra a la caja de la principal) o rechaza con motivo (el efectivo regresa a la sucursal)
+function abonoSucResolver_(u, d) {
+  sucReq_();
+  if (!esDueno_(u)) throw new Error('Solo el dueño confirma los abonos de las sucursales');
+  const a = rows_('AbonosSuc').find(x => x.id === d.id); if (!a) throw new Error('El abono no existe');
+  if (a.estado !== 'pendiente') throw new Error('Este abono ya se resolvió');
+  if (d.aceptar) return upsert_('AbonosSuc', { id: a.id, estado: 'confirmado', confirmadoPor: u.id, confirmadoEl: ahora_(), confMs: marca_() });
+  const motivo = txt_(d.motivo, 200); if (!motivo) throw new Error('Escribe por qué rechazas el abono');
+  return upsert_('AbonosSuc', { id: a.id, estado: 'rechazado', motivo: motivo, confirmadoPor: u.id, confirmadoEl: ahora_(), anulacion: marca_() });
+}
+/* ===== Sucursales: carga inicial =====
+ * La mercadería que la sucursal ya tenía cuando empezó a usar el programa. No sale de la principal ni crea deuda.
+ * La hace el dueño o el encargado de esa sucursal hasta que el dueño la cierra (la puede volver a abrir). */
+function sucCfgSet_(suc, cambio) {
+  const prev = parseJ_(config_().sucursales, []), l = Array.isArray(prev) ? prev : [];
+  const x = l.find(o => o && o.id === suc); if (!x) throw new Error('Esa sucursal no existe');
+  Object.assign(x, cambio); guardarConfig_({ sucursales: JSON.stringify(l) });
+}
+function sucCarga_(u, d) {
+  sucReq_();
+  const suc = String(d.sucursal || ''), loc = sucursalesCfg_().find(x => x.id === suc && x.id !== 'P');
+  if (!loc) throw new Error('Elige la sucursal');
+  if (!esDueno_(u) && !(u.rol === 'admin' && tiendaAsignada_(u, tiendasAct_()) === suc)) throw new Error('La carga inicial la hace el dueño o el encargado de la sucursal');
+  if (loc.cargaCerrada) throw new Error('La carga inicial de ' + loc.nombre + ' ya se cerró. Pídele al dueño que la vuelva a abrir.');
+  const its = Array.isArray(d.items) ? d.items.slice(0, 500) : [];
+  if (!its.length) throw new Error('Agrega los productos de la carga');
+  const prods = conLocal_('', () => rows_('Productos')).filter(p => !p.sucursal || p.sucursal === suc), pm = porId_(prods), pc = {};
+  prods.forEach(p => { if (p.codigo) pc[String(p.codigo).trim().toLowerCase()] = p; });
+  const faltan = [], cambios = {};
+  its.forEach(i => {
+    const p = i && i.productoId ? pm[i.productoId] : pc[String((i && i.codigo) || '').trim().toLowerCase()];
+    if (!p || !p.activo) { faltan.push(String((i && (i.codigo || i.nombre)) || '?').slice(0, 40)); return; }
+    if (p.tipo !== 'producto') throw new Error('«' + p.nombre + '» no controla existencias');
+    const n = r3_(i.cantidad); if (!(n > 0)) throw new Error('Escribe la cantidad de «' + p.nombre + '»');
+    const V = varsDe_(p), vk = V ? varKey_(p, i.variante) : '';
+    if (V && !vk) throw new Error('Elige la opción de «' + p.nombre + '»');
+    const k = p.id + (vk ? SEPV + vk : ''); cambios[k] = r3_((cambios[k] || 0) + n);
+  });
+  if (faltan.length) throw new Error('Estos códigos no están en el catálogo de la principal: ' + faltan.slice(0, 15).join(', ') + (faltan.length > 15 ? '…' : '') + '. La principal debe crearlos primero.');
+  conLocal_(suc, () => moverStock_(cambios, 'carga inicial', '', u, 'Carga inicial de ' + loc.nombre));
+  return { cargados: Object.keys(cambios).length, productos: rows_('Productos') };
+}
+// Catálogo de la principal para la carga inicial (sin costos): la sucursal solo ve lo suyo, pero carga desde aquí
+function sucCatalogo_(u, d) {
+  sucReq_();
+  const suc = String(d.sucursal || ''), loc = sucursalesCfg_().find(x => x.id === suc && x.id !== 'P');
+  if (!loc) throw new Error('Elige la sucursal');
+  if (!esDueno_(u) && !(u.rol === 'admin' && tiendaAsignada_(u, tiendasAct_()) === suc)) throw new Error('La carga inicial la hace el dueño o el encargado de la sucursal');
+  const ex = existSuc_(suc);
+  return conLocal_('', () => rows_('Productos')).filter(p => p.activo && p.tipo === 'producto' && (!p.sucursal || p.sucursal === suc)).map(p => ({ id: p.id, nombre: p.nombre, codigo: p.codigo, categoria: p.categoria, icono: p.icono, opciones: varsDe_(p) ? Object.keys(varsDe_(p)) : [], tiene: ex[p.id] ? Number(ex[p.id].stock) || 0 : 0 }));
+}
+function sucCargaCerrar_(u, d) {
+  sucReq_();
+  if (!esDueno_(u)) throw new Error('Solo el dueño cierra la carga inicial');
+  const suc = String(d.sucursal || ''); if (!sucursalesCfg_().some(x => x.id === suc && x.id !== 'P')) throw new Error('Elige la sucursal');
+  sucCfgSet_(suc, { cargaCerrada: !d.abrir });
+  return sucursalesCfg_();
+}
+/* ===== Sucursales: desactivar =====
+ * Lo que tiene la sucursal regresa a la principal y baja su deuda (al precio del último envío; si nunca se envió, al costo).
+ * Lo que falte queda como cliente deudor de la principal a nombre del responsable que escoja el dueño. */
+function sucDesactivar_(u, d) {
+  sucReq_();
+  if (!esDueno_(u)) throw new Error('Solo el dueño desactiva una sucursal');
+  const suc = String(d.id || ''), loc = sucursalesCfg_().find(x => x.id === suc && x.id !== 'P');
+  if (!loc) throw new Error('Esa sucursal no existe o ya está desactivada');
+  if (rows_('Traslados').some(t => t.destino === suc && t.estado === 'camino')) throw new Error('Hay envíos en camino a ' + loc.nombre + ': que los reciba o anúlalos primero');
+  if (rows_('AbonosSuc').some(a => a.sucursal === suc && a.estado === 'pendiente')) throw new Error(loc.nombre + ' tiene abonos por confirmar: confírmalos o recházalos primero');
+  const nombre = txt_(d.responsable, 80).trim();
+  const cli = d.clienteId ? rows_('Clientes').find(c => c.id === d.clienteId) : null;
+  // Precio del último envío de cada producto (y opción)
+  const precio = {};
+  rows_('Traslados').filter(t => t.destino === suc && (t.estado === 'aceptado' || t.estado === 'parcial')).sort((a, b) => String(a.recibidoEl || a.fecha).localeCompare(String(b.recibidoEl || b.fecha)))
+    .forEach(t => parseJ_(t.items, []).forEach(x => { precio[x.productoId + (x.variante ? SEPV + x.variante : '')] = Number(x.precio) || 0; precio[x.productoId] = Number(x.precio) || 0; }));
+  const pm = porId_(conLocal_('', () => rows_('Productos'))), ex = existSuc_(suc), sale = {}, entra = {};
+  let valor = 0, n = 0;
+  Object.keys(ex).forEach(id => {
+    const p = pm[id], e = ex[id]; if (!p || p.tipo !== 'producto') return;
+    const V = varsDe_(p), E = V ? parseJ_(e.variantes, {}) || {} : null;
+    const partes = V ? Object.keys(V).map(k => [id + SEPV + k, Number(E[k] && E[k].s) || 0]) : [[id, Number(e.stock) || 0]];
+    partes.forEach(([k, q]) => { if (!(q > 0.0005)) return; sale[k] = -q; entra[k] = q; n += q;
+      const pr = precio[k] !== undefined ? precio[k] : precio[id] !== undefined ? precio[id] : Number(p.costo) || 0; valor = r2_(valor + q * pr); });
+  });
+  if (!d.ver && !cli && !nombre && cuentaSuc_(suc).saldo - valor > 0.004) throw new Error('Escribe el nombre del responsable: a su nombre queda lo que falta'); // solo si queda deuda
+  if (d.ver) { const dv = cuentaSuc_(suc).saldo; return { valor: valor, unidades: r3_(n), deuda: dv, devuelto: r2_(Math.max(0, Math.min(valor, dv))), saldoCliente: r2_(Math.max(0, dv - valor)) }; } // vista previa: no cambia nada
+  if (Object.keys(sale).length) {
+    conLocal_(suc, () => moverStock_(sale, 'devolución a la principal', '', u, 'Al desactivar ' + loc.nombre));
+    conLocal_('', () => moverStock_(entra, 'devolución de sucursal', '', u, 'Regresa de ' + loc.nombre));
+  }
+  const deuda = cuentaSuc_(suc).saldo, devol = r2_(Math.max(0, Math.min(valor, deuda))), resto = r2_(Math.max(0, deuda - devol));
+  const ab = (monto, metodo, nota) => upsert_('AbonosSuc', { fecha: ahora_(), sucursal: suc, monto: monto, metodo: metodo, foto: '', nota: nota, estado: 'confirmado', motivo: '', usuarioId: u.id,
+    confirmadoPor: u.id, confirmadoEl: ahora_(), creado: ahora_(), anulacion: '', confMs: marca_() });
+  if (devol > 0.004) ab(devol, 'Devolución de mercadería', 'Al desactivar la sucursal: ' + r3_(n) + ' unidades regresan a la principal');
+  let clienteId = '';
+  if (resto > 0.004) {
+    let c = cli;
+    if (!c) { const k = nombre.toLowerCase(); c = rows_('Clientes').find(x => (x.sucursal || 'P') === 'P' && String(x.nombre).trim().toLowerCase() === k) || upsert_('Clientes', { nombre: nombre, telefono: '', activo: true, creado: ahora_(), sucursal: 'P' }); }
+    else if ((c.sucursal || 'P') !== 'P') upsert_('Clientes', { id: c.id, sucursal: 'P' });
+    const seq = (Number(config_().seqSI) || 0) + 1; guardarConfig_({ seqSI: String(seq) });
+    appendRows_('Ventas', [{ id: newId_('Ventas'), numero: 'SI-' + String(seq).padStart(5, '0'), fecha: ahora_(), clienteId: c.id, clienteNombre: c.nombre, usuarioId: u.id,
+      subtotal: resto, descuento: 0, isv: 0, total: resto, costo: 0, metodo: 'Crédito', recibido: 0, cambio: 0, saldo: resto, anulada: false, sucursal: 'P',
+      nota: txt_('Saldo de ' + loc.nombre + ' al desactivarla', 200), clave: PREF_SALDO_INI + '_SUC_' + suc + '_' + Date.now(), interes: 0, plazo: '', recibo: '', usado: 0, pagoRec: '' }]);
+    ab(resto, 'Pasa a cliente', 'Queda como deuda de ' + c.nombre);
+    clienteId = c.id;
+  }
+  rows_('Productos').filter(p => p.sucursal === suc).forEach(p => upsert_('Productos', { id: p.id, sucursal: '' })); // lo que creó la sucursal pasa a la principal
+  sucCfgSet_(suc, { activa: false });
+  return { valor: valor, unidades: n, devuelto: devol, saldoCliente: resto, clienteId: clienteId, sucursales: sucursalesCfg_() };
+}
+// Inicio: el dueño ve cuánto le deben las sucursales; la sucursal, cuánto debe y qué envíos tiene por recibir
+function sucInicio_(u) {
+  const fija = esDueno_(u) ? '' : tiendaAsignada_(u, tiendasAct_());
+  const items = t => parseJ_(t.items, []).reduce((a, x) => a + (Number(x.cantidad) || 0), 0);
+  if (esDueno_(u)) {
+    const locales = sucursalesCfg_().filter(x => x.id !== 'P').map(x => { const c = cuentaSuc_(x.id); return { id: x.id, nombre: x.nombre, saldo: c.saldo, porConfirmar: c.porConfirmar, nPend: c.abonosPend.length }; });
+    return { deben: r2_(locales.reduce((a, x) => a + x.saldo, 0)), porConfirmar: r2_(locales.reduce((a, x) => a + x.porConfirmar, 0)), nPend: locales.reduce((a, x) => a + x.nPend, 0),
+      enCamino: rows_('Traslados').filter(t => t.estado === 'camino').length, locales: locales };
+  }
+  if (!/^S/.test(fija)) return null;
+  const c = cuentaSuc_(fija);
+  return { local: fija, debe: c.saldo, porConfirmar: c.porConfirmar, porRecibir: desc_(rows_('Traslados').filter(t => t.destino === fija && t.estado === 'camino'), 'fecha').map(t => ({ id: t.id, numero: t.numero, fecha: t.fecha, n: items(t), total: t.total })) };
+}
+// Envíos: el dueño ve todos; la sucursal, solo los suyos
+function traslados_(u, d) {
+  sucReq_();
+  const fija = esDueno_(u) ? '' : tiendaAsignada_(u, tiendasAct_());
+  if (!esDueno_(u) && !/^S/.test(fija)) return { lista: [], enCamino: 0 };
+  const l = desc_(rows_('Traslados').filter(t => !fija || t.destino === fija), 'fecha');
+  return { lista: l.slice(0, 100).map(trasPublico_), enCamino: l.filter(t => t.estado === 'camino').length };
+}
+const nomLocal_ = (id, cfg) => { const x = sucursalesCfg_(cfg).find(s => s.id === id); return x ? x.nombre : id; };
+// El dueño crea, renombra y desactiva sucursales. Un id nunca se reusa ni se borra (los movimientos lo guardan)
+function guardarSucursales_(u, d) {
+  req_(u, ['admin']);
+  if (!sucOn_()) throw new Error('Las sucursales todavía no están disponibles para tu negocio');
+  const cfg = config_(), prev = parseJ_(cfg.sucursales, []), viejas = Array.isArray(prev) ? prev.filter(x => x && /^S\d+$/.test(x.id)) : [];
+  let n = viejas.reduce((m, x) => Math.max(m, Number(x.id.slice(1)) || 0), 0);
+  const lista = Array.isArray(d.lista) ? d.lista : [], out = viejas.map(x => Object.assign({}, x, { activa: x.activa !== false })); // conserva lo demás (carga inicial cerrada)
+  lista.forEach(x => {
+    const nombre = txt_(x && x.nombre, 40).trim(); if (!nombre) throw new Error('Escribe el nombre de la sucursal');
+    const ya = x.id ? out.find(o => o.id === x.id) : null;
+    if (ya) {
+      if (ya.activa && x.activa === false && (cuentaSuc_(ya.id).saldo > 0.004 || Object.keys(existSuc_(ya.id)).some(k => Number(existSuc_(ya.id)[k].stock) > 0.0005)))
+        throw new Error(ya.nombre + ' tiene mercadería o deuda: usa «Desactivar» para que regrese a la principal');
+      ya.nombre = nombre; ya.activa = x.activa !== false;
+    }
+    else out.push({ id: 'S' + (++n), nombre: nombre, activa: x.activa !== false });
+  });
+  const max = maxSucDe_(NEG && NEG.lic), antes = viejas.filter(x => x.activa !== false).length, ahora = out.filter(x => x.activa).length;
+  if (ahora > max && ahora > antes) throw new Error('Tu negocio puede tener ' + max + (max === 1 ? ' sucursal' : ' sucursales') + '. Para tener más, escríbenos a Molina Soluciones Digitales (WhatsApp 3313-0265).');
+  const reg = { sucursales: JSON.stringify(out) };
+  if (d.nomPrincipal !== undefined) reg.nomPrincipal = txt_(d.nomPrincipal, 40).trim();
+  guardarConfig_(reg);
+  return sucursalesCfg_();
+}
 /* ===== Modo tienda (varios giros) =====
  * Con 2 o más giros, cada giro trabaja como una tienda: al entrar se elige la tienda y la app muestra solo lo suyo.
  * Cada venta, gasto, cobro, compra y pago guarda en qué tienda se hizo. Con «una caja por tienda» (Ajustes) cada
@@ -8510,22 +9015,26 @@ const giroValido_ = g => (g && own_(GIROS, String(g)) ? String(g) : '');
  * (la columna «tienda» de Productos ya se usa para «sale en la tienda en línea»). */
 // Tienda con la que trabaja esta solicitud: la asignada al usuario manda; si no, la que eligió en la app ('' = todas)
 function tiendaReq_(u, d) {
-  const act = girosActivos_(); if (act.length < 2) return '';
+  const act = tiendasAct_(); if (act.length < 2) return '';
   const fija = tiendaAsignada_(u, act); if (fija) return fija;
   const t = String((d && d.tienda) || ''); return act.indexOf(t) >= 0 ? t : '';
 }
 // Tienda fija del usuario. El dueño (administrador sin tienda) ve todas; el encargado (administrador con tienda) y los
 // demás roles con tienda solo la suya. Si su tienda se apagó, trabaja en la principal (nunca en todas)
 function tiendaAsignada_(u, act) {
+  if (u && !u.sucursal && u.rol !== 'admin' && act.length > 1 && act[0] === 'P') return 'P'; // con sucursales, quien no es administrador ni tiene local trabaja en la principal
   if (!u || !u.sucursal || act.length < 2) return '';
   return act.indexOf(u.sucursal) >= 0 ? u.sucursal : act[0];
 }
 // Encargado de tienda: administrador con una tienda asignada. Administra solo esa tienda ('' = no es encargado)
-function encargado_(u) { return u && u.rol === 'admin' ? tiendaAsignada_(u, girosActivos_()) : ''; }
+function encargado_(u) { return u && u.rol === 'admin' ? tiendaAsignada_(u, tiendasAct_()) : ''; }
 // Lo que solo hace el dueño del negocio (afecta a todo el negocio, a la licencia o a la contabilidad)
-const SOLO_DUENO = ['borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'respaldo', 'respCorreoPedir', 'respCorreoConfirmar', 'respCorreoApagar', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
+const SOLO_DUENO = ['guardarSucursales', 'sucSaldoInicial', 'sucDesactivar', 'sucCargaCerrar', 'clienteLocal', 'borrarDatos', 'limpiezaVer', 'limpiezaOmitir', 'limpiarPrueba', 'eliminarCuenta', 'misDatos', 'respaldo', 'respCorreoPedir', 'respCorreoConfirmar', 'respCorreoApagar', 'activarPlus', 'cambiarGiro', 'cambiarNegocio', 'cargarEjemplos',
   'contratoVer', 'contratoFirmar', 'diario', 'historial', 'guardarDistribucion', 'anularDistribucion', 'guardarSAR', 'libroSAR',
   'contabilidad', 'contabPlan', 'guardarCuenta', 'guardarMapeo', 'guardarAsiento', 'anularAsiento', 'cerrarPeriodo', 'guardarConcil'];
+// Lo que la sucursal no hace: es de la principal (proyectos, pedidos y tienda en línea)
+const SUC_NO = ['proyectos', 'proyecto', 'guardarProyecto', 'estadoProyecto', 'duplicarProyecto', 'gastoProyecto', 'anularGastoProyecto', 'productoProyecto', 'quitarProductoProyecto', 'proyectoAInventario',
+  'pedidos', 'estadoPedido', 'editarPedido', 'eliminarPedido', 'anticipoPedido', 'pedidoManual', 'pedidoNegocio', 'pedidoPago', 'tiendaVisitas', 'tiendaEnlace'];
 // Tiendas que salen en la tienda en línea: las activas menos las apagadas (si se apagaron todas, salen todas)
 function girosLinea_(cfg) {
   cfg = cfg || config_();
@@ -8540,13 +9049,14 @@ function modEnGiro_(k, g, cfg) {
   const mt = girosActivos_(cfg).length > 1 ? parseJ_(cfg.modTiendas, {}) || {} : {};
   return Array.isArray(mt[k]) ? mt[k].indexOf(g) >= 0 : cfg[k] === 'si';
 }
-function cajaPorTienda_() { return girosActivos_().length > 1 && config_().cajaTienda !== 'no'; }
+function cajaPorTienda_() { return tiendasAct_().length > 1 && (esSuc_() || config_().cajaTienda !== 'no'); } // cada sucursal siempre lleva su caja
 // Tienda de un movimiento: la que tiene anotada; si no, la de su giro (gastos) o la principal
 function tiendaDoc_(x, act) { if (x.sucursal && act.indexOf(x.sucursal) >= 0) return x.sucursal; if (x.giro && act.indexOf(x.giro) >= 0) return x.giro; return act[0]; }
 // Tienda de cada venta (por id): la anotada; en ventas anteriores, la sección que más vendió en ella
 function tiendasVentas_(ventas, det, act) {
   const sin = ventas.filter(v => !(v.sucursal && act.indexOf(v.sucursal) >= 0)), out = {};
   ventas.forEach(v => { if (v.sucursal && act.indexOf(v.sucursal) >= 0) out[v.id] = v.sucursal; });
+  if (sin.length && act[0] === 'P') { sin.forEach(v => { out[v.id] = 'P'; }); return out; } // con sucursales, lo que no tiene local es de la principal
   if (sin.length) {
     const ids = new Set(sin.map(v => v.id)), sp = seccionesDe_(sin, (det || rows_('VentaDetalle')).filter(x => ids.has(x.ventaId)), act, porId_(rows_('Productos')));
     sin.forEach(v => { const w = sp.peso[v.id] || {}, g = Object.keys(w).reduce((a, b) => !a || w[b] > w[a] ? b : a, ''); out[v.id] = act.indexOf(g) >= 0 ? g : act[0]; });
@@ -8560,16 +9070,18 @@ function girosPedido_(p, pm, act) {
 }
 // Resumen de cada tienda para la pantalla «¿A qué tienda entras?»
 function tiendas_(u) {
-  const act = girosActivos_(); if (act.length < 2) return { tiendas: [] };
+  const act = tiendasAct_(); if (act.length < 2) return { tiendas: [] };
+  const suc = esSuc_();
   const h = hoy_(), vent = ventanaMs_(), ventas = rowsDesde_('Ventas', vent).filter(v => !v.anulada && v.fecha.slice(0, 10) === h);
   const tv = tiendasVentas_(ventas, rowsDesde_('VentaDetalle', vent), act), pm = porId_(rows_('Productos')), cfg = config_(), porCaja = cajaPorTienda_();
   const ped = rows_('Pedidos').filter(p => p.estado === 'nuevo');
   const fija = tiendaAsignada_(u, act);
   const lista = act.filter(t => !fija || t === fija).map(t => {
     const vs = ventas.filter(v => tv[v.id] === t && (u.rol === 'admin' || v.usuarioId === u.id));
-    const o = { id: t, nombre: GIROS[t].n, hoy: r2_(vs.reduce((a, v) => a + v.total, 0)), n: vs.length, pedidos: ped.filter(p => girosPedido_(p, pm, act).indexOf(t) >= 0).length,
+    const o = suc ? { id: t, nombre: nomLocal_(t, cfg), hoy: r2_(vs.reduce((a, v) => a + v.total, 0)), n: vs.length, pedidos: t === 'P' ? ped.length : 0 }
+      : { id: t, nombre: GIROS[t].n, hoy: r2_(vs.reduce((a, v) => a + v.total, 0)), n: vs.length, pedidos: ped.filter(p => girosPedido_(p, pm, act).indexOf(t) >= 0).length,
       productos: rows_('Productos').filter(p => p.activo && giroDeProd_(p, act) === t).length };
-    if (porCaja && u.rol !== 'bodega') { const k = cajaCalc_(ventanaCaja_(t), t); o.caja = r2_((Number(cfg.fondoCaja) || 0) + k.ventas + k.cobros - k.gastos - k.pagos - k.compras); }
+    if (porCaja && u.rol !== 'bodega') { const k = cajaCalc_(ventanaCaja_(t), t); o.caja = r2_(fondoDe_(t) + k.ventas + k.cobros - k.gastos - k.pagos - k.compras); }
     return o;
   });
   return { tiendas: lista, asignada: fija, porCaja: porCaja };
