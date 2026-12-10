@@ -883,12 +883,31 @@ function RECORDATORIOS_(ids) {
       }
       if (negsRec && out.ok) { out.data.forEach(r => Cq.efectos.push({ push: { negocio: r.neg, tipo: r.tipo || 'resumen', titulo: r.titulo, cuerpo: r.cuerpo, vista: 'inicio', tag: r.tipo || 'resumen' } })); out = { ok: true, data: out.data.length }; }
       if (negsCor && out.ok) { out.data.forEach(r => Cq.efectos.push({ correo: { to: r.to, subject: r.subject, htmlBody: r.htmlBody, body: r.body, hojas: r.hojas, archivo: r.archivo } })); out = { ok: true, data: out.data.length }; }
-      if (!negsRec && !negsCor && db.push) avisosDe(ops, Rq, Cq).forEach(p => Cq.efectos.push({ push: p }));
-      // Avisar a los otros equipos del negocio que algo cambió (solo los nombres de las tablas)
-      const tocados = {};
-      ops.forEach(o => { if (o.n && o.n[0] !== '@') (tocados[o.n] = tocados[o.n] || new Set()).add(o.t); });
-      // Las lecturas (arranque, inicio, pendientes) a veces ordenan datos internos: eso no es un cambio para los otros equipos
-      if (db.push && ['bootstrap', 'inicio', 'pendientes', 'login'].indexOf(accion) < 0) Object.keys(tocados).forEach(neg => { const cn = canal(Rq, neg); if (cn) Cq.efectos.push({ rt: { canal: cn, t: [...tocados[neg]], dev: String(body.dev || '').slice(0, 16) } }); });
+      const avs = !negsRec && !negsCor && db.push ? avisosDe(ops, Rq, Cq) : [];
+      avs.forEach(p => Cq.efectos.push({ push: p }));
+      // Avisar a los otros equipos del negocio que algo cambió: los nombres de las tablas y, si son pocos, los códigos de los
+      // productos que cambiaron (p): así el teléfono baja solo esos productos y no todo el negocio
+      const tocados = {}, prods = {};
+      ops.forEach(o => {
+        if (!o.n || o.n[0] === '@') return;
+        (tocados[o.n] = tocados[o.n] || new Set()).add(o.t);
+        if (o.t !== 'Productos' && o.t !== 'ExistSuc') return;
+        const s = prods[o.n] || (prods[o.n] = new Set());
+        // ExistSuc: el id es «sucursal|producto»; sin id (borrar todo) no se sabe cuáles: el teléfono baja todo
+        const id = o.t === 'Productos' ? (o.k && o.k.id) : ((o.row && o.row.productoId) || String((o.k && o.k.id) || '').split('|').slice(1).join('|'));
+        if (id && s.size <= 100) s.add(String(id)); else s.add('*');
+      });
+      // Respuesta de Vic en soporte: el teléfono del negocio la ve al instante (antes la veía en la siguiente revisión)
+      avs.forEach(p => { if (p.tipo === 'soporte' && p.negocio && p.negocio !== '_panel') (tocados[p.negocio] = tocados[p.negocio] || new Set()).add('Soporte'); });
+      // Las lecturas (arranque, inicio, pendientes, parcial) a veces ordenan datos internos: eso no es un cambio para los otros equipos
+      if (db.push && ['bootstrap', 'inicio', 'pendientes', 'login', 'parcial'].indexOf(accion) < 0) Object.keys(tocados).forEach(neg => {
+        const cn = canal(Rq, neg); if (!cn) return;
+        const rt = { canal: cn, t: [...tocados[neg]], dev: String(body.dev || '').slice(0, 16) }, ps = prods[neg];
+        // Los códigos van como último elemento de «t» ({ p: [...] }): la función de Supabase reenvía «t» tal cual (no hace falta
+        // volver a publicarla) y las versiones viejas de la app lo toman como una tabla más y bajan todo, como antes
+        if (ps && !ps.has('*')) rt.t.push({ p: [...ps] });
+        Cq.efectos.push({ rt });
+      });
       if (accion === 'bootstrap' && out && out.ok && out.data && typeof out.data === 'object') { const neg = Cq.negActual(); if (neg && db.push) out.data.rt = canal(Rq, neg); }
       for (const e of Cq.efectos) {
         if (e.push) e.vapid = { pub: Rq.props.VAPID_PUBLICA || '', priv: Rq.props.VAPID_PRIVADA || '' };
