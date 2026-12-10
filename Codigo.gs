@@ -3423,14 +3423,16 @@ function panelBeta_(d) {
   return { todos: betaLista_(PropertiesService.getScriptProperties().getProperty('BETA_TODOS')), negocios: mRows_('Licencias').filter(l => betaLista_(l.beta).indexOf(k) >= 0).map(l => l.id) };
 }
 /* ---- Panel › Revisar Tiendas Catrachas: lo que Vic marca para el directorio (no cambia la tienda del negocio) ----
- * Licencias.catrachas = { o: 1 (oculta), d: 1 (destacada), x: [ids de productos ocultos] }. Lo lee directorio_tiendas2 (Supabase). */
+ * Licencias.catrachas = { o: 1 (oculta), d: 1 (destacada), x: [ids de productos ocultos], s: 1 (sin el enlace a Tiendas Catrachas
+ * al pie de su tienda) }. Lo lee directorio_tiendas2 (Supabase); «s» lo lee tiendaInfo_. */
 function panelTCMarcar_(d) {
   const l = licDe_(d.id), m = parseJ_(l.catrachas, {}) || {};
   if (d.d !== undefined) { if (d.d) m.d = 1; else delete m.d; }
   if (d.o !== undefined) { if (d.o) m.o = 1; else delete m.o; }
+  if (d.s !== undefined) { if (d.s) m.s = 1; else delete m.s; }
   if (d.x) { const id = String(d.x).slice(0, 40), x = Array.isArray(m.x) ? m.x.map(String) : []; m.x = x.indexOf(id) >= 0 ? x.filter(y => y !== id) : x.concat(id); if (!m.x.length) delete m.x; }
   mSet_('Licencias', l, { catrachas: Object.keys(m).length ? JSON.stringify(m) : '' });
-  return { destacada: m.d === 1, oculta: m.o === 1, ocultos: m.x || [] };
+  return { destacada: m.d === 1, oculta: m.o === 1, ocultos: m.x || [], sinEnlace: m.s === 1 };
 }
 /* ---- Panel › Cartera de licencias: los pagos programados pendientes de todos los clientes y los recibidos este mes ----
  * Lo que debe cada cliente en total (precio acordado o cuotas) ya viene en porCobrar. Sin colaboradores ni eliminados. */
@@ -7609,6 +7611,8 @@ function tiendaInfo_(d) {
   // Tiendas Catrachas (directorio público): el negocio lo encendió, tiene Plus (pagado o incluido en la prueba gratis) y ya creó productos propios (o les puso foto a los de ejemplo)
   R.negocio.dir = cfg.dirOn === 'si' && plus_() && rows_('Productos').some(p => p.activo && p.tienda && (!/^EJ\d/.test(String(p.codigo || '')) || p.foto))
     ? { ciudad: cfg.dirCiudad || '', frase: cfg.dirFrase || '' } : null;
+  // Vic le quitó desde el Panel el enlace «Descubre más tiendas hondureñas» al pie de su tienda (Licencias.catrachas.s)
+  if (MULTI_NEGOCIO && NEG && NEG.lic && (parseJ_(NEG.lic.catrachas, {}) || {}).s === 1) R.negocio.sinTC = true;
   return R;
 }
 
