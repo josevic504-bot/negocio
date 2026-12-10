@@ -3361,7 +3361,7 @@ ACC.cambiarNegocio = () => {
  * Con 2 o más giros, cada giro trabaja como una tienda. Al entrar se elige la tienda y la app muestra solo lo suyo:
  * Inicio, Vender, Productos, Pedidos, Ventas, Gastos, Compras, Caja y Reportes. El administrador también puede ver
  * «Todas las tiendas». Un usuario con tienda asignada entra directo a la suya y no puede cambiarla (el servidor lo cumple). */
-const TIENDA_ACC = new Set(['bootstrap', 'inicio', 'ventas', 'venta', 'gastos', 'guardarGasto', 'abono', 'compra', 'compras', 'pago', 'caja', 'cerrarCaja', 'abrirCaja', 'pedidos', 'pendientes',
+const TIENDA_ACC = new Set(['bootstrap', 'parcial', 'inicio', 'ventas', 'venta', 'gastos', 'guardarGasto', 'abono', 'compra', 'compras', 'pago', 'caja', 'cerrarCaja', 'abrirCaja', 'pedidos', 'pendientes',
   'ordenGuardar', 'agendaGuardar', 'gastoProyecto', 'anticipoPedido', 'proyectoAInventario']); // también anticipos y gastos de proyecto: entran o salen de la caja de la tienda
 // Sucursales (función en prueba): un negocio de un giro con sucursales trabaja por locales ('P' = principal, 'S1'… = sucursales)
 const modoSuc = () => !!(S.user && S.config) && beta('sucursales') && girosOn().length === 1 && (S.sucursales || []).length > 1;
@@ -3524,14 +3524,18 @@ async function detectarModo() {
   try { const r = await api('info', {}, true); S.multi = !!r.multi; LS.set('multi', S.multi ? '1' : '0'); } catch (e) {}
 }
 
-/* Revisa si llegaron pedidos en línea nuevos (cada minuto) */
+/* Revisa si llegaron pedidos en línea, mensajes o respuestas de soporte nuevos.
+   Con el aviso al instante conectado (Supabase Realtime) los pedidos y mensajes llegan solos: la revisión queda de respaldo cada
+   5 minutos. Si el aviso se desconecta, revisa cada 30 segundos como antes. En segundo plano, cada 5 minutos y solo con avisos activados. */
 let vigilando = null, revisarPend = null;
 function vigilarPedidos() {
   if (vigilando || !puede('admin', 'cajero')) return;
-  let ultOculto = 0;
-  const revisar = async () => {
+  let ultOculto = 0, ultRev = 0;
+  const revisar = async forzar => {
     if (!S.user || !puede('admin', 'cajero')) return;
-    if (document.hidden) { if (!avisosOn() || Date.now() - ultOculto < 110000) return; ultOculto = Date.now(); } // en segundo plano revisa cada 2 min, solo si hay avisos activados
+    if (document.hidden) { if (!avisosOn() || Date.now() - ultOculto < 290000) return; ultOculto = Date.now(); }
+    else if (forzar !== true && rtVivo() && Date.now() - ultRev < 290000) return;
+    ultRev = Date.now();
     try {
       const r = await api('pendientes', {}, true);
       if (r.avisos) avisosDelDia(r.avisos);
@@ -3544,8 +3548,8 @@ function vigilarPedidos() {
       if (S.pedidosNuevos !== antes || S.chatsNuevos !== antesM || S.soporteNuevos !== antesS) { pintarHeader(); pintarNav(); }
     } catch (e) {}
   };
-  revisarPend = revisar;
-  revisar();
+  revisarPend = () => revisar(true);
+  revisar(true);
   vigilando = setInterval(revisar, 30000);
 }
 /* ===================== AVISOS EN EL TELÉFONO ===================== */
@@ -3645,49 +3649,97 @@ ACC.panelAvisosActivar = async () => {
 
 /* Cambios al instante: cuando otro equipo del mismo negocio guarda algo, este se entera en segundos (Supabase Realtime).
    El canal solo dice QUÉ cambió (nombres de tablas); los datos se piden al servidor como siempre. */
-const RT = { ws: null, canal: '', ref: 0, hb: null, timer: null, intentos: 0, tRec: null, tablas: new Set() };
+const RT = { ws: null, canal: '', ref: 0, hb: null, timer: null, intentos: 0, tRec: null, tablas: new Set(), ids: new Set(), idsTodos: false, pendiente: false, reconectar: false };
 function rtConectar(canal) {
   if (!srvSB() || !canal || !('WebSocket' in window) || S.enTienda) return;
   if (RT.canal === canal && RT.ws && RT.ws.readyState <= 1) return;
-  rtCerrar(); RT.canal = canal;
+  const rec = RT.reconectar; rtCerrar(); RT.canal = canal; RT.reconectar = rec; // al reconectar se conserva la marca de «se cayó»
   let ws;
   try { ws = RT.ws = new WebSocket(SB.url.replace('https', 'wss') + '/realtime/v1/websocket?apikey=' + SB.key + '&vsn=1.0.0'); } catch (e) { return; }
   const env = (topic, event, payload) => { try { ws.send(JSON.stringify({ topic, event, payload, ref: String(++RT.ref) })); } catch (e) {} };
-  ws.onopen = () => { RT.intentos = 0; env('realtime:' + canal, 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false } }); RT.hb = setInterval(() => env('phoenix', 'heartbeat', {}), 25000); };
+  ws.onopen = () => {
+    RT.intentos = 0; env('realtime:' + canal, 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false } }); RT.hb = setInterval(() => env('phoenix', 'heartbeat', {}), 25000);
+    // Volvió a conectar después de caerse: pudo perderse algún aviso, así que se baja todo una vez y se revisan los pedidos
+    if (RT.reconectar && S.user) { RT.reconectar = false; rtTodo(); if (revisarPend) revisarPend(); }
+  };
   ws.onmessage = m => { let j; try { j = JSON.parse(m.data); } catch (e) { return; } if (j.event === 'broadcast' && j.payload && j.payload.event === 'cambio') rtCambio(j.payload.payload || {}); };
   ws.onclose = () => {
-    clearInterval(RT.hb); if (RT.ws !== ws) return; RT.ws = null;
+    clearInterval(RT.hb); if (RT.ws !== ws) return; RT.ws = null; RT.reconectar = true;
     const t = Math.min(60000, 2000 * Math.pow(2, RT.intentos++));
     RT.timer = setTimeout(() => { if (RT.canal === canal && S.user) { RT.canal = ''; rtConectar(canal); } }, t);
   };
 }
-function rtCerrar() { clearTimeout(RT.timer); clearInterval(RT.hb); const w = RT.ws; RT.ws = null; RT.canal = ''; if (w) { try { w.close(); } catch (e) {} } }
+function rtCerrar() { clearTimeout(RT.timer); clearInterval(RT.hb); const w = RT.ws; RT.ws = null; RT.canal = ''; RT.reconectar = false; if (w) { try { w.close(); } catch (e) {} } }
+/* Qué baja el teléfono cuando otro equipo cambia algo (para gastar menos llamadas y datos):
+   · tablas que el teléfono no guarda (RT_FUERA): nada, solo se marcan para la próxima vez que se abra esa pantalla;
+   · productos, clientes, proveedores o categorías de gastos (RT_PARTE): solo eso, con la acción «parcial»;
+   · cualquier otra (ajustes, usuarios o una tabla nueva): todo el negocio, como antes.
+   Con la app en segundo plano no baja nada: se pone al día una sola vez al volver. */
+const RT_PARTE = { Productos: 'p', ExistSuc: 'p', Clientes: 'c', Ventas: 'c', Abonos: 'c', Proveedores: 'v', Compras: 'v', Pagos: 'v', Gastos: 'g' };
+const RT_FUERA = new Set(['VentaDetalle', 'CompraDetalle', 'Inventario', 'Cierres', 'Distribuciones', 'Pedidos', 'Chats', 'Mensajes', 'MesaCuentas', 'Comandas',
+  'Agenda', 'Ordenes', 'Mascotas', 'Consultas', 'Vacunas', 'Cotizaciones', 'Suscripciones', 'Cuentas', 'Proyectos', 'ProyectoGastos', 'ProyectoProductos',
+  'Lavadores', 'LavMovs', 'Asistencia', 'Traslados', 'AbonosSuc', 'PlanCuentas', 'Asientos', 'Conciliacion', 'Respaldos', 'RespaldoDatos', 'Soporte']);
+const rtVivo = () => !!(RT.ws && RT.ws.readyState === 1);
 function rtCambio(p) {
   if (!S.user || p.dev === DEV_ID) return;
-  const t = Array.isArray(p.t) ? p.t : [];
-  if (t.some(x => ['Pedidos', 'Chats', 'Mensajes'].includes(x)) && revisarPend) revisarPend();
-  if (!t.some(x => !['Chats', 'Mensajes'].includes(x))) return;
+  const lista = Array.isArray(p.t) ? p.t : [], t = lista.filter(x => typeof x === 'string');
+  const prods = (lista.find(x => x && typeof x === 'object' && Array.isArray(x.p)) || {}).p; // códigos de los productos que cambiaron (si son pocos)
+  if (t.some(x => ['Pedidos', 'Chats', 'Mensajes', 'Soporte'].includes(x)) && revisarPend) revisarPend();
+  if (!t.some(x => !['Chats', 'Mensajes', 'Soporte'].includes(x))) return;
   if ((t.includes('MesaCuentas') || t.includes('Comandas')) && S.vista === 'mesas') { clearTimeout(RT.tMesas); RT.tMesas = setTimeout(() => R.mesas(true), 400); }
   if ((t.includes('Comandas') || t.includes('MesaCuentas')) && S.vista === 'cocina') { clearTimeout(RT.tCoc); RT.tCoc = setTimeout(() => R.cocina(true), 300); }
   if (t.every(x => x === 'MesaCuentas' || x === 'Comandas')) return; // las mesas se actualizan solas: no hace falta recargar todo
   t.forEach(x => RT.tablas.add(x));
+  if (t.some(x => RT_PARTE[x] === 'p')) { if (Array.isArray(prods)) prods.forEach(id => RT.ids.add(String(id))); else RT.idsTodos = true; }
+  if (document.hidden) { RT.pendiente = true; return; } // en segundo plano no baja nada: se pone al día al volver a la app
   // Se juntan los cambios de un par de segundos y se actualiza una sola vez
   clearTimeout(RT.tRec);
-  RT.tRec = setTimeout(async () => {
-    const tb = RT.tablas; RT.tablas = new Set();
-    S.inicioT = 0;
-    if (tb.has('Ventas')) S.ventasL = null;
-    if (tb.has('Gastos')) S.gastosL = null;
-    if (tb.has('Compras')) S.comprasL = null;
-    if (tb.has('Pedidos')) S.pedidosL = null;
-    try { await recargar(true); } catch (e) { return; }
-    // Solo se vuelve a pintar si no está escribiendo ni tiene una ventana abierta
-    const a = document.activeElement, escribiendo = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-    if (PILA.length || escribiendo || document.hidden) return;
-    if (['productos', 'clientes', 'proveedores'].includes(S.vista)) render();
-    else if (S.vista === 'inicio') R.inicio();
-    else if (S.vista === 'pedidos' && tb.has('Pedidos') && R.pedidos) R.pedidos();
-  }, 1500);
+  RT.tRec = setTimeout(rtPonerseAlDia, 1500);
+}
+async function rtPonerseAlDia() {
+  const tb = RT.tablas, ids = RT.ids, todos = RT.idsTodos;
+  RT.tablas = new Set(); RT.ids = new Set(); RT.idsTodos = false; RT.pendiente = false;
+  if (!tb.size) return;
+  S.inicioT = 0;
+  if (tb.has('Ventas')) S.ventasL = null;
+  if (tb.has('Gastos')) S.gastosL = null;
+  if (tb.has('Compras')) S.comprasL = null;
+  if (tb.has('Pedidos')) S.pedidosL = null;
+  const otras = [...tb].filter(x => !RT_FUERA.has(x) && !RT_PARTE[x]);
+  try {
+    if (otras.length || todos) await recargar(true);
+    else {
+      const q = {}, k = new Set([...tb].map(x => RT_PARTE[x]).filter(Boolean));
+      if (ids.size) q.p = [...ids];
+      if (k.has('c')) q.c = 1; if (k.has('v')) q.v = 1; if (k.has('g')) q.g = 1;
+      if (Object.keys(q).length) await recargarParte(q);
+    }
+  } catch (e) { return; }
+  // Solo se vuelve a pintar si no está escribiendo ni tiene una ventana abierta
+  const a = document.activeElement, escribiendo = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+  if (PILA.length || escribiendo || document.hidden) return;
+  if (['productos', 'clientes', 'proveedores'].includes(S.vista)) render();
+  else if (S.vista === 'inicio') R.inicio();
+  else if (S.vista === 'pedidos' && tb.has('Pedidos') && R.pedidos) R.pedidos();
+}
+// Baja solo lo indicado y lo junta con lo que ya tiene el teléfono; si el servidor no lo entiende (versión vieja), baja todo
+async function recargarParte(q) {
+  let d;
+  try { d = await api('parcial', q, true); } catch (e) { return recargar(true); }
+  if (!d || typeof d !== 'object') return recargar(true);
+  if (Array.isArray(d.productos) && Array.isArray(d.ids)) {
+    const nuevos = new Map(d.productos.map(p => [String(p.id), p])), pedidos = new Set(d.ids.map(String));
+    // Los pedidos que ya no vinieron se borraron (o dejaron de verse en este local); los que no estaban, se agregan
+    const l = (S.productos || []).filter(p => !pedidos.has(String(p.id)) || nuevos.has(String(p.id))).map(p => nuevos.get(String(p.id)) || p);
+    const ya = new Set(l.map(p => String(p.id)));
+    nuevos.forEach((p, id) => { if (!ya.has(id)) l.push(p); });
+    S.productos = l;
+  }
+  if (Array.isArray(d.clientes)) S.clientes = d.clientes;
+  if (Array.isArray(d.proveedores)) S.proveedores = d.proveedores;
+  if (Array.isArray(d.gastoCats)) S.gastoCats = d.gastoCats;
+  if (colaV().length) ajustarPorCola();
+  guardarCache();
 }
 ACC.avisosCerrar = () => { LS.set('avisosOferta', 'no'); R.inicio(); };
 function avisosAjustesHTML() {
@@ -3700,7 +3752,17 @@ function avisosAjustesHTML() {
       : denegado ? `<div class="aviso warn sm">${ic('alert', 18)}<div>El navegador tiene bloqueadas las notificaciones para este sitio. Actívalas en los ajustes del navegador (candado junto a la dirección) y vuelve aquí.</div></div>`
       : `<button class="btn pri" data-a="avisosActivar">${ic('bell', 18)} Activar avisos en este equipo</button>`}`;
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.user && !S.enTienda) { recargar(true).then(() => { if (['productos', 'clientes', 'proveedores'].includes(S.vista) && !PILA.length) render(); }).catch(() => {}); } });
+// Al volver a la app: con el aviso al instante conectado todo el rato solo se baja lo que cambió mientras estaba en segundo plano
+// (o nada). Sin aviso, o tras más de 30 minutos fuera, se baja todo como antes. Si el aviso se cayó, al reconectar se baja todo (rtConectar).
+let ocultoDesde = 0;
+const rtTodo = () => { RT.tablas = new Set(); RT.ids = new Set(); RT.idsTodos = false; RT.pendiente = false; clearTimeout(RT.tRec);
+  return recargar(true).then(() => { if (['productos', 'clientes', 'proveedores'].includes(S.vista) && !PILA.length) render(); }).catch(() => {}); };
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { ocultoDesde = Date.now(); return; }
+  if (!S.user || S.enTienda) return;
+  if (!rtVivo() || (ocultoDesde && Date.now() - ocultoDesde > 30 * 60000)) { rtTodo(); if (revisarPend) revisarPend(); return; }
+  if (RT.pendiente) { clearTimeout(RT.tRec); rtPonerseAlDia(); }
+});
 
 
 /* ===================== SOPORTE: contactar al administrador ===================== */

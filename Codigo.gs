@@ -396,6 +396,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'logout':          CacheService.getScriptCache().remove('S_' + req.token); return true;
     case 'encuesta':        return lock_(() => encuestaGuardar_(u, d));
     case 'bootstrap':       if (d) d._dev = String(req.dev || '').replace(/[^a-z0-9]/gi, '').slice(0, 16); return bootstrap_(u, d);
+    case 'parcial':         return parcial_(u, d);
     case 'inicio':          return inicio_(u, d);
     case 'tiendas':         return tiendas_(u);
     case 'guardarSucursales': return lock_(() => guardarSucursales_(u, d));
@@ -1411,6 +1412,22 @@ function saldosProveedores_() {
   const m = {};
   rows_('Compras').forEach(c => { if (!c.anulada && c.saldo > 0.004 && c.proveedorId && enLocal_(c)) m[c.proveedorId] = r2_((m[c.proveedorId] || 0) + c.saldo); });
   return m;
+}
+
+// Solo lo que cambió en otro equipo del negocio (aviso al instante): los productos indicados (p), los clientes con su saldo (c),
+// los proveedores con su saldo (v) y las categorías de gastos (g). Mismas reglas por rol y por local que bootstrap_, pero
+// sin bajar todo el negocio: con 1,300 productos son unos KB en vez de ~600 KB.
+function parcial_(u, d) {
+  d = d || {};
+  const r = {};
+  if (Array.isArray(d.p)) {
+    const ids = d.p.slice(0, 200).map(String), q = new Set(ids);
+    r.ids = ids; r.productos = rows_('Productos').filter(p => q.has(String(p.id)));
+  }
+  if (d.c && ['bodega', 'mesero', 'cocina'].indexOf(u.rol) < 0) { const sc = saldosClientes_(); r.clientes = rows_('Clientes').map(c => { c.saldo = sc[c.id] || 0; return c; }); }
+  if (d.v && ['cajero', 'mesero', 'cocina'].indexOf(u.rol) < 0) { const sp = saldosProveedores_(); r.proveedores = rows_('Proveedores').map(p => { p.saldo = sp[p.id] || 0; return p; }); }
+  if (d.g && ['admin', 'cajero'].indexOf(u.rol) >= 0) r.gastoCats = catalogoGastos_();
+  return r;
 }
 
 function bootstrap_(u, d) {
