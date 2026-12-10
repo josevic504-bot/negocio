@@ -2448,6 +2448,7 @@ setInterval(() => {
 function manejarError(m) {
   m = String(m || 'Error');
   if (m.indexOf('PRUEBA_VENCIDA|') === 0) { let info = {}; try { info = JSON.parse(m.slice(15)); } catch (e) {} if (!S.enTienda && !S.sinPausa) mostrarVencida(info); throw new Error(info.tipo === 'pago' ? 'El programa está en pausa por un pago pendiente' : info.tipo === 'bloqueada' ? 'El acceso está pausado' : 'Tu período de prueba terminó'); }
+  if (m.indexOf('SESION_EQUIPO|') === 0) { LS.set('avisoEquipo', String(parseInt(m.slice(14), 10) || 2)); LS.set('cuenta', 'ing'); S.lmodo = 'ing'; if (!S.enTienda && !S.vencidaVista) salir(true); throw new Error('Se cerró la sesión en este equipo: tu cuenta se abrió en otro.'); } // límite de equipos a la vez
   if (m === 'SESION') { if (!S.enTienda && !S.vencidaVista) salir(true); throw new Error('Tu sesión expiró. Ingresa de nuevo.'); } // con la pantalla de pausa a la vista, no se cambia por la de ingreso
   if (m === 'PANEL') { if (S.enPanel) { cerrarHojas(); panelLogin(); } throw new Error('Tu sesión del panel expiró. Entra de nuevo.'); }
   if (m.indexOf('Acción no válida') === 0) throw new Error('Esta función necesita la versión nueva del servidor. Escríbenos por WhatsApp al +504 3313-0265 para activarla.');
@@ -3151,7 +3152,7 @@ function pintarLogin() {
         <div class="f2"><label class="fld"><span>Tu WhatsApp</span><input id="r-wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="9876-5432" required></label>
         <label class="fld"><span>Crea un PIN (4 a 6 números)</span>${pw('id="r-pin" inputmode="numeric" maxlength="6" autocomplete="new-password" required')}</label></div>
         <button class="btn pri big" type="submit" id="r-btn">Comenzar prueba gratis</button><div class="lg-err" id="r-err"></div><button type="button" class="in-link" data-a="introVer">${ic('help', 15)} Ver introducción del programa</button>${DEMO.on ? '' : `<button type="button" class="in-link" data-a="verDemo">${ic('eye', 15)} Verlo por dentro sin registrarme</button>`}</form>`
-    : `<h3 class="lg-t">${nombre ? 'Hola de nuevo' : 'Ingresar'}</h3>
+    : `<h3 class="lg-t">${nombre ? 'Hola de nuevo' : 'Ingresar'}</h3>${(() => { const n = LS.get('avisoEquipo', ''); return n ? `<div class="aviso warn" id="lg-equipo" style="margin:0 0 14px;text-align:left"><span style="font-size:20px">📱</span><div><b>Se cerró la sesión en este equipo</b><small>Tu cuenta se abrió en otro teléfono o computadora. Tu plan permite ${esc(n)} ${n === '1' ? 'equipo' : 'equipos'} a la vez y este era el que llevaba más tiempo sin abrir el programa. Entra con tu PIN para usarlo aquí (se cerrará el que lleve más tiempo sin usarse).</small></div></div>` : ''; })()}
       <form id="f-log" autocomplete="on">
         ${multi ? `<label class="fld"><span>Tu WhatsApp</span><input id="l-user" type="tel" inputmode="tel" autocomplete="tel" placeholder="9876-5432" required></label>
         <label class="fld"><span>PIN</span>${pw('id="l-pass" inputmode="numeric" maxlength="6" autocomplete="current-password" required')}</label>`
@@ -3315,7 +3316,7 @@ async function ingresar(ev) {
   } catch (e) { const el = $('#l-err'); if (el) el.textContent = e.message; }
 }
 async function entrarCon(r) {
-  S.token = r.token; LS.set(tokenKey(), r.token); LS.set('cuenta', 'ing'); if (!DEMO.on) mvMarca('mv_cliente');
+  S.token = r.token; LS.set(tokenKey(), r.token); LS.set('cuenta', 'ing'); LS.del('avisoEquipo'); if (!DEMO.on) mvMarca('mv_cliente');
   limpiarSesion();
   await arrancar();
 }
@@ -3447,7 +3448,7 @@ async function registrarse(ev) {
     if (btn) { btn.disabled = true; btn.textContent = 'Creando tu negocio… (puede tardar un minuto)'; }
     const r = await api('registrar', { negocio: $('#r-neg').value.trim(), giro: $('#r-giro').value, ciudad: $('#r-ciu') ? $('#r-ciu').value.trim() : '', nombre: $('#r-nom').value.trim(), whatsapp: $('#r-wa').value, pin, origen: miOrigen(),
       taller: $('#r-giro').value === 'repuestos' && $('input[name="r-tal"]:checked') ? $('input[name="r-tal"]:checked').value : '' });
-    S.token = r.token; LS.set(tokenKey(), r.token); LS.set('cuenta', 'ing'); if (!DEMO.on) mvMarca('mv_cliente');
+    S.token = r.token; LS.set(tokenKey(), r.token); LS.set('cuenta', 'ing'); LS.del('avisoEquipo'); if (!DEMO.on) mvMarca('mv_cliente');
     limpiarSesion();
     await arrancar();
     toast(promoPrueba() ? '¡Bienvenido! Tu prueba gratis dura ' + promoPrueba() : '¡Bienvenido! Tu prueba de ' + DIAS_PRUEBA_REG + ' días ya comenzó', 'ok', 5000);
@@ -3477,7 +3478,7 @@ ACC.demoEjemplo = async el => {
       demoGuardar();
       }
     } finally { S.sinPausa = false; }
-    S.token = r.token; LS.set(tokenKey(), r.token); LS.set('cuenta', 'ing'); if (!DEMO.on) mvMarca('mv_cliente');
+    S.token = r.token; LS.set(tokenKey(), r.token); LS.set('cuenta', 'ing'); LS.del('avisoEquipo'); if (!DEMO.on) mvMarca('mv_cliente');
     limpiarSesion();
     await arrancar();
     toast('Negocio de ejemplo listo · usuario 9876-0000 · PIN 1234', 'ok', 6000);
@@ -6053,6 +6054,15 @@ document.addEventListener('change', async e => {
   try { const r = await api('panelBeta', { clave: c.dataset.beta, id: c.dataset.neg, on: c.checked }); betaAplicar(c.dataset.beta, r); toast(c.checked ? 'Encendida para este negocio' : 'Apagada para este negocio', 'ok'); }
   catch (x) { c.checked = !c.checked; err(x); }
 });
+// Ficha › «Dónde lo usa»: cuántos equipos puede tener abiertos a la vez (1 a 20)
+ACC.pMaxEq = async el => {
+  const n = P.fichaN && P.fichaN.id === el.dataset.neg ? P.fichaN : (((P.d && P.d.negocios) || []).find(x => x.id === el.dataset.neg) || {}), v = Math.max(1, Math.min(20, (n.maxEquipos || 2) + Number(el.dataset.d)));
+  if (v === (n.maxEquipos || 2)) return;
+  try { const r = await api('panelMaxEquipos', { id: el.dataset.neg, n: v }); n.maxEquipos = r.maxEquipos; ((P.d && P.d.negocios) || []).forEach(x => { if (x.id === el.dataset.neg) x.maxEquipos = r.maxEquipos; });
+    const b = document.getElementById('pme-' + el.dataset.neg); if (b) b.textContent = r.maxEquipos;
+    const t = document.getElementById('pme-t-' + el.dataset.neg); if (t) t.textContent = 'Abiertos ahora: ' + Math.min((n.eqAbiertos || []).length, r.maxEquipos) + ' de ' + r.maxEquipos + ' · al entrar uno nuevo se cierra el que lleva más tiempo sin usarse';
+    toast('Puede tener ' + r.maxEquipos + (r.maxEquipos === 1 ? ' equipo' : ' equipos') + ' a la vez', 'ok'); } catch (x) { err(x); }
+};
 ACC.pMaxSuc = async el => {
   const n = ((P.d && P.d.negocios) || []).find(x => x.id === el.dataset.neg) || {}, v = Math.max(0, Math.min(50, (n.maxSuc === undefined ? 1 : n.maxSuc) + Number(el.dataset.d)));
   try { const r = await api('panelMaxSuc', { id: el.dataset.neg, n: v }); n.maxSuc = r.maxSuc; const b = document.getElementById('pmx-' + el.dataset.neg); if (b) b.textContent = r.maxSuc; toast('Puede tener ' + r.maxSuc + (r.maxSuc === 1 ? ' sucursal' : ' sucursales'), 'ok'); } catch (x) { err(x); }
@@ -6309,8 +6319,12 @@ const ROL_T = { admin: 'administrador', cajero: 'cajero', bodega: 'bodega', mese
 function panelEquipos(n) {
   const l = n.equipos || []; if (!l.length) return '';
   const solo = l.every(e => e.o === 'play'), vistos = {};
-  return `<div class="sec-t"><h3>Dónde lo usa</h3></div><div class="list">${l.map(e => { const x = INS_P[e.o] || ['', '•', '#888', '#eee', e.o]; const t = String(e.t || ''), dia = t.slice(0, 10);
-    return `<div class="li"><div class="av" style="background:${x[2]};color:#fff;font-size:17px">${x[1]}</div><div class="tx"><b>${esc(x[4])}</b><small>${[e.so, e.n ? e.n + (ROL_T[e.r] ? ' (' + ROL_T[e.r] + ')' : '') : ''].filter(Boolean).map(esc).join(' · ')}</small>${e.u && !vistos[e.u] && (vistos[e.u] = 1) ? `<div style="margin-top:6px"><button type="button" class="btn sm" data-a="panelCerrarSes" data-id="${esc(n.id)}" data-uid="${esc(e.u)}" data-nom="${esc((e.n || 'usuario') + (ROL_T[e.r] ? ' (' + ROL_T[e.r] + ')' : ''))}" data-rol="${esc(e.r || '')}" style="color:var(--bad)">${ic('logout', 14)} Cerrar su sesión</button></div>` : ''}</div><small style="color:var(--mut);text-align:right;white-space:nowrap">${dia === hoy() ? 'hoy<br>' + esc(fHora(t.replace(' ', 'T'))) : esc(cuandoP(t))}</small></div>`; }).join('')}</div>
+  // Equipos a la vez (límite por negocio, 2 si no se ha decidido): cuántos hay abiertos y cuál se cerró solo
+  const abiertos = n.eqAbiertos || [], cerrados = n.eqCerrados || [], max = n.maxEquipos || 2;
+  // va al inicio de la línea chica (el nombre del equipo se corta con «…» si es largo y la marca no se vería)
+  const marca = d => abiertos.indexOf(d) >= 0 ? '<span style="color:var(--ok,#15803d);font-weight:600">● Abierto</span> · ' : cerrados.indexOf(d) >= 0 ? '<span style="color:#888;font-weight:600">○ Se cerró solo</span> · ' : '';
+  return `<div class="sec-t"><h3>Dónde lo usa</h3></div><div class="list"><div class="li" style="background:rgba(107,20,55,.05)"><div class="av t-morado" style="font-size:18px">📱</div><div class="tx"><b>Equipos a la vez</b><small id="pme-t-${esc(n.id)}">Abiertos ahora: ${Math.min(abiertos.length, max)} de ${max} · al entrar uno nuevo se cierra el que lleva más tiempo sin usarse</small></div><div class="qty"><button type="button" data-a="pMaxEq" data-neg="${esc(n.id)}" data-d="-1" aria-label="Menos">−</button><b class="n" id="pme-${esc(n.id)}">${max}</b><button type="button" data-a="pMaxEq" data-neg="${esc(n.id)}" data-d="1" aria-label="Más">+</button></div></div>${l.map(e => { const x = INS_P[e.o] || ['', '•', '#888', '#eee', e.o]; const t = String(e.t || ''), dia = t.slice(0, 10);
+    return `<div class="li"><div class="av" style="background:${x[2]};color:#fff;font-size:17px">${x[1]}</div><div class="tx"><b>${esc(x[4])}</b><small>${marca(e.d)}${[e.so, e.n ? e.n + (ROL_T[e.r] ? ' (' + ROL_T[e.r] + ')' : '') : ''].filter(Boolean).map(esc).join(' · ')}</small>${e.u && !vistos[e.u] && (vistos[e.u] = 1) ? `<div style="margin-top:6px"><button type="button" class="btn sm" data-a="panelCerrarSes" data-id="${esc(n.id)}" data-uid="${esc(e.u)}" data-nom="${esc((e.n || 'usuario') + (ROL_T[e.r] ? ' (' + ROL_T[e.r] + ')' : ''))}" data-rol="${esc(e.r || '')}" style="color:var(--bad)">${ic('logout', 14)} Cerrar su sesión</button></div>` : ''}</div><small style="color:var(--mut);text-align:right;white-space:nowrap">${dia === hoy() ? 'hoy<br>' + esc(fHora(t.replace(' ', 'T'))) : esc(cuandoP(t))}</small></div>`; }).join('')}</div>
     ${solo ? `<div class="aviso" style="margin-top:10px">${ic('info', 20)}<div><b>Solo usa la app de Play Store</b><small>Dentro de esa app no ve botones para comprar ni pagar la licencia. Cóbrale por WhatsApp y actívala desde aquí.</small></div></div>` : ''}
     <button type="button" class="btn" data-a="panelCerrarSes" data-id="${esc(n.id)}" data-nom="${esc(n.negocio)}" style="width:100%;margin-top:10px;color:var(--bad);border-color:rgba(220,38,38,.35)">${ic('lock', 16)} Cerrar sesión en todos sus equipos</button>
     <small class="hint">Se anota solo cada vez que alguien del negocio abre el programa. Si un equipo lleva 30 días sin abrirlo, se quita de la lista. Cerrar la sesión sirve si perdió un teléfono o despidió a alguien: tendrán que volver a entrar con su PIN.</small>`;

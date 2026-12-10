@@ -38,7 +38,7 @@ const DIAS_FOTO = 90;               // las fotos de productos agotados y sin mov
  */
 
 const SCHEMA_M = {
-  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta','sesiones','respCorreo','respUltimo','maxSuc'],
+  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta','sesiones','respCorreo','respUltimo','maxSuc','maxEquipos'],
   Accesos:     ['whatsapp','negocioId','usuarioId','activo'],
   // Panel Molina (súper admin): soporte, seguimiento y pagos de licencias
   Soporte:     ['id','negocioId','negocio','dueno','whatsapp','motivo','modulo','estado','version','diaPrueba','ultimo','ultimoTexto','deCliente','sinLeerAdm','sinLeerCli','creado'],
@@ -367,7 +367,7 @@ function route_(req) {
   // Panel Molina (súper admin)
   if (a === 'panelLogin') return panelLogin_(d, ipDe_(req));
   if (a.indexOf('panel') === 0) { panelAuth_(req); if (a === 'panelSalir') d._tok = String(req.panel || ''); return PANEL_LECTURA.indexOf(a) >= 0 ? rutaPanel_(a, d) : lock_(() => rutaPanel_(a, d)); }
-  const u = auth_(req.token);
+  const u = auth_(req.token, req.dev);
   const enc = encargado_(u), suc = esSuc_();
   if (suc) { SUC_REQ = true; if (SOLO_DUENO.indexOf(a) < 0) { LOC = tiendaReq_(u, d); LOC_STOCK = /^S/.test(LOC) ? LOC : ''; LOC_CLI = LOC; LOC_VER = LOC_STOCK && tiendaAsignada_(u, tiendasAct_()) === LOC_STOCK ? LOC_STOCK : ''; } } // lo de todo el negocio (respaldo, limpieza…) no depende del local elegido
   if (LOC_VER && SUC_NO.indexOf(a) >= 0) throw new Error('Esto lo maneja la principal'); // la sucursal no hace lo de la principal (proyectos, pedidos en línea, crear productos)
@@ -393,7 +393,7 @@ function sinCostos_(x) {
 
 function rutaUsuario_(a, u, d, req) {
   switch (a) {
-    case 'logout':          CacheService.getScriptCache().remove('S_' + req.token); return true;
+    case 'logout':          CacheService.getScriptCache().remove('S_' + req.token); try { equipoSale_(req.dev); } catch (e) {} return true;
     case 'encuesta':        return lock_(() => encuestaGuardar_(u, d));
     case 'bootstrap':       if (d) d._dev = String(req.dev || '').replace(/[^a-z0-9]/gi, '').slice(0, 16); return bootstrap_(u, d);
     case 'parcial':         return parcial_(u, d);
@@ -895,7 +895,7 @@ function login_(d) {
   return { token: nuevoToken_(u.id + '|' + String(u.salt).slice(0, 8)), usuario: publico_(u) };
 }
 
-function auth_(token) {
+function auth_(token, dev) {
   if (!token) throw new Error('SESION');
   const c = CacheService.getScriptCache();
   const val = c.get('S_' + token);
@@ -911,6 +911,7 @@ function auth_(token) {
     }
     setNegocio_(lic); uid = p[1]; firma = p[2]; SOLO_VER = p[3] === 'ver';
     if (!SOLO_VER && (p[4] || '0.0') !== genSes_(lic, uid)) throw new Error('SESION'); // Vic cerró sus sesiones desde el Panel
+    if (!SOLO_VER) equipoVigente_(lic, dev, p[5]); // este equipo se cerró solo porque el negocio entró desde más equipos de los permitidos
     bloquearSiVence_();
   }
   const u = rows_('Usuarios').find(x => x.id === uid);
@@ -922,7 +923,7 @@ function auth_(token) {
 
 function nuevoToken_(valor) {
   // Sesión de un negocio (código|usuario|firma): lleva la generación de sesiones (para que el Panel pueda cerrarlas)
-  if (MULTI_NEGOCIO && String(valor).split('|').length === 3) { try { const q = String(valor).split('|'), l = negocioPorId_(q[0]); if (l) valor = valor + '||' + genSes_(l, q[1]); } catch (e) {} }
+  if (MULTI_NEGOCIO && String(valor).split('|').length === 3) { try { const q = String(valor).split('|'), l = negocioPorId_(q[0]); if (l) valor = valor + '||' + genSes_(l, q[1]) + '|' + Date.now().toString(36); } catch (e) {} }
   const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   CacheService.getScriptCache().put('S_' + token, valor, SESION_SEG);
   return token;
@@ -1459,7 +1460,7 @@ function bootstrap_(u, d) {
   };
   if (u.rol === 'admin' || u.rol === 'bodega') { const hc = parseJ_(r.config.sysConteos, []); r.ultimoConteo = Array.isArray(hc) && hc[0] ? hc[0] : null; } // para el botón «Contar inventario»
   sinInternos_(r.config);
-  if (MULTI_NEGOCIO && NEG) { try { const dsf = licDesfase_(r.config), upd = Object.assign({ ultimaConexion: ahora_().replace('T', ' ') }, dsf); if (d && d.app) upd.version = String(d.app).slice(0, 12); if (d && d.ins) { const eq = equiposAct_(NEG.lic, u, d); if (eq !== null) upd.equipos = eq; } if (d && d.vid && !NEG.lic.vid && u.rol === 'admin') upd.vid = String(d.vid).replace(/[^A-Za-z0-9]/g, '').slice(0, 24); mSet_('Licencias', NEG.lic, Object.assign(upd, usoLic_())); if (Object.keys(dsf).length) CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {} }
+  if (MULTI_NEGOCIO && NEG) { try { const dsf = licDesfase_(r.config), upd = Object.assign({ ultimaConexion: ahora_().replace('T', ' ') }, dsf); if (d && d.app) upd.version = String(d.app).slice(0, 12); if (d && d.ins) { const eq = equiposAct_(NEG.lic, u, d); if (eq !== null) upd.equipos = eq; } if (!SOLO_VER && d && d._dev) { const ses = equiposSes_(NEG.lic, u, d._dev); if (ses !== null && ses !== String(NEG.lic.sesiones || '')) upd.sesiones = ses; } if (d && d.vid && !NEG.lic.vid && u.rol === 'admin') upd.vid = String(d.vid).replace(/[^A-Za-z0-9]/g, '').slice(0, 24); mSet_('Licencias', NEG.lic, Object.assign(upd, usoLic_())); if (Object.keys(dsf).length || upd.sesiones) CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {} } // con equipos nuevos o cerrados, la licencia en caché ya no sirve
   if (MULTI_NEGOCIO && NEG) { try { r.enlace = enlaceAsegurar_(NEG.lic); } catch (e) { r.enlace = ''; } }
   if (MULTI_NEGOCIO && NEG) { try { r.beta = betaDe_(NEG.lic); } catch (e) { r.beta = []; } } // funciones en prueba encendidas para este negocio
   r.sucursales = esSuc_() ? sucursalesCfg_() : []; // locales (principal y sucursales) con la función «sucursales»
@@ -3235,6 +3236,7 @@ function rutaPanel_(a, d) {
     case 'panelTCMarcar':          return panelTCMarcar_(d);
     case 'panelBeta':              return panelBeta_(d);
     case 'panelMaxSuc':            return panelMaxSuc_(d);
+    case 'panelMaxEquipos':        return panelMaxEquipos_(d);
     case 'panelCerrarSesiones':    return panelCerrarSesiones_(d);
     case 'panelErrores':           return panelErrores_();
     case 'panelErrorEstado':       return panelErrorEstado_(d);
@@ -3332,10 +3334,52 @@ function opinionesTodas_(lics) {
 /* ---- Cerrar sesiones desde el Panel (ficha › «Dónde lo usa») ----
  * Cada sesión guarda la «generación» del negocio y del usuario al entrar (código|usuario|firma||n.u). Licencias.sesiones = { n, u: { idUsuario: n } }.
  * Cerrar = subir la generación: todas las sesiones anteriores dejan de valer y tienen que volver a entrar con su PIN. Sin nada guardado = «0.0». */
+/* ---- Equipos a la vez (2026-12-10) ----
+ * Cada negocio puede tener abiertos a la vez hasta maxEquipos equipos (teléfonos o computadoras, sumando todos sus usuarios;
+ * sin decidir = 2; lo cambia Vic en el Panel). Licencias.sesiones guarda, además de n/u: e = { equipo: { t, u } } (abiertos, con
+ * la última vez que abrieron el programa) y x = { equipo: cuándo se cerró solo }. Al abrir el programa en un equipo nuevo, si
+ * pasa del límite se cierra el que abrió el programa hace más tiempo: sus sesiones creadas antes de ese momento dejan de valer
+ * (auth_ › equipoVigente_) y al volver a entrar con su PIN se cierra otro. El modo soporte de Vic no cuenta. */
+function maxEquiposDe_(l) { const v = l ? l.maxEquipos : ''; return v === '' || v === null || v === undefined || !isFinite(Number(v)) || Number(v) < 1 ? 2 : Math.floor(Number(v)); }
+function equipoVigente_(lic, dev, creado) {
+  dev = String(dev || '').replace(/[^a-z0-9]/gi, '').slice(0, 16); if (!dev) return;
+  const j = parseJ_(lic && lic.sesiones, {}) || {}, x = j.x && typeof j.x === 'object' ? j.x : {};
+  if (Number(x[dev]) > (parseInt(creado || '0', 36) || 0)) throw new Error('SESION_EQUIPO|' + maxEquiposDe_(lic));
+}
+// Anota que este equipo abrió el programa y cierra los que pasen del límite. Devuelve el JSON nuevo de sesiones (o null sin equipo)
+function equiposSes_(l, u, dev) {
+  dev = String(dev || '').replace(/[^a-z0-9]/gi, '').slice(0, 16); if (!dev) return null;
+  const j = parseJ_(l && l.sesiones, {}) || {}, ahora = Date.now(), lim = ahora - 30 * 864e5;
+  const e = j.e && typeof j.e === 'object' ? j.e : {}, x = j.x && typeof j.x === 'object' ? j.x : {};
+  Object.keys(e).forEach(k => { if (!(Number(e[k] && e[k].t) > lim)) delete e[k]; });
+  Object.keys(x).forEach(k => { if (!(Number(x[k]) > lim)) delete x[k]; });
+  e[dev] = { t: ahora, u: u.id }; delete x[dev];
+  const viejos = Object.keys(e).filter(k => k !== dev).sort((a, b) => e[a].t - e[b].t), max = maxEquiposDe_(l);
+  while (Object.keys(e).length > max && viejos.length) { const k = viejos.shift(); delete e[k]; x[k] = ahora; }
+  j.e = e; j.x = x;
+  return JSON.stringify(j);
+}
+// Al salir con «Salir» el equipo deja de contar
+function equipoSale_(dev) {
+  dev = String(dev || '').replace(/[^a-z0-9]/gi, '').slice(0, 16);
+  if (!MULTI_NEGOCIO || !NEG || !dev || SOLO_VER) return;
+  const j = parseJ_(NEG.lic.sesiones, {}) || {};
+  if (!j.e || !j.e[dev]) return;
+  delete j.e[dev]; mSet_('Licencias', NEG.lic, { sesiones: JSON.stringify(j) });
+  try { CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {}
+}
+function panelMaxEquipos_(d) {
+  const n = Number(d.n); if (d.n === '' || d.n === null || !Number.isInteger(n) || n < 1 || n > 20) throw new Error('Escribe un número de 1 a 20');
+  const l = licDe_(d.id); mSet_('Licencias', l, { maxEquipos: n });
+  try { CacheService.getScriptCache().remove('L_' + l.id); } catch (e) {}
+  return { id: l.id, maxEquipos: n };
+}
 function genSes_(l, uid) { const j = parseJ_(l && l.sesiones, {}) || {}; return (Number(j.n) || 0) + '.' + (Number((j.u || {})[uid]) || 0); }
 function panelCerrarSesiones_(d) {
   const l = licDe_(d.id), j = parseJ_(l.sesiones, {}) || {}, uid = String(d.uid || '');
   if (uid) { j.u = j.u || {}; j.u[uid] = (Number(j.u[uid]) || 0) + 1; } else j.n = (Number(j.n) || 0) + 1;
+  // Los equipos de esas sesiones dejan de contar para el límite de equipos a la vez
+  if (j.e && typeof j.e === 'object') Object.keys(j.e).forEach(k => { if (!uid || (j.e[k] && j.e[k].u === uid)) delete j.e[k]; });
   mSet_('Licencias', l, { sesiones: JSON.stringify(j) });
   try { CacheService.getScriptCache().remove('L_' + l.id); } catch (e) {}
   const quien = uid ? txt_(d.nombre || 'un usuario', 60) : '';
@@ -3443,6 +3487,8 @@ function panelFicha_(l, segs) {
   o.pasos = pasosDe_(l); // primeros pasos guardados la última vez que entró (1.9.83)
   o.beta = betaLista_(l.beta); // funciones en prueba encendidas solo para este negocio
   o.maxSuc = maxSucDe_(l); // cuántas sucursales puede tener
+  // Equipos a la vez: el límite y qué equipos están abiertos o se cerraron solos (códigos de equipo, como en «Dónde lo usa»)
+  { const js = parseJ_(l.sesiones, {}) || {}; o.maxEquipos = maxEquiposDe_(l); o.eqAbiertos = js.e && typeof js.e === 'object' ? Object.keys(js.e) : []; o.eqCerrados = js.x && typeof js.x === 'object' ? Object.keys(js.x) : []; }
   o.ins = equiposVivos_(l).map(e => e.o).filter((v, i, a) => a.indexOf(v) === i); // con qué lo abren (Play, APK, navegador…)
   // ¿Toca contactarlo hoy?
   if (est === 'prueba' && dia >= 3 && !hecho('dia3')) o.contactar = 'dia3';
@@ -3925,7 +3971,7 @@ function panelNegocio_(d) {
   f.campanas = camps.map(x => ({ id: x.id, nombre: x.plataforma + ' · «' + x.nombre + '»', desde: x.desde, hasta: x.hasta }));
   f.seguimiento = mRows_('Seguimiento').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
   f.opiniones = encuestaDe_(l).r.map(x => ({ t: x.t, n: x.n, c: x.c, f: x.f }));
-  f.equipos = equiposVivos_(l).map(e => ({ o: e.o, so: e.so, u: e.u, n: e.n, r: e.r, t: e.t })); // «Dónde lo usa»
+  f.equipos = equiposVivos_(l).map(e => ({ d: e.d, o: e.o, so: e.so, u: e.u, n: e.n, r: e.r, t: e.t })); // «Dónde lo usa»
   f.pagos = mRows_('PagosLic').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
   f.contratos = contratosDe_(l.id).map(contratoPublico_);
   f.cuotas = cuotasDe_(l.id).map(c => ({ id: c.id, fecha: String(c.fecha).slice(0, 10), monto: Number(c.monto) || 0, concepto: c.concepto, gracia: esNum_(c.gracia) ? Number(c.gracia) : GRACIA_DEF, estado: c.estado, pagadaEl: c.pagadaEl, nota: c.nota }));

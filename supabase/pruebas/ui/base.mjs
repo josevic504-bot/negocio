@@ -27,7 +27,7 @@ export async function nuevaPagina(opts = {}) {
     if (/fonts\.googleapis\.com/.test(u)) return rt.fulfill({ status: 200, contentType: 'text/css', body: '' });
     if (u.indexOf('supabase.co/functions/v1/api') < 0) { fallas.push({ t: 'externo', v: pg.url(), m: u.slice(0, 160) }); return rt.abort(); }
     const body = JSON.parse(rt.request().postData() || '{}');
-    let r; try { r = await api(body.action, body.data, body.token, { panel: body.panel }); } catch (e) { r = { ok: false, error: 'EXCEPCION ' + e.message }; fallas.push({ t: 'servidor', v: body.action, m: String(e.stack || e).slice(0, 300) }); }
+    let r; try { r = await api(body.action, body.data, body.token, { panel: body.panel, dev: body.dev }); } catch (e) { r = { ok: false, error: 'EXCEPCION ' + e.message }; fallas.push({ t: 'servidor', v: body.action, m: String(e.stack || e).slice(0, 300) }); }
     if (!r.ok && opts.verApi !== false) console.log('   · api', body.action, '→', String(r.error).slice(0, 120));
     rt.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(r) });
   });
