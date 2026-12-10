@@ -617,7 +617,7 @@ function RECORDATORIOS_(ids) {
         let m = {}; try { m = JSON.parse(l.catrachas || '{}') || {}; } catch (e) {}
         const ocultos = Array.isArray(m.x) ? m.x.map(String) : [];
         const ps = (x.Productos || []).filter(p => activoP(p) && sino(p.tienda) && p.foto).map(p => ({ id: String(p.id), nombre: p.nombre, precio: Number(p.precio) || 0, foto: p.foto, creado: String(p.creado || '').slice(0, 10), oculto: ocultos.indexOf(String(p.id)) >= 0 }));
-        out.push({ id: l.id, negocio: cfg.nombre || l.negocio, giro: l.giro, ciudad: cfg.dirCiudad || '', visitas: vis['t-' + String(l.id).toLowerCase()] || 0, destacada: m.d === 1, oculta: m.o === 1, productos: ps });
+        out.push({ id: l.id, negocio: cfg.nombre || l.negocio, giro: l.giro, ciudad: cfg.dirCiudad || '', visitas: vis['t-' + String(l.id).toLowerCase()] || 0, destacada: m.d === 1, oculta: m.o === 1, sinEnlace: m.s === 1, productos: ps });
       });
     }
     return out.sort((a, b) => (b.destacada - a.destacada) || b.visitas - a.visitas);
