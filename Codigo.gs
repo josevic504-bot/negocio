@@ -366,6 +366,9 @@ function route_(req) {
   if (a === 'chatVer') return chatVer_(d);
   // Panel Molina (súper admin)
   if (a === 'panelLogin') return panelLogin_(d, ipDe_(req));
+  // Panel del vendedor (…/?vendedor): entra con su WhatsApp y su PIN; solo ve y hace lo que Vic le permitió
+  if (a === 'vendLogin') return vendLogin_(d, ipDe_(req));
+  if (a.indexOf('vend') === 0) { const v = vendAuth_(d.vt); return ['vendResumen', 'vendFicha', 'vendSalir'].indexOf(a) >= 0 ? rutaVend_(a, v, d) : lock_(() => rutaVend_(a, v, d)); }
   if (a.indexOf('panel') === 0) { panelAuth_(req); if (a === 'panelSalir') d._tok = String(req.panel || ''); return PANEL_LECTURA.indexOf(a) >= 0 ? rutaPanel_(a, d) : lock_(() => rutaPanel_(a, d)); }
   const u = auth_(req.token, req.dev);
   const enc = encargado_(u), suc = esSuc_();
@@ -382,7 +385,7 @@ function route_(req) {
 }
 
 // Acciones del Panel que solo leen: no esperan ni frenan el candado que usan las ventas de todos los negocios
-const PANEL_LECTURA = ['panelErrores', 'panelSolicitudes', 'panelCatrachas', 'panelResumen', 'panelNegocio', 'panelGastos', 'panelTasa', 'panelSoporte', 'panelPlantillas', 'panelVisitas', 'panelVendedores', 'panelSalir'];
+const PANEL_LECTURA = ['panelErrores', 'panelSolicitudes', 'panelCatrachas', 'panelResumen', 'panelNegocio', 'panelGastos', 'panelTasa', 'panelSoporte', 'panelPlantillas', 'panelVisitas', 'panelVendedores', 'panelVendedorRegistro', 'panelSalir'];
 function sinCostos_(x) {
   if (Array.isArray(x)) return x.map(sinCostos_);
   if (!x || typeof x !== 'object') return x;
@@ -3233,6 +3236,8 @@ function rutaPanel_(a, d) {
     case 'panelVendedorGuardar':   return panelVendedorGuardar_(d);
     case 'panelVendedorQuitar':    return panelVendedorQuitar_(d);
     case 'panelVendedorLigar':     return panelVendedorLigar_(d);
+    case 'panelVendedorAcceso':    return panelVendedorAcceso_(d);
+    case 'panelVendedorRegistro':  return panelVendedorRegistro_(d);
     case 'panelTCMarcar':          return panelTCMarcar_(d);
     case 'panelBeta':              return panelBeta_(d);
     case 'panelMaxSuc':            return panelMaxSuc_(d);
@@ -9564,7 +9569,7 @@ function panelVendedores_() {
         registros: ns.length, pagado: r2_(ns.reduce((a, x) => a + x.pagado, 0)), enCurso: !c.hasta || c.hasta >= hoy_() };
     });
     const pagado = r2_(negs.reduce((a, n) => a + n.pagado, 0)), invertido = r2_(pubs.reduce((a, p) => a + p.parte, 0));
-    return { codigo: v.codigo, nombre: v.nombre, whatsapp: v.whatsapp || '', creado: v.creado || '', visitas: f.length, personas: Object.keys(u).length, registros: negs.length,
+    return { codigo: v.codigo, nombre: v.nombre, whatsapp: v.whatsapp || '', creado: v.creado || '', acceso: vendAccesoPub_(v), perm: vendPerm_(v.perm), visitas: f.length, personas: Object.keys(u).length, registros: negs.length,
       compraron: negs.filter(n => n.pagado > 0 || n.estado === 'activa').length, pagado: pagado, negocios: negs,
       publicidad: pubs, invertido: invertido, recuperado: r2_(pubs.reduce((a, p) => a + p.pagado, 0)), neto: r2_(pagado - invertido) };
   }) };
@@ -9592,6 +9597,191 @@ function panelVendedorGuardar_(d) {
   return v;
 }
 function panelVendedorQuitar_(d) { guardarVendedores_(vendedores_().filter(x => x.codigo !== d.codigo)); return true; }
+/* ===================== PANEL DEL VENDEDOR (…/?vendedor) =====================
+ * Vic le da acceso a un vendedor desde Panel › Tus enlaces › (vendedor) › «Acceso al panel de vendedor»: su WhatsApp, un PIN
+ * y qué puede hacer (permisos). El vendedor entra en …/?vendedor y ve solo los negocios que llegaron por su enlace
+ * (o todos, si Vic le enciende «Ver todos»). Nunca ve precios, pagos, licencias cobradas ni las ventas o la caja del cliente.
+ * Todo lo que hace queda en el historial del negocio con su nombre: Seguimiento.tipo = su código (acciones) o «n» + código (notas).
+ * Su sesión vive en la caché como V_<token> = «código|generación»: al quitarle el acceso o cambiarle el PIN, la generación sube
+ * y sus sesiones abiertas dejan de valer. */
+const VEND_PERMS = ['crear', 'pin', 'estado', 'cargar', 'errores', 'equipo', 'alargar', 'todos'];
+const VEND_PERM_DEF = { crear: 1, pin: 1, estado: 1, cargar: 1, errores: 1, equipo: 1, alargar: 1, todos: 0 };
+const VEND_SEG = 21600; // 6 horas sin usarlo; se renueva en cada acción
+const VEND_ALARGAR_MAX = 7; // días que puede alargar una prueba, una sola vez por negocio
+const vPuede_ = (v, p) => !!(v && v.perm && v.perm[p]);
+function vReq_(v, p) { if (!vPuede_(v, p)) throw new Error('No tienes permiso para esto. Pídeselo al administrador.'); }
+function vendPerm_(x) { const o = {}; VEND_PERMS.forEach(k => { o[k] = x && x[k] !== undefined ? (x[k] ? 1 : 0) : VEND_PERM_DEF[k]; }); return o; }
+// Lo que el Panel ve del acceso (nunca el PIN)
+function vendAccesoPub_(v) { const a = v.acceso || {}; return { activo: !!a.activo, pin: !!a.hash, desde: a.desde || '', ultimo: a.ultimo || '' }; }
+function panelVendedorAcceso_(d) {
+  const l = vendedores_(), v = l.find(x => x.codigo === d.codigo); if (!v) throw new Error('Ese vendedor no existe');
+  const wa = waNorm_(v.whatsapp), a = Object.assign({ gen: 0 }, v.acceso || {}), pin = String(d.pin || '').trim(), antes = !!a.activo;
+  if (d.activo) {
+    if (wa.length < 10) throw new Error('Primero ponle su WhatsApp al vendedor (Editar): con ese número entra.');
+    if (l.some(x => x !== v && x.acceso && x.acceso.activo && waNorm_(x.whatsapp) === wa)) throw new Error('Otro vendedor ya entra con ese WhatsApp');
+    if (pin && !/^\d{4,6}$/.test(pin)) throw new Error('El PIN debe tener de 4 a 6 números');
+    if (!pin && !a.hash) throw new Error('Ponle un PIN para que pueda entrar');
+  }
+  if (pin) { a.salt = Utilities.getUuid(); a.hash = hash_(pin, a.salt); a.gen = (Number(a.gen) || 0) + 1; } // PIN nuevo: se cierran sus sesiones
+  if (antes && !d.activo) a.gen = (Number(a.gen) || 0) + 1; // sin acceso: sus sesiones abiertas dejan de valer
+  a.activo = !!d.activo; if (a.activo && !a.desde) a.desde = hoy_();
+  v.acceso = a; v.perm = vendPerm_(d.perm || v.perm);
+  guardarVendedores_(l);
+  return { codigo: v.codigo, acceso: vendAccesoPub_(v), perm: v.perm };
+}
+// Registro de acciones de un vendedor (lo que hizo en todos sus negocios), lo más nuevo primero
+function panelVendedorRegistro_(d) {
+  const v = vendedores_().find(x => x.codigo === d.codigo); if (!v) throw new Error('Ese vendedor no existe');
+  const negs = {}; mRows_('Licencias').forEach(l => { negs[l.id] = l.negocio; });
+  return mRows_('Seguimiento').filter(x => x.tipo === v.codigo || x.tipo === 'n' + v.codigo)
+    .sort((a, b) => a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : (b._fila || 0) - (a._fila || 0)).slice(0, 300)
+    .map(x => ({ fecha: x.fecha, negocioId: x.negocioId, negocio: negs[x.negocioId] || '', nota: x.nota, tipo: x.tipo === v.codigo ? 'accion' : 'nota' }));
+}
+function vendLogin_(d, ip) {
+  const wa = waNorm_(d.whatsapp), k = 'v' + (ip || wa);
+  bloqueado_(k, 'Demasiados intentos.');
+  const l = vendedores_(), v = wa.length >= 10 ? l.find(x => x.acceso && x.acceso.activo && x.acceso.hash && waNorm_(x.whatsapp) === wa) : null;
+  if (!v || hash_(String(d.pin || ''), v.acceso.salt) !== v.acceso.hash) { const seg = fallo_(k, 5); throw new Error('WhatsApp o PIN incorrectos' + (seg ? '. Espera ' + bloqTexto_(seg) + '.' : '')); }
+  acierto_(k);
+  const tok = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  CacheService.getScriptCache().put('V_' + tok, v.codigo + '|' + (Number(v.acceso.gen) || 0), VEND_SEG);
+  v.acceso.ultimo = ahora_().replace('T', ' ').slice(0, 16); guardarVendedores_(l);
+  return { token: tok, vendedor: vendYo_(v) };
+}
+function vendAuth_(t) {
+  t = String(t || ''); const c = CacheService.getScriptCache(), x = t ? c.get('V_' + t) : null;
+  if (!x) throw new Error('VEND');
+  const p = String(x).split('|'), v = vendedores_().find(y => y.codigo === p[0]);
+  if (!v || !v.acceso || !v.acceso.activo || String(Number(v.acceso.gen) || 0) !== p[1]) { c.remove('V_' + t); throw new Error('VEND'); }
+  c.put('V_' + t, x, VEND_SEG);
+  v.perm = vendPerm_(v.perm);
+  return v;
+}
+function vendYo_(v) { return { codigo: v.codigo, nombre: v.nombre, perm: vendPerm_(v.perm), enlace: v.codigo }; }
+// Los negocios que puede ver: los que llegaron por su enlace (o todos, con «Ver todos»)
+function vendLics_(v) {
+  const dup = licsDuplicadas_(), lics = mRows_('Licencias').filter(l => dup.indexOf(l) < 0 && !esEliminada_(l));
+  if (vPuede_(v, 'todos')) return lics;
+  const org = origenesLic_(lics);
+  return lics.filter(l => (org[l.id] || {}).canal === v.codigo);
+}
+function vendLic_(v, id) { const l = vendLics_(v).find(x => x.id === id); if (!l) throw new Error('Ese negocio no está entre tus clientes'); return l; }
+function vendAnotar_(v, l, nota) { mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: v.codigo, fecha: ahora_().replace('T', ' '), nota: 'Vendedor ' + v.nombre + ': ' + nota }); }
+const VEND_LLAMAR = /^Nota de .+?: Volver a llamar el (\d{4}-\d{2}-\d{2})/;
+function vendEstado_(l) { const ln = licNegocio_(l); return esColab_(l) ? 'colaborador' : ln.estado === 'completa' ? 'activa' : ln.estado; }
+function vendResumen_(v) {
+  const lics = vendLics_(v), segs = mRows_('Seguimiento'), er = vPuede_(v, 'errores') ? mRows_('ErroresApp') : [];
+  const notas = {}; segs.filter(x => x.tipo === 'n' + v.codigo).forEach(x => { const o = notas[x.negocioId]; if (!o || x.fecha >= o.fecha) notas[x.negocioId] = x; });
+  const lista = lics.map(l => {
+    const e = vendEstado_(l), n = notas[l.id], m = n ? String(n.nota).match(VEND_LLAMAR) : null;
+    return { id: l.id, negocio: l.negocio, giro: l.giro, dueno: l.dueno, whatsapp: l.whatsapp, registro: String(l.registro || '').slice(0, 10),
+      estado: vPuede_(v, 'estado') ? e : '', dia: vPuede_(v, 'estado') && e === 'prueba' ? diaPrueba_(l) : 0, vence: vPuede_(v, 'estado') && e === 'prueba' ? String(l.vencePrueba || '').slice(0, 10) : '',
+      ultima: vPuede_(v, 'estado') ? String(l.ultimaConexion || '').slice(0, 16) : '', errores: er.filter(x => x.negocioId === l.id && x.estado === 'nuevo').length,
+      nota: n ? { f: String(n.fecha).slice(0, 16), t: String(n.nota).replace(/^Nota de .+?: /, ''), llamar: m ? m[1] : '' } : null };
+  }).sort((a, b) => a.registro < b.registro ? 1 : -1);
+  return { yo: vendYo_(v), lista: lista, hoy: hoy_() };
+}
+function vendFicha_(v, d) {
+  const l = vendLic_(v, d.id), f = panelNegocio_({ id: l.id }), e = vendEstado_(l);
+  const o = { id: l.id, negocio: l.negocio, giro: l.giro, dueno: l.dueno, whatsapp: l.whatsapp, registro: String(l.registro || '').slice(0, 10) };
+  if (vPuede_(v, 'estado')) {
+    Object.assign(o, { estado: e, dia: e === 'prueba' ? diaPrueba_(l) : 0, vence: e === 'prueba' ? String(l.vencePrueba || '').slice(0, 10) : '', ultima: String(l.ultimaConexion || '').slice(0, 16), pasos: f.pasos || null });
+    o.uso = f.uso ? { propios: f.uso.propios, ejemplos: f.uso.ejemplos, productos: f.uso.productos, clientes: f.uso.clientes, usuarios: f.uso.usuarios, tienda: f.uso.tienda, ventas30: f.uso.ventas30 } : null; // conteos, sin montos
+  }
+  o.giroId = f.giroId; o.enlace = l.enlace || '';
+  if (vPuede_(v, 'errores')) {
+    if (f.funciones) { o.funciones = JSON.parse(JSON.stringify(f.funciones)); if (o.funciones.abonos) delete o.funciones.abonos.porCobrar; } // qué usa, sin montos
+    o.errores = mRows_('ErroresApp').filter(x => x.negocioId === l.id).sort((a, b) => a.ultimo < b.ultimo ? 1 : -1).slice(0, 15)
+      .map(x => ({ donde: x.donde, mensaje: x.mensaje, veces: Number(x.veces) || 0, ultimo: String(x.ultimo || '').slice(0, 16), estado: x.estado }));
+  }
+  if (vPuede_(v, 'equipo')) o.equipos = f.equipos || [];
+  if (vPuede_(v, 'alargar')) o.alargar = e === 'prueba' || e === 'vencida' ? (yaAlargo_(l) ? 'ya' : 'si') : '';
+  if (vPuede_(v, 'pin') || vPuede_(v, 'equipo')) {
+    try {
+      Object.keys(MEMO).forEach(k => { if (k.indexOf('_m_') !== 0 && k.indexOf('_hm_') !== 0) delete MEMO[k]; });
+      setNegocio_(l);
+      o.usuarios = rows_('Usuarios').filter(u => u.activo).map(u => ({ id: u.id, nombre: u.nombre, rol: u.rol, dueno: String(u.usuario) === String(l.whatsapp) }));
+    } catch (x) { o.usuarios = []; }
+    NEG = null; delete MEMO._ss;
+  }
+  o.historial = mRows_('Seguimiento').filter(x => x.negocioId === l.id && (x.tipo === v.codigo || x.tipo === 'n' + v.codigo))
+    .sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 40).map(x => ({ fecha: x.fecha, nota: String(x.nota).replace(/^(Vendedor|Nota de) .+?: /, ''), tipo: x.tipo === v.codigo ? 'accion' : 'nota' }));
+  return o;
+}
+const yaAlargo_ = l => mRows_('Seguimiento').some(x => x.negocioId === l.id && /^v-/.test(String(x.tipo)) && / alargó la prueba /.test(String(x.nota)));
+function vendCrear_(v, d) {
+  vReq_(v, 'crear');
+  const wa = waNorm_(d.whatsapp);
+  registrar_({ negocio: d.negocio, nombre: d.nombre, giro: d.giro, whatsapp: d.whatsapp, pin: d.pin, ciudad: d.ciudad, taller: d.taller, origen: { o: v.codigo } });
+  delete MEMO._m_Licencias;
+  const l = mRows_('Licencias').filter(x => String(x.whatsapp) === wa).sort((a, b) => String(a.registro) < String(b.registro) ? 1 : -1)[0];
+  NEG = null; delete MEMO._ss;
+  if (!l) throw new Error('No se pudo crear el negocio. Intenta de nuevo.');
+  vendAnotar_(v, l, 'creó la prueba de ' + l.negocio);
+  return { id: l.id, negocio: l.negocio, whatsapp: l.whatsapp, vence: String(l.vencePrueba || '').slice(0, 10) };
+}
+// PIN temporal de 6 números para un usuario del negocio; sus sesiones abiertas se cierran (cambia la firma)
+function vendPin_(v, d) {
+  vReq_(v, 'pin');
+  const l = vendLic_(v, d.id);
+  setNegocio_(l);
+  const u = rows_('Usuarios').find(x => x.id === d.uid && x.activo); if (!u) { NEG = null; throw new Error('Ese usuario ya no existe'); }
+  const pin = String(100000 + Math.floor(Math.random() * 900000)), salt = Utilities.getUuid(), h = hash_(pin, salt), wa = waDe_(u);
+  upsert_('Usuarios', { id: u.id, salt: salt, hash: h });
+  try { sincronizarPin_(wa, h, salt); } catch (e) {}
+  if (wa) { try { acierto_(wa); const c = CacheService.getScriptCache(); c.remove('BL_' + wa); } catch (e) {} } // si estaba bloqueado por intentos, ya puede entrar
+  NEG = null; delete MEMO._ss;
+  vendAnotar_(v, l, 'restableció el PIN de ' + (u.nombre || 'un usuario'));
+  return { pin: pin, nombre: u.nombre, whatsapp: wa || l.whatsapp };
+}
+function vendAlargar_(v, d) {
+  vReq_(v, 'alargar');
+  const l = vendLic_(v, d.id), dias = Math.max(1, Math.min(VEND_ALARGAR_MAX, Math.round(Number(d.dias) || VEND_ALARGAR_MAX)));
+  if (['prueba', 'vencida'].indexOf(vendEstado_(l)) < 0) throw new Error('Solo se alarga la prueba de un negocio en prueba o con la prueba vencida');
+  if (yaAlargo_(l)) throw new Error('Ya se le alargó la prueba una vez. Si necesita más días, pídeselo al administrador.');
+  panelAccion_({ id: l.id, accion: 'extender', dias: dias, nota: 'por el vendedor ' + v.nombre });
+  vendAnotar_(v, l, 'alargó la prueba ' + dias + ' día' + (dias === 1 ? '' : 's'));
+  return vendFicha_(v, { id: l.id });
+}
+function vendCerrarSesiones_(v, d) {
+  vReq_(v, 'equipo');
+  const l = vendLic_(v, d.id);
+  panelCerrarSesiones_({ id: l.id, uid: d.uid, nombre: d.nombre });
+  vendAnotar_(v, l, d.uid ? 'liberó los equipos de ' + txt_(d.nombre || 'un usuario', 60) : 'liberó todos los equipos del negocio');
+  return true;
+}
+function vendNota_(v, d) {
+  const l = vendLic_(v, d.id), t = txt_(d.texto, 300), f = /^\d{4}-\d{2}-\d{2}$/.test(String(d.llamar || '')) ? String(d.llamar) : '';
+  if (!t && !f) throw new Error('Escribe la nota');
+  mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'n' + v.codigo, fecha: ahora_().replace('T', ' '), nota: 'Nota de ' + v.nombre + ': ' + (f ? 'Volver a llamar el ' + f + (t ? ' · ' : '') : '') + t });
+  return vendFicha_(v, { id: l.id });
+}
+// Cargar productos o cuentas desde Excel: lo mismo que el Panel, solo en sus negocios
+function vendCargar_(v, a, d) {
+  vReq_(v, 'cargar');
+  const l = vendLic_(v, d.negocio);
+  const r = a === 'vendImportar' ? panelImportar_(d) : a === 'vendImportarDeudas' ? panelImportarDeudas_(d) : a === 'vendImportarPagar' ? panelImportarPagar_(d) : a === 'vendPagarDeshacer' ? panelPagarDeshacer_(d) : panelDeudasDeshacer_(d);
+  // Por partes: se anota una sola vez, en la última parte, con el total (acum = lo de las partes anteriores)
+  if (!d.revisar && !d.sinProductos) {
+    const n = /Deshacer$/.test(a) ? Number(r && r.borradas) || 0 : (Number(r && r.cargados) || 0) + (Number(d.acum && d.acum.cargados) || 0);
+    if (n) vendAnotar_(v, l, /Deshacer$/.test(a) ? 'deshizo una carga de cuentas (' + n + ')' : 'cargó desde Excel ' + n + (a === 'vendImportar' ? ' producto' + (n === 1 ? '' : 's') : a === 'vendImportarPagar' ? ' cuenta' + (n === 1 ? '' : 's') + ' por pagar' : ' cuenta' + (n === 1 ? '' : 's') + ' por cobrar'));
+  }
+  return r;
+}
+function rutaVend_(a, v, d) {
+  switch (a) {
+    case 'vendResumen':        return vendResumen_(v);
+    case 'vendFicha':          return vendFicha_(v, d);
+    case 'vendCrear':          return vendCrear_(v, d);
+    case 'vendPin':            return vendPin_(v, d);
+    case 'vendAlargar':        return vendAlargar_(v, d);
+    case 'vendCerrarSesiones': return vendCerrarSesiones_(v, d);
+    case 'vendNota':           return vendNota_(v, d);
+    case 'vendImportar': case 'vendImportarDeudas': case 'vendImportarPagar': case 'vendDeudasDeshacer': case 'vendPagarDeshacer': return vendCargar_(v, a, d);
+    case 'vendSalir':          { try { CacheService.getScriptCache().remove('V_' + String(d.vt || '')); } catch (e) {} return true; }
+  }
+  throw new Error('Acción no válida: ' + a);
+}
 function origenesLic_(lics) {
   if (!MEMO._orig) { // todas las visitas por vid (una sola lectura por solicitud, sirve para cualquier lista)
     const porVid = {};

@@ -2290,6 +2290,7 @@ function apiUrl() { return LS.get('api', '') || API_URL_DEFAULT; }
 
 /* ===================== SERVIDOR ===================== */
 async function api(action, data, silent) {
+  if (S.enVend) { action = VEND_ACC[action] || action; data = Object.assign({}, data || {}, { vt: V.tok }); } // panel del vendedor: las pantallas del Panel usan sus acciones
   if (S.tienda && (TIENDA_ACC.has(action) || modoSuc()) && !(data && data.tienda !== undefined)) data = Object.assign({ tienda: S.tienda }, data || {}); // con sucursales, todo se hace en el local elegido
   if (DEMO.on) return demoApi(action, data, silent);
   const url = apiUrl();
@@ -2301,11 +2302,11 @@ async function api(action, data, silent) {
     const lim = ESPERA_MAX[action], ctl = lim && window.AbortController ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), lim) : 0;
     try {
       r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: S.token, panel: S.enPanel ? P.tok : undefined, dev: DEV_ID, data: data || {} }), redirect: 'follow', signal: ctl ? ctl.signal : undefined });
-    } catch (e) { if (!S.enPanel) marcarRed(false); throw sinRedErr('Sin conexión con el servidor. Revisa tu internet.'); }
+    } catch (e) { if (!S.enPanel && !S.enVend) marcarRed(false); throw sinRedErr('Sin conexión con el servidor. Revisa tu internet.'); }
     finally { if (tm) clearTimeout(tm); }
     let j;
-    try { j = await r.json(); } catch (e) { if (!S.enPanel) marcarRed(false); throw sinRedErr('El servidor no respondió bien. Antes de repetir lo que estabas haciendo, revisa si ya quedó guardado; si sigue fallando, intenta de nuevo en un minuto.'); }
-    if (!S.enPanel) marcarRed(true);
+    try { j = await r.json(); } catch (e) { if (!S.enPanel && !S.enVend) marcarRed(false); throw sinRedErr('El servidor no respondió bien. Antes de repetir lo que estabas haciendo, revisa si ya quedó guardado; si sigue fallando, intenta de nuevo en un minuto.'); }
+    if (!S.enPanel && !S.enVend) marcarRed(true);
     if (!j || typeof j.ok !== 'boolean') throw new Error('El servidor no pudo terminar a tiempo (la tarea era muy grande). Intenta de nuevo en un momento; si se repite, escríbenos.');
     if (!j.ok) return manejarError(j.error);
     return j.data;
@@ -2451,6 +2452,7 @@ function manejarError(m) {
   if (m.indexOf('SESION_EQUIPO|') === 0) { LS.set('avisoEquipo', String(parseInt(m.slice(14), 10) || 2)); LS.set('cuenta', 'ing'); S.lmodo = 'ing'; if (!S.enTienda && !S.vencidaVista) salir(true); throw new Error('Se cerró la sesión en este equipo: tu cuenta se abrió en otro.'); } // límite de equipos a la vez
   if (m === 'SESION') { if (!S.enTienda && !S.vencidaVista) salir(true); throw new Error('Tu sesión expiró. Ingresa de nuevo.'); } // con la pantalla de pausa a la vista, no se cambia por la de ingreso
   if (m === 'PANEL') { if (S.enPanel) { cerrarHojas(); panelLogin(); } throw new Error('Tu sesión del panel expiró. Entra de nuevo.'); }
+  if (m === 'VEND') { if (S.enVend) { cerrarHojas(); vendLogin(); } throw new Error('Tu sesión de vendedor terminó. Entra de nuevo.'); }
   if (m.indexOf('Acción no válida') === 0) throw new Error('Esta función necesita la versión nueva del servidor. Escríbenos por WhatsApp al +504 3313-0265 para activarla.');
   const x = new Error(m); x.srv = true; throw x; // srv: si es un error de código del servidor, el Panel lo anota como «Servidor»
 }
@@ -4192,7 +4194,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 31; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 32; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4989,6 +4991,9 @@ ACC.panelVendVer = el => {
     <div class="row" style="margin-top:8px"><button class="btn" data-a="panelCopiarLink" data-u="${esc(url)}">${ic('copy', 15)} Copiar</button>${v.whatsapp ? `<a class="btn wa" href="${waLink(v.whatsapp, 'Tu enlace: ' + url)}" target="_blank" rel="noopener">${ic('wa', 15)} Enviar por WhatsApp</a>` : ''}</div>
     <div class="pn-g2" style="margin-top:14px"><div class="pn-k"><small>Visitas</small><b>${v.visitas}</b><i>${v.personas} persona${v.personas === 1 ? '' : 's'}</i></div><div class="pn-k"><small>Se registraron</small><b>${v.registros}</b><i>${v.personas ? Math.round(v.registros * 100 / v.personas) + ' % de las personas' : 'todavía nadie'}</i></div>
       <div class="pn-k"><small>Compraron</small><b style="color:var(--ok, #00a865)">${v.compraron}</b><i>${v.registros ? pct + ' % de los registros' : '—'}</i></div><div class="pn-k"><small>Te pagaron</small><b>${money(v.pagado)}</b><i>${v.invertido ? 'neto ' + money(v.neto) + ' tras publicidad' : 'para calcular su comisión'}</i></div></div>
+    <div class="sec-t"><h3>Panel de vendedor</h3>${v.acceso && v.acceso.activo ? '<a style="color:var(--ok, #00a865)">con acceso</a>' : '<a style="color:var(--mut)">sin acceso</a>'}</div>
+    <div class="pv-c"><small>${v.acceso && v.acceso.activo ? `Entra en el panel de vendedor con su WhatsApp y su PIN${v.acceso.ultimo ? ' · última vez ' + esc(cuandoP(v.acceso.ultimo)) : ' · todavía no ha entrado'}. Puede: ${VEND_PERM_T.filter(([k]) => v.perm && v.perm[k]).map(x => esc(x[2].toLowerCase())).join(', ') || 'nada todavía'}.` : 'Dale acceso para que atienda a sus clientes: crear pruebas, restablecer PIN, cargar datos… tú decides qué puede hacer.'}</small>
+      <div class="row" style="margin-top:8px;gap:8px"><button class="btn" style="flex:1" data-x="acceso">${ic('key', 15)} ${v.acceso && v.acceso.activo ? 'Permisos y PIN' : 'Dar acceso'}</button><button class="btn" style="flex:1" data-x="registro">${ic('doc', 15)} Lo que hizo</button></div></div>
     <div class="sec-t"><h3>Publicidad</h3>${v.publicidad.length ? `<a>${money(v.invertido)}</a>` : ''}</div>
     ${v.publicidad.map(p => `<div class="pv-c"><div class="pv-h"><b>${esc(p.plataforma)} · «${esc(p.nombre)}»</b><button class="lnk" data-x="desligar" data-id="${esc(p.id)}">Quitar</button></div>
       <small>${esc(fFechaC(p.desde))} – ${p.hasta ? esc(fFechaC(p.hasta)) : 'en curso'} · ${p.entre > 1 ? `su parte ${money(p.parte)} de ${money(p.monto)} (entre ${p.entre})` : money(p.monto)}</small>
@@ -5006,6 +5011,8 @@ ACC.panelVendVer = el => {
     try {
       if (b.dataset.x === 'aplicar') { if (!P.g) P.g = await api('panelGastos', {}); h.cerrar(); panelGastoForm(null, { vend: [v.codigo], listo: reabrir }); }
       if (b.dataset.x === 'ligar') { h.cerrar(); panelVendLigar(v, reabrir); }
+      if (b.dataset.x === 'acceso') { h.cerrar(); panelVendAcceso(v, reabrir); }
+      if (b.dataset.x === 'registro') panelVendRegistro(v);
       if (b.dataset.x === 'desligar') { if (!(await confirmar(`¿Quitar esta publicidad de ${esc(v.nombre.split(' ')[0])}? El gasto no se borra, solo deja de aplicársele.`, { si: 'Quitar' }))) return; await api('panelVendedorLigar', { codigo: v.codigo, id: b.dataset.id, ligar: false }); h.cerrar(); reabrir(); }
     } catch (er) { err(er); }
   });
@@ -5018,6 +5025,198 @@ function panelVendLigar(v, listo) {
     <div class="list">${l.map(c => `<button class="li" style="width:100%;text-align:left;font:inherit;color:inherit" data-id="${esc(c.id)}"><div class="av ${colorDe(c.plataforma)}">${ic('sparkle', 18)}</div><div class="tx"><b>${esc(c.plataforma)} · «${esc(c.nombre)}»</b><small>${esc(fFechaC(c.desde))} – ${c.hasta ? esc(fFechaC(c.hasta)) : 'en curso'}${c.vendedores.length ? ' · de ' + c.vendedores.map(k => esc(nombreVend(k).split(' ')[0])).join(' y ') : ' · general'}</small></div><div class="am n">${money(c.monto)}</div></button>`).join('')
       || '<div class="empty">No hay otra publicidad registrada. Usa «Aplicar gasto».</div>'}</div>` });
   h.el.addEventListener('click', async e => { const b = e.target.closest('.li[data-id]'); if (!b) return; try { await api('panelVendedorLigar', { codigo: v.codigo, id: b.dataset.id, ligar: true }); toast('Publicidad ligada', 'ok'); h.cerrar(); listo(); } catch (er) { err(er); } });
+}
+/* ===================== PANEL DEL VENDEDOR (…/?vendedor) =====================
+ * El vendedor entra con su WhatsApp y el PIN que le dio Vic. Ve sus clientes (los que llegaron por su enlace, o todos si
+ * Vic se lo permite) y hace solo lo que Vic le encendió en Panel › Tus enlaces › vendedor › «Permisos y PIN».
+ * Nunca ve precios, pagos ni las ventas del cliente: eso lo filtra el servidor (vend… en Codigo.gs). Las cargas desde Excel
+ * usan las mismas pantallas del Panel; api() cambia sus acciones por las del vendedor (VEND_ACC). */
+const V = { tok: LS.get('vendTok', ''), d: null, filtro: 'todos', q: '' };
+const VEND_ACC = { panelImportar: 'vendImportar', panelImportarDeudas: 'vendImportarDeudas', panelImportarPagar: 'vendImportarPagar', panelDeudasDeshacer: 'vendDeudasDeshacer', panelPagarDeshacer: 'vendPagarDeshacer' };
+const VEND_PERM_T = [['crear', 'userplus', 'Crear prueba de cliente', 'Registra negocios nuevos a su nombre'], ['pin', 'lock', 'Restablecer PIN', 'Le da un PIN temporal al cliente que lo olvidó'],
+  ['estado', 'eye', 'Ver estado del cliente', 'Prueba, activo o vencido, días y última conexión'], ['cargar', 'boxes', 'Cargar inventario y cuentas', 'Productos, cuentas por cobrar y por pagar desde Excel'],
+  ['errores', 'alert', 'Ver errores y qué usa', 'Los errores de su app y las funciones que no usa'], ['equipo', 'phone', 'Liberar equipo', 'Cierra la sesión cuando cambia de teléfono'],
+  ['alargar', 'clock', 'Alargar prueba', 'Hasta 7 días más, una sola vez por negocio'], ['todos', 'users', 'Ver todos los clientes', 'Apagado: solo los que llegaron por su enlace']];
+const vPuede = k => !!(V.d && V.d.yo && V.d.yo.perm && V.d.yo.perm[k]);
+function iniciarVend() {
+  S.enVend = true; mvMarca('mv_yo'); document.title = 'Vendedor · Gestión de Negocio VM';
+  $('#login').hidden = true; $('#tienda').hidden = true; $('#app').hidden = false; document.body.classList.add('app', 'panel');
+  $('#bnav').style.display = 'none'; $('#tnav').style.display = 'none';
+  if (V.tok) vendInicio().catch(e => { if (!V.tok) return; err(e); $('#main').innerHTML = `<div class="empty-big">${ic('alert', 40)}<h3>No se pudo cargar</h3><p>${esc(e.message || 'Revisa tu internet.')}</p><button class="btn pri" data-a="vendInicio">${ic('refresh', 18)} Intentar de nuevo</button></div>`; });
+  else vendLogin();
+}
+function vendCab(t) {
+  $('#hdr').innerHTML = `<div class="bar"><div class="bar-in"><span class="hbtn" style="pointer-events:none">${ic('users', 20)}</span><div class="bar-t">${esc(t)}</div>${V.tok ? `<button class="hbtn" data-a="vendInicio" aria-label="Actualizar">${ic('refresh', 20)}</button><button class="hbtn" data-a="vendSalir" aria-label="Salir">${ic('logout', 20)}</button>` : ''}</div></div>`;
+}
+function vendLogin() {
+  V.tok = ''; LS.del('vendTok'); vendCab('Panel de vendedor');
+  $('#main').innerHTML = `<div class="panel" style="max-width:420px;margin:30px auto"><h3 style="margin-bottom:6px">Entrar como vendedor</h3><p class="sm mut" style="margin-bottom:12px">Atiende a tus clientes de Gestión de Negocio VM: crea pruebas, ayúdalos con su PIN y revisa cómo van.</p>
+    <form id="f-vend"><label class="fld"><span>Tu WhatsApp</span><input id="vd-wa" inputmode="tel" autocomplete="username" placeholder="9988-7766" required></label><label class="fld"><span>PIN</span>${pw('id="vd-pin" inputmode="numeric" maxlength="6" autocomplete="current-password" required')}</label><button class="btn pri big" type="submit">Entrar</button><div class="lg-err" id="vd-err"></div></form>
+    <p class="credit" style="margin-top:16px">¿No tienes PIN? Pídeselo a Molina Soluciones Digitales.</p></div>`;
+  $('#f-vend').addEventListener('submit', async e => { e.preventDefault(); try { const r = await api('vendLogin', { whatsapp: $('#vd-wa').value, pin: $('#vd-pin').value }); V.tok = r.token; LS.set('vendTok', r.token); await vendInicio(); } catch (x) { const el = $('#vd-err'); if (el) el.textContent = x.message; else err(x); } });
+}
+ACC.vendSalir = async () => { if (!(await confirmar('¿Salir del panel de vendedor?', { si: 'Salir' }))) return; try { await api('vendSalir', {}, true); } catch (e) {} vendLogin(); };
+ACC.vendInicio = () => vendInicio();
+const vendEst = n => n.estado === 'prueba' && n.vence && n.vence < (V.d ? V.d.hoy : hoy()) ? 'vencida' : n.estado;
+const vendLlamar = n => n.nota && n.nota.llamar && n.nota.llamar <= (V.d ? V.d.hoy : hoy());
+async function vendInicio() {
+  V.d = await api('vendResumen', {});
+  vendCab('Hola, ' + String(V.d.yo.nombre || '').split(' ')[0]);
+  vendPinta();
+}
+function vendPinta() {
+  const l = V.d.lista, est = vPuede('estado'), q = norm(V.q);
+  const cuenta = k => l.filter(n => vendEst(n) === k).length, llamar = l.filter(vendLlamar).length;
+  const filtros = [['todos', 'Todos', l.length]].concat(est ? [['prueba', 'En prueba', cuenta('prueba')], ['activa', 'Activos', cuenta('activa')], ['vencida', 'Vencidos', cuenta('vencida')]] : []).concat([['llamar', 'Por llamar', llamar]]);
+  const vis = l.filter(n => (V.filtro === 'todos' || (V.filtro === 'llamar' ? vendLlamar(n) : vendEst(n) === V.filtro)) && (!q || norm(n.negocio + ' ' + n.dueno + ' ' + n.whatsapp).includes(q)));
+  $('#main').innerHTML = `<div class="pn">
+    ${est ? `<div class="pn-g2" style="margin-top:4px"><div class="pn-k"><small>En prueba</small><b>${cuenta('prueba')}</b><i>${l.filter(n => n.estado === 'prueba' && n.vence && n.vence <= V.d.hoy).length} vencen hoy</i></div><div class="pn-k"><small>Activos</small><b style="color:var(--ok, #00a865)">${cuenta('activa')}</b><i>de ${l.length} cliente${l.length === 1 ? '' : 's'}</i></div></div>` : ''}
+    ${llamar ? `<button class="pn-card" data-a="vendFiltro" data-f="llamar" style="width:100%;margin-top:10px;text-align:left;display:flex;gap:10px;align-items:center;font:inherit;color:inherit">${ic('bell', 20)}<div style="flex:1"><b>Te toca llamar a ${llamar}</b><small class="mut" style="display:block">Según tus notas de seguimiento</small></div>${ic('right', 16)}</button>` : ''}
+    ${vPuede('crear') ? `<button class="btn pri big" data-a="vendNuevo" style="width:100%;margin-top:12px">${ic('plus', 18)} Nuevo cliente de prueba</button>` : ''}
+    <div class="pn-h">${vPuede('todos') ? 'Todos los clientes' : 'Mis clientes'}</div>
+    <input id="vd-q" type="search" placeholder="Buscar negocio, dueño o WhatsApp" value="${esc(V.q)}" style="margin-bottom:8px">
+    <div class="chips" style="flex-wrap:wrap;margin-bottom:10px">${filtros.map(([k, t, n]) => `<button type="button" class="chip ${V.filtro === k ? 'on' : ''}" data-a="vendFiltro" data-f="${k}">${t} · ${n}</button>`).join('')}</div>
+    <div class="list">${vis.map(n => { const e = EST_L[vendEst(n)];
+      return `<button class="li" style="width:100%;text-align:left;font:inherit;color:inherit" data-a="vendVer" data-id="${esc(n.id)}"><div class="av ${colorDe(n.negocio)}">${esc(iniciales(n.negocio))}</div><div class="tx"><b>${esc(n.negocio)}</b>
+        <small>${esc(n.dueno || '')} · ${esc(n.giro || '')}${est && n.estado === 'prueba' ? ` · ${n.vence < V.d.hoy ? 'venció ' + esc(fCorta(n.vence)) : 'vence ' + esc(fCorta(n.vence))}` : ''}</small>
+        ${n.errores ? `<small style="color:var(--bad)">${n.errores} error${n.errores === 1 ? '' : 'es'} de su app sin revisar</small>` : ''}${n.nota ? `<small style="color:${vendLlamar(n) ? 'var(--pri)' : 'var(--mut)'}">${n.nota.llamar ? 'Llamar ' + (n.nota.llamar === V.d.hoy ? 'hoy' : esc(fCorta(n.nota.llamar))) + ' · ' : 'Nota: '}${esc(n.nota.t.replace(/^Volver a llamar el \d{4}-\d{2}-\d{2}( · )?/, ''))}</small>` : ''}</div>${e ? `<span class="badge ${e[0]}">${e[1]}</span>` : ''}</button>`; }).join('')
+      || `<div class="empty">${l.length ? 'Nadie con ese filtro' : 'Todavía no tienes clientes. Los que se registren con tu enlace aparecen aquí.'}</div>`}</div>
+    <p class="credit" style="margin-top:14px">Lo que haces aquí queda anotado con tu nombre en el historial de cada negocio.</p></div>`;
+  $('#vd-q').addEventListener('input', e => { V.q = e.target.value; const p = e.target.selectionStart; vendPinta(); const i = $('#vd-q'); i.focus(); try { i.setSelectionRange(p, p); } catch (x) {} });
+}
+ACC.vendFiltro = el => { V.filtro = el.dataset.f; vendPinta(); };
+/* ---- Ficha del cliente (solo lo que su permiso deja ver) ---- */
+ACC.vendVer = async el => {
+  const id = el.dataset.id, h = hoja({ titulo: 'Cargando…', ancho: 1, html: '<div class="empty">Cargando…</div>' });
+  try { vendFicha(h, await api('vendFicha', { id }, true)); } catch (x) { h.b.innerHTML = `<div class="empty">${esc(x.message || 'No se pudo cargar')}</div>`; }
+};
+function vendFicha(h, n) {
+  const e = n.estado ? EST_L[n.estado] : null, nom = String(n.dueno || '').split(' ')[0];
+  $('.sheet-h h3', h.el).textContent = n.negocio;
+  const acc = [vPuede('pin') ? ['pin', 'key', 'Restablecer PIN'] : null, vPuede('cargar') ? ['cargar', 'boxes', 'Cargar datos'] : null, vPuede('equipo') ? ['equipo', 'phone', 'Liberar equipo'] : null,
+    vPuede('errores') && n.funciones ? ['guia', 'wa', 'Enviar guía'] : null, n.alargar === 'si' ? ['alargar', 'clock', 'Alargar prueba'] : null, ['nota', 'doc', 'Nota de seguimiento']].filter(Boolean);
+  const er = n.errores || [], erN = er.filter(x => x.estado === 'nuevo');
+  h.b.innerHTML = `<div class="li" style="padding:0 0 10px"><div class="av ${colorDe(n.negocio)}">${esc(iniciales(n.negocio))}</div><div class="tx"><b>${esc(n.dueno || '')}</b><small>${esc(n.giro || '')} · ${esc(fmtWA(n.whatsapp))}</small></div>${e ? `<span class="badge ${e[0]}">${e[1]}</span>` : ''}</div>
+    ${n.estado ? `<div class="pn-g2"><div class="pn-k"><small>${n.estado === 'prueba' ? 'Prueba' : 'Se registró'}</small><b>${n.estado === 'prueba' ? 'Día ' + n.dia : esc(fCorta(n.registro))}</b><i>${n.estado === 'prueba' ? (n.vence < hoy() ? 'venció ' : 'vence ') + esc(fCorta(n.vence)) : esc(n.estado === 'activa' ? 'licencia activa' : (e || [])[1] || '')}</i></div>
+      <div class="pn-k"><small>Última vez</small><b style="font-size:16px">${esc(n.ultima ? cuandoP(n.ultima) : 'nunca')}</b><i>${n.uso ? n.uso.propios + ' productos propios · ' + n.uso.ventas30 + ' ventas (30 días)' : ''}</i></div></div>` : ''}
+    ${n.uso && !n.uso.propios ? `<div class="aviso warn sm" style="margin-top:10px">${ic('alert', 18)}<div>Solo tiene los productos de ejemplo: ayúdale a cargar los suyos.</div></div>` : ''}
+    <div class="pn-cg" style="margin-top:12px">${acc.map(([k, i, t]) => `<button class="btn" data-x="${k}">${ic(i, 16)} ${t}</button>`).join('')}<a class="btn wa" href="${esc(waLink(n.whatsapp, 'Hola ' + nom + ', te escribo de Gestión de Negocio VM. '))}" target="_blank" rel="noopener">${ic('wa', 16)} Escribirle</a></div>
+    ${er.length ? `<div class="sec-t"><h3>Errores de su app</h3><a style="color:${erN.length ? 'var(--bad)' : 'var(--mut)'}">${erN.length ? erN.length + ' sin revisar' : 'revisados'}</a></div><div class="list">${er.slice(0, 6).map(x => `<div class="li"><div class="av ${x.estado === 'nuevo' ? 't-rojo' : 't-cian'}">${ic('alert', 16)}</div><div class="tx"><b>${esc(String(x.mensaje || '').slice(0, 120))}</b><small>${esc(x.donde || '')} · ${x.veces} ${x.veces === 1 ? 'vez' : 'veces'} · ${esc(cuandoP(x.ultimo))}</small></div></div>`).join('')}</div><small class="hint">Si se repite, avísale al administrador con una captura.</small>` : ''}
+    ${n.funciones ? panelFuncionesHTML(Object.assign({ enlace: '' }, n)) : ''}
+    <div class="sec-t"><h3>Tu historial con este cliente</h3></div>
+    <div class="list">${(n.historial || []).map(x => `<div class="li"><div class="av ${x.tipo === 'nota' ? 't-verde' : 't-pri'}">${ic(x.tipo === 'nota' ? 'doc' : 'check', 16)}</div><div class="tx"><b>${esc(String(x.nota).replace(/\d{4}-\d{2}-\d{2}/g, f => fCorta(f)).replace(/^./, c => c.toUpperCase()))}</b><small>${esc(fFechaC(String(x.fecha).slice(0, 10)))} ${esc(String(x.fecha).slice(11, 16))}</small></div></div>`).join('') || '<div class="empty">Todavía nada. Lo que hagas con este cliente queda aquí.</div>'}</div>`;
+  h.b.onclick = async ev => {
+    const b = ev.target.closest('[data-x]'); if (!b) return;
+    try {
+      const k = b.dataset.x;
+      if (k === 'pin') return vendPin(n);
+      if (k === 'cargar') return vendCargar(n);
+      if (k === 'equipo') return vendEquipo(n);
+      if (k === 'guia') return hojaEnsenar(n, null);
+      if (k === 'alargar') { if (!(await confirmar(`¿Alargar 7 días la prueba de ${esc(n.negocio)}? Solo se puede una vez.`, { si: 'Alargar 7 días' }))) return; const r = await api('vendAlargar', { id: n.id, dias: 7 }); toast('Prueba alargada hasta el ' + fCorta(r.vence), 'ok', 4000); vendFicha(h, r); vendInicio().catch(() => {}); return; }
+      if (k === 'nota') return vendNotaForm(n, r => { vendFicha(h, r); vendInicio().catch(() => {}); });
+    } catch (x) { err(x); }
+  };
+}
+// PIN temporal: el servidor lo crea (6 números) y el vendedor se lo manda al cliente
+function vendPin(n) {
+  const us = (n.usuarios || []);
+  if (!us.length) return toast('No encontré usuarios en ese negocio', 'error');
+  const h = hoja({ titulo: 'Restablecer PIN', html: `<p class="h" style="margin:0 0 10px">Se crea un PIN temporal de 6 números. El PIN anterior deja de servir y se cierra su sesión en los otros equipos. Después él puede cambiarlo en Ajustes › Mi cuenta.</p>
+    <div class="list">${us.map(u => `<button class="li" style="width:100%;text-align:left;font:inherit;color:inherit" data-u="${esc(u.id)}"><div class="av ${colorDe(u.nombre)}">${esc(iniciales(u.nombre))}</div><div class="tx"><b>${esc(u.nombre)}</b><small>${u.dueno ? 'Dueño' : esc(u.rol)}</small></div>${ic('right', 16)}</button>`).join('')}</div>` });
+  h.b.addEventListener('click', async e => {
+    const b = e.target.closest('[data-u]'); if (!b) return;
+    const u = us.find(x => x.id === b.dataset.u);
+    if (!(await confirmar(`¿Crear un PIN nuevo para ${esc(u.nombre)}? El que tiene deja de servir.`, { si: 'Crear PIN nuevo' }))) return;
+    try {
+      const r = await api('vendPin', { id: n.id, uid: u.id });
+      const msg = `Hola ${String(r.nombre || '').split(' ')[0]}, tu PIN nuevo de Gestión de Negocio VM es *${r.pin}*.\nEntra en ${new URL('./', document.baseURI).href} con tu número de WhatsApp y ese PIN. Te recomiendo cambiarlo en Ajustes › Mi cuenta.`;
+      h.b.innerHTML = `<div style="text-align:center;padding:6px 0"><small class="mut">PIN temporal de ${esc(r.nombre)}</small><div style="font-size:38px;font-weight:700;letter-spacing:6px;margin:6px 0 4px">${esc(r.pin)}</div><small class="mut">Mándaselo solo a él. Ya quedó anotado en tu historial.</small></div>`;
+      h.botones([{ t: 'Copiar', fn: async () => { try { await navigator.clipboard.writeText(r.pin); toast('PIN copiado', 'ok'); } catch (x) { pedirTexto('PIN', { valor: r.pin }); } } }, { t: `${ic('wa', 16)} Enviárselo por WhatsApp`, cls: 'wa', fn: () => window.open(waLink(r.whatsapp, msg), '_blank', 'noopener') }]);
+    } catch (x) { err(x); }
+  });
+}
+function vendCargar(n) {
+  const h = hoja({ titulo: 'Cargar datos a ' + esc(n.negocio), html: `<div class="list">
+    <button class="li" style="width:100%;text-align:left;font:inherit;color:inherit" data-c="prod"><div class="av t-verde">${ic('box', 18)}</div><div class="tx"><b>Productos (inventario)</b><small>Desde Excel: la plantilla o la lista del cliente</small></div>${ic('right', 16)}</button>
+    <button class="li" style="width:100%;text-align:left;font:inherit;color:inherit" data-c="deu"><div class="av t-pri">${ic('users', 18)}</div><div class="tx"><b>Cuentas por cobrar y por pagar</b><small>Lo que le deben sus clientes y lo que él debe</small></div>${ic('right', 16)}</button></div>
+    <small class="hint">Una carga de productos no se puede deshacer desde aquí: revísala bien antes de cargar.</small>` });
+  h.b.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; h.cerrar(); if (b.dataset.c === 'prod') panelImportar(n.id, n); else panelDeudas(n.id, n); });
+}
+function vendEquipo(n) {
+  const us = n.usuarios || [], eq = n.equipos || [];
+  const h = hoja({ titulo: 'Liberar equipo', html: `<p class="h" style="margin:0 0 10px">Cierra la sesión para que pueda entrar en su teléfono nuevo. Tendrá que volver a entrar con su PIN. Esto no cambia el PIN.</p>
+    ${eq.length ? `<div class="sec-t" style="margin-top:0"><h3>Dónde lo usa</h3></div><div class="list">${eq.map(x => `<div class="li"><div class="av t-cian">${ic(x.o === 'pc' ? 'tv' : 'phone', 16)}</div><div class="tx"><b>${esc(x.n || 'Usuario')}</b><small>${esc([x.so, x.d].filter(Boolean).join(' · '))} · ${esc(cuandoP(String(x.t || '').replace('T', ' ')))}</small></div></div>`).join('')}</div>` : ''}
+    <div class="sec-t"><h3>Cerrar la sesión de</h3></div><div class="list">${us.map(u => `<button class="li" style="width:100%;text-align:left;font:inherit;color:inherit" data-u="${esc(u.id)}"><div class="av ${colorDe(u.nombre)}">${esc(iniciales(u.nombre))}</div><div class="tx"><b>${esc(u.nombre)}</b><small>${u.dueno ? 'Dueño' : esc(u.rol)} · en todos sus equipos</small></div>${ic('right', 16)}</button>`).join('')}
+    <button class="li" style="width:100%;text-align:left;font:inherit;color:inherit" data-u=""><div class="av t-rojo">${ic('logout', 16)}</div><div class="tx"><b>Todos los usuarios del negocio</b><small>Todos tendrán que volver a entrar</small></div>${ic('right', 16)}</button></div>` });
+  h.b.addEventListener('click', async e => {
+    const b = e.target.closest('[data-u]'); if (!b) return;
+    const u = us.find(x => x.id === b.dataset.u);
+    if (!(await confirmar(u ? `¿Cerrar la sesión de ${esc(u.nombre)} en todos sus equipos?` : '¿Cerrar la sesión de todos los usuarios del negocio?', { si: 'Cerrar sesión' }))) return;
+    try { await api('vendCerrarSesiones', { id: n.id, uid: u ? u.id : '', nombre: u ? u.nombre : '' }); toast('Listo: ya puede entrar en su equipo nuevo', 'ok', 4000); h.cerrar(); } catch (x) { err(x); }
+  });
+}
+function vendNotaForm(n, listo) {
+  const m = new Date(Date.now() + 86400000), man = m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(m.getDate()).padStart(2, '0');
+  const h = hoja({ titulo: 'Nota de seguimiento', html: `<label class="fld"><span>Nota</span><textarea id="vn-t" rows="3" maxlength="300" placeholder="Le interesa la tienda en línea; quiere pensarlo"></textarea></label>
+    <label class="fld"><span>Volver a llamar el (opcional)</span><input id="vn-f" type="date" min="${hoy()}" value=""></label>
+    <div class="chips"><button type="button" class="chip" data-d="${man}">Mañana</button><button type="button" class="chip" data-d="${addDias(hoy(), 3)}">En 3 días</button><button type="button" class="chip" data-d="${addDias(hoy(), 7)}">En una semana</button></div>` });
+  h.b.addEventListener('click', e => { const c = e.target.closest('[data-d]'); if (c) $('#vn-f', h.el).value = c.dataset.d; });
+  h.botones([{ t: 'Guardar nota', cls: 'pri big', fn: async () => { const r = await api('vendNota', { id: n.id, texto: $('#vn-t', h.el).value, llamar: $('#vn-f', h.el).value }); toast('Nota guardada', 'ok'); h.cerrar(); listo(r); } }]);
+}
+ACC.vendNuevo = () => {
+  const h = hoja({ titulo: 'Nuevo cliente de prueba', html: `<p class="h" style="margin:0 0 10px">El negocio queda a tu nombre y empieza su prueba gratis. El cliente entra con su WhatsApp y el PIN que pongas aquí.</p>
+    <label class="fld"><span>Nombre del negocio</span><input id="vc-n" maxlength="60" placeholder="Ferretería El Progreso"></label>
+    <label class="fld"><span>Nombre del dueño</span><input id="vc-d" maxlength="60" placeholder="Juan Pérez"></label>
+    <label class="fld"><span>WhatsApp del dueño</span><input id="vc-w" inputmode="tel" maxlength="20" placeholder="9988-7766"></label>
+    <label class="fld"><span>Tipo de negocio</span><select id="vc-g">${GIROS_LOCAL.map(g => `<option value="${esc(g.id || g[0])}">${esc(g.n || g[1])}</option>`).join('')}</select></label>
+    <label class="fld" id="vc-tw" hidden><span>¿También tiene taller?</span><select id="vc-t"><option value="si">Sí, repuestos y taller</option><option value="no">No, solo vende repuestos</option></select></label>
+    <label class="fld"><span>Ciudad</span><input id="vc-c" maxlength="40" placeholder="San Pedro Sula"></label>
+    <label class="fld"><span>PIN para el dueño (4 a 6 números)</span><div class="row" style="gap:8px"><input id="vc-p" inputmode="numeric" maxlength="6" style="flex:1"><button type="button" class="btn" data-x="gen">Crear uno</button></div></label>` });
+  h.b.addEventListener('change', e => { if (e.target.id === 'vc-g') $('#vc-tw', h.el).hidden = e.target.value !== 'repuestos'; });
+  h.b.addEventListener('click', e => { if (e.target.closest('[data-x="gen"]')) $('#vc-p', h.el).value = String(1000 + Math.floor(Math.random() * 9000)); });
+  h.botones([{ t: 'Crear prueba', cls: 'pri big', fn: async () => {
+    const d = { negocio: $('#vc-n', h.el).value, nombre: $('#vc-d', h.el).value, whatsapp: $('#vc-w', h.el).value, giro: $('#vc-g', h.el).value, taller: $('#vc-t', h.el).value, ciudad: $('#vc-c', h.el).value, pin: $('#vc-p', h.el).value.trim() };
+    if (!/^\d{4,6}$/.test(d.pin)) throw new Error('Escribe un PIN de 4 a 6 números (o toca «Crear uno»)');
+    const r = await api('vendCrear', d);
+    const msg = `¡Hola ${String(d.nombre).trim().split(' ')[0]}! 👋 Ya quedó lista tu prueba gratis de *Gestión de Negocio VM* para *${r.negocio}*.\n\n🔗 Entra aquí: ${new URL('./', document.baseURI).href}\nCon tu WhatsApp y tu PIN: *${d.pin}*\n\nTu prueba dura hasta el ${fFechaC(r.vence)}. Cualquier duda, me escribes.`;
+    h.b.innerHTML = `<div style="text-align:center;padding:6px 0 4px"><div class="av t-verde" style="width:56px;height:56px;margin:0 auto 8px">${ic('check', 28)}</div><b style="font-size:19px">${esc(r.negocio)} ya está en prueba</b><p class="sm mut" style="margin:6px 0 0">Hasta el ${esc(fFechaC(r.vence))}. Mándale su acceso por WhatsApp.</p></div>`;
+    h.botones([{ t: 'Listo', fn: () => h.cerrar() }, { t: `${ic('wa', 16)} Enviarle su acceso`, cls: 'wa', fn: () => window.open(waLink(r.whatsapp, msg), '_blank', 'noopener') }]);
+    vendInicio().catch(() => {});
+  } }]);
+};
+/* ---- En el Panel de Vic: acceso y permisos de cada vendedor ---- */
+function panelVendAcceso(v, listo) {
+  const a = v.acceso || {}, p = Object.assign({}, v.perm || {});
+  const h = hoja({ titulo: 'Panel de vendedor · ' + esc(v.nombre.split(' ')[0]), html: `
+    <label class="sw-row" style="border-top:0;padding-top:0"><input type="checkbox" id="va-on" ${a.activo ? 'checked' : ''}><span class="sw"></span><div><b>Puede entrar al panel de vendedor</b><small>Entra con su WhatsApp ${esc(v.whatsapp ? waCorto(v.whatsapp) : '(ponle su número en Editar)')} y su PIN</small></div></label>
+    <label class="fld" style="margin-top:6px"><span>${a.pin ? 'PIN nuevo (déjalo vacío para no cambiarlo)' : 'PIN (4 a 6 números)'}</span><div class="row" style="gap:8px"><input id="va-pin" inputmode="numeric" maxlength="6" style="flex:1" placeholder="${a.pin ? '••••' : ''}"><button type="button" class="btn" data-x="gen">Crear uno</button></div></label>
+    <div class="sec-t"><h3>Qué puede hacer</h3></div>
+    ${VEND_PERM_T.map(([k, i, t, s]) => `<label class="sw-row"><input type="checkbox" data-p="${k}" ${p[k] ? 'checked' : ''}><span class="sw"></span><div><b>${t}</b><small>${s}</small></div></label>`).join('')}
+    <div class="sw-row" style="cursor:default;opacity:.75"><span style="width:46px;display:flex;justify-content:center">${ic('lock', 18)}</span><div><b>Precios, descuentos, pagos y licencias</b><small>Solo tú. Tampoco ve las ventas ni la caja del cliente.</small></div></div>
+    ${a.ultimo ? `<p class="credit" style="margin-top:10px">Entró por última vez ${esc(cuandoP(a.ultimo))}</p>` : ''}` });
+  h.b.addEventListener('click', e => { if (e.target.closest('[data-x="gen"]')) $('#va-pin', h.el).value = String(1000 + Math.floor(Math.random() * 9000)); });
+  h.botones([{ t: 'Guardar', cls: 'pri big', fn: async () => {
+    const perm = {}; $$('[data-p]', h.el).forEach(x => { perm[x.dataset.p] = x.checked ? 1 : 0; });
+    const pin = $('#va-pin', h.el).value.trim(), on = $('#va-on', h.el).checked;
+    const r = await api('panelVendedorAcceso', { codigo: v.codigo, activo: on, pin, perm });
+    toast(on ? 'Acceso guardado' : 'Ya no puede entrar', 'ok');
+    if (on && (pin || !a.activo)) {
+      const url = new URL('./vendedor/', document.baseURI).href, msg = `¡Hola ${v.nombre.split(' ')[0]}! Ya tienes tu panel de vendedor de Gestión de Negocio VM 🙌\n\n🔗 ${url}\nEntra con tu WhatsApp${pin ? ' y tu PIN: *' + pin + '*' : ' y el PIN que te di'}.\n\nAhí ves a tus clientes y los puedes ayudar.`;
+      h.b.innerHTML = `<div style="text-align:center;padding:6px 0 4px"><div class="av t-verde" style="width:56px;height:56px;margin:0 auto 8px">${ic('check', 28)}</div><b style="font-size:18px">${esc(v.nombre.split(' ')[0])} ya puede entrar</b><div class="url-b" style="margin-top:10px">${esc(url.replace(/^https:\/\//, ''))}</div></div>`;
+      h.botones([{ t: 'Listo', fn: () => { h.cerrar(); listo(r); } }, { t: `${ic('wa', 16)} Enviarle su acceso`, cls: 'wa', fn: () => { if (!v.whatsapp) throw new Error('Ponle su WhatsApp en Editar'); window.open(waLink(v.whatsapp, msg), '_blank', 'noopener'); } }]);
+      return;
+    }
+    h.cerrar(); listo(r);
+  } }]);
+}
+async function panelVendRegistro(v) {
+  const h = hoja({ titulo: 'Lo que hizo ' + esc(v.nombre.split(' ')[0]), ancho: 1, html: '<div class="empty">Cargando…</div>' });
+  try {
+    const l = await api('panelVendedorRegistro', { codigo: v.codigo }, true);
+    h.b.innerHTML = `<div class="list">${l.map(x => `<button class="li" style="width:100%;text-align:left;font:inherit;color:inherit" data-a="panelVer" data-id="${esc(x.negocioId)}"><div class="av ${x.tipo === 'nota' ? 't-verde' : 't-pri'}">${ic(x.tipo === 'nota' ? 'doc' : 'check', 16)}</div><div class="tx"><b>${esc(String(x.nota).replace(/^(Vendedor|Nota de) .+?: /, x.tipo === 'nota' ? 'Nota: ' : '').replace(/\d{4}-\d{2}-\d{2}/g, f => fCorta(f)).replace(/^./, c => c.toUpperCase()))}</b><small>${esc(x.negocio || '')} · ${esc(fFechaC(String(x.fecha).slice(0, 10)))} ${esc(String(x.fecha).slice(11, 16))}</small></div></button>`).join('') || '<div class="empty">Todavía no ha hecho nada en el panel de vendedor.</div>'}</div>`;
+    h.b.addEventListener('click', e => { if (e.target.closest('[data-a="panelVer"]')) h.cerrar(); });
+  } catch (x) { h.b.innerHTML = `<div class="empty">${esc(x.message || 'No se pudo cargar')}</div>`; }
 }
 /* ---- Panel: salud del negocio, respaldos y copiar productos ---- */
 const salCls = n => n >= 70 ? 'v' : n >= 40 ? 'a' : 'r';
@@ -5820,8 +6019,8 @@ function panelImportarRevision(id, n, filas, r, o) {
       return importarListoPropio(h, id, f, filas);
     }
     let rb = null;
-    try { rb = await api('panelRespaldoHacer', { id, forzar: true }, true); } catch (x) { rb = null; }
-    if (!rb || !rb.id) { if (!(await confirmar('No se pudo hacer el respaldo antes de cargar. Si sigues, no vas a poder deshacer esta carga. ¿Cargar de todos modos?', { si: 'Cargar sin respaldo' }))) return; }
+    try { rb = S.enVend ? { vend: 1 } : await api('panelRespaldoHacer', { id, forzar: true }, true); } catch (x) { rb = null; } // el vendedor no hace respaldos (los restaura el administrador)
+    if (!rb || (!rb.id && !rb.vend)) { if (!(await confirmar('No se pudo hacer el respaldo antes de cargar. Si sigues, no vas a poder deshacer esta carga. ¿Cargar de todos modos?', { si: 'Cargar sin respaldo' }))) return; }
     const f = await cargarPorLotes('panelImportar', { negocio: id, catDefecto: o.catDef }, filas, r.errores, h);
     if (rb && rb.id && f.cargados) LS.set(impDesKey(id), JSON.stringify({ rid: rb.id, t: Date.now(), n: f.cargados }));
     toast(f.cargados + ' productos cargados a ' + nombre, 'ok', 4000);
@@ -5869,7 +6068,7 @@ function panelImportarListo(h, id, n, f, filas, conResp) {
     <div class="kpis" style="margin-top:12px"><div class="kpi" style="--k:#00b56e"><small>Nuevos</small><b>${f.nuevos}</b></div><div class="kpi" style="--k:var(--warn)"><small>Actualizados</small><b>${f.actualizados}</b></div><div class="kpi" style="--k:var(--bad)"><small>No cargados</small><b>${f.errores.length}</b>${f.errores.length ? '<i><a data-x="errores" style="color:var(--pri);cursor:pointer">descárgalos en Excel</a></i>' : ''}</div></div>
     <div class="list" style="margin-top:10px">
       <a class="li ch" href="${esc(waLink(n.whatsapp, msg))}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><div class="av t-pri">${ic('wa', 18)}</div><div class="tx"><b>Avisarle al cliente</b><small>«${esc(msg.slice(0, 70))}…»</small></div>${ic('right', 16)}</a>
-      <div class="li ch" data-x="verApp"><div class="av t-cian">${ic('eye', 18)}</div><div class="tx"><b>Ver cómo quedaron en su app</b><small>Modo soporte, solo ver</small></div>${ic('right', 16)}</div>
+      ${S.enVend ? '' : `<div class="li ch" data-x="verApp"><div class="av t-cian">${ic('eye', 18)}</div><div class="tx"><b>Ver cómo quedaron en su app</b><small>Modo soporte, solo ver</small></div>${ic('right', 16)}</div>`}
       ${conResp ? `<div class="li ch" data-x="deshacer"><div class="av t-rojo">${ic('undo', 18)}</div><div class="tx"><b>Deshacer esta carga</b><small>Disponible hasta mañana ${esc(h12(toLocal(fin).slice(11, 16)))}</small></div>${ic('right', 16)}</div>` : ''}
     </div>
     <small class="hint" style="display:block;margin-top:10px">Queda anotado en el historial de su ficha: «Carga desde Excel · ${f.cargados} productos».</small>`;
@@ -5994,8 +6193,8 @@ function panelDeudas(id, n) {
     h.botones(d.filas.length || d.gastos.n ? [{ t: `Cargar ${d.filas.length} por cobrar${d.gastos.n ? ' y ' + d.gastos.n + ' por pagar' : ''}`, cls: 'pri big', fn: async () => {
       if (d.malas.length && !(await confirmar(`${d.malas.length === 1 ? 'Una fila tiene' : d.malas.length + ' filas tienen'} error y no se van a cargar. ¿Cargar las demás?`, { si: 'Cargar las demás' }))) return;
       let rb = null;
-      try { rb = await api('panelRespaldoHacer', { id, forzar: true }, true); } catch (x) { rb = null; }
-      if (!rb || !rb.id) { if (!(await confirmar('No se pudo hacer el respaldo antes de cargar. Si sigues, solo podrás deshacer desde aquí. ¿Cargar de todos modos?', { si: 'Cargar sin respaldo' }))) return; }
+      try { rb = S.enVend ? { vend: 1 } : await api('panelRespaldoHacer', { id, forzar: true }, true); } catch (x) { rb = null; }
+      if (!rb || (!rb.id && !rb.vend)) { if (!(await confirmar('No se pudo hacer el respaldo antes de cargar. Si sigues, solo podrás deshacer desde aquí. ¿Cargar de todos modos?', { si: 'Cargar sin respaldo' }))) return; }
       const f = d.filas.length ? await cargarPorLotes('panelImportarDeudas', { negocio: id, totalGeneral: total }, d.filas, [], h) : { cargados: 0, repetidas: 0, deshacer: [] };
       const g = d.gastos.n ? await cargarPorLotes('panelImportarPagar', { negocio: id, totalGeneral: d.gastos.total }, d.gastos.filas, [], h) : { cargados: 0, repetidas: 0, deshacer: [] };
       if (f.cargados || g.cargados) LS.set(deuDesKey(id), JSON.stringify({ t: Date.now(), n: f.cargados + g.cargados, lista: f.deshacer, pagar: g.deshacer }));
@@ -6419,7 +6618,7 @@ async function panelFicha(id) {
       ${llegoHTML(n)}
       ${n.soporte.length ? `<div class="sec-t"><h3>Soporte</h3></div><div class="list">${n.soporte.slice(0, 5).map(c => `<div class="li ch ${c.sinLeer ? 'nv' : ''}" data-a="panelSoporteVer" data-id="${c.id}"><div class="av t-pri">${ic('chat', 18)}</div><div class="tx"><div class="row sp"><b>${esc(motivoTxt(c.motivo))}${c.modulo ? ' · ' + esc(c.modulo) : ''}</b><span class="h">${cuandoP(c.ultimo)}</span></div><small>${esc(avLimpia(c.ultimoTexto))}</small></div>${c.estado === 'resuelto' ? '<span class="badge b-ok">Resuelto</span>' : c.sinLeer ? `<span class="badge b-warn">${c.sinLeer}</span>` : ''}</div>`).join('')}</div>` : ''}
       <div class="sec-t"><h3>Historial</h3></div>
-      <div class="list">${n.seguimiento.map(x => `<div class="li"><div class="av ${x.tipo === 'seguridad' ? 't-rojo' : x.tipo === 'accion' ? 't-pri' : 't-verde'}">${ic(x.tipo === 'seguridad' ? 'lock' : x.tipo === 'accion' ? 'check' : 'wa', 18)}</div><div class="tx"><b>${esc(x.nota)}</b><small>${esc(fFechaC(String(x.fecha).slice(0, 10)))} ${esc(String(x.fecha).slice(11, 16))}</small></div></div>`).join('')}<div class="li"><div class="av t-cian">${ic('plus', 18)}</div><div class="tx"><b>Se registró</b><small>${esc(fFechaC(String(n.registro).slice(0, 10)))} · prueba de ${DIAS_PRUEBA_REG} días</small></div></div></div>
+      <div class="list">${n.seguimiento.map(x => `<div class="li"><div class="av ${x.tipo === 'seguridad' ? 't-rojo' : x.tipo === 'accion' ? 't-pri' : /^n?v-/.test(x.tipo) ? 't-cian' : 't-verde'}">${ic(x.tipo === 'seguridad' ? 'lock' : x.tipo === 'accion' ? 'check' : /^n?v-/.test(x.tipo) ? 'user' : 'wa', 18)}</div><div class="tx"><b>${esc(x.nota)}</b><small>${esc(fFechaC(String(x.fecha).slice(0, 10)))} ${esc(String(x.fecha).slice(11, 16))}</small></div></div>`).join('')}<div class="li"><div class="av t-cian">${ic('plus', 18)}</div><div class="tx"><b>Se registró</b><small>${esc(fFechaC(String(n.registro).slice(0, 10)))} · prueba de ${DIAS_PRUEBA_REG} días</small></div></div></div>
       <label class="fld" style="margin-top:12px"><span>Notas internas</span><textarea id="pn-notas" rows="2" maxlength="500">${esc(n.notas)}</textarea></label><button class="btn sm" data-x="nota">Guardar notas</button>
       </div></div>
       <div class="fx-g${ab[5] ? '' : ' cerrado'}"><button type="button" class="fx-gh" data-gf="5"><span class="fx-n">5</span><b>Zona de peligro</b><small>${'Eliminar cliente'}</small>${ic('right', 16)}</button><div class="fx-gb">
@@ -6936,6 +7135,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (q.has('demo')) { try { sessionStorage.setItem(LS_NS + 'modoSes', 'demo'); } catch (e) {} LS.set('demoVisita', '1'); // la demo es solo de esta pestaña
     if (!LS.get('cuenta', '')) S.lmodo = 'demo'; history.replaceState(null, '', location.pathname); if (!DEMO.on) { location.reload(); return; } }
   if (q.has('tienda')) { S.enTienda = true; return iniciarTienda(q.get('tienda')); }
+  if (q.has('vendedor')) { if (DEMO.on) { try { await demoFuente(); demoBackend(); } catch (e) { toast(e.message, 'error'); } } return iniciarVend(); }
   if (q.has('panel')) { if (DEMO.on) { try { await demoFuente(); demoBackend(); } catch (e) { toast(e.message, 'error'); } } return iniciarPanel(); }
   demoCta();
   // Contador de visitas (Panel Molina): cuenta a quien abre el enlace; no a los clientes con sesión
