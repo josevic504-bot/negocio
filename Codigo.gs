@@ -368,7 +368,7 @@ function route_(req) {
   if (a === 'panelLogin') return panelLogin_(d, ipDe_(req));
   // Panel del vendedor (…/?vendedor): entra con su WhatsApp y su PIN; solo ve y hace lo que Vic le permitió
   if (a === 'vendLogin') return vendLogin_(d, ipDe_(req));
-  if (a.indexOf('vend') === 0) { const v = vendAuth_(d.vt); return ['vendResumen', 'vendFicha', 'vendSalir'].indexOf(a) >= 0 ? rutaVend_(a, v, d) : lock_(() => rutaVend_(a, v, d)); }
+  if (a.indexOf('vend') === 0) { const v = vendAuth_(d.vt); return ['vendResumen', 'vendFicha', 'vendSalir', 'vendContrato'].indexOf(a) >= 0 ? rutaVend_(a, v, d) : lock_(() => rutaVend_(a, v, d)); }
   if (a.indexOf('panel') === 0) { panelAuth_(req); if (a === 'panelSalir') d._tok = String(req.panel || ''); return PANEL_LECTURA.indexOf(a) >= 0 ? rutaPanel_(a, d) : lock_(() => rutaPanel_(a, d)); }
   const u = auth_(req.token, req.dev);
   const enc = encargado_(u), suc = esSuc_();
@@ -385,7 +385,7 @@ function route_(req) {
 }
 
 // Acciones del Panel que solo leen: no esperan ni frenan el candado que usan las ventas de todos los negocios
-const PANEL_LECTURA = ['panelErrores', 'panelSolicitudes', 'panelCatrachas', 'panelResumen', 'panelNegocio', 'panelGastos', 'panelTasa', 'panelSoporte', 'panelPlantillas', 'panelVisitas', 'panelVendedores', 'panelVendedorRegistro', 'panelSalir'];
+const PANEL_LECTURA = ['panelErrores', 'panelSolicitudes', 'panelCatrachas', 'panelResumen', 'panelNegocio', 'panelGastos', 'panelTasa', 'panelSoporte', 'panelPlantillas', 'panelVisitas', 'panelVendedores', 'panelVendedorRegistro', 'panelVendedorContrato', 'panelSalir'];
 function sinCostos_(x) {
   if (Array.isArray(x)) return x.map(sinCostos_);
   if (!x || typeof x !== 'object') return x;
@@ -3238,6 +3238,8 @@ function rutaPanel_(a, d) {
     case 'panelVendedorLigar':     return panelVendedorLigar_(d);
     case 'panelVendedorAcceso':    return panelVendedorAcceso_(d);
     case 'panelVendedorRegistro':  return panelVendedorRegistro_(d);
+    case 'panelVendedorContrato':  return panelVendedorContrato_(d);
+    case 'panelVendContratoTexto': return panelVendContratoTexto_(d);
     case 'panelTCMarcar':          return panelTCMarcar_(d);
     case 'panelBeta':              return panelBeta_(d);
     case 'panelMaxSuc':            return panelMaxSuc_(d);
@@ -9550,6 +9552,7 @@ const SIN_CANAL = ['', 'directo', 'mis-paginas', 'otro-sitio'];
 function vendedores_() { const l = parseJ_(PropertiesService.getScriptProperties().getProperty('VENDEDORES'), []); return Array.isArray(l) ? l : []; }
 function guardarVendedores_(l) { noVer_(); PropertiesService.getScriptProperties().setProperty('VENDEDORES', JSON.stringify(l)); }
 function panelVendedores_() {
+  vendMig1_();
   const vs = vendedores_(); if (!vs.length) return { vendedores: [] };
   let filas = []; try { filas = visitasFilas_(60000); } catch (e) {}
   const dup = licsDuplicadas_(), lics = mRows_('Licencias').filter(l => dup.indexOf(l) < 0 && !esEliminada_(l)), org = origenesLic_(lics), pagos = mRows_('PagosLic');
@@ -9569,7 +9572,7 @@ function panelVendedores_() {
         registros: ns.length, pagado: r2_(ns.reduce((a, x) => a + x.pagado, 0)), enCurso: !c.hasta || c.hasta >= hoy_() };
     });
     const pagado = r2_(negs.reduce((a, n) => a + n.pagado, 0)), invertido = r2_(pubs.reduce((a, p) => a + p.parte, 0));
-    return { codigo: v.codigo, nombre: v.nombre, whatsapp: v.whatsapp || '', creado: v.creado || '', acceso: vendAccesoPub_(v), perm: vendPerm_(v.perm), visitas: f.length, personas: Object.keys(u).length, registros: negs.length,
+    return { codigo: v.codigo, nombre: v.nombre, whatsapp: v.whatsapp || '', creado: v.creado || '', acceso: vendAccesoPub_(v), perm: vendPerm_(v.perm), contrato: v.contrato ? { el: v.contrato.el, alDia: vendFirmo_(v) } : null, identidad: v.identidad || '', contratoListo: !!vendConf_().cuenta, visitas: f.length, personas: Object.keys(u).length, registros: negs.length,
       compraron: negs.filter(n => n.pagado > 0 || n.estado === 'activa').length, pagado: pagado, negocios: negs,
       publicidad: pubs, invertido: invertido, recuperado: r2_(pubs.reduce((a, p) => a + p.pagado, 0)), neto: r2_(pagado - invertido) };
   }) };
@@ -9605,7 +9608,7 @@ function panelVendedorQuitar_(d) { guardarVendedores_(vendedores_().filter(x => 
  * Su sesión vive en la caché como V_<token> = «código|generación»: al quitarle el acceso o cambiarle el PIN, la generación sube
  * y sus sesiones abiertas dejan de valer. */
 const VEND_PERMS = ['crear', 'pin', 'estado', 'cargar', 'errores', 'equipo', 'alargar', 'todos'];
-const VEND_PERM_DEF = { crear: 1, pin: 1, estado: 1, cargar: 1, errores: 1, equipo: 1, alargar: 1, todos: 0 };
+const VEND_PERM_DEF = { crear: 1, pin: 1, estado: 1, cargar: 1, errores: 1, equipo: 1, alargar: 0, todos: 0 }; // alargar: apagado hasta que Vic lo encienda
 const VEND_SEG = 21600; // 6 horas sin usarlo; se renueva en cada acción
 const VEND_ALARGAR_MAX = 7; // días que puede alargar una prueba, una sola vez por negocio
 const vPuede_ = (v, p) => !!(v && v.perm && v.perm[p]);
@@ -9649,6 +9652,7 @@ function vendLogin_(d, ip) {
   return { token: tok, vendedor: vendYo_(v) };
 }
 function vendAuth_(t) {
+  vendMig1_();
   t = String(t || ''); const c = CacheService.getScriptCache(), x = t ? c.get('V_' + t) : null;
   if (!x) throw new Error('VEND');
   const p = String(x).split('|'), v = vendedores_().find(y => y.codigo === p[0]);
@@ -9657,7 +9661,7 @@ function vendAuth_(t) {
   v.perm = vendPerm_(v.perm);
   return v;
 }
-function vendYo_(v) { return { codigo: v.codigo, nombre: v.nombre, perm: vendPerm_(v.perm), enlace: v.codigo }; }
+function vendYo_(v) { return { codigo: v.codigo, nombre: v.nombre, perm: vendPerm_(v.perm), enlace: v.codigo, firmo: vendFirmo_(v) }; }
 // Los negocios que puede ver: los que llegaron por su enlace (o todos, con «Ver todos»)
 function vendLics_(v) {
   const dup = licsDuplicadas_(), lics = mRows_('Licencias').filter(l => dup.indexOf(l) < 0 && !esEliminada_(l));
@@ -9768,7 +9772,116 @@ function vendCargar_(v, a, d) {
   }
   return r;
 }
+/* ---- Contrato del vendedor: lo firma con el dedo antes de poder empezar (obligatorio) ----
+ * El texto vive en la propiedad VEND_CONTRATO (Vic lo edita en el Panel; si está vacía se usa VEND_CONTRATO_DEF) y la cuenta
+ * para depósitos en VEND_CUENTA, para que no quede en el código público. Cada vez que Vic cambia el texto o la cuenta sube
+ * VEND_CONTRATO_VER y todos los vendedores deben firmar de nuevo. El contrato firmado se guarda en Contratos
+ * (negocioId = código del vendedor) con su firma, fecha, hora y huella SHA-256; en el vendedor queda v.contrato = { id, ver }. */
+const VEND_CONTRATO_DEF = `Contrato entre MOLINA SOLUCIONES DIGITALES, representada por José Vicdonio Molina Izaguirre, de San Pedro Sula, Cortés («Molina Soluciones»), y {nombre}, identidad {identidad}, WhatsApp {whatsapp} («el Vendedor»):
+
+PRIMERA · Objeto. Molina Soluciones autoriza al Vendedor a promover el programa «Gestión de Negocio VM» y le da acceso personal al Panel de vendedor para atender a los clientes que lleguen por su enlace ({enlace}) o que él registre. El Vendedor trabaja de forma independiente: este contrato no crea relación laboral ni le permite firmar o asumir obligaciones a nombre de Molina Soluciones.
+
+SEGUNDA · Lo que puede hacer. Presentar el programa, registrar pruebas gratis, capacitar y asesorar a sus clientes en el uso del programa, y usar las funciones del panel que Molina Soluciones le habilite, siempre a petición del cliente. No puede alargar las pruebas gratis, salvo que Molina Soluciones se lo habilite.
+
+TERCERA · Precios y pagos. Los precios, descuentos y condiciones los fija solo Molina Soluciones; el Vendedor no puede ofrecer otros ni prometer funciones que el programa no tiene. Si recibe el pago de una licencia, debe depositarlo completo, sin descuentos, a {cuenta}, a más tardar el siguiente día hábil, y enviar el comprobante por WhatsApp con el nombre del negocio. La licencia se activa cuando Molina Soluciones confirma el depósito. Lo que el Vendedor reciba por su trabajo se acuerda aparte.
+
+CUARTA · Acceso y confidencialidad. Su WhatsApp y PIN son personales; no debe compartirlos y responde por todo lo que se haga con ellos. Cada acción queda registrada con su nombre, fecha y hora. La información de los clientes y del programa es confidencial: no puede copiarla, compartirla ni usarla para otro fin, ni durante ni después del contrato. Solo restablece el PIN de un cliente cuando el dueño lo pide y se lo entrega únicamente a él.
+
+QUINTA · Propiedad del programa. El programa, su código, las marcas «Molina Soluciones Digitales», «Gestión de Negocio VM» y «Tiendas Catrachas», sus logos y su material son propiedad de José Vicdonio Molina Izaguirre. El Vendedor no puede copiarlos, modificarlos, intentar entrar a funciones no habilitadas ni usar las marcas sin autorización escrita.
+
+SEXTA · Terminación. El contrato rige desde su firma por tiempo indefinido. Cualquiera de las partes puede terminarlo avisando a la otra, y Molina Soluciones puede quitar el acceso de inmediato si hay incumplimiento. Al terminar, el Vendedor debe borrar toda la información y el material sobre el programa que tenga. Si incumple, responde por los daños que cause, conforme a las leyes de Honduras.
+
+SÉPTIMA · Cambios y firma. Si Molina Soluciones cambia este contrato, el Vendedor debe firmar la nueva versión para seguir usando el panel. El Vendedor lo firma con el dedo desde su teléfono; con la firma se guardan la fecha, la hora y una huella digital del documento, con el mismo valor que una firma en papel. Para cualquier controversia, las partes se someten a los tribunales de San Pedro Sula.
+
+San Pedro Sula, {fecha}.`;
+function vendConf_() {
+  const p = PropertiesService.getScriptProperties();
+  return { texto: p.getProperty('VEND_CONTRATO') || VEND_CONTRATO_DEF, propio: !!p.getProperty('VEND_CONTRATO'), cuenta: p.getProperty('VEND_CUENTA') || '', ver: Number(p.getProperty('VEND_CONTRATO_VER')) || 1 };
+}
+const vendFirmo_ = v => { const k = vendConf_(); return !!(v.contrato && v.contrato.id && Number(v.contrato.ver) === k.ver); };
+function vendTextoContrato_(v, d) {
+  const k = vendConf_(), ident = String(d.identidad || ''), base = 'https://app.molinasoluciones.com/';
+  const r = { '{nombre}': d.nombre || v.nombre, '{identidad}': ident || '________', '{whatsapp}': '+504 ' + String(waNorm_(v.whatsapp)).replace(/^504/, '').replace(/^(\d{4})(\d{4})$/, '$1-$2'),
+    '{enlace}': base.replace(/^https:\/\//, '') + '?src=' + v.codigo, '{cuenta}': k.cuenta || '[cuenta pendiente]', '{fecha}': fechaLetras_(d.fecha || hoy_()) };
+  let t = k.texto; Object.keys(r).forEach(x => { t = t.split(x).join(r[x]); });
+  return t;
+}
+// Documento: encabezado con el sello de Molina, cláusulas y firmas (todo escapado)
+function vendContratoHtml_(c, v) {
+  const firmado = c.estado === 'firmado';
+  const parr = String(c.texto || '').split(/\n\s*\n/).map(x => { const s = x.trim(); if (!s) return ''; const m = /^([A-ZÁÉÍÓÚÑ ]+ · [^.]+\.)\s*/.exec(s); return m ? '<p><b>' + escH_(m[1]) + '</b> ' + escH_(s.slice(m[0].length)) + '</p>' : '<p>' + escH_(s).replace(/\n/g, '<br>') + '</p>'; }).join('');
+  const ref = 'Contrato Nº ' + escH_(c.id || 'borrador') + ' · Versión ' + escH_(c.desde || 1) + (c.huella ? ' · Huella ' + escH_(String(c.huella).slice(0, 12)) : '');
+  return `<div class="cdoc cdoc-v"><div class="cdoc-h"><div class="cdoc-m"><img src="iconos/molina-sello.png" alt="" width="46" height="46"><div><b>Molina</b><small>SOLUCIONES DIGITALES</small></div></div><div class="cdoc-ref"><small>${ref}</small><small>San Pedro Sula · WhatsApp +504 3313-0265</small><small>molinasoluciones.com</small></div></div>
+    <h1>${escH_(c.titulo)}</h1>${parr}
+    <div class="cdoc-firmas"><div class="cdoc-f"><div class="cdoc-img"><span style="font-family:cursive;font-size:20px">José Vicdonio Molina Izaguirre</span></div><b>José Vicdonio Molina Izaguirre</b><small>Molina Soluciones Digitales</small></div>
+    <div class="cdoc-f ${firmado ? 'ok' : 'pend'}"><div class="cdoc-img">${firmado && c.firma ? `<img src="${escH_(c.firma)}" alt="Firma">` : '<span class="cdoc-pend">Pendiente de firma</span>'}</div><b>${escH_(c.firmadoPor || v.nombre)}</b><small>${c.identidad ? 'Identidad ' + escH_(c.identidad) + ' · ' : ''}El Vendedor</small>${firmado ? `<small>Firmado el ${escH_(fechaLetras_(String(c.firmadoEl).slice(0, 10)))} a las ${escH_(String(c.firmadoEl).slice(11, 16))}</small>` : ''}</div></div>
+    ${firmado ? `<small class="cdoc-pie">Firmado electrónicamente desde el Panel de vendedor · Huella digital ${escH_(c.huella)} · Molina Soluciones Digitales · Honduras</small>` : ''}</div>`;
+}
+const VEND_CON_TIT = 'Contrato de vendedor independiente';
+// Lo que ve el vendedor antes de firmar: el texto con sus datos (borrador)
+function vendContrato_(v, d) {
+  if (!vendConf_().cuenta) throw new Error('El administrador todavía no termina de preparar tu contrato. Avísale y vuelve a entrar en un rato.');
+  const ident = vendIdent_(d.identidad, true), nombre = txt_(d.nombre, 80) || v.nombreCompleto || v.nombre;
+  const c = { id: '', titulo: VEND_CON_TIT, texto: vendTextoContrato_(v, { nombre, identidad: ident }), estado: 'pendiente', desde: vendConf_().ver, identidad: ident, firmadoPor: nombre };
+  return { html: vendContratoHtml_(c, v), nombre: v.nombreCompleto || v.nombre, identidad: v.identidad || '', ver: vendConf_().ver, firmado: vendFirmo_(v) };
+}
+function vendIdent_(x, opcional) {
+  const s = String(x || '').replace(/\D/g, '');
+  if (!s && opcional) return '';
+  if (s.length !== 13) throw new Error('Escribe tu número de identidad completo (13 números)');
+  return s.slice(0, 4) + '-' + s.slice(4, 8) + '-' + s.slice(8);
+}
+function vendFirmar_(v, d) {
+  const k = vendConf_(); if (!k.cuenta) throw new Error('El administrador todavía no termina de preparar tu contrato.');
+  const nombre = txt_(d.nombre, 80); if (nombre.split(/\s+/).filter(Boolean).length < 2) throw new Error('Escribe tu nombre completo (nombre y apellido)');
+  const ident = vendIdent_(d.identidad);
+  if (!d.acepto) throw new Error('Marca que leíste y aceptas el contrato');
+  const firma = String(d.firma || '');
+  if (firma.indexOf('data:image/') !== 0 || firma.length < 200) throw new Error('Dibuja tu firma en el recuadro');
+  if (firma.length > 48000) throw new Error('La firma quedó muy grande. Bórrala y fírmala de nuevo con trazos más simples.');
+  const el = ahora_().replace('T', ' '), texto = vendTextoContrato_(v, { nombre, identidad: ident, fecha: el.slice(0, 10) }), id = mId_('K');
+  const huella = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, id + '|' + texto + '|' + firma + '|' + el, Utilities.Charset.UTF_8).map(b => ('0' + ((b + 256) % 256).toString(16)).slice(-2)).join('');
+  // Identidad del vendedor en «hasta» (columna de texto libre en contratos de vendedor); la versión del texto en «desde»
+  const c = { id, negocioId: v.codigo, fecha: el.slice(0, 10), titulo: VEND_CON_TIT, texto, monto: 0, desde: String(k.ver), hasta: ident, estado: 'firmado', firma, firmadoEl: el, firmadoPor: nombre, huella, pdfId: '', creado: el };
+  mAppend_('Contratos', c);
+  const l = vendedores_(), w = l.find(x => x.codigo === v.codigo);
+  if (w) { w.contrato = { id, ver: k.ver, el }; w.identidad = ident; w.nombreCompleto = nombre; guardarVendedores_(l); }
+  return { ok: true, yo: vendYo_(Object.assign(v, w || {})) };
+}
+function vendContratoDoc_(c, v) { return vendContratoHtml_(Object.assign({}, c, { identidad: c.hasta }), v); }
+// Panel: contrato firmado de un vendedor (el último), y texto/cuenta del contrato
+function panelVendedorContrato_(d) {
+  const v = vendedores_().find(x => x.codigo === d.codigo); if (!v) throw new Error('Ese vendedor no existe');
+  const c = mRows_('Contratos').filter(x => x.negocioId === v.codigo && x.estado === 'firmado').sort((a, b) => String(a.firmadoEl) < String(b.firmadoEl) ? 1 : -1)[0];
+  if (!c) throw new Error(v.nombre + ' todavía no ha firmado el contrato');
+  return { html: vendContratoDoc_(c, v), firmadoEl: c.firmadoEl, firmadoPor: c.firmadoPor, huella: c.huella, alDia: vendFirmo_(v) };
+}
+function panelVendContratoTexto_(d) {
+  const k = vendConf_(), p = PropertiesService.getScriptProperties();
+  if (d.guardar) {
+    noVer_();
+    const t = textoLargo_(d.texto, 12000), cu = txt_(d.cuenta, 160);
+    if (!cu) throw new Error('Escribe la cuenta donde el vendedor debe depositar');
+    if (t.length < 200) throw new Error('El texto del contrato está muy corto');
+    if (t.indexOf('{cuenta}') < 0) throw new Error('Deja {cuenta} en el texto: ahí se pone la cuenta para depósitos');
+    const cambio = t !== k.texto || cu !== k.cuenta;
+    if (t === VEND_CONTRATO_DEF) p.deleteProperty('VEND_CONTRATO'); else p.setProperty('VEND_CONTRATO', t);
+    p.setProperty('VEND_CUENTA', cu);
+    // El primer guardado (cuando solo se pone la cuenta) no obliga a nadie a firmar otra vez; después sí
+    if (cambio && k.cuenta) p.setProperty('VEND_CONTRATO_VER', String(k.ver + 1));
+    return Object.assign(vendConf_(), { def: VEND_CONTRATO_DEF });
+  }
+  return Object.assign(k, { def: VEND_CONTRATO_DEF });
+}
+// Una sola vez: «Alargar prueba» queda apagado para todos (Vic lo enciende a quien quiera)
+function vendMig1_() {
+  const p = PropertiesService.getScriptProperties(); if (p.getProperty('VEND_MIG1')) return;
+  const l = vendedores_(); l.forEach(v => { v.perm = vendPerm_(v.perm); v.perm.alargar = 0; });
+  if (l.length) guardarVendedores_(l); p.setProperty('VEND_MIG1', '1');
+}
 function rutaVend_(a, v, d) {
+  // Sin el contrato firmado (versión vigente) solo puede verlo, firmarlo o salir
+  if (['vendContrato', 'vendFirmar', 'vendSalir'].indexOf(a) < 0 && !vendFirmo_(v)) throw new Error('CONTRATO');
   switch (a) {
     case 'vendResumen':        return vendResumen_(v);
     case 'vendFicha':          return vendFicha_(v, d);
@@ -9778,6 +9891,8 @@ function rutaVend_(a, v, d) {
     case 'vendCerrarSesiones': return vendCerrarSesiones_(v, d);
     case 'vendNota':           return vendNota_(v, d);
     case 'vendImportar': case 'vendImportarDeudas': case 'vendImportarPagar': case 'vendDeudasDeshacer': case 'vendPagarDeshacer': return vendCargar_(v, a, d);
+    case 'vendContrato':       return vendContrato_(v, d);
+    case 'vendFirmar':         return vendFirmar_(v, d);
     case 'vendSalir':          { try { CacheService.getScriptCache().remove('V_' + String(d.vt || '')); } catch (e) {} return true; }
   }
   throw new Error('Acción no válida: ' + a);

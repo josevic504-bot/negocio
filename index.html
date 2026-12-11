@@ -796,6 +796,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .cdoc-rec{border:1.5px dashed var(--line2,var(--line));border-radius:14px;padding:14px;margin-top:8px}.cdoc-rec h2{font-size:16px;margin:0}.cdoc-rec>small{display:block;color:var(--mut);font-size:12px}
 .cdoc-rec table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}.cdoc-rec th,.cdoc-rec td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.cdoc-rec th{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.3px}.cdoc-rec .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.cdoc-rec tfoot td{font-weight:700;border-bottom:0}.cdoc-rec .sal td{color:var(--bad)}.cdoc-rec td small{color:var(--mut)}.cdoc-np{color:var(--mut);font-style:italic}
 .cdoc-pie{display:block;margin-top:10px;color:var(--mut);font-size:11.5px}
+.cdoc-m{display:flex;align-items:center;gap:10px}.cdoc-m img{width:46px;height:46px;border-radius:50%;flex:none}.cdoc-m b{display:block;font-size:19px;font-family:Georgia,'Times New Roman',serif;color:#6b1d3a;line-height:1.1}.cdoc-m small{display:block;font-size:9.5px;letter-spacing:2px;color:#9a7a2a}.cdoc-v .cdoc-h{flex-wrap:wrap;align-items:flex-end}.cdoc-v .cdoc-ref{text-align:right;margin-left:auto;min-width:0}.cdoc-v .cdoc-ref small{display:block;color:var(--mut);font-size:11px;white-space:normal}.cdoc-v .cdoc-pie{overflow-wrap:anywhere}.cdoc-v h1{text-transform:uppercase}.cdoc-v p b{color:#6b1d3a}
 .sheet.contr .sheet-b{padding-top:6px}
 .firma-pad{position:relative;height:190px;border:2px dashed var(--pri);border-radius:16px;background:#fff;margin:4px 0 14px;overflow:hidden;touch-action:none}
 .firma-pad canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
@@ -2192,7 +2193,7 @@ function toast(msg, tipo, ms) {
   setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, ms || 3600);
   return t;
 }
-function err(e) { console.error(e); if (esBug(e)) reportarError(e); if (S.vencidaVista) return; toast(e && e.message ? e.message : String(e), 'error', 5000); }
+function err(e) { console.error(e); if (e && e.message === 'CONTRATO') return; if (esBug(e)) reportarError(e); if (S.vencidaVista) return; toast(e && e.message ? e.message : String(e), 'error', 5000); }
 /* ===================== ENCUESTA (¿Cómo te va con el programa?) =====================
    La pide el servidor al abrir (día 5 de la prueba o al mes del primer pago). Solo el dueño. «Ahora no» la aplaza 3 días (máximo dos veces). */
 const CARAS = ['😞', '😕', '😐', '🙂', '😍'];
@@ -2453,6 +2454,7 @@ function manejarError(m) {
   if (m === 'SESION') { if (!S.enTienda && !S.vencidaVista) salir(true); throw new Error('Tu sesión expiró. Ingresa de nuevo.'); } // con la pantalla de pausa a la vista, no se cambia por la de ingreso
   if (m === 'PANEL') { if (S.enPanel) { cerrarHojas(); panelLogin(); } throw new Error('Tu sesión del panel expiró. Entra de nuevo.'); }
   if (m === 'VEND') { if (S.enVend) { cerrarHojas(); vendLogin(); } throw new Error('Tu sesión de vendedor terminó. Entra de nuevo.'); }
+  if (m === 'CONTRATO' && S.enVend) { cerrarHojas(); vendContratoPantalla(); throw new Error('CONTRATO'); } // panel de vendedor sin el contrato firmado (o con una versión anterior)
   if (m.indexOf('Acción no válida') === 0) throw new Error('Esta función necesita la versión nueva del servidor. Escríbenos por WhatsApp al +504 3313-0265 para activarla.');
   const x = new Error(m); x.srv = true; throw x; // srv: si es un error de código del servidor, el Panel lo anota como «Servidor»
 }
@@ -4194,7 +4196,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 32; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 33; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4993,7 +4995,9 @@ ACC.panelVendVer = el => {
       <div class="pn-k"><small>Compraron</small><b style="color:var(--ok, #00a865)">${v.compraron}</b><i>${v.registros ? pct + ' % de los registros' : '—'}</i></div><div class="pn-k"><small>Te pagaron</small><b>${money(v.pagado)}</b><i>${v.invertido ? 'neto ' + money(v.neto) + ' tras publicidad' : 'para calcular su comisión'}</i></div></div>
     <div class="sec-t"><h3>Panel de vendedor</h3>${v.acceso && v.acceso.activo ? '<a style="color:var(--ok, #00a865)">con acceso</a>' : '<a style="color:var(--mut)">sin acceso</a>'}</div>
     <div class="pv-c"><small>${v.acceso && v.acceso.activo ? `Entra en el panel de vendedor con su WhatsApp y su PIN${v.acceso.ultimo ? ' · última vez ' + esc(cuandoP(v.acceso.ultimo)) : ' · todavía no ha entrado'}. Puede: ${VEND_PERM_T.filter(([k]) => v.perm && v.perm[k]).map(x => esc(x[2].toLowerCase())).join(', ') || 'nada todavía'}.` : 'Dale acceso para que atienda a sus clientes: crear pruebas, restablecer PIN, cargar datos… tú decides qué puede hacer.'}</small>
-      <div class="row" style="margin-top:8px;gap:8px"><button class="btn" style="flex:1" data-x="acceso">${ic('key', 15)} ${v.acceso && v.acceso.activo ? 'Permisos y PIN' : 'Dar acceso'}</button><button class="btn" style="flex:1" data-x="registro">${ic('doc', 15)} Lo que hizo</button></div></div>
+      <div class="row" style="margin-top:8px;gap:8px"><button class="btn" style="flex:1" data-x="acceso">${ic('key', 15)} ${v.acceso && v.acceso.activo ? 'Permisos y PIN' : 'Dar acceso'}</button><button class="btn" style="flex:1" data-x="registro">${ic('doc', 15)} Lo que hizo</button></div>
+      <div class="row" style="margin-top:10px;gap:8px;align-items:center"><small style="flex:1">${v.contrato ? (v.contrato.alDia ? `<span style="color:var(--ok, #00a865)">Contrato firmado el ${esc(fFechaC(String(v.contrato.el).slice(0, 10)))}</span>` : `<span style="color:var(--warn, #b26a00)">Firmó una versión anterior: firmará la nueva al entrar</span>`) : v.contratoListo ? 'Firmará su contrato la primera vez que entre' : `<span style="color:var(--bad)">Pon tu cuenta en «Texto del contrato» para que pueda firmar</span>`}</small>
+      ${v.contrato ? `<button class="btn sm" data-x="contrato">${ic('doc', 14)} Ver</button>` : ''}<button class="btn sm ghost" data-x="ctexto">Texto del contrato</button></div></div>
     <div class="sec-t"><h3>Publicidad</h3>${v.publicidad.length ? `<a>${money(v.invertido)}</a>` : ''}</div>
     ${v.publicidad.map(p => `<div class="pv-c"><div class="pv-h"><b>${esc(p.plataforma)} · «${esc(p.nombre)}»</b><button class="lnk" data-x="desligar" data-id="${esc(p.id)}">Quitar</button></div>
       <small>${esc(fFechaC(p.desde))} – ${p.hasta ? esc(fFechaC(p.hasta)) : 'en curso'} · ${p.entre > 1 ? `su parte ${money(p.parte)} de ${money(p.monto)} (entre ${p.entre})` : money(p.monto)}</small>
@@ -5013,6 +5017,8 @@ ACC.panelVendVer = el => {
       if (b.dataset.x === 'ligar') { h.cerrar(); panelVendLigar(v, reabrir); }
       if (b.dataset.x === 'acceso') { h.cerrar(); panelVendAcceso(v, reabrir); }
       if (b.dataset.x === 'registro') panelVendRegistro(v);
+      if (b.dataset.x === 'contrato') panelVendContratoVer(v);
+      if (b.dataset.x === 'ctexto') { h.cerrar(); panelVendContratoTexto(); }
       if (b.dataset.x === 'desligar') { if (!(await confirmar(`¿Quitar esta publicidad de ${esc(v.nombre.split(' ')[0])}? El gasto no se borra, solo deja de aplicársele.`, { si: 'Quitar' }))) return; await api('panelVendedorLigar', { codigo: v.codigo, id: b.dataset.id, ligar: false }); h.cerrar(); reabrir(); }
     } catch (er) { err(er); }
   });
@@ -5060,7 +5066,7 @@ ACC.vendInicio = () => vendInicio();
 const vendEst = n => n.estado === 'prueba' && n.vence && n.vence < (V.d ? V.d.hoy : hoy()) ? 'vencida' : n.estado;
 const vendLlamar = n => n.nota && n.nota.llamar && n.nota.llamar <= (V.d ? V.d.hoy : hoy());
 async function vendInicio() {
-  V.d = await api('vendResumen', {});
+  try { V.d = await api('vendResumen', {}, true); } catch (e) { if (e.message === 'CONTRATO') return; throw e; } // CONTRATO: manejarError ya abrió la pantalla del contrato
   vendCab('Hola, ' + String(V.d.yo.nombre || '').split(' ')[0]);
   vendPinta();
 }
@@ -5185,6 +5191,73 @@ ACC.vendNuevo = () => {
     vendInicio().catch(() => {});
   } }]);
 };
+/* ---- Contrato del vendedor: obligatorio antes de empezar (sus datos + firma con el dedo) ---- */
+async function vendContratoPantalla() {
+  vendCab('Antes de empezar');
+  const f = { nombre: '', identidad: '' };
+  try { const r = await api('vendContrato', {}); f.nombre = r.nombre || ''; f.identidad = r.identidad || ''; }
+  catch (e) { $('#main').innerHTML = `<div class="empty-big">${ic('doc', 40)}<h3>Tu contrato aún no está listo</h3><p>${esc(e.message)}</p><button class="btn pri" data-a="vendInicio">${ic('refresh', 18)} Intentar de nuevo</button></div>`; return; }
+  $('#main').innerHTML = `<div class="pn" style="max-width:720px;margin:0 auto">
+    <div class="aviso sm" style="margin-top:6px">${ic('doc', 18)}<div>Para usar tu panel de vendedor completa tus datos y firma tu contrato con Molina Soluciones Digitales. Es un solo paso.</div></div>
+    <div class="pn-h">1 · Tus datos</div>
+    <div class="pn-card"><label class="fld"><span>Nombre completo</span><input id="vk-n" maxlength="80" autocomplete="name" placeholder="Nombre y apellidos" value="${esc(f.nombre)}"></label>
+    <label class="fld"><span>Número de identidad</span><input id="vk-i" inputmode="numeric" maxlength="15" placeholder="0501-1995-01234" value="${esc(f.identidad)}"></label>
+    <button class="btn pri big" id="vk-ver" style="width:100%">${ic('doc', 18)} Ver mi contrato</button><div class="lg-err" id="vk-err"></div></div>
+    <div id="vk-doc"></div></div>`;
+  const ident = () => { const d = $('#vk-i').value.replace(/\D/g, '').slice(0, 13); return d.length > 8 ? d.slice(0, 4) + '-' + d.slice(4, 8) + '-' + d.slice(8) : d.length > 4 ? d.slice(0, 4) + '-' + d.slice(4) : d; };
+  $('#vk-i').addEventListener('input', () => { $('#vk-i').value = ident(); });
+  $('#vk-ver').addEventListener('click', async () => {
+    const nombre = $('#vk-n').value.trim(), id = $('#vk-i').value, er = $('#vk-err'); er.textContent = '';
+    if (nombre.split(/\s+/).filter(Boolean).length < 2) { er.textContent = 'Escribe tu nombre completo (nombre y apellido)'; return; }
+    if (id.replace(/\D/g, '').length !== 13) { er.textContent = 'Escribe tu número de identidad completo (13 números)'; return; }
+    try {
+      const r = await api('vendContrato', { nombre, identidad: id });
+      $('#vk-doc').innerHTML = `<div class="pn-h">2 · Léelo y fírmalo</div>${r.html}<button class="btn pri big" id="vk-firmar" style="width:100%;margin:12px 0 20px">${ic('edit', 18)} Firmar contrato</button>`;
+      $('#vk-doc').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('#vk-firmar').addEventListener('click', () => vendFirmarHoja(nombre, id));
+    } catch (x) { er.textContent = x.message; }
+  });
+}
+function vendFirmarHoja(nombre, identidad) {
+  const h = hoja({ titulo: 'Firmar contrato', cls: 'firma', fijo: true, html: `<p class="sm" style="margin-top:0"><b>Contrato de vendedor independiente</b><br><span class="mut">Firma dentro del recuadro, como lo harías en papel.</span></p>
+    <div class="firma-pad"><canvas id="fp-c"></canvas><span class="firma-l">Firma aquí</span><button type="button" class="btn sm ghost firma-x" id="fp-x">Borrar</button></div>
+    <p class="sm" style="margin:0 2px 6px"><b>${esc(nombre)}</b> · Identidad ${esc(identidad)}</p>
+    <label class="chk" style="margin:4px 0 2px"><input type="checkbox" id="fp-ok"><span>He leído el contrato completo y lo acepto.</span></label>
+    <p class="xs mut" style="margin:6px 2px 0">Se guardará tu firma con la fecha, la hora y una huella digital del documento.</p>` });
+  const pad = firmaPad(h);
+  h.botones([{ t: `${ic('check', 18)} Firmar y empezar`, cls: 'pri', fn: async () => {
+    if (!pad.trazos()) throw new Error('Dibuja tu firma en el recuadro');
+    if (!$('#fp-ok', h.el).checked) throw new Error('Marca que leíste y aceptas el contrato');
+    const firma = pad.exportar(); if (!firma) throw new Error('Dibuja tu firma en el recuadro');
+    await api('vendFirmar', { nombre, identidad, firma, acepto: true });
+    h.cerrar(); toast('Contrato firmado. ¡Bienvenido!', 'ok', 4000); await vendInicio();
+  } }, { t: 'Cancelar', cls: 'ghost', fn: () => h.cerrar() }]);
+}
+/* ---- En el Panel: contrato firmado del vendedor y texto del contrato ---- */
+async function panelVendContratoVer(v) {
+  const h = hoja({ titulo: 'Contrato de ' + esc(v.nombre.split(' ')[0]), ancho: 1, cls: 'contr', html: '<div class="empty">Cargando…</div>' });
+  try {
+    const r = await api('panelVendedorContrato', { codigo: v.codigo }, true);
+    h.b.innerHTML = `${r.alDia ? '' : `<div class="aviso warn sm">${ic('alert', 18)}<div>Firmó una versión anterior: la próxima vez que entre tendrá que firmar la nueva.</div></div>`}${r.html}`;
+    h.botones([{ t: `${ic('print', 18)} Imprimir o guardar PDF`, fn: () => imprimirContrato(r.html) }]);
+  } catch (x) { h.b.innerHTML = `<div class="empty">${esc(x.message || 'No se pudo cargar')}</div>`; }
+}
+async function panelVendContratoTexto() {
+  const h = hoja({ titulo: 'Contrato de vendedor', ancho: 1, html: '<div class="empty">Cargando…</div>' });
+  let k; try { k = await api('panelVendContratoTexto', {}, true); } catch (x) { h.b.innerHTML = `<div class="empty">${esc(x.message)}</div>`; return; }
+  h.b.innerHTML = `<p class="h" style="margin:0 0 10px">Es el mismo contrato para todos tus vendedores; lo firman antes de poder empezar. Si cambias el texto o la cuenta, todos tendrán que firmarlo de nuevo al entrar.</p>
+    <label class="fld"><span>Cuenta para depósitos (va donde dice {cuenta})</span><input id="vt-c" maxlength="160" placeholder="la cuenta BAC Nº … a nombre de …" value="${esc(k.cuenta)}"></label>
+    ${k.cuenta ? '' : `<small class="hint" style="color:var(--bad)">Falta la cuenta: sin ella tus vendedores no pueden firmar ni empezar.</small>`}
+    <label class="fld" style="margin-top:8px"><span>Texto del contrato</span><textarea id="vt-t" rows="16" style="font-size:13px;line-height:1.45">${esc(k.texto)}</textarea></label>
+    <small class="hint">Se llenan solos: {nombre}, {identidad}, {whatsapp}, {enlace}, {cuenta} y {fecha}. Cada cláusula en su propio párrafo, empezando así: «PRIMERA · Título.»</small>
+    ${k.propio ? '<button type="button" class="btn sm ghost" data-x="def" style="margin-top:8px">Volver al texto original</button>' : ''}`;
+  h.b.addEventListener('click', e => { if (e.target.closest('[data-x="def"]')) $('#vt-t', h.el).value = k.def; });
+  h.botones([{ t: 'Guardar', cls: 'pri big', fn: async () => {
+    const t = $('#vt-t', h.el).value, c = $('#vt-c', h.el).value.trim();
+    if (k.cuenta && (t !== k.texto || c !== k.cuenta) && !(await confirmar('Al guardar, todos tus vendedores tendrán que firmar el contrato de nuevo la próxima vez que entren. ¿Seguir?', { si: 'Guardar' }))) return;
+    await api('panelVendContratoTexto', { guardar: true, texto: t, cuenta: c }); toast('Contrato guardado', 'ok'); h.cerrar(); ACC.panelEnlaces && ACC.panelEnlaces();
+  } }]);
+}
 /* ---- En el Panel de Vic: acceso y permisos de cada vendedor ---- */
 function panelVendAcceso(v, listo) {
   const a = v.acceso || {}, p = Object.assign({}, v.perm || {});
