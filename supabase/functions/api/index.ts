@@ -246,7 +246,7 @@ async function vaciarUso() {
   const filas = [...USO.entries()].map(([key, o]) => { const [d, t, k] = key.split('\u0001'); return { d, t, k, n: o.n, b: o.b }; });
   USO.clear();
   const r = await rpc('uso_sumar', { filas });
-  if (r && r.alerta) await enviarPush({ negocio: '_panel', tipo: 'uso', titulo: r.alerta.titulo, cuerpo: r.alerta.cuerpo, url: 'panel', vista: 'panel', tag: 'uso' }, r.vapid);
+  if (r && r.alerta) await enviarPush({ negocio: '_panel', tipo: r.alerta.tipo || 'uso', titulo: r.alerta.titulo, cuerpo: r.alerta.cuerpo, url: 'panel', vista: 'panel', tag: r.alerta.tag || 'uso' }, r.vapid);
 }
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const json = (o: unknown, body?: any) => {
@@ -257,16 +257,17 @@ const json = (o: unknown, body?: any) => {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+  let accion = ''; // si algo falla, el error se cuenta con el nombre de la acción (error:registrar avisa a Vic al teléfono)
   try {
     const s = await obtenerServidor();
     if (req.method === 'GET') return json({ ok: true, app: 'Gestión de Negocio VM', version: s.version, multi: true, servidor: 'supabase', copia: usandoCopia });
     let body: any;
     try { body = JSON.parse(await req.text() || '{}'); } catch (_e) { return json({ ok: false, error: 'Solicitud inválida' }, { action: 'invalida' }); }
-    if (body && typeof body === 'object') body.ip = huellaIp(req); // huella de la conexión (para frenar intentos de PIN); nunca se guarda la dirección
+    if (body && typeof body === 'object') { body.ip = huellaIp(req); accion = String(body.action || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 40); } // huella de la conexión (para frenar intentos de PIN); nunca se guarda la dirección
     const llamada = body && typeof body === 'object' ? { action: body.action, tarea: body.tarea, token: body.token, panel: body.panel, data: { tienda: body.data && (body.data.negocio || body.data.tienda) } } : {}; // en la tienda pública el negocio viene en data.negocio
     return json(await s.atender(body), llamada);
   } catch (e) {
     console.log('Error del servidor:', String(e && (e as Error).stack || e));
-    return json({ ok: false, error: 'El servidor tuvo un problema. Intenta de nuevo.' }, { action: 'error' });
+    return json({ ok: false, error: 'El servidor tuvo un problema. Intenta de nuevo.' }, { action: accion ? 'error:' + accion : 'error' });
   }
 });
