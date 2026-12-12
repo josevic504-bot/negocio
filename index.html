@@ -59,6 +59,7 @@ body.panel #bnav,body.panel #tnav{display:none!important}body.panel #main{paddin
 .pn-vend .nums{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:10px;text-align:center}.pn-vend .nums b{display:block;font-size:19px;font-weight:700}.pn-vend .nums small{font-size:11px;color:var(--mut)}
 .pn-cg{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}.pn-cg .btn{justify-content:flex-start}
 .url-b{font:12px ui-monospace,Menlo,monospace;background:var(--pri2);border-radius:10px;padding:9px 11px;word-break:break-all}
+.vd-ln{display:block;border:1.5px solid var(--pri);border-radius:12px;background:var(--pri2);margin-top:6px;overflow:hidden}.vd-ln span{display:block;font:12px ui-monospace,Menlo,monospace;color:var(--mut);padding:8px 11px 3px;word-break:break-all}.vd-ln input{display:block;width:calc(100% - 8px);box-sizing:border-box;margin:0 4px 4px;border:0;border-radius:9px;background:var(--card);padding:9px 8px;font:600 14px ui-monospace,Menlo,monospace;color:var(--ink)}.vd-ln input:focus{outline:2px solid color-mix(in srgb,var(--pri) 35%,transparent)}.vd-ant{background:#fff6dd;color:#4a3b12;border-radius:10px;padding:9px 11px;font-size:13px;line-height:1.4;margin-top:8px}
 html.en-play .compra{display:none!important}
 .zp{border:1.5px solid var(--bad);background:var(--badb);border-radius:16px;padding:13px 15px;margin-top:10px}.zp b{display:block;margin-bottom:3px}.zp small{display:block;color:var(--mut);line-height:1.5;margin-bottom:10px}.zp .btn{width:100%}.sheet-f .btn.bad{background:var(--bad);color:#fff;border-color:var(--bad)}.btn.bad.ghost{background:var(--card);color:var(--bad);border:1.5px solid var(--bad)}
 .pn-tabs{display:flex;max-width:1100px;margin:-4px auto 0;padding:0 8px}
@@ -4210,7 +4211,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 33; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 34; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4964,7 +4965,7 @@ ACC.panelRespZip = async () => {
 
 /* ---- Panel · Tus enlaces: por canal y de cada vendedor (apoyo en ventas), con lo que trajo cada uno ---- */
 const waCorto = w => { const d = String(w || '').replace(/\D/g, ''); return d.length === 8 ? d.slice(0, 4) + '-' + d.slice(4) : fmtWA(d); };
-const nombreVend = k => { const v = [].concat((P.d && P.d.vendedores) || [], P.vend || [], (P.g && P.g.vendLista) || []).find(x => x.codigo === k); return v ? v.nombre : k.slice(2); };
+const nombreVend = k => { const v = [].concat((P.d && P.d.vendedores) || [], P.vend || [], (P.g && P.g.vendLista) || []).find(x => x.codigo === k || (x.antes || []).indexOf(k) >= 0); return v ? v.nombre : k.slice(2); };
 const VEND_URL = c => visLink(VIS_LINKS[0][1], c);
 ACC.panelEnlaces = async () => {
   panelCab('Tus enlaces', true);
@@ -4988,14 +4989,30 @@ ACC.panelVendNuevo = () => panelVendForm(null);
 function panelVendForm(v) {
   const h = hoja({ titulo: v ? 'Editar vendedor' : 'Nuevo enlace de vendedor', html: `<label class="fld"><span>Nombre</span><input id="vd-n" maxlength="60" value="${esc(v ? v.nombre : '')}" placeholder="Ej. María Reyes"></label>
     <label class="fld"><span>WhatsApp (opcional)</span><input id="vd-w" inputmode="tel" maxlength="20" value="${esc(v ? v.whatsapp : '')}" placeholder="9988-7766"></label>
-    ${v ? `<span class="op-l">Su enlace</span><div class="url-b">${esc(VEND_URL(v.codigo).replace(/^https:\/\//, ''))}</div>` : ''}
+    ${v ? `<span class="op-l">Su enlace <em style="font-style:normal;letter-spacing:0;text-transform:none;font-size:12px;color:var(--pri)">· se puede cambiar</em></span>
+      <label class="vd-ln"><span>${esc(VEND_URL('v-').replace(/^https:\/\//, '').replace(/v-$/, ''))}</span><input id="vd-e" maxlength="20" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(v.codigo)}"></label>
+      <small class="hint" id="vd-ok"></small><div id="vd-ant"></div>` : ''}
     <p class="h" style="margin-top:8px">Todo el que entre por su enlace queda marcado 30 días: si se registra después, igual cuenta para tu vendedor.</p>` });
+  // Enlace editable: «v-» + minúsculas, números o guion; el anterior sigue contando para el mismo vendedor
+  const eIn = $('#vd-e', h.el), ocupados = [].concat(...(P.vend || []).filter(x => !v || x.codigo !== v.codigo).map(x => [x.codigo].concat(x.antes || [])));
+  const limpiar = x => { let c = String(x || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''); if (c.indexOf('v-') !== 0) c = 'v-' + c.replace(/^-+/, ''); return c.slice(0, 20); };
+  const revisar = () => {
+    if (!eIn) return true;
+    const c = limpiar(eIn.value), ok = $('#vd-ok', h.el), ant = $('#vd-ant', h.el);
+    const bien = /^v-[a-z0-9][a-z0-9-]{1,17}$/.test(c) && !/--|-$/.test(c), libre = ocupados.indexOf(c) < 0;
+    ok.style.color = bien && libre ? 'var(--ok, #00a865)' : 'var(--bad)';
+    ok.textContent = c === v.codigo ? '' : !bien ? 'Escribe de 2 a 18 letras o números después de «v-»' : !libre ? 'Ese enlace ya es de otro vendedor' : '✓ Disponible';
+    ant.innerHTML = c !== v.codigo && bien && libre ? `<div class="vd-ant">El enlace anterior <b>…?src=${esc(v.codigo)}</b> sigue funcionando: lo que ya trajo y lo que traiga con él sigue contando para ${esc(($('#vd-n', h.el).value || v.nombre).trim().split(' ')[0])}.</div>` : '';
+    return bien && libre;
+  };
+  if (eIn) { eIn.addEventListener('input', () => { const c = limpiar(eIn.value); if (c !== eIn.value && eIn.value.length >= 2) eIn.value = c; revisar(); }); eIn.addEventListener('blur', () => { eIn.value = limpiar(eIn.value); revisar(); }); }
   const guardar = async manda => {
-    const r = await api('panelVendedorGuardar', { codigo: v ? v.codigo : '', nombre: $('#vd-n', h.el).value, whatsapp: $('#vd-w', h.el).value });
+    if (eIn) { eIn.value = limpiar(eIn.value); if (!revisar()) throw new Error($('#vd-ok', h.el).textContent); }
+    const r = await api('panelVendedorGuardar', Object.assign({ codigo: v ? v.codigo : '', nombre: $('#vd-n', h.el).value, whatsapp: $('#vd-w', h.el).value }, eIn ? { enlace: eIn.value } : {}));
     const url = VEND_URL(r.codigo);
     if (manda) window.open(waLink(r.whatsapp, `¡Hola ${r.nombre.split(' ')[0]}! Este es tu enlace para recomendar Gestión de Negocio VM. Todo el que se registre desde aquí queda a tu nombre:\n${url}`), '_blank', 'noopener');
     else { try { await navigator.clipboard.writeText(url); toast('Enlace copiado', 'ok'); } catch (e) { pedirTexto('Enlace', { valor: url }); } }
-    if (P.d) { P.d.vendedores = (P.d.vendedores || []).filter(x => x.codigo !== r.codigo).concat([{ codigo: r.codigo, nombre: r.nombre }]); }
+    if (P.d) { P.d.vendedores = (P.d.vendedores || []).filter(x => x.codigo !== r.codigo && (!v || x.codigo !== v.codigo)).concat([{ codigo: r.codigo, nombre: r.nombre }]); }
     h.cerrar(); ACC.panelEnlaces();
   };
   h.botones([{ t: 'Solo guardar y copiar', fn: () => guardar(false) }, { t: ic('wa', 16) + ' Enviárselo por WhatsApp', cls: 'wa', fn: () => { if (!$('#vd-w', h.el).value.replace(/\D/g, '')) throw new Error('Escribe su WhatsApp para enviárselo'); return guardar(true); } }]);

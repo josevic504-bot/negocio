@@ -9561,7 +9561,14 @@ const CANAL_PLAT = { facebook: /facebook|instagram|meta/i, fb: /facebook|instagr
 const SIN_CANAL = ['', 'directo', 'mis-paginas', 'otro-sitio'];
 /* ---- Vendedores (apoyo en ventas): cada uno tiene su enlace …/?src=v-nombre y se cuenta lo que trajo ---- */
 function vendedores_() { const l = parseJ_(PropertiesService.getScriptProperties().getProperty('VENDEDORES'), []); return Array.isArray(l) ? l : []; }
-function guardarVendedores_(l) { noVer_(); PropertiesService.getScriptProperties().setProperty('VENDEDORES', JSON.stringify(l)); }
+function guardarVendedores_(l) { noVer_(); PropertiesService.getScriptProperties().setProperty('VENDEDORES', JSON.stringify(l)); delete MEMO._valias; }
+// Enlaces que tuvo antes un vendedor (Vic se lo cambió): el viejo sigue sirviendo y todo lo que trae cuenta con su código actual
+const vendCods_ = v => [v.codigo].concat(Array.isArray(v.antes) ? v.antes : []);
+function vendAlias_() {
+  if (!MEMO._valias) { const m = {}; vendedores_().forEach(v => (Array.isArray(v.antes) ? v.antes : []).forEach(c => { m[c] = v.codigo; })); MEMO._valias = m; }
+  return MEMO._valias;
+}
+function vendCanal_(c) { c = String(c || ''); if (c.indexOf('v-') !== 0) return c; const m = vendAlias_(); return own_(m, c) ? m[c] : c; }
 function panelVendedores_() {
   vendMig1_();
   const vs = vendedores_(); if (!vs.length) return { vendedores: [] };
@@ -9583,7 +9590,7 @@ function panelVendedores_() {
         registros: ns.length, pagado: r2_(ns.reduce((a, x) => a + x.pagado, 0)), enCurso: !c.hasta || c.hasta >= hoy_() };
     });
     const pagado = r2_(negs.reduce((a, n) => a + n.pagado, 0)), invertido = r2_(pubs.reduce((a, p) => a + p.parte, 0));
-    return { codigo: v.codigo, nombre: v.nombre, whatsapp: v.whatsapp || '', creado: v.creado || '', acceso: vendAccesoPub_(v), perm: vendPerm_(v.perm), contrato: v.contrato ? { el: v.contrato.el, alDia: vendFirmo_(v) } : null, identidad: v.identidad || '', contratoListo: !!vendConf_().cuenta, visitas: f.length, personas: Object.keys(u).length, registros: negs.length,
+    return { codigo: v.codigo, antes: v.antes || [], nombre: v.nombre, whatsapp: v.whatsapp || '', creado: v.creado || '', acceso: vendAccesoPub_(v), perm: vendPerm_(v.perm), contrato: v.contrato ? { el: v.contrato.el, alDia: vendFirmo_(v) } : null, identidad: v.identidad || '', contratoListo: !!vendConf_().cuenta, visitas: f.length, personas: Object.keys(u).length, registros: negs.length,
       compraron: negs.filter(n => n.pagado > 0 || n.estado === 'activa').length, pagado: pagado, negocios: negs,
       publicidad: pubs, invertido: invertido, recuperado: r2_(pubs.reduce((a, p) => a + p.pagado, 0)), neto: r2_(pagado - invertido) };
   }) };
@@ -9600,7 +9607,11 @@ function panelVendedorGuardar_(d) {
   const l = vendedores_(), nombre = txt_(d.nombre, 60), wa = String(d.whatsapp || '').replace(/\D/g, '').slice(0, 15);
   if (!nombre) throw new Error('Escribe el nombre');
   let v = d.codigo ? l.find(x => x.codigo === d.codigo) : null;
-  if (v) { v.nombre = nombre; v.whatsapp = wa; }
+  if (v) {
+    v.nombre = nombre; v.whatsapp = wa;
+    const nuevo = d.enlace === undefined ? v.codigo : vendEnlaceValido_(d.enlace, l, v);
+    if (nuevo !== v.codigo) vendCambiarEnlace_(v, nuevo);
+  }
   else {
     const p = norm_(nombre).split(' '), base = 'v-' + (slug_(p[0], 10) || 'vendedor'), usados = l.map(x => x.codigo);
     let c = base; if (usados.indexOf(c) >= 0 && p[1]) c = base + '-' + slug_(p[1], 6); // máximo 20 letras: así lo guarda el contador de visitas
@@ -9609,6 +9620,23 @@ function panelVendedorGuardar_(d) {
   }
   guardarVendedores_(l);
   return v;
+}
+// Enlace que Vic escribe a mano: «v-» + minúsculas, números o guion (máximo 20 letras: así lo guarda el contador de visitas)
+function vendEnlaceValido_(x, l, v) {
+  let c = String(x || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '-');
+  if (c.indexOf('v-') !== 0) c = 'v-' + c;
+  if (!/^v-[a-z0-9][a-z0-9-]{1,17}$/.test(c) || /--|-$/.test(c)) throw new Error('El enlace debe tener de 2 a 18 letras o números después de «v-» (sin espacios ni tildes)');
+  if (l.some(x => x !== v && vendCods_(x).indexOf(c) >= 0)) throw new Error('Ese enlace ya es de otro vendedor');
+  return c;
+}
+// Cambia el enlace: el anterior queda en «antes» (sigue contando para él); su historial y su publicidad pasan al código nuevo.
+// Los contratos firmados no se tocan (se buscan con vendCods_); sus sesiones abiertas siguen valiendo (vendAuth_).
+function vendCambiarEnlace_(v, nuevo) {
+  const viejo = v.codigo;
+  v.antes = vendCods_(v).filter(c => c !== nuevo); v.codigo = nuevo;
+  if (!v.antes.length) delete v.antes;
+  mRows_('Seguimiento').filter(x => x.tipo === viejo || x.tipo === 'n' + viejo).forEach(x => mSet_('Seguimiento', x, { tipo: x.tipo === viejo ? nuevo : 'n' + nuevo }));
+  mRows_('GastosPanel').filter(g => vendsDe_(g).indexOf(viejo) >= 0).forEach(g => mSet_('GastosPanel', g, { vendedor: vendsDe_(g).map(c => c === viejo ? nuevo : c).join(',') }));
 }
 function panelVendedorQuitar_(d) { guardarVendedores_(vendedores_().filter(x => x.codigo !== d.codigo)); return true; }
 /* ===================== PANEL DEL VENDEDOR (…/?vendedor) =====================
@@ -9666,7 +9694,7 @@ function vendAuth_(t) {
   vendMig1_();
   t = String(t || ''); const c = CacheService.getScriptCache(), x = t ? c.get('V_' + t) : null;
   if (!x) throw new Error('VEND');
-  const p = String(x).split('|'), v = vendedores_().find(y => y.codigo === p[0]);
+  const p = String(x).split('|'), v = vendedores_().find(y => vendCods_(y).indexOf(p[0]) >= 0); // con su código viejo también (Vic le cambió el enlace)
   if (!v || !v.acceso || !v.acceso.activo || String(Number(v.acceso.gen) || 0) !== p[1]) { c.remove('V_' + t); throw new Error('VEND'); }
   c.put('V_' + t, x, VEND_SEG);
   v.perm = vendPerm_(v.perm);
@@ -9863,7 +9891,7 @@ function vendContratoDoc_(c, v) { return vendContratoHtml_(Object.assign({}, c, 
 // Panel: contrato firmado de un vendedor (el último), y texto/cuenta del contrato
 function panelVendedorContrato_(d) {
   const v = vendedores_().find(x => x.codigo === d.codigo); if (!v) throw new Error('Ese vendedor no existe');
-  const c = mRows_('Contratos').filter(x => x.negocioId === v.codigo && x.estado === 'firmado').sort((a, b) => String(a.firmadoEl) < String(b.firmadoEl) ? 1 : -1)[0];
+  const cods = vendCods_(v), c = mRows_('Contratos').filter(x => cods.indexOf(x.negocioId) >= 0 && x.estado === 'firmado').sort((a, b) => String(a.firmadoEl) < String(b.firmadoEl) ? 1 : -1)[0];
   if (!c) throw new Error(v.nombre + ' todavía no ha firmado el contrato');
   return { html: vendContratoDoc_(c, v), firmadoEl: c.firmadoEl, firmadoPor: c.firmadoPor, huella: c.huella, alDia: vendFirmo_(v) };
 }
@@ -9918,8 +9946,8 @@ function origenesLic_(lics) {
   lics.forEach(l => {
     const reg = String(l.registro || '').replace('T', ' ').slice(0, 16), vs = (MEMO._orig[l.vid] || []).filter(x => !reg || x.fecha <= reg).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
     const conCanal = vs.filter(x => SIN_CANAL.indexOf(x.origen) < 0), ult = conCanal[conCanal.length - 1];
-    const guardado = SIN_CANAL.indexOf(String(l.origen || '')) < 0 ? String(l.origen) : '';
-    const canal = guardado || (ult ? ult.origen : '') || (l.origen || (vs.length ? 'directo' : ''));
+    const guardado = SIN_CANAL.indexOf(String(l.origen || '')) < 0 ? vendCanal_(l.origen) : '';
+    const canal = guardado || (ult ? ult.origen : '') || (vendCanal_(l.origen) || (vs.length ? 'directo' : ''));
     out[l.id] = { canal: canal, visitas: vs.length, primera: vs[0] ? { f: vs[0].fecha, o: vs[0].origen } : null, pagina: (ult || vs[vs.length - 1] || {}).pagina || '' };
   });
   return out;
@@ -10300,7 +10328,7 @@ function panelSolicitudEstado_(d) {
 function visitasFilas_(maxFilas, tiendas) {
   const s = masterSheet_('Visitas'), n = s.getLastRow(); if (n < 2) return [];
   const h = SCHEMA_M.Visitas, cuantas = Math.min(n - 1, maxFilas || 60000), ini = n - cuantas + 1;
-  return s.getRange(ini, 2, cuantas, 6).getValues().map(r => ({ fecha: r[0] instanceof Date ? Utilities.formatDate(r[0], TZ, 'yyyy-MM-dd HH:mm') : String(r[0]), pagina: String(r[1]), origen: String(r[2]), disp: String(r[3]), vid: String(r[4]), ref: String(r[5] || '') }))
+  return s.getRange(ini, 2, cuantas, 6).getValues().map(r => ({ fecha: r[0] instanceof Date ? Utilities.formatDate(r[0], TZ, 'yyyy-MM-dd HH:mm') : String(r[0]), pagina: String(r[1]), origen: vendCanal_(r[2]), disp: String(r[3]), vid: String(r[4]), ref: String(r[5] || '') }))
     .filter(x => /^\d{4}-\d{2}-\d{2}/.test(x.fecha) && (tiendas === 'paso' ? esPaso_(x.pagina) : !esPaso_(x.pagina)) && (tiendas === 'paso' ? true : tiendas === 'cli' ? esCli_(x.pagina) : !esCli_(x.pagina) && (tiendas === 'tc' ? esTC_(x.pagina) : !esTC_(x.pagina) && (x.pagina.indexOf('t-') === 0) === !!tiendas)));
 }
 // Páginas del sitio de Tiendas Catrachas (molinasoluciones.com): se miden aparte, en su propio análisis del Panel
