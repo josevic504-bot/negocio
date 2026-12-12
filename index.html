@@ -4235,7 +4235,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 34; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 35; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -5093,7 +5093,7 @@ function panelVendLigar(v, listo) {
  * Nunca ve precios, pagos ni las ventas del cliente: eso lo filtra el servidor (vend… en Codigo.gs). Las cargas desde Excel
  * usan las mismas pantallas del Panel; api() cambia sus acciones por las del vendedor (VEND_ACC). */
 const V = { tok: LS.get('vendTok', ''), d: null, filtro: 'todos', q: '' };
-const VEND_ACC = { panelImportar: 'vendImportar', panelImportarDeudas: 'vendImportarDeudas', panelImportarPagar: 'vendImportarPagar', panelDeudasDeshacer: 'vendDeudasDeshacer', panelPagarDeshacer: 'vendPagarDeshacer' };
+const VEND_ACC = { panelImportar: 'vendImportar', panelImportarDeudas: 'vendImportarDeudas', panelImportarPagar: 'vendImportarPagar', panelDeudasDeshacer: 'vendDeudasDeshacer', panelPagarDeshacer: 'vendPagarDeshacer', panelProdCats: 'vendProdCats', panelProductoUno: 'vendProductoUno' };
 const VEND_PERM_T = [['crear', 'userplus', 'Crear prueba de cliente', 'Registra negocios nuevos a su nombre'], ['pin', 'lock', 'Restablecer PIN', 'Le da un PIN temporal al cliente que lo olvidó'],
   ['estado', 'eye', 'Ver estado del cliente', 'Prueba, activo o vencido, días y última conexión'], ['cargar', 'boxes', 'Cargar inventario y cuentas', 'Productos, cuentas por cobrar y por pagar desde Excel'],
   ['errores', 'alert', 'Ver errores y qué usa', 'Los errores de su app y las funciones que no usa'], ['equipo', 'phone', 'Liberar equipo', 'Cierra la sesión cuando cambia de teléfono'],
@@ -5198,11 +5198,18 @@ function vendPin(n) {
   });
 }
 function vendCargar(n) {
+  const li = (k, av, i, t, sub) => `<button class="li" style="width:100%;text-align:left;font:inherit;color:inherit" data-c="${k}"><div class="av ${av}">${ic(i, 18)}</div><div class="tx"><b>${t}</b><small>${sub}</small></div>${ic('right', 16)}</button>`;
   const h = hoja({ titulo: 'Cargar datos a ' + esc(n.negocio), html: `<div class="list">
-    <button class="li" style="width:100%;text-align:left;font:inherit;color:inherit" data-c="prod"><div class="av t-verde">${ic('box', 18)}</div><div class="tx"><b>Productos (inventario)</b><small>Desde Excel: la plantilla o la lista del cliente</small></div>${ic('right', 16)}</button>
-    <button class="li" style="width:100%;text-align:left;font:inherit;color:inherit" data-c="deu"><div class="av t-pri">${ic('users', 18)}</div><div class="tx"><b>Cuentas por cobrar y por pagar</b><small>Lo que le deben sus clientes y lo que él debe</small></div>${ic('right', 16)}</button></div>
-    <small class="hint">Una carga de productos no se puede deshacer desde aquí: revísala bien antes de cargar.</small>` });
-  h.b.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; h.cerrar(); if (b.dataset.c === 'prod') panelImportar(n.id, n); else panelDeudas(n.id, n); });
+    ${li('uno', 't-pri', 'plus', 'Un producto a la vez', 'Con foto desde la cámara o la galería')}
+    ${li('prod', 't-verde', 'boxes', 'Varios productos desde Excel', 'La plantilla llena o la lista del cliente')}
+    ${li('plantilla', 't-cian', 'down', 'Descargar la plantilla de Excel', 'Con ejemplos de su giro y cómo llenar cada columna')}
+    ${li('deu', 't-gris', 'users', 'Cuentas por cobrar y por pagar', 'Lo que le deben sus clientes y lo que él debe')}</div>
+    <div class="panel" style="margin-top:10px"><b>Cómo llenar el Excel</b>
+      <p class="xs mut" style="margin:6px 0 0">1. Descarga la plantilla: una fila por producto.<br>2. Obligatorias: <b>Nombre, Categoría y Precio</b>. Opcionales: costo, existencia, código, tallas o colores, descripción.<br>3. Súbela en «Varios productos desde Excel», revisa y carga.</p></div>
+    <small class="hint">Una carga de productos desde Excel no se puede deshacer desde aquí: revísala bien antes de cargar.</small>` });
+  h.b.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c;
+    if (c === 'plantilla') { plantillaImportar(n.giroId, n.giro).catch(err); return; }
+    h.cerrar(); if (c === 'uno') prodUnoForm(n.id, n); else if (c === 'prod') panelImportar(n.id, n); else panelDeudas(n.id, n); });
 }
 function vendEquipo(n) {
   const us = n.usuarios || [], eq = n.equipos || [];
@@ -6066,6 +6073,45 @@ function filasImportar(hoja, mapa) {
 }
 const impDesKey = id => 'impDeshacer_' + id;
 // propio: el dueño carga sus productos desde Productos (sin Panel); se deshace con la lista que devuelve el servidor
+/* ---- Un producto a la vez (Panel Molina y panel del vendedor; en el del vendedor api() usa vendProdCats / vendProductoUno) ---- */
+async function prodUnoForm(id, n) {
+  const h = hoja({ titulo: 'Nuevo producto', ancho: 1, html: '<div class="empty">Cargando…</div>' });
+  let cats = [], foto = '', guardados = 0;
+  try { const r = await api('panelProdCats', { negocio: id }, true); cats = r.categorias || []; } catch (x) { h.b.innerHTML = `<div class="empty">${esc(x.message)}</div>`; return; }
+  const pinta = (cat) => {
+    foto = '';
+    h.b.innerHTML = `<p class="sm mut" style="margin:0 0 10px">Para <b>${esc(n.negocio)}</b>${guardados ? ` · ya agregaste ${guardados}` : ''}. El código se crea solo.</p>
+      <label class="pu-foto" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:120px;border:1.5px dashed var(--line, #ccc);border-radius:12px;cursor:pointer;color:var(--mut);font-size:13px;overflow:hidden;margin-bottom:10px;background-size:cover;background-position:center">
+        <span id="pu-ft">${ic('cam', 26)}<br>Tomar o elegir foto</span><input type="file" accept="image/*" id="pu-f" hidden></label>
+      <label class="fld"><span>Nombre del producto *</span><input id="pu-n" maxlength="80" placeholder="Como lo verá su cliente"></label>
+      <label class="fld"><span>Categoría *</span><input id="pu-c" maxlength="40" list="pu-cl" placeholder="${esc(cats[0] || 'Varios')}" value="${esc(cat || '')}"><datalist id="pu-cl">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
+      ${cats.length ? `<div class="chips" style="flex-wrap:wrap;margin:-4px 0 8px">${cats.slice(0, 8).map(c => `<button type="button" class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
+      <div class="row" style="gap:8px"><label class="fld" style="flex:1"><span>Precio de venta *</span><input id="pu-p" inputmode="decimal" placeholder="0.00"></label><label class="fld" style="flex:1"><span>Costo</span><input id="pu-co" inputmode="decimal" placeholder="Opcional"></label></div>
+      <label class="fld"><span>Existencia</span><input id="pu-e" inputmode="decimal" placeholder="Cuántos tiene"></label>
+      <label class="fld"><span>Descripción (opcional)</span><textarea id="pu-d" rows="2" maxlength="300" placeholder="Material, medidas, colores…"></textarea></label>
+      <label class="chk"><input type="checkbox" id="pu-t" checked><span>Mostrar en su tienda en línea</span></label>
+      <small class="hint">Para tallas o colores con precio distinto, o para cambiar productos que ya tiene, usa la carga desde Excel.</small>`;
+    $('#pu-n', h.el).focus();
+  };
+  pinta('');
+  h.b.addEventListener('click', e => { const c = e.target.closest('[data-cat]'); if (c) $('#pu-c', h.el).value = c.dataset.cat; });
+  h.b.addEventListener('change', async e => {
+    if (e.target.id !== 'pu-f' || !e.target.files[0]) return;
+    try { loader(true); foto = await comprimirImagen(e.target.files[0], DEMO.on ? 480 : 1200); const l = $('.pu-foto', h.el); l.style.backgroundImage = `url("${foto}")`; $('#pu-ft', h.el).innerHTML = ''; }
+    catch (x) { err(x); } finally { loader(false); }
+  });
+  const guardar = async otro => {
+    const d = { negocio: id, nombre: $('#pu-n', h.el).value, categoria: $('#pu-c', h.el).value, precio: $('#pu-p', h.el).value, costo: $('#pu-co', h.el).value, existencia: $('#pu-e', h.el).value, descripcion: $('#pu-d', h.el).value, tienda: $('#pu-t', h.el).checked, foto };
+    if (!d.nombre.trim()) throw new Error('Escribe el nombre del producto');
+    if (!d.categoria.trim()) throw new Error('Elige o escribe la categoría');
+    if (!String(d.precio).trim()) throw new Error('Escribe el precio de venta');
+    const r = await api('panelProductoUno', d);
+    guardados++; if (cats.indexOf(d.categoria.trim()) < 0) cats.unshift(d.categoria.trim());
+    toast(`Producto agregado${r.codigo ? ' · código ' + r.codigo : ''}`, 'ok', 3500);
+    if (otro) pinta(d.categoria.trim()); else h.cerrar();
+  };
+  h.botones([{ t: 'Guardar y agregar otro', cls: 'pri', fn: () => guardar(true) }, { t: 'Guardar', fn: () => guardar(false) }]);
+}
 function panelImportar(id, n, propio) {
   const nombre = n.negocio;
   let libro = null, hs = 0, mapa = [], archivo = '';
@@ -6733,7 +6779,7 @@ async function panelFicha(id) {
       ${panelSecGiros(n)}${panelSecGrupo(n)}
       ${panelBetaFicha(n)}
       <div class="sec-t"><h3>Productos</h3></div>
-      <div class="row"><button class="btn pri" data-x="importar">${ic('doc', 16)} Cargar productos desde Excel</button><button class="btn" data-x="copiar">${ic('copy', 16)} Copiar de otro negocio</button><button class="btn" data-x="deudas">${ic('doc', 16)} Cargar deudas de clientes</button></div>
+      <div class="row"><button class="btn pri" data-x="prodUno">${ic('plus', 16)} Agregar un producto</button><button class="btn" data-x="importar">${ic('doc', 16)} Cargar productos desde Excel</button><button class="btn" data-x="plantilla">${ic('down', 16)} Plantilla de Excel</button><button class="btn" data-x="copiar">${ic('copy', 16)} Copiar de otro negocio</button><button class="btn" data-x="deudas">${ic('doc', 16)} Cargar deudas de clientes</button></div>
       <small class="hint">Descarga la plantilla con ejemplos de su giro o sube la lista que te mandó el cliente: eliges qué columna es cada cosa, revisas y se carga con respaldo para deshacer.</small>
       <div class="sec-t"><h3>Respaldos</h3><a data-x="respHacer">Hacer uno ahora</a></div>
       <div class="list" id="pf-resp"><div class="empty">Cargando…</div></div>
@@ -6762,6 +6808,8 @@ async function panelFicha(id) {
         if (x === 'waSug') { panelWaSugerencias(id, n); return; }
         if (x === 'sinChat') { toast('Este cliente todavía no ha abierto un chat de soporte. La ayuda en vivo se inicia desde su chat.', '', 5000); return; }
         if (x === 'importar') { panelImportar(id, n); return; }
+        if (x === 'prodUno') { prodUnoForm(id, n); return; }
+        if (x === 'plantilla') { plantillaImportar(n.giroId, n.giro).catch(err); return; }
         if (x === 'deudas') { panelDeudas(id, n); return; }
         if (x === 'copiar') { await panelCopiar(id, n); return; }
         if (x === 'respHacer') { b.disabled = true; try { await respHacer(id); await panelRespCargar(id, h); } finally { b.disabled = false; } return; }

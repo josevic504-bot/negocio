@@ -368,7 +368,7 @@ function route_(req) {
   if (a === 'panelLogin') return panelLogin_(d, ipDe_(req));
   // Panel del vendedor (…/?vendedor): entra con su WhatsApp y su PIN; solo ve y hace lo que Vic le permitió
   if (a === 'vendLogin') return vendLogin_(d, ipDe_(req));
-  if (a.indexOf('vend') === 0) { const v = vendAuth_(d.vt); return ['vendResumen', 'vendFicha', 'vendSalir', 'vendContrato'].indexOf(a) >= 0 ? rutaVend_(a, v, d) : lock_(() => rutaVend_(a, v, d)); }
+  if (a.indexOf('vend') === 0) { const v = vendAuth_(d.vt); return ['vendResumen', 'vendFicha', 'vendSalir', 'vendContrato', 'vendProdCats'].indexOf(a) >= 0 ? rutaVend_(a, v, d) : lock_(() => rutaVend_(a, v, d)); }
   if (a.indexOf('panel') === 0) { panelAuth_(req); if (a === 'panelSalir') d._tok = String(req.panel || ''); return PANEL_LECTURA.indexOf(a) >= 0 ? rutaPanel_(a, d) : lock_(() => rutaPanel_(a, d)); }
   const u = auth_(req.token, req.dev);
   const enc = encargado_(u), suc = esSuc_();
@@ -419,7 +419,7 @@ function prodSoloCambios_(res, antes) {
 }
 
 // Acciones del Panel que solo leen: no esperan ni frenan el candado que usan las ventas de todos los negocios
-const PANEL_LECTURA = ['panelErrores', 'panelSolicitudes', 'panelCatrachas', 'panelResumen', 'panelNegocio', 'panelGastos', 'panelTasa', 'panelSoporte', 'panelPlantillas', 'panelVisitas', 'panelVendedores', 'panelVendedorRegistro', 'panelVendedorContrato', 'panelSalir'];
+const PANEL_LECTURA = ['panelErrores', 'panelSolicitudes', 'panelCatrachas', 'panelResumen', 'panelNegocio', 'panelGastos', 'panelTasa', 'panelSoporte', 'panelPlantillas', 'panelVisitas', 'panelVendedores', 'panelVendedorRegistro', 'panelVendedorContrato', 'panelProdCats', 'panelSalir'];
 function sinCostos_(x) {
   if (Array.isArray(x)) return x.map(sinCostos_);
   if (!x || typeof x !== 'object') return x;
@@ -3273,6 +3273,8 @@ function rutaPanel_(a, d) {
     case 'panelVendedorAcceso':    return panelVendedorAcceso_(d);
     case 'panelVendedorRegistro':  return panelVendedorRegistro_(d);
     case 'panelVendedorContrato':  return panelVendedorContrato_(d);
+    case 'panelProdCats':          return panelProdCats_(d);
+    case 'panelProductoUno':       return panelProductoUno_(d);
     case 'panelVendContratoTexto': return panelVendContratoTexto_(d);
     case 'panelTCMarcar':          return panelTCMarcar_(d);
     case 'panelBeta':              return panelBeta_(d);
@@ -3853,6 +3855,57 @@ function panelPagarDeshacer_(d) {
   return res;
 }
 
+/* ---- Un producto a la vez (Panel Molina y panel del vendedor) ----
+ * Crea UN producto nuevo en el negocio del cliente con el mismo guardar_ que usa la app (código automático por giro,
+ * categoría, existencia inicial). La foto se guarda en la carpeta de fotos de ese negocio. Si ya existe un producto activo
+ * con el mismo nombre no lo toca: para cambiar productos que ya tiene está la carga desde Excel. */
+function prodAdmin_() {
+  return rows_('Usuarios').find(x => x.rol === 'admin' && x.activo && !x.sucursal) || rows_('Usuarios').find(x => x.rol === 'admin' && x.activo) || rows_('Usuarios').find(x => x.rol === 'admin');
+}
+function prodCats_(l) {
+  if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
+  setNegocio_(l);
+  const ps = rows_('Productos').filter(p => p.activo !== false), c = {};
+  ps.forEach(p => { const k = String(p.categoria || '').trim(); if (k) c[k] = (c[k] || 0) + 1; });
+  NEG = null; delete MEMO._ss;
+  return { categorias: Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b)), total: ps.length };
+}
+function productoUno_(l, d) {
+  if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
+  const nombre = txt_(d.nombre, 80), categoria = txt_(d.categoria, 40), vacio = x => x === undefined || x === null || String(x).trim() === '';
+  if (!nombre) throw new Error('Escribe el nombre del producto');
+  if (!categoria) throw new Error('Elige o escribe la categoría');
+  if (vacio(d.precio)) throw new Error('Escribe el precio de venta');
+  const precio = numImp_(d.precio, true); if (!(precio > 0)) throw new Error('El precio debe ser mayor que cero');
+  const costo = vacio(d.costo) ? null : numImp_(d.costo); if (costo !== null && !(costo >= 0)) throw new Error('El costo no se entiende');
+  const exist = vacio(d.existencia) ? null : numImp_(d.existencia); if (exist !== null && !(exist >= 0)) throw new Error('La existencia no se entiende');
+  setNegocio_(l);
+  try {
+    const clave = nombre.toLowerCase();
+    if (rows_('Productos').some(p => p.activo !== false && String(p.nombre).trim().toLowerCase() === clave)) throw new Error('Ya tiene un producto llamado «' + nombre + '». Para cambiarlo usa la carga desde Excel.');
+    const adm = prodAdmin_(); if (!adm) throw new Error('El negocio no tiene administrador');
+    const reg = { nombre: nombre, categoria: categoria, precio: r2_(precio), tienda: d.tienda !== false };
+    if (costo !== null) reg.costo = r4_(costo);
+    if (exist !== null) reg.stock = exist;
+    if (!vacio(d.descripcion)) reg.descripcion = txt_(d.descripcion, 300);
+    if (d.foto) {
+      const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(String(d.foto));
+      if (!m) throw new Error('La foto no es válida');
+      if (m[2].length > 900000) throw new Error('La foto es muy pesada');
+      const f = carpetaFotos_().createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], 'producto-' + Date.now() + '.jpg'));
+      try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+      reg.foto = f.getId();
+    }
+    const g = guardar_(adm, { entidad: 'Productos', registro: reg });
+    return { id: g.id, codigo: g.codigo || '', nombre: g.nombre || nombre, foto: !!reg.foto };
+  } finally { NEG = null; delete MEMO._ss; }
+}
+function panelProdCats_(d) { return prodCats_(licDe_(d.negocio)); }
+function panelProductoUno_(d) {
+  const l = licDe_(d.negocio), r = productoUno_(l, d);
+  try { mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Producto agregado desde el Panel: ' + r.nombre }); } catch (e) {}
+  return r;
+}
 function panelImportar_(d) {
   const l = licDe_(d.negocio);
   if (esEliminada_(l) || !l.hojaId) throw new Error('Ese negocio no está activo');
@@ -9954,6 +10007,8 @@ function rutaVend_(a, v, d) {
     case 'vendNota':           return vendNota_(v, d);
     case 'vendImportar': case 'vendImportarDeudas': case 'vendImportarPagar': case 'vendDeudasDeshacer': case 'vendPagarDeshacer': return vendCargar_(v, a, d);
     case 'vendContrato':       return vendContrato_(v, d);
+    case 'vendProdCats':       { vReq_(v, 'cargar'); return prodCats_(vendLic_(v, d.negocio)); }
+    case 'vendProductoUno':    { vReq_(v, 'cargar'); const l = vendLic_(v, d.negocio), r = productoUno_(l, d); vendAnotar_(v, l, 'agregó el producto ' + r.nombre); return r; }
     case 'vendFirmar':         return vendFirmar_(v, d);
     case 'vendSalir':          { try { CacheService.getScriptCache().remove('V_' + String(d.vt || '')); } catch (e) {} return true; }
   }
