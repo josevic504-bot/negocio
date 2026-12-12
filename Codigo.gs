@@ -380,8 +380,19 @@ function route_(req) {
     if (SOLO_DUENO.indexOf(a) >= 0) throw new Error('Esto solo lo puede hacer el dueño del negocio');
     if (!suc && ['reporte', 'inventario', 'cuentas'].indexOf(a) >= 0) d.giro = enc; // sus reportes siempre son de su tienda
   }
-  const res = rutaUsuario_(a, u, d, req);
+  // Menos datos: si el teléfono ya tiene los productos (pp), después de vender, editar, anular o comprar solo se devuelven los que cambiaron
+  const pp = req.pp && PROD_SOLO_CAMBIOS.indexOf(a) >= 0 ? prodHuellas_() : null;
+  let res = rutaUsuario_(a, u, d, req);
+  if (pp && res && Array.isArray(res.productos)) res = prodSoloCambios_(res, pp);
   return ['cajero', 'mesero', 'cocina'].indexOf(u.rol) >= 0 ? sinCostos_(res) : res;
+}
+// Acciones que devolvían todos los productos (con 1,300 productos eran ~600 KB por venta); con pp devuelven solo lo que cambió
+const PROD_SOLO_CAMBIOS = ['venta', 'editarVenta', 'anularVenta', 'compra', 'anularCompra', 'conteoAplicar', 'precios'];
+function prodHuellas_() { const m = {}; rows_('Productos').forEach(p => { m[String(p.id)] = JSON.stringify(p); }); return m; }
+// Compara contra cómo estaban antes de la acción: van los nuevos y los cambiados (prodParcial) y los ids que ya no están (prodBorr)
+function prodSoloCambios_(res, antes) {
+  const ya = {}, cambiados = res.productos.filter(p => { const id = String(p.id); ya[id] = 1; return antes[id] !== JSON.stringify(p); });
+  return Object.assign({}, res, { productos: cambiados, prodParcial: 1, prodBorr: Object.keys(antes).filter(id => !ya[id]) });
 }
 
 // Acciones del Panel que solo leen: no esperan ni frenan el candado que usan las ventas de todos los negocios

@@ -2297,12 +2297,13 @@ async function api(action, data, silent) {
   const url = apiUrl();
   if (!url) throw new Error('Configura primero la URL del servidor (Apps Script)');
   if (!silent) loader(true);
+  const pp = pideSoloCambios(action, data) ? 1 : 0;
   try {
     let r;
     // Con señal débil una petición puede quedarse colgada: vender y abrir no esperan más de unos segundos (la venta va a la cola sin duplicarse)
     const lim = ESPERA_MAX[action], ctl = lim && window.AbortController ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), lim) : 0;
     try {
-      r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: S.token, panel: S.enPanel ? P.tok : undefined, dev: DEV_ID, data: data || {} }), redirect: 'follow', signal: ctl ? ctl.signal : undefined });
+      r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: S.token, panel: S.enPanel ? P.tok : undefined, dev: DEV_ID, pp: pp || undefined, data: data || {} }), redirect: 'follow', signal: ctl ? ctl.signal : undefined });
     } catch (e) { if (!S.enPanel && !S.enVend) marcarRed(false); throw sinRedErr('Sin conexión con el servidor. Revisa tu internet.'); }
     finally { if (tm) clearTimeout(tm); }
     let j;
@@ -2310,8 +2311,21 @@ async function api(action, data, silent) {
     if (!S.enPanel && !S.enVend) marcarRed(true);
     if (!j || typeof j.ok !== 'boolean') throw new Error('El servidor no pudo terminar a tiempo (la tarea era muy grande). Intenta de nuevo en un momento; si se repite, escríbenos.');
     if (!j.ok) return manejarError(j.error);
+    if (pp && j.data && j.data.prodParcial && Array.isArray(j.data.productos)) j.data.productos = juntarProd(S.productos, j.data.productos, j.data.prodBorr); // solo vinieron los que cambiaron
     return j.data;
   } finally { if (!silent) loader(false); }
+}
+// Menos datos: al vender, editar, anular o comprar, el servidor devuelve solo los productos que cambiaron (no los ~600 KB de todos).
+// No se pide con ventas en la cola (sus existencias están ajustadas en el teléfono) ni si los productos son de otro local.
+const PROD_SOLO_CAMBIOS = new Set(['venta', 'editarVenta', 'anularVenta', 'compra', 'anularCompra', 'conteoAplicar', 'precios']);
+const pideSoloCambios = (action, data) => PROD_SOLO_CAMBIOS.has(action) && !S.enPanel && !S.enVend && Array.isArray(S.productos) && S.productos.length > 0
+  && !colaV().length && (!data || data.tienda === undefined || data.tienda === (S.tienda || ''));
+function juntarProd(lista, cambiados, borrados) {
+  const nuevos = new Map(cambiados.map(p => [String(p.id), p])), fuera = new Set((borrados || []).map(String));
+  const l = (lista || []).filter(p => !fuera.has(String(p.id))).map(p => nuevos.get(String(p.id)) || p);
+  const ya = new Set(l.map(p => String(p.id)));
+  nuevos.forEach((p, id) => { if (!ya.has(id)) l.push(p); });
+  return l;
 }
 /* ===================== SIN INTERNET ===================== */
 // Sin señal la app sigue: abre con la copia del teléfono, vende (las ventas esperan en una cola) y busca en el inventario.
