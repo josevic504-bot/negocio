@@ -2299,12 +2299,13 @@ async function api(action, data, silent) {
   if (!url) throw new Error('Configura primero la URL del servidor (Apps Script)');
   if (!silent) loader(true);
   const pp = pideSoloCambios(action, data) ? 1 : 0;
+  const pbBase = action === 'bootstrap' && !S.enPanel && !S.enVend && Array.isArray(S.productos) && S.productos.length ? S.productos : null, pb = pbBase ? prodCubos(pbBase) : null;
   try {
     let r;
     // Con señal débil una petición puede quedarse colgada: vender y abrir no esperan más de unos segundos (la venta va a la cola sin duplicarse)
     const lim = ESPERA_MAX[action], ctl = lim && window.AbortController ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), lim) : 0;
     try {
-      r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: S.token, panel: S.enPanel ? P.tok : undefined, dev: DEV_ID, pp: pp || undefined, data: data || {} }), redirect: 'follow', signal: ctl ? ctl.signal : undefined });
+      r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: S.token, panel: S.enPanel ? P.tok : undefined, dev: DEV_ID, pp: pp || undefined, pb: pb || undefined, data: data || {} }), redirect: 'follow', signal: ctl ? ctl.signal : undefined });
     } catch (e) { if (!S.enPanel && !S.enVend) marcarRed(false); throw sinRedErr('Sin conexión con el servidor. Revisa tu internet.'); }
     finally { if (tm) clearTimeout(tm); }
     let j;
@@ -2313,6 +2314,7 @@ async function api(action, data, silent) {
     if (!j || typeof j.ok !== 'boolean') throw new Error('El servidor no pudo terminar a tiempo (la tarea era muy grande). Intenta de nuevo en un momento; si se repite, escríbenos.');
     if (!j.ok) return manejarError(j.error);
     if (pp && j.data && j.data.prodParcial && Array.isArray(j.data.productos)) j.data.productos = juntarProd(S.productos, j.data.productos, j.data.prodBorr); // solo vinieron los que cambiaron
+    if (pb && j.data && Array.isArray(j.data.prodCubos) && Array.isArray(j.data.productos)) j.data.productos = juntarCubos(pbBase, j.data.productos, j.data.prodCubos); // al abrir: solo los grupos que cambiaron
     return j.data;
   } finally { if (!silent) loader(false); }
 }
@@ -2321,6 +2323,28 @@ async function api(action, data, silent) {
 const PROD_SOLO_CAMBIOS = new Set(['venta', 'editarVenta', 'anularVenta', 'compra', 'anularCompra', 'conteoAplicar', 'precios']);
 const pideSoloCambios = (action, data) => PROD_SOLO_CAMBIOS.has(action) && !S.enPanel && !S.enVend && Array.isArray(S.productos) && S.productos.length > 0
   && !colaV().length && (!data || data.tienda === undefined || data.tienda === (S.tienda || ''));
+// Al abrir: huella de los productos del teléfono en 64 grupos (el servidor calcula la misma y manda solo los grupos distintos)
+function huella53(t) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+const PROD_CUBOS = 64, cuboDe = id => huella53(String(id)) % PROD_CUBOS;
+function prodCubos(lista) {
+  const g = Array.from({ length: PROD_CUBOS }, () => []);
+  lista.forEach(p => { g[cuboDe(p.id)].push(p); });
+  return g.map(l => huella53(l.map(p => [String(p.id), JSON.stringify(p)]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).map(x => x[1]).join('\n')).toString(36));
+}
+// Los grupos que cambiaron se reemplazan completos (lo que no vino de esos grupos ya no existe); el resto queda igual y en su lugar
+function juntarCubos(base, llegaron, cubos) {
+  const cambia = new Set(cubos), nuevos = new Map(llegaron.map(p => [String(p.id), p]));
+  const l = base.filter(p => !cambia.has(cuboDe(p.id)) || nuevos.has(String(p.id))).map(p => nuevos.get(String(p.id)) || p);
+  const ya = new Set(l.map(p => String(p.id)));
+  llegaron.forEach(p => { if (!ya.has(String(p.id))) l.push(p); });
+  return l;
+}
 function juntarProd(lista, cambiados, borrados) {
   const nuevos = new Map(cambiados.map(p => [String(p.id), p])), fuera = new Set((borrados || []).map(String));
   const l = (lista || []).filter(p => !fuera.has(String(p.id))).map(p => nuevos.get(String(p.id)) || p);
