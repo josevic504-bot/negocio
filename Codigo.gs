@@ -384,7 +384,30 @@ function route_(req) {
   const pp = req.pp && PROD_SOLO_CAMBIOS.indexOf(a) >= 0 ? prodHuellas_() : null;
   let res = rutaUsuario_(a, u, d, req);
   if (pp && res && Array.isArray(res.productos)) res = prodSoloCambios_(res, pp);
-  return ['cajero', 'mesero', 'cocina'].indexOf(u.rol) >= 0 ? sinCostos_(res) : res;
+  if (['cajero', 'mesero', 'cocina'].indexOf(u.rol) >= 0) res = sinCostos_(res);
+  // Al abrir: el teléfono manda la huella de sus productos en 64 grupos (pb) y solo bajan los grupos que cambiaron
+  if (a === 'bootstrap' && Array.isArray(req.pb) && req.pb.length === PROD_CUBOS && res && Array.isArray(res.productos)) res = prodPorCubos_(res, req.pb);
+  return res;
+}
+// Huella de texto (cyrb53): la app calcula exactamente la misma
+function huella53_(t) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+const PROD_CUBOS = 64;
+function prodCubos_(lista) {
+  const g = Array.from({ length: PROD_CUBOS }, () => []);
+  lista.forEach(p => { g[huella53_(String(p.id)) % PROD_CUBOS].push(p); });
+  return g.map(l => huella53_(l.map(p => [String(p.id), JSON.stringify(p)]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).map(x => x[1]).join('\n')).toString(36));
+}
+function prodPorCubos_(res, pb) {
+  const hs = prodCubos_(res.productos), cambian = [];
+  hs.forEach((h, i) => { if (h !== String(pb[i])) cambian.push(i); });
+  const q = {}; cambian.forEach(i => { q[i] = 1; });
+  return Object.assign({}, res, { productos: res.productos.filter(p => q[huella53_(String(p.id)) % PROD_CUBOS]), prodCubos: cambian });
 }
 // Acciones que devolvían todos los productos (con 1,300 productos eran ~600 KB por venta); con pp devuelven solo lo que cambió
 const PROD_SOLO_CAMBIOS = ['venta', 'editarVenta', 'anularVenta', 'compra', 'anularCompra', 'conteoAplicar', 'precios'];
