@@ -43,7 +43,7 @@ ok('solo productos: pedido normal a domicilio, sin cita', r.ok && !r.data.cita &
 const r1 = await pedir(S, [{ id: corte.id, cantidad: 1 }, { id: labial.id, cantidad: 1 }], { cita: DIA, hora: '15:00', atiende: 'karla', entrega: 'domicilio', direccion: 'X calle 1' });
 ok('servicio + producto: cita con Karla, para recoger (sin domicilio ni envío)', r1.ok && r1.data.cita === DIA && r1.data.hora === '15:00' && r1.data.atiende === 'Karla' && r1.data.entrega === 'recoger' && !Number(r1.data.envio), r1);
 r = await pedir(S, [{ id: corte.id, cantidad: 1 }], { cita: DIA, hora: '15:00', atiende: 'Karla' });
-ok('Karla ya no está libre a las 3:00', !r.ok && /Karla ya tiene una cita/.test(r.error), r);
+ok('Karla ya no está libre a las 3:00', !r.ok && /Karla ya tiene una cita en ese horario/.test(r.error), r);
 const r2 = await pedir(S, [{ id: corte.id, cantidad: 1 }], { cita: DIA, hora: '15:00', atiende: 'Sofía' });
 ok('Sofía sí, a la misma hora', r2.ok && r2.data.atiende === 'Sofía', r2);
 r = await pedir(S, [{ id: corte.id, cantidad: 1 }], { cita: DIA, hora: '15:00', atiende: '' });
@@ -81,6 +81,38 @@ r = await pedir(S2, [{ id: c2.id, cantidad: 1 }], { cita: DIA, hora: '09:00', at
 ok('sin lista no acepta nombres', !r.ok, r);
 await S2.A('guardar', { entidad: 'Config', registro: { salonCupo: '2' } });
 ok('con salonCupo 2 cabe otra a las 9:00', (await pedir(S2, [{ id: c2.id, cantidad: 1 }], { cita: DIA, hora: '09:00', atiende: '' })).ok);
+
+sec('Duración de los servicios (1.9.140)');
+const S3 = await negocio('Salón Tiempo', 'belleza', { salonPersonal: 'Karla, Sofía', tiendaCierra: '18:00' });
+t = await info(S3);
+const tinte = t.productos.find(p => p.nombre === 'Tinte de cabello'), corte3 = t.productos.find(p => p.nombre === 'Corte de cabello');
+ok('el tinte de ejemplo dura 90 min y el corte 30', tinte && tinte.dura === 90 && corte3.dura === 30, [tinte, corte3]);
+const k1 = await pedir(S3, [{ id: tinte.id, cantidad: 1 }], { cita: DIA, hora: '15:00', atiende: 'Karla' });
+ok('tinte con Karla a las 3:00 guarda dura 90', k1.ok && k1.data.dura === '90', k1);
+for (const [h, esperado] of [['14:00', true], ['14:30', true], ['14:45', false], ['15:30', false], ['16:00', false], ['16:30', true]]) {
+  const x = await pedir(S3, [{ id: corte3.id, cantidad: 1 }], { cita: DIA, hora: h, atiende: 'Karla' });
+  ok(`corte con Karla a las ${h}: ${esperado ? 'cabe' : 'se cruza'}`, esperado ? x.ok : (!x.ok && /en ese horario/.test(x.error)), x);
+  if (x.ok) await S3.A('estadoPedido', { id: x.data.id, estado: 'cancelado' });
+}
+const so = await pedir(S3, [{ id: corte3.id, cantidad: 1 }], { cita: DIA, hora: '15:30', atiende: 'Sofía' });
+ok('Sofía sí puede a las 3:30', so.ok, so);
+const li = await pedir(S3, [{ id: corte3.id, cantidad: 1 }], { cita: DIA, hora: '15:45', atiende: '' });
+ok('con Karla y Sofía ocupadas, «con quien esté libre» a las 3:45 está lleno', !li.ok && /se llenó/.test(li.error), li);
+const tarde = await pedir(S3, [{ id: tinte.id, cantidad: 1 }], { cita: DIA, hora: '17:00', atiende: 'Sofía' });
+ok('tinte a las 5:00 terminaría después de cerrar (6:00)', !tarde.ok && /después de que cerramos/.test(tarde.error), tarde);
+const dos = await pedir(S3, [{ id: corte3.id, cantidad: 1 }, { id: tinte.id, cantidad: 1 }], { cita: DIA, hora: '08:00', atiende: 'Sofía' });
+ok('corte + tinte = 120 min', dos.ok && dos.data.dura === '120', dos);
+const cf = await S3.A('estadoPedido', { id: dos.data.id, estado: 'confirmado' });
+const agd = (await S3.A('agenda', { tipo: 'cita' })).data.find(a => a.id === cf.data.citaId);
+ok('al confirmar, la cita de la Agenda dura 120', agd && agd.dura === '120', agd);
+const due = await S3.A('agendaGuardar', { registro: { tipo: 'cita', dia: DIA, hora: '11:00', detalle: 'Peinado', cliente: 'Ana', atiende: 'Karla', dura: '60' } });
+ok('la dueña guarda una cita de 60 min', due.ok && due.data.dura === '60', due);
+const cr = await pedir(S3, [{ id: corte3.id, cantidad: 1 }], { cita: DIA, hora: '11:30', atiende: 'Karla' });
+ok('la cita de la dueña bloquea a Karla a las 11:30', !cr.ok && /en ese horario/.test(cr.error), cr);
+const t3 = await info(S3);
+ok('tiendaInfo manda los ratos ocupados', t3.negocio.cita.citas.some(c => c[0] === DIA && c[1] === 660 && c[2] === 720 && c[3] === 'karla'), t3.negocio.cita.citas);
+const pr = await S3.A('guardar', { entidad: 'Productos', registro: { id: corte3.id, dura: '45' } }), pr2 = await S3.A('guardar', { entidad: 'Productos', registro: { id: corte3.id, dura: '999' } });
+ok('guardar duración del servicio (45) y rechazar una fuera de rango', pr.ok && pr.data.dura === '45' && pr2.ok && pr2.data.dura === '', [pr.data && pr.data.dura, pr2.data && pr2.data.dura]);
 
 sec('Otros giros no cambian');
 const V = await negocio('Variedades X', 'variedades', {});
