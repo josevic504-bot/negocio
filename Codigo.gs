@@ -7974,7 +7974,8 @@ function pedir_(d) {
   if (tel.length < 8 && !(enMesa && !tel)) throw new Error('Escribe tu número de WhatsApp');
   const ent = cfg.tiendaEntrega || 'ambos';
   // Salón (1.9.139): si el pedido trae servicios del salón, el cliente aparta día y hora (y puede escoger con quién)
-  const salonCita = girosLinea_(cfg).indexOf('belleza') >= 0 && girosLinea_(cfg).indexOf('carwash') < 0 && !enMesa
+  // (d.atiende solo lo manda la app 1.9.139 o nueva: una tienda abierta con la versión anterior sigue haciendo pedidos normales)
+  const salonCita = d.atiende !== undefined && girosLinea_(cfg).indexOf('belleza') >= 0 && girosLinea_(cfg).indexOf('carwash') < 0 && !enMesa
     && (pmS => (Array.isArray(d.items) ? d.items : []).some(i => { const p = i && typeof i === 'object' ? pmS[i.id] : null; return p && p.tipo === 'servicio'; }))(porId_(rows_('Productos')));
   const lavado = girosLinea_(cfg).indexOf('carwash') >= 0 || salonCita; // carwash: el cliente trae su vehículo; salón: viene a su cita (sin envío ni dirección)
   const entrega = enMesa ? 'mesa' : d.entrega === 'domicilio' && !lavado ? 'domicilio' : 'recoger';
