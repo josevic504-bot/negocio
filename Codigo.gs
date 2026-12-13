@@ -105,7 +105,7 @@ const SCHEMA = {
   Pagos:          ['id','fecha','proveedorId','monto','metodo','aplicado','usuarioId','nota','anulado','anulacion','sucursal'],
   Gastos:         ['id','fechaGasto','categoria','detalle','proveedor','monto','metodo','usuarioId','nota','anulado','creado','anulacion','giro','sucursal'],
   Inventario:     ['id','fecha','productoId','tipo','cantidad','stock','refId','usuarioId','nota','costo','variante','sucursal'],
-  Pedidos:        ['id','numero','fecha','nombre','telefono','clienteId','entrega','direccion','pago','items','subtotal','envio','total','estado','ventaId','nota','actualizado','anticipo','comprobante','pagoEstado','cita','hora','vehiculo','placa','citaId','presupuesto','cotiza','chatId','recibo','origen'],
+  Pedidos:        ['id','numero','fecha','nombre','telefono','clienteId','entrega','direccion','pago','items','subtotal','envio','total','estado','ventaId','nota','actualizado','anticipo','comprobante','pagoEstado','cita','hora','vehiculo','placa','citaId','presupuesto','cotiza','chatId','recibo','origen','atiende'],
   Cierres:        ['id','desde','hasta','usuarioId','fondo','ventas','cobros','gastos','pagos','esperado','contado','diferencia','nota','marca','sucursal','medios'],
   Distribuciones: ['id','mes','tipo','destino','detalle','monto','usuarioId','nota','anulado','creado'],
   Proyectos:      ['id','nombre','cliente','descripcion','estado','inicio','fin','margen','presupuesto','usuarioId','nota','creado','actualizado','cotizacionId','clienteId','entrega'],
@@ -147,7 +147,7 @@ const CONFIG_DEF = {
   tienda: 'no', tiendaMensaje: '', tiendaEntrega: 'ambos', tiendaEnvio: '0', tiendaMinimo: '0', tiendaHorario: '',
   tiendaPagos: 'Efectivo,Transferencia', tiendaDatosPago: '', tiendaEnlacePago: '', tiendaTigo: '', tiendaMostrarStock: 'no', tiendaSinStock: 'no',
   // Información del negocio en la tienda y sección del propietario
-  tiendaSobre: '', tiendaInstagram: '', tiendaFacebook: '', tiendaMapa: '', tiendaAbre: '', tiendaCierra: '', tiendaDias: '1,2,3,4,5,6', citaCupo: '3', lavPago: 'Sedán=40;Camioneta=50;Microbús=60', lavPagoBase: '40', lavExtra: '', lavBonos: 'carros=40:200;asistencia=150;puntual=100', lavCierre: '0', lavTarde: '10', citaMin: 'Sedán=30;Camioneta=40;Microbús=60;Moto=20', citaAdelanta: 'si', citaLlegar: '10', sinOrdenes: '', ramoPrecios: 'si', tiendaChat: 'si', tiendaFuente: 'elegante', tiendaModo: 'auto', tiendaPortada: '', dirOn: 'no', dirCiudad: '', dirFrase: '', tiendaSecciones: '', catalogo: '', secciones: '', venderInicio: 'catalogo', suscripciones: '', plataformas: '', susAviso: '7', msjSusPorVencer: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} vence el *{vence}*. ¿La renovamos? Son {precio} por mes. — {negocio}', msjSusVencida: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} venció el {vence}. Si quieres seguir disfrutándola, renuévala por {precio} al mes. — {negocio}', caducidad: '', lotes: '', recompra: '', recAviso: '7', recompraAv: '', msjRecompra: 'Hola {cliente} 👋 Tu *{producto}* ya casi se termina. ¿Te apartamos otro? — {negocio}', comanda: '', mesas: '', mesasZonas: '', tiempoPrep: '', ordenes: '', series: '', variantes: '', encargos: '', agenda: '', mascotas: '', proyectos: '',
+  tiendaSobre: '', tiendaInstagram: '', tiendaFacebook: '', tiendaMapa: '', tiendaAbre: '', tiendaCierra: '', tiendaDias: '1,2,3,4,5,6', citaCupo: '3', salonCupo: '1', salonPersonal: '', lavPago: 'Sedán=40;Camioneta=50;Microbús=60', lavPagoBase: '40', lavExtra: '', lavBonos: 'carros=40:200;asistencia=150;puntual=100', lavCierre: '0', lavTarde: '10', citaMin: 'Sedán=30;Camioneta=40;Microbús=60;Moto=20', citaAdelanta: 'si', citaLlegar: '10', sinOrdenes: '', ramoPrecios: 'si', tiendaChat: 'si', tiendaFuente: 'elegante', tiendaModo: 'auto', tiendaPortada: '', dirOn: 'no', dirCiudad: '', dirFrase: '', tiendaSecciones: '', catalogo: '', secciones: '', venderInicio: 'catalogo', suscripciones: '', plataformas: '', susAviso: '7', msjSusPorVencer: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} vence el *{vence}*. ¿La renovamos? Son {precio} por mes. — {negocio}', msjSusVencida: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} venció el {vence}. Si quieres seguir disfrutándola, renuévala por {precio} al mes. — {negocio}', caducidad: '', lotes: '', recompra: '', recAviso: '7', recompraAv: '', msjRecompra: 'Hola {cliente} 👋 Tu *{producto}* ya casi se termina. ¿Te apartamos otro? — {negocio}', comanda: '', mesas: '', mesasZonas: '', tiempoPrep: '', ordenes: '', series: '', variantes: '', encargos: '', agenda: '', mascotas: '', proyectos: '',
   // Veterinaria: quién firma las recetas, si llevan diagnóstico y los recordatorios de vacunas
   vetNombre: '', vetRegistro: '', vetFirma: '', recetaDx: 'si', vacAviso: '7',
   // Cotizaciones y contratos (servicios)
@@ -244,7 +244,8 @@ const GIROS = {
   tecnologia: { n: 'Tecnología / celulares', cats: ['Celulares','Accesorios','Audio','Cargadores','Reparaciones'],
     ej: [['Celular gama media','Celulares','📱',4800,3600,5,'Capacidad: 128 GB, 256 GB | Color: Negro, Azul'],['Protector de pantalla','Accesorios','📲',150,40,40],['Funda de silicona','Accesorios','🛡️',180,60,30],['Cargador 20 W','Cargadores','🔌',350,180,15],['Audífonos Bluetooth','Audio','🎧',690,400,10],['Bocina portátil','Audio','🔊',950,580,6],['Memoria USB 64 GB','Accesorios','💾',260,150,20],['Cambio de pantalla','Reparaciones','🧑‍🔧',1200,600,0]] },
   belleza:    { n: 'Salón de belleza / estética', ant: ['Belleza / cosméticos'], cats: ['Maquillaje','Cuidado de piel','Cabello','Uñas','Perfumes'],
-    ej: [['Base líquida','Maquillaje','💄',420,250,10,'Tono: Claro, Medio, Oscuro'],['Labial mate','Maquillaje','💋',180,90,20],['Crema hidratante','Cuidado de piel','🧴',350,200,12],['Shampoo 500 ml','Cabello','🧴',260,150,15],['Esmalte de uñas','Uñas','💅',95,45,30],['Perfume 100 ml','Perfumes','🌸',890,520,6],['Mascarilla facial','Cuidado de piel','🧖',120,60,25],['Delineador','Maquillaje','✏️',150,75,18]] },
+    ej: [['Corte de cabello','Cabello','✂️',150,0,0],['Manicure','Uñas','💅',200,0,0],['Pedicure','Uñas','🦶',250,0,0],['Tinte de cabello','Cabello','🎨',600,0,0],['Maquillaje para evento','Maquillaje','💄',500,0,0],
+      ['Base líquida','Maquillaje','💄',420,250,10,'Tono: Claro, Medio, Oscuro'],['Labial mate','Maquillaje','💋',180,90,20],['Crema hidratante','Cuidado de piel','🧴',350,200,12],['Shampoo 500 ml','Cabello','🧴',260,150,15],['Esmalte de uñas','Uñas','💅',95,45,30],['Perfume 100 ml','Perfumes','🌸',890,520,6],['Mascarilla facial','Cuidado de piel','🧖',120,60,25],['Delineador','Maquillaje','✏️',150,75,18]] },
   catalogo:   { n: 'Maquillaje y moda por catálogo', ant: ['Beauty & Moda'], cats: ['Rostro','Ojos','Labios','Cejas','Lociones','Ropa','Cuidado de piel','Accesorios'],
     ej: [['Primer hidratante','Rostro','🧴',220,150,24,'',{ sub: 'Preparación de la piel', lema: 'Hidratación que revela tu mejor brillo.', puntos: 'Textura ligera y nutritiva|Suaviza la textura de la piel|Ideal para piel normal a seca', precioEsp: 200, minEsp: 3 }],
       ['Corrector líquido','Rostro','💧',140,90,36,'Tono: Nude 1#fbe0cf, Nude 3#f3cfa8, Beige 2#f1c39e, Beige 3#efbd85, Chocolate 1#a86c45, Chocolate 6#8a5434',{ sub: 'Corrección', lema: 'Cobertura que se siente ligera.', puntos: 'Cobertura uniforme y natural|Textura líquida ligera|Acabado natural de larga duración', precioEsp: 130, minEsp: 3 }],
@@ -6148,9 +6149,9 @@ function estadoPedido_(u, d) {
     const items = parseJ_(p.items, []);
     const det = [items.map(i => i.nombre).join(', ').slice(0, 120), p.vehiculo ? p.vehiculo + (p.placa ? ' · ' + p.placa : '') : ''].filter(Boolean).join(' · ');
     const a = upsert_('Agenda', { tipo: 'cita', clienteId: p.clienteId || '', cliente: p.nombre, telefono: p.telefono, dia: p.cita, hora: p.hora || '',
-      detalle: txt_(det || 'Pedido ' + p.numero, 240), productoId: '', monto: p.total, anticipo: anticipoDe_(p.id), atiende: '', estado: 'pendiente', ventaId: '',
+      detalle: txt_(det || 'Pedido ' + p.numero, 240), productoId: '', monto: p.total, anticipo: anticipoDe_(p.id), atiende: txt_(p.atiende, 80), estado: 'pendiente', ventaId: '',
       nota: 'Apartado desde la tienda en línea · pedido ' + p.numero, usuarioId: u.id, creado: ahora_(), actualizado: ahora_(),
-      ...(du => ({ dura: String(du.min), tipoVeh: du.tipo, placa: txt_(p.placa, 20) }))(citaDura_(config_(), items.map(i => i.nombre).join(' · '))) });
+      ...(girosActivos_().indexOf('carwash') >= 0 ? (du => ({ dura: String(du.min), tipoVeh: du.tipo, placa: txt_(p.placa, 20) }))(citaDura_(config_(), items.map(i => i.nombre).join(' · '))) : {}) });
     upd.citaId = a.id;
   }
   if (modOn_('mesas') && !p.cotiza && EST_RAMO.indexOf(p.estado) < 0) {
@@ -7686,7 +7687,8 @@ function tiendaInfo_(d) {
       zonasMesa: modOn_('mesas') ? zonasMesa_(cfg) : [], ocupadas: modOn_('mesas') ? cuentasMesaActivas_().filter(c => (!c.tipo || c.tipo === 'mesa') && c.estado !== 'pagada').map(c => String(c.mesa)) : [],
       minimo: Number(cfg.tiendaMinimo) || 0, pagos: String(cfg.tiendaPagos || 'Efectivo').split(',').filter(Boolean), datosPago: cfg.tiendaDatosPago, enlacePago: cfg.tiendaEnlacePago || '', tigo: cfg.tiendaTigo || '',
       sobre: cfg.tiendaSobre, instagram: cfg.tiendaInstagram, facebook: cfg.tiendaFacebook, mapa: cfg.tiendaMapa,
-      abre: cfg.tiendaAbre, cierra: cfg.tiendaCierra, dias: cfg.tiendaDias, ramo: activos.indexOf('floristeria') >= 0, personal: activos.indexOf('manualidades') >= 0, ramoPrecios: cfg.ramoPrecios !== 'no', cita: activos.indexOf('carwash') >= 0 ? Object.assign({ cupo: Math.max(1, Math.floor(Number(cfg.citaCupo) || 3)), ocupadas: citasOcupadas_() }, cupoLavInfo_()) : null, chat: cfg.tiendaChat !== 'no', fuente: cfg.tiendaFuente || 'elegante', modo: cfg.tiendaModo || 'auto', portada: cfg.tiendaPortada || '',
+      abre: cfg.tiendaAbre, cierra: cfg.tiendaCierra, dias: cfg.tiendaDias, ramo: activos.indexOf('floristeria') >= 0, personal: activos.indexOf('manualidades') >= 0, ramoPrecios: cfg.ramoPrecios !== 'no', cita: activos.indexOf('carwash') >= 0 ? Object.assign({ cupo: Math.max(1, Math.floor(Number(cfg.citaCupo) || 3)), ocupadas: citasOcupadas_() }, cupoLavInfo_())
+        : activos.indexOf('belleza') >= 0 ? { salon: 1, cupo: salonCupo_(cfg), ocupadas: citasOcupadas_(), personal: salonPersonal_(cfg), porPersona: citasPorPersona_() } : null, chat: cfg.tiendaChat !== 'no', fuente: cfg.tiendaFuente || 'elegante', modo: cfg.tiendaModo || 'auto', portada: cfg.tiendaPortada || '',
       dueno: cfg.duenoNombre ? { nombre: cfg.duenoNombre, cargo: cfg.duenoCargo, mensaje: cfg.duenoMensaje, foto: cfg.duenoFoto,
         datos: String(cfg.duenoDatos || '').split('|').map(x => x.trim()).filter(Boolean).slice(0, 3), whatsapp: cfg.duenoWhatsapp } : null,
       giros: activos.map(g => ({ id: g, n: GIROS[g].n })),
@@ -7939,6 +7941,20 @@ function pedirLimites_(d) {
 
 // Carwash: cuántos vehículos ya están apartados para cada día y hora (un carwash con varios lavadores
 // puede recibir varios a la misma hora, por eso lo que manda es el cupo que puso el negocio)
+// Salón (1.9.139): quiénes atienden (los escribe el salón en Mi tienda en línea; el cliente puede escoger con quién)
+function salonPersonal_(cfg) {
+  const v = []; String((cfg || config_()).salonPersonal || '').split(/[,\n;]/).map(x => txt_(x, 40)).forEach(x => { if (x && !v.some(y => y.toLowerCase() === x.toLowerCase())) v.push(x); });
+  return v.slice(0, 12);
+}
+const salonCupo_ = cfg => salonPersonal_(cfg).length || Math.max(1, Math.floor(Number(cfg.salonCupo) || 1));
+// Citas de cada persona que atiende a cada día y hora: {'2026-12-14 15:00|karla': 1}
+function citasPorPersona_() {
+  const h = hoy_(), o = {};
+  const sumar = (dia, hora, at) => { at = String(at || '').trim().toLowerCase(); if (!dia || !hora || !at || dia < h) return; const k = dia + ' ' + hora + '|' + at; o[k] = (o[k] || 0) + 1; };
+  rows_('Pedidos').forEach(p => { if (!p.citaId && ['nuevo', 'confirmado', 'listo'].indexOf(p.estado) >= 0) sumar(p.cita, p.hora, p.atiende); });
+  rows_('Agenda').forEach(a => { if (a.tipo === 'cita' && a.estado === 'pendiente' && !a.ventaId) sumar(a.dia, a.hora, a.atiende); });
+  return o;
+}
 function citasOcupadas_() {
   const h = hoy_(), o = {};
   const sumar = (dia, hora) => { if (!dia || !hora || dia < h) return; const k = dia + ' ' + hora; o[k] = (o[k] || 0) + 1; };
@@ -7957,7 +7973,10 @@ function pedir_(d) {
   if (nombre.length < (enMesa ? 2 : 3)) throw new Error('Escribe tu nombre');
   if (tel.length < 8 && !(enMesa && !tel)) throw new Error('Escribe tu número de WhatsApp');
   const ent = cfg.tiendaEntrega || 'ambos';
-  const lavado = girosLinea_(cfg).indexOf('carwash') >= 0; // carwash: el cliente trae su vehículo (sin envío ni dirección)
+  // Salón (1.9.139): si el pedido trae servicios del salón, el cliente aparta día y hora (y puede escoger con quién)
+  const salonCita = girosLinea_(cfg).indexOf('belleza') >= 0 && girosLinea_(cfg).indexOf('carwash') < 0 && !enMesa
+    && (pmS => (Array.isArray(d.items) ? d.items : []).some(i => { const p = i && typeof i === 'object' ? pmS[i.id] : null; return p && p.tipo === 'servicio'; }))(porId_(rows_('Productos')));
+  const lavado = girosLinea_(cfg).indexOf('carwash') >= 0 || salonCita; // carwash: el cliente trae su vehículo; salón: viene a su cita (sin envío ni dirección)
   const entrega = enMesa ? 'mesa' : d.entrega === 'domicilio' && !lavado ? 'domicilio' : 'recoger';
   if (!enMesa && !lavado && ent !== 'ambos' && ent !== entrega) throw new Error(entrega === 'domicilio' ? 'Este negocio no hace entregas a domicilio' : 'Este negocio solo hace entregas a domicilio');
   const direccion = enMesa ? mesaN : lavado ? '' : txt_(d.direccion, 200);
@@ -8031,17 +8050,23 @@ function pedir_(d) {
     upsert_('Clientes', { id: cli.id, direccion: direccion });
   }
   // Carwash: el cliente aparta día y hora y dice qué vehículo trae
-  const conCita = girosLinea_(cfg).indexOf('carwash') >= 0; // solo si el carwash se muestra en la tienda en línea (igual que la pantalla del comprador)
+  const conCita = girosLinea_(cfg).indexOf('carwash') >= 0 || salonCita; // solo si el carwash se muestra en la tienda en línea (igual que la pantalla del comprador)
   const cita = conCita && /^\d{4}-\d{2}-\d{2}$/.test(String(d.cita || '')) ? String(d.cita) : '';
-  if (conCita && !cita) throw new Error('Elige el día en que traes tu vehículo');
+  if (conCita && !cita) throw new Error(salonCita ? 'Elige el día de tu cita' : 'Elige el día en que traes tu vehículo');
   if (cita && (cita < hoy_() || cita > diasAtras_(-60))) throw new Error('Elige un día entre hoy y los próximos 60 días');
   const hora = cita && /^([01]\d|2[0-3]):[0-5]\d$/.test(String(d.hora || '')) ? String(d.hora) : '';
-  if (cita && !hora) throw new Error('Elige la hora a la que traes tu vehículo');
+  if (cita && !hora) throw new Error(salonCita ? 'Elige la hora de tu cita' : 'Elige la hora a la que traes tu vehículo');
   if (cita && cita === hoy_() && hora <= ahora_().slice(11, 16)) throw new Error('Esa hora ya pasó. Elige otra hora, por favor.');
-  const vehiculo = cita ? txt_(d.vehiculo, 80) : '', placa = cita ? txt_(d.placa, 20) : '';
-  if (cita && vehiculo.length < 2) throw new Error('Escribe qué vehículo traes');
+  const vehiculo = cita && !salonCita ? txt_(d.vehiculo, 80) : '', placa = cita && !salonCita ? txt_(d.placa, 20) : '';
+  if (cita && !salonCita && vehiculo.length < 2) throw new Error('Escribe qué vehículo traes');
+  // Salón: con quién (opcional, de la lista del salón); cada persona atiende una cita por hora y el total no pasa del cupo
+  let atiende = '';
+  if (salonCita) { const per = salonPersonal_(cfg), q = String(d.atiende || '').trim().toLowerCase(), k = cita + ' ' + hora;
+    if (q) { atiende = per.find(x => x.toLowerCase() === q) || ''; if (!atiende) throw new Error('Elige con quién te atiendes de la lista, por favor.'); }
+    if ((citasOcupadas_()[k] || 0) >= salonCupo_(cfg)) throw new Error('Esa hora ya se llenó. Elige otra, por favor.');
+    if (atiende && (citasPorPersona_()[k + '|' + q] || 0) >= 1) throw new Error(atiende + ' ya tiene una cita a esa hora. Elige otra hora o a otra persona, por favor.'); }
   // Varios lavadores pueden atender a la misma hora: el tope lo pone el negocio (citaCupo)
-  if (cita) { const cl = cupoLav_(cita), cupo = cl !== null ? cl : Math.max(1, Math.floor(Number(cfg.citaCupo) || 3));
+  if (cita && !salonCita) { const cl = cupoLav_(cita), cupo = cl !== null ? cl : Math.max(1, Math.floor(Number(cfg.citaCupo) || 3));
     if (cupo <= 0) throw new Error('Ese día no atendemos. Elige otro, por favor.');
     if ((citasOcupadas_()[cita + ' ' + hora] || 0) >= cupo) throw new Error('Esa hora ya se llenó. Elige otra, por favor.'); }
   const numP = siguiente_('P'), comp = d.comprobante ? guardarComprobante_(d.comprobante, numP) : '';
@@ -8053,7 +8078,7 @@ function pedir_(d) {
   const cotizaIni = pers ? Object.assign(pers, { fotos: fotosRef }) : fotosRef.length ? { fotos: fotosRef } : null;
   const p = upsert_('Pedidos', { comprobante: comp, pagoEstado: comp ? 'revisar' : '', numero: numP, fecha: ahora_(), nombre: nombre, telefono: tel, clienteId: cli.id, entrega: entrega, direccion: direccion,
     pago: pago, items: JSON.stringify(items), subtotal: ramo ? 0 : subtotal, envio: envio, total: ramo ? 0 : r2_(subtotal + envio), estado: ramo ? 'cotizar' : 'nuevo', ventaId: '', nota: txt_(d.nota, 300), presupuesto: presupuesto, cotiza: cotizaIni ? JSON.stringify(cotizaIni) : '', actualizado: ahora_(), anticipo: Math.ceil(anticipo),
-    cita: cita, hora: hora, vehiculo: vehiculo, placa: placa, citaId: '' });
+    cita: cita, hora: hora, vehiculo: vehiculo, placa: placa, citaId: '', atiende: atiende });
   c.put(k, String(n + 1), 21600);
   const kh = 'PH_' + (NEG ? NEG.id : ''); c.put(kh, String(Number(c.get(kh) || 0) + 1), 3600);
   // Chat del pedido: el que ya tiene el cliente en este teléfono (si es de su mismo número) o uno nuevo; ahí le llegan los avisos automáticos
@@ -8068,7 +8093,7 @@ function pedir_(d) {
       else if (ch && ramo) autoMensaje_(cfg.autoRecibido !== 'no' && cfg.tienda === 'si' ? ch : null, plantilla_('¡Gracias {cliente}! Recibimos tu solicitud {numero}. Te mandamos el precio por aquí.', { cliente: nombre.split(' ')[0], numero: p.numero }));
     } catch (e) { chatClave = ''; }
   }
-  return { chatClave: chatClave, id: p.id, numero: p.numero, fecha: p.fecha, total: p.total, subtotal: ramo ? 0 : subtotal, ramo: ramo, personal: personal, presupuesto: presupuesto, envio: envio, descuento: descuentoCant_(items), items: items, entrega: entrega, pago: pago, anticipo: p.anticipo || 0, diasCompra: anticipo ? cfg.comprasDias : '', cita: cita, hora: hora, vehiculo: vehiculo, placa: placa,
+  return { chatClave: chatClave, id: p.id, numero: p.numero, fecha: p.fecha, total: p.total, subtotal: ramo ? 0 : subtotal, ramo: ramo, personal: personal, presupuesto: presupuesto, envio: envio, descuento: descuentoCant_(items), items: items, entrega: entrega, pago: pago, anticipo: p.anticipo || 0, diasCompra: anticipo ? cfg.comprasDias : '', cita: cita, hora: hora, atiende: atiende, vehiculo: vehiculo, placa: placa,
     negocio: cfg.nombre, telefonoNegocio: cfg.telefono, datosPago: pago === 'Transferencia' ? cfg.tiendaDatosPago : pago === 'Tigo Money' ? cfg.tiendaTigo : '', enlacePago: pago === 'Tarjeta' ? cfg.tiendaEnlacePago || '' : '' };
 }
 
@@ -8270,7 +8295,8 @@ function misPedidos_(d) {
   const ag = l.some(p => p.citaId) ? porId_(rows_('Agenda')) : {};
   return l.map(p => { const its = parseJ_(p.items, []), o = { id: p.id, numero: p.numero, fecha: p.fecha, estado: p.estado, total: p.total, entrega: p.entrega, pago: p.pago, pagoEstado: p.pagoEstado || '', items: its.length };
       // Carwash: su cita (día y hora) y, si se liberó un espacio, la invitación a pasar antes
-      const ca = p.citaId && ag[p.citaId]; if (ca) o.cita = { dia: ca.dia, hora: ca.hora, horaOrig: ca.horaOrig || '', horaNueva: ca.adelanto === 'invitado' ? ca.horaNueva || '' : '', adelanto: ca.adelanto || '', estado: ca.estado, vehiculo: p.vehiculo || '', placa: p.placa || '' };
+      const ca = p.citaId && ag[p.citaId]; if (ca) o.cita = { dia: ca.dia, hora: ca.hora, horaOrig: ca.horaOrig || '', horaNueva: ca.adelanto === 'invitado' ? ca.horaNueva || '' : '', adelanto: ca.adelanto || '', estado: ca.estado, vehiculo: p.vehiculo || '', placa: p.placa || '', atiende: ca.atiende || '' };
+      else if (p.cita && p.hora) o.cita = { dia: p.cita, hora: p.hora, estado: 'porConfirmar', atiende: p.atiende || '', vehiculo: p.vehiculo || '' }; // 1.9.139: apartada, falta que el negocio la confirme
       // Solo un pedido que el cliente todavía puede cambiar lleva sus productos y su versión
       if (EST_RAMO.indexOf(p.estado) >= 0 || p.cotiza) { o.ramo = true; o.presupuesto = Number(p.presupuesto) || 0; o.envio = p.envio; o.cotiza = parseJ_(p.cotiza, null); if (o.cotiza && o.cotiza.personal) { o.personal = true; o.desc = o.cotiza.desc; o.cat = o.cotiza.cat; o.cant = o.cotiza.cant; } o.flores = o.personal ? [] : its.filter(i => i.tipo !== 'ramo').map(i => cantTxt_(i.cantidad) + ' ' + String(i.nombre).replace(/ \(([^()]*)\)$/, (m, x) => ' ' + x.replace(/[^,:]+: /g, ''))); }
       if (!bloqueoCliente_(p)) { o.editable = true; o.version = verPedido_(p); o.lineas = its.map(i => ({ id: i.productoId || '', nombre: i.nombre, opcion: opcionLinea_(i, pm), cantidad: i.cantidad, precio: i.precio, normal: Number(i.normal) || 0, total: i.total })); }
@@ -8554,7 +8580,7 @@ function sembrarGiro_(adminId, giro) {
     guardarConfig_({ nombre: M[0], eslogan: M[2], direccion: 'Barrio Guamilito, 5 calle, San Pedro Sula', telefono: '9999-0000', tienda: 'si', tiendaEnvio: '50', tiendaMinimo: '0',
       tiendaHorario: 'Todos los días · 6:00 a. m. a 10:00 p. m.', tiendaMensaje: '¡Bienvenido a ' + M[0] + '! Haz tu pedido aquí y te atendemos de inmediato.',
       tiendaDatosPago: 'BAC Credomatic · Cuenta 7300-1234-5 · a nombre de ' + M[1], fondoCaja: '500', tiendaSobre: M[3], tiendaAbre: '06:00', tiendaCierra: '22:00', tiendaDias: '0,1,2,3,4,5,6', // muestra: abierta siempre que se enseñe
-      duenoNombre: M[1], duenoCargo: 'Propietario', duenoMensaje: 'Gracias por preferirnos. Escríbenos por aquí y con gusto te atendemos.', duenoDatos: 'Atención personal | San Pedro Sula' });
+      duenoNombre: M[1], duenoCargo: 'Propietario', duenoMensaje: 'Gracias por preferirnos. Escríbenos por aquí y con gusto te atendemos.', duenoDatos: 'Atención personal | San Pedro Sula', ...(giro === 'belleza' ? { salonPersonal: 'Karla, Sofía, Daniela' } : {}) }); // salón: el cliente puede escoger con quién
     const wa = MULTI_NEGOCIO ? n => '504' + n : n => n;
     guardarUsuario_(admin, { registro: { usuario: wa(MULTI_NEGOCIO ? '88881111' : 'carla'), nombre: 'Carla Mejía', rol: 'cajero', color: '#1f7cff', activo: true }, clave: MULTI_NEGOCIO ? '1111' : 'carla123' });
     const cajera = rows_('Usuarios').find(x => x.rol === 'cajero');
