@@ -81,7 +81,7 @@ const SESION_SEG = 21600; // 6 horas (máximo permitido por CacheService)
 
 const SCHEMA = {
   Usuarios:       ['id','usuario','nombre','rol','color','hash','salt','activo','creado','sucursal'],
-  Productos:      ['id','codigo','nombre','categoria','tipo','unidad','precio','costo','margen','stock','stockMin','tasaIsv','icono','foto','foto2','fotoFecha','descripcion','tienda','activo','creado','opciones','plataforma','entrega','incluye','caduca','garantia','giro','sub','lema','puntos','precioEsp','minEsp','variantes','rinde','lotes','parte','alterno','marcaRep','compat','despiece','receta','recetaExtra','paquete','sucursal'],
+  Productos:      ['id','codigo','nombre','categoria','tipo','unidad','precio','costo','margen','stock','stockMin','tasaIsv','icono','foto','foto2','fotoFecha','descripcion','tienda','activo','creado','opciones','plataforma','entrega','incluye','caduca','garantia','giro','sub','lema','puntos','precioEsp','minEsp','variantes','rinde','lotes','parte','alterno','marcaRep','compat','despiece','receta','recetaExtra','paquete','sucursal','dura'],
   PlanCuentas:    ['id','codigo','nombre','tipo','naturaleza','padre','activo','creado'],
   Asientos:       ['id','numero','fecha','tipo','concepto','lineas','ref','usuarioId','anulado','anulacion','creado'],
   Conciliacion:   ['id','mes','saldoBanco','marcados','nota','actualizado','listo'],
@@ -105,7 +105,7 @@ const SCHEMA = {
   Pagos:          ['id','fecha','proveedorId','monto','metodo','aplicado','usuarioId','nota','anulado','anulacion','sucursal'],
   Gastos:         ['id','fechaGasto','categoria','detalle','proveedor','monto','metodo','usuarioId','nota','anulado','creado','anulacion','giro','sucursal'],
   Inventario:     ['id','fecha','productoId','tipo','cantidad','stock','refId','usuarioId','nota','costo','variante','sucursal'],
-  Pedidos:        ['id','numero','fecha','nombre','telefono','clienteId','entrega','direccion','pago','items','subtotal','envio','total','estado','ventaId','nota','actualizado','anticipo','comprobante','pagoEstado','cita','hora','vehiculo','placa','citaId','presupuesto','cotiza','chatId','recibo','origen','atiende'],
+  Pedidos:        ['id','numero','fecha','nombre','telefono','clienteId','entrega','direccion','pago','items','subtotal','envio','total','estado','ventaId','nota','actualizado','anticipo','comprobante','pagoEstado','cita','hora','vehiculo','placa','citaId','presupuesto','cotiza','chatId','recibo','origen','atiende','dura'],
   Cierres:        ['id','desde','hasta','usuarioId','fondo','ventas','cobros','gastos','pagos','esperado','contado','diferencia','nota','marca','sucursal','medios'],
   Distribuciones: ['id','mes','tipo','destino','detalle','monto','usuarioId','nota','anulado','creado'],
   Proyectos:      ['id','nombre','cliente','descripcion','estado','inicio','fin','margen','presupuesto','usuarioId','nota','creado','actualizado','cotizacionId','clienteId','entrega'],
@@ -244,7 +244,7 @@ const GIROS = {
   tecnologia: { n: 'Tecnología / celulares', cats: ['Celulares','Accesorios','Audio','Cargadores','Reparaciones'],
     ej: [['Celular gama media','Celulares','📱',4800,3600,5,'Capacidad: 128 GB, 256 GB | Color: Negro, Azul'],['Protector de pantalla','Accesorios','📲',150,40,40],['Funda de silicona','Accesorios','🛡️',180,60,30],['Cargador 20 W','Cargadores','🔌',350,180,15],['Audífonos Bluetooth','Audio','🎧',690,400,10],['Bocina portátil','Audio','🔊',950,580,6],['Memoria USB 64 GB','Accesorios','💾',260,150,20],['Cambio de pantalla','Reparaciones','🧑‍🔧',1200,600,0]] },
   belleza:    { n: 'Salón de belleza / estética', ant: ['Belleza / cosméticos'], cats: ['Maquillaje','Cuidado de piel','Cabello','Uñas','Perfumes'],
-    ej: [['Corte de cabello','Cabello','✂️',150,0,0],['Manicure','Uñas','💅',200,0,0],['Pedicure','Uñas','🦶',250,0,0],['Tinte de cabello','Cabello','🎨',600,0,0],['Maquillaje para evento','Maquillaje','💄',500,0,0],
+    ej: [['Corte de cabello','Cabello','✂️',150,0,0,'',{ dura: 30 }],['Manicure','Uñas','💅',200,0,0,'',{ dura: 45 }],['Pedicure','Uñas','🦶',250,0,0,'',{ dura: 60 }],['Tinte de cabello','Cabello','🎨',600,0,0,'',{ dura: 90 }],['Maquillaje para evento','Maquillaje','💄',500,0,0,'',{ dura: 60 }],
       ['Base líquida','Maquillaje','💄',420,250,10,'Tono: Claro, Medio, Oscuro'],['Labial mate','Maquillaje','💋',180,90,20],['Crema hidratante','Cuidado de piel','🧴',350,200,12],['Shampoo 500 ml','Cabello','🧴',260,150,15],['Esmalte de uñas','Uñas','💅',95,45,30],['Perfume 100 ml','Perfumes','🌸',890,520,6],['Mascarilla facial','Cuidado de piel','🧖',120,60,25],['Delineador','Maquillaje','✏️',150,75,18]] },
   catalogo:   { n: 'Maquillaje y moda por catálogo', ant: ['Beauty & Moda'], cats: ['Rostro','Ojos','Labios','Cejas','Lociones','Ropa','Cuidado de piel','Accesorios'],
     ej: [['Primer hidratante','Rostro','🧴',220,150,24,'',{ sub: 'Preparación de la piel', lema: 'Hidratación que revela tu mejor brillo.', puntos: 'Textura ligera y nutritiva|Suaviza la textura de la piel|Ideal para piel normal a seca', precioEsp: 200, minEsp: 3 }],
@@ -2186,7 +2186,9 @@ function agendaGuardar_(u, d) {
   if (!prev && !r.detalle) throw new Error((r.tipo === 'encargo' ? 'Escribe qué encargó' : 'Escribe el servicio'));
   // Carwash: cuánto dura según el tipo de vehículo (lo define el negocio en «Mi tienda en línea»)
   if (r.placa !== undefined) r.placa = txt_(r.placa, 20);
+  const duraSalon = r.dura !== undefined && !cwCitas_() ? String(r.dura) : null; // 1.9.140: el salón sí manda la duración de la cita
   delete r.dura; delete r.horaOrig; delete r.horaNueva; delete r.adelanto; // los pone el servidor
+  if (duraSalon !== null) { const m = Math.floor(Number(duraSalon) || 0); r.dura = m >= 5 && m <= 480 ? String(m) : ''; }
   if (r.tipoVeh !== undefined || (!prev && r.tipo === 'cita' && cwCitas_())) {
     const du = citaDura_(config_(), r.tipoVeh !== undefined ? r.tipoVeh : r.detalle);
     if (r.tipoVeh !== undefined) r.tipoVeh = du.tipo || txt_(r.tipoVeh, 40);
@@ -4646,6 +4648,7 @@ function guardar_(u, d) {
     if (!prev && !r.categoria) r.categoria = 'General';
     if (r.tipo !== undefined && ['producto','servicio'].indexOf(r.tipo) < 0) r.tipo = 'producto';
     if (!prev && !r.tipo) r.tipo = 'producto';
+    if (r.dura !== undefined) { const m = Math.floor(Number(r.dura) || 0); r.dura = m >= 5 && m <= 480 ? String(m) : ''; } // 1.9.140: cuánto dura el servicio (salón)
     ['precio','costo','stockMin','margen'].forEach(k => { if (r[k] !== undefined) { r[k] = k === 'costo' ? r4_(r[k]) : r2_(r[k]); if (r[k] < 0) throw new Error('Los montos no pueden ser negativos'); } });
     if (prev && r.tipo && r.tipo !== prev.tipo && Math.abs(prev.stock) > 0.0005) throw new Error('«' + prev.nombre + '» todavía tiene existencias (' + prev.stock + '). Déjalas en cero con un ajuste antes de cambiar si controla existencias.');
     if (r.tasaIsv !== undefined && ['', '0', '15', '18'].indexOf(String(r.tasaIsv)) < 0) r.tasaIsv = '';
@@ -4795,7 +4798,7 @@ function cargarEjemplos_(u, d) {
       tasaIsv: '', foto: '', descripcion: x[7] && x[7].descripcion || '', opciones: x[6] || '', tienda: true, activo: true, creado: ahora_(), plataforma: x[7] && x[7].plataforma || '', entrega: x[7] && x[7].entrega || '', incluye: x[7] && x[7].incluye || '', giro: gid === cfg.giro ? '' : gid,
       sub: x[7] && x[7].sub || '', lema: x[7] && x[7].lema || '', puntos: x[7] && x[7].puntos || '', precioEsp: x[7] && x[7].precioEsp || 0, minEsp: x[7] && x[7].minEsp || 0,
       variantes: x[7] && x[7].vars ? JSON.stringify(x[7].vars) : '', rinde: x[7] && x[7].rinde || 0, lotes: '',
-      parte: x[7] && x[7].parte || '', alterno: '', marcaRep: x[7] && x[7].marcaRep || '', compat: x[7] && x[7].compat ? compat_(x[7].compat) : '' });
+      parte: x[7] && x[7].parte || '', alterno: '', marcaRep: x[7] && x[7].marcaRep || '', compat: x[7] && x[7].compat ? compat_(x[7].compat) : '', dura: x[7] && x[7].dura ? String(x[7].dura) : '' });
     if (p.tipo === 'producto' && x[5] > 0) {
       if (x[7] && x[7].vm) LOTE_ENT[p.id] = { l: 'EJ-' + String(i + 1).padStart(3, '0'), v: mesesSumar_(hoy_(), x[7].vm) };
       moverStock_({ [p.id]: x[5] }, 'inicial', '', u, 'Existencia inicial (ejemplo)');
@@ -6151,7 +6154,7 @@ function estadoPedido_(u, d) {
     const a = upsert_('Agenda', { tipo: 'cita', clienteId: p.clienteId || '', cliente: p.nombre, telefono: p.telefono, dia: p.cita, hora: p.hora || '',
       detalle: txt_(det || 'Pedido ' + p.numero, 240), productoId: '', monto: p.total, anticipo: anticipoDe_(p.id), atiende: txt_(p.atiende, 80), estado: 'pendiente', ventaId: '',
       nota: 'Apartado desde la tienda en línea · pedido ' + p.numero, usuarioId: u.id, creado: ahora_(), actualizado: ahora_(),
-      ...(girosActivos_().indexOf('carwash') >= 0 ? (du => ({ dura: String(du.min), tipoVeh: du.tipo, placa: txt_(p.placa, 20) }))(citaDura_(config_(), items.map(i => i.nombre).join(' · '))) : {}) });
+      ...(girosActivos_().indexOf('carwash') >= 0 ? (du => ({ dura: String(du.min), tipoVeh: du.tipo, placa: txt_(p.placa, 20) }))(citaDura_(config_(), items.map(i => i.nombre).join(' · '))) : { dura: p.dura || '' }) });
     upd.citaId = a.id;
   }
   if (modOn_('mesas') && !p.cotiza && EST_RAMO.indexOf(p.estado) < 0) {
@@ -7688,7 +7691,7 @@ function tiendaInfo_(d) {
       minimo: Number(cfg.tiendaMinimo) || 0, pagos: String(cfg.tiendaPagos || 'Efectivo').split(',').filter(Boolean), datosPago: cfg.tiendaDatosPago, enlacePago: cfg.tiendaEnlacePago || '', tigo: cfg.tiendaTigo || '',
       sobre: cfg.tiendaSobre, instagram: cfg.tiendaInstagram, facebook: cfg.tiendaFacebook, mapa: cfg.tiendaMapa,
       abre: cfg.tiendaAbre, cierra: cfg.tiendaCierra, dias: cfg.tiendaDias, ramo: activos.indexOf('floristeria') >= 0, personal: activos.indexOf('manualidades') >= 0, ramoPrecios: cfg.ramoPrecios !== 'no', cita: activos.indexOf('carwash') >= 0 ? Object.assign({ cupo: Math.max(1, Math.floor(Number(cfg.citaCupo) || 3)), ocupadas: citasOcupadas_() }, cupoLavInfo_())
-        : activos.indexOf('belleza') >= 0 ? { salon: 1, cupo: salonCupo_(cfg), ocupadas: citasOcupadas_(), personal: salonPersonal_(cfg), porPersona: citasPorPersona_() } : null, chat: cfg.tiendaChat !== 'no', fuente: cfg.tiendaFuente || 'elegante', modo: cfg.tiendaModo || 'auto', portada: cfg.tiendaPortada || '',
+        : activos.indexOf('belleza') >= 0 ? { salon: 1, cupo: salonCupo_(cfg), ocupadas: citasOcupadas_(), personal: salonPersonal_(cfg), porPersona: citasPorPersona_(), citas: salonCitas_().map(c => [c.dia, c.ini, c.fin, c.at]) } : null, chat: cfg.tiendaChat !== 'no', fuente: cfg.tiendaFuente || 'elegante', modo: cfg.tiendaModo || 'auto', portada: cfg.tiendaPortada || '',
       dueno: cfg.duenoNombre ? { nombre: cfg.duenoNombre, cargo: cfg.duenoCargo, mensaje: cfg.duenoMensaje, foto: cfg.duenoFoto,
         datos: String(cfg.duenoDatos || '').split('|').map(x => x.trim()).filter(Boolean).slice(0, 3), whatsapp: cfg.duenoWhatsapp } : null,
       giros: activos.map(g => ({ id: g, n: GIROS[g].n })),
@@ -7702,7 +7705,7 @@ function tiendaInfo_(d) {
       const V = varsDe_(p);
       if (V) { o.vars = {}; Object.keys(V).forEach(k => { const x = {}; if (Number(V[k].p) > 0) x.p = r2_(V[k].p); if (p.tipo === 'producto' && !sin) x.n = Math.max(0, Math.floor(Number(V[k].s) || 0)); o.vars[k] = x; }); }
       if (String(p.creado).slice(0, 10) >= nuevoDesde) o.nuevo = true;
-      if (p.tipo === 'servicio') o.serv = 1;
+      if (p.tipo === 'servicio') { o.serv = 1; if (p.dura) o.dura = duraCita_(p.dura); }
       if (Number(p.rinde) > 0) o.rinde = Number(p.rinde);
       if (p.parte) o.parte = p.parte; if (p.alterno) o.alterno = p.alterno; if (p.marcaRep) o.marcaRep = p.marcaRep;
       if (p.compat) { const cp = parseJ_(p.compat, null); if (cp && Array.isArray(cp.v)) o.compat = cp; }
@@ -7955,6 +7958,23 @@ function citasPorPersona_() {
   rows_('Agenda').forEach(a => { if (a.tipo === 'cita' && a.estado === 'pendiente' && !a.ventaId) sumar(a.dia, a.hora, a.atiende); });
   return o;
 }
+// Salón (1.9.140): cada cita ocupa desde su hora hasta que termina (duración de sus servicios)
+const hm2m_ = h => { const x = String(h || '').split(':'); return (Number(x[0]) || 0) * 60 + (Number(x[1]) || 0); };
+const duraCita_ = v => { const m = Math.floor(Number(v) || 0); return m >= 5 && m <= 480 ? m : 30; };
+function salonCitas_() { // [{dia, ini, fin, at}] desde hoy: pedidos sin confirmar y citas pendientes de la Agenda
+  const h = hoy_(), l = [];
+  const add = (dia, hora, dura, at) => { if (!dia || !/^\d{2}:\d{2}$/.test(String(hora || '')) || dia < h) return; const i = hm2m_(hora); l.push({ dia: dia, ini: i, fin: i + duraCita_(dura), at: String(at || '').trim().toLowerCase() }); };
+  rows_('Pedidos').forEach(p => { if (!p.citaId && p.cita && ['nuevo', 'confirmado', 'listo'].indexOf(p.estado) >= 0) add(p.cita, p.hora, p.dura, p.atiende); });
+  rows_('Agenda').forEach(a => { if (a.tipo === 'cita' && a.estado === 'pendiente' && !a.ventaId) add(a.dia, a.hora, a.dura, a.atiende); });
+  return l;
+}
+// ¿Cabe una cita de «dura» minutos ese día a esa hora? '' = sí · 'ocupada' = la persona escogida ya tiene cita en ese rato · 'lleno' = no hay cupo
+function salonLibre_(citas, dia, hora, dura, at, cupo) {
+  const ini = hm2m_(hora), fin = ini + dura, l = citas.filter(c => c.dia === dia && c.ini < fin && c.fin > ini);
+  if (at && l.some(c => c.at === at)) return 'ocupada';
+  for (let t = ini; t < fin; t += 5) if (l.filter(c => c.ini <= t && c.fin > t).length >= cupo) return 'lleno';
+  return '';
+}
 function citasOcupadas_() {
   const h = hoy_(), o = {};
   const sumar = (dia, hora) => { if (!dia || !hora || dia < h) return; const k = dia + ' ' + hora; o[k] = (o[k] || 0) + 1; };
@@ -8061,11 +8081,16 @@ function pedir_(d) {
   const vehiculo = cita && !salonCita ? txt_(d.vehiculo, 80) : '', placa = cita && !salonCita ? txt_(d.placa, 20) : '';
   if (cita && !salonCita && vehiculo.length < 2) throw new Error('Escribe qué vehículo traes');
   // Salón: con quién (opcional, de la lista del salón); cada persona atiende una cita por hora y el total no pasa del cupo
-  let atiende = '';
-  if (salonCita) { const per = salonPersonal_(cfg), q = String(d.atiende || '').trim().toLowerCase(), k = cita + ' ' + hora;
+  let atiende = '', dura = '';
+  if (salonCita) { const per = salonPersonal_(cfg), q = String(d.atiende || '').trim().toLowerCase();
     if (q) { atiende = per.find(x => x.toLowerCase() === q) || ''; if (!atiende) throw new Error('Elige con quién te atiendes de la lista, por favor.'); }
-    if ((citasOcupadas_()[k] || 0) >= salonCupo_(cfg)) throw new Error('Esa hora ya se llenó. Elige otra, por favor.');
-    if (atiende && (citasPorPersona_()[k + '|' + q] || 0) >= 1) throw new Error(atiende + ' ya tiene una cita a esa hora. Elige otra hora o a otra persona, por favor.'); }
+    // 1.9.140: la cita dura lo que suman sus servicios (30 min cada uno si el salón no puso la duración)
+    const min = Math.min(480, items.reduce((a, i) => { const p = i.productoId ? pm[i.productoId] : null; return a + (p && p.tipo === 'servicio' ? duraCita_(p.dura) * (Number(i.cantidad) || 1) : 0); }, 0) || 30);
+    dura = String(min);
+    if (cfg.tiendaCierra && /^\d{2}:\d{2}$/.test(cfg.tiendaCierra) && hm2m_(hora) + min > hm2m_(cfg.tiendaCierra)) throw new Error('Tu cita terminaría después de que cerramos. Elige una hora más temprano, por favor.');
+    const lib = salonLibre_(salonCitas_(), cita, hora, min, q && atiende ? q : '', salonCupo_(cfg));
+    if (lib === 'ocupada') throw new Error(atiende + ' ya tiene una cita en ese horario. Elige otra hora o a otra persona, por favor.');
+    if (lib === 'lleno') throw new Error('Esa hora ya se llenó. Elige otra, por favor.'); }
   // Varios lavadores pueden atender a la misma hora: el tope lo pone el negocio (citaCupo)
   if (cita && !salonCita) { const cl = cupoLav_(cita), cupo = cl !== null ? cl : Math.max(1, Math.floor(Number(cfg.citaCupo) || 3));
     if (cupo <= 0) throw new Error('Ese día no atendemos. Elige otro, por favor.');
@@ -8079,7 +8104,7 @@ function pedir_(d) {
   const cotizaIni = pers ? Object.assign(pers, { fotos: fotosRef }) : fotosRef.length ? { fotos: fotosRef } : null;
   const p = upsert_('Pedidos', { comprobante: comp, pagoEstado: comp ? 'revisar' : '', numero: numP, fecha: ahora_(), nombre: nombre, telefono: tel, clienteId: cli.id, entrega: entrega, direccion: direccion,
     pago: pago, items: JSON.stringify(items), subtotal: ramo ? 0 : subtotal, envio: envio, total: ramo ? 0 : r2_(subtotal + envio), estado: ramo ? 'cotizar' : 'nuevo', ventaId: '', nota: txt_(d.nota, 300), presupuesto: presupuesto, cotiza: cotizaIni ? JSON.stringify(cotizaIni) : '', actualizado: ahora_(), anticipo: Math.ceil(anticipo),
-    cita: cita, hora: hora, vehiculo: vehiculo, placa: placa, citaId: '', atiende: atiende });
+    cita: cita, hora: hora, vehiculo: vehiculo, placa: placa, citaId: '', atiende: atiende, dura: dura });
   c.put(k, String(n + 1), 21600);
   const kh = 'PH_' + (NEG ? NEG.id : ''); c.put(kh, String(Number(c.get(kh) || 0) + 1), 3600);
   // Chat del pedido: el que ya tiene el cliente en este teléfono (si es de su mismo número) o uno nuevo; ahí le llegan los avisos automáticos
@@ -8094,7 +8119,7 @@ function pedir_(d) {
       else if (ch && ramo) autoMensaje_(cfg.autoRecibido !== 'no' && cfg.tienda === 'si' ? ch : null, plantilla_('¡Gracias {cliente}! Recibimos tu solicitud {numero}. Te mandamos el precio por aquí.', { cliente: nombre.split(' ')[0], numero: p.numero }));
     } catch (e) { chatClave = ''; }
   }
-  return { chatClave: chatClave, id: p.id, numero: p.numero, fecha: p.fecha, total: p.total, subtotal: ramo ? 0 : subtotal, ramo: ramo, personal: personal, presupuesto: presupuesto, envio: envio, descuento: descuentoCant_(items), items: items, entrega: entrega, pago: pago, anticipo: p.anticipo || 0, diasCompra: anticipo ? cfg.comprasDias : '', cita: cita, hora: hora, atiende: atiende, vehiculo: vehiculo, placa: placa,
+  return { chatClave: chatClave, id: p.id, numero: p.numero, fecha: p.fecha, total: p.total, subtotal: ramo ? 0 : subtotal, ramo: ramo, personal: personal, presupuesto: presupuesto, envio: envio, descuento: descuentoCant_(items), items: items, entrega: entrega, pago: pago, anticipo: p.anticipo || 0, diasCompra: anticipo ? cfg.comprasDias : '', cita: cita, hora: hora, atiende: atiende, dura: dura, vehiculo: vehiculo, placa: placa,
     negocio: cfg.nombre, telefonoNegocio: cfg.telefono, datosPago: pago === 'Transferencia' ? cfg.tiendaDatosPago : pago === 'Tigo Money' ? cfg.tiendaTigo : '', enlacePago: pago === 'Tarjeta' ? cfg.tiendaEnlacePago || '' : '' };
 }
 
@@ -8296,8 +8321,8 @@ function misPedidos_(d) {
   const ag = l.some(p => p.citaId) ? porId_(rows_('Agenda')) : {};
   return l.map(p => { const its = parseJ_(p.items, []), o = { id: p.id, numero: p.numero, fecha: p.fecha, estado: p.estado, total: p.total, entrega: p.entrega, pago: p.pago, pagoEstado: p.pagoEstado || '', items: its.length };
       // Carwash: su cita (día y hora) y, si se liberó un espacio, la invitación a pasar antes
-      const ca = p.citaId && ag[p.citaId]; if (ca) o.cita = { dia: ca.dia, hora: ca.hora, horaOrig: ca.horaOrig || '', horaNueva: ca.adelanto === 'invitado' ? ca.horaNueva || '' : '', adelanto: ca.adelanto || '', estado: ca.estado, vehiculo: p.vehiculo || '', placa: p.placa || '', atiende: ca.atiende || '' };
-      else if (p.cita && p.hora) o.cita = { dia: p.cita, hora: p.hora, estado: 'porConfirmar', atiende: p.atiende || '', vehiculo: p.vehiculo || '' }; // 1.9.139: apartada, falta que el negocio la confirme
+      const ca = p.citaId && ag[p.citaId]; if (ca) o.cita = { dia: ca.dia, hora: ca.hora, horaOrig: ca.horaOrig || '', horaNueva: ca.adelanto === 'invitado' ? ca.horaNueva || '' : '', adelanto: ca.adelanto || '', estado: ca.estado, vehiculo: p.vehiculo || '', placa: p.placa || '', atiende: ca.atiende || '', dura: p.vehiculo ? '' : ca.dura || '' };
+      else if (p.cita && p.hora) o.cita = { dia: p.cita, hora: p.hora, estado: 'porConfirmar', atiende: p.atiende || '', vehiculo: p.vehiculo || '', dura: p.dura || '' }; // 1.9.139: apartada, falta que el negocio la confirme
       // Solo un pedido que el cliente todavía puede cambiar lleva sus productos y su versión
       if (EST_RAMO.indexOf(p.estado) >= 0 || p.cotiza) { o.ramo = true; o.presupuesto = Number(p.presupuesto) || 0; o.envio = p.envio; o.cotiza = parseJ_(p.cotiza, null); if (o.cotiza && o.cotiza.personal) { o.personal = true; o.desc = o.cotiza.desc; o.cat = o.cotiza.cat; o.cant = o.cotiza.cant; } o.flores = o.personal ? [] : its.filter(i => i.tipo !== 'ramo').map(i => cantTxt_(i.cantidad) + ' ' + String(i.nombre).replace(/ \(([^()]*)\)$/, (m, x) => ' ' + x.replace(/[^,:]+: /g, ''))); }
       if (!bloqueoCliente_(p)) { o.editable = true; o.version = verPedido_(p); o.lineas = its.map(i => ({ id: i.productoId || '', nombre: i.nombre, opcion: opcionLinea_(i, pm), cantidad: i.cantidad, precio: i.precio, normal: Number(i.normal) || 0, total: i.total })); }
