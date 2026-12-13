@@ -48,7 +48,7 @@ const SCHEMA_M = {
   // Pagos programados por Vic para cada cliente (cuotas del programa, Plus, giros extra…)
   CuotasLic:   ['id','negocioId','fecha','monto','concepto','gracia','estado','pagoId','pagadaEl','nota','creado','comprobante','compFecha','compEstado'],
   // Mensajes de Vic a los negocios (aviso al teléfono y/o banner en la app). destinos y vistos: ids de negocio separados por coma
-  Anuncios:    ['id','fecha','titulo','texto','filtro','destinos','canales','vence','vistos','creado'],
+  Anuncios:    ['id','fecha','titulo','texto','filtro','destinos','canales','vence','vistos','creado','mostrados'],
   // Gastos del negocio de Vic (publicidad y otros). Solo los ve el Panel.
   GastosPanel: ['id','fecha','tipo','plataforma','nombre','desde','hasta','moneda','montoOrig','tasa','monto','nota','anulado','creado','vendedor'],
   // Contratos de licencia: Vic los crea desde el Panel y el dueño los firma desde su celular (la firma es una imagen pequeña)
@@ -518,6 +518,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'fotosArticulo':   return lock_(() => fotosArticulo_(u, d));
     case 'vistaEnlace':     return lock_(() => vistaEnlace_(u, d));
     case 'anuncioVisto':    return lock_(() => anuncioVisto_(u, d));
+    case 'anuncioMostrado': return lock_(() => anuncioMostrado_(u, d));
     case 'cobroComprobante': return lock_(() => cobroComprobante_(u, d));
     case 'pedidoPago':      return lock_(() => pedidoPago_(u, d));
     case 'chats':           return chats_(u);
@@ -3657,13 +3658,13 @@ function panelAnunciar_(d) {
   const ls = destinosAnuncio_(d.filtro, d.ids); if (!ls.length) throw new Error('No hay negocios con ese filtro');
   const dias = Math.max(1, Math.min(30, parseInt(d.dias, 10) || 7));
   mAppend_('Anuncios', { id: mId_('AN'), fecha: ahora_().replace('T', ' '), titulo: titulo, texto: texto, filtro: String(d.filtro || 'todos').slice(0, 40), destinos: ls.map(l => l.id).join(','),
-    canales: [push ? 'push' : '', banner ? 'banner' : ''].filter(Boolean).join(','), vence: addDiasIso_(hoy_(), dias), vistos: '', creado: ahora_() });
+    canales: [push ? 'push' : '', banner ? 'banner' : ''].filter(Boolean).join(','), vence: addDiasIso_(hoy_(), dias), vistos: '', creado: ahora_(), mostrados: '' });
   return panelAnuncios_();
 }
 function panelAnuncios_() {
-  return mRows_('Anuncios').slice().reverse().slice(0, 30).map(a => { const ds = String(a.destinos || '').split(',').filter(Boolean), vs = String(a.vistos || '').split(',').filter(Boolean);
+  return mRows_('Anuncios').slice().reverse().slice(0, 30).map(a => { const ds = String(a.destinos || '').split(',').filter(Boolean), vs = String(a.vistos || '').split(',').filter(Boolean), ms = String(a.mostrados || '').split(',').filter(Boolean);
     const uno = String(a.filtro) === 'ids' && ds.length === 1 ? mRows_('Licencias').find(l => l.id === ds[0]) : null;
-    return { id: a.id, fecha: a.fecha, titulo: a.titulo, texto: a.texto, filtro: a.filtro, canales: a.canales, vence: a.vence, enviados: ds.length, vistos: vs.length, activo: String(a.vence) >= hoy_(), paraId: uno ? uno.id : '', para: uno ? uno.negocio : '' }; });
+    return { id: a.id, fecha: a.fecha, titulo: a.titulo, texto: a.texto, filtro: a.filtro, canales: a.canales, vence: a.vence, enviados: ds.length, vistos: vs.length, mostrados: ms.filter(x => vs.indexOf(x) < 0).length, activo: String(a.vence) >= hoy_(), paraId: uno ? uno.id : '', para: uno ? uno.negocio : '' }; });
 }
 function panelAnuncioQuitar_(d) { const a = mRows_('Anuncios').find(x => x.id === d.id); if (!a) throw new Error('Ese mensaje ya no existe'); mSet_('Anuncios', a, { vence: addDiasIso_(hoy_(), -1) }); return panelAnuncios_(); }
 // Banner para este negocio: el mensaje vigente más reciente que no ha marcado como visto
@@ -3678,6 +3679,13 @@ function anuncioVisto_(u, d) {
   const a = mRows_('Anuncios').find(x => x.id === d.id);
   if (!a || !NEG || (',' + a.vistos + ',').indexOf(',' + NEG.id + ',') >= 0) return true;
   mSet_('Anuncios', a, { vistos: (a.vistos ? a.vistos + ',' : '') + NEG.id });
+  return true;
+}
+// El mensaje flotante le apareció en pantalla (aunque todavía no toque «Entendido»): el Panel lo muestra como «Le apareció»
+function anuncioMostrado_(u, d) {
+  const a = mRows_('Anuncios').find(x => x.id === d.id);
+  if (!a || !NEG || (',' + a.mostrados + ',').indexOf(',' + NEG.id + ',') >= 0) return true;
+  mSet_('Anuncios', a, { mostrados: (a.mostrados ? a.mostrados + ',' : '') + NEG.id });
   return true;
 }
 

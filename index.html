@@ -2888,7 +2888,20 @@ function anuncioHTML() {
   const a = S.anuncio; if (!a || LS.get('anv_' + a.id, '') === '1') return '';
   return `<div class="anuncio-b"><span class="ai">📣</span><div class="tx"><b>${esc(a.titulo)}</b><p>${esc(a.texto)}</p><small>Molina Soluciones Digitales · ${esc(fFechaC(a.fecha))}</small>${a.directo && !SOPORTE ? `<div class="row" style="margin-top:8px"><button class="btn sm pri" data-a="soporteNuevo">${ic('chat', 15)} Responder</button><button class="btn sm" data-a="anuncioOk">Entendido</button></div>` : ''}</div>${a.directo && !SOPORTE ? '' : '<button class="btn sm" data-a="anuncioOk">Entendido</button>'}</div>`;
 }
-ACC.anuncioOk = () => { const a = S.anuncio; if (!a) return; LS.set('anv_' + a.id, '1'); if (!SOPORTE) api('anuncioVisto', { id: a.id }, true).catch(() => {}); S.anuncio = null; R.inicio(); };
+ACC.anuncioOk = () => { const a = S.anuncio; if (!a) return; LS.set('anv_' + a.id, '1'); if (!SOPORTE) api('anuncioVisto', { id: a.id }, true).catch(() => {}); S.anuncio = null; if (S.vista === 'inicio') R.inicio(); };
+// Al abrir el programa, el mensaje sale flotando en cualquier pantalla. Si lo cierra con la X vuelve a salir la próxima vez
+// que abra el programa, hasta que toque «Entendido» o «Responder». Espera a que se cierren el recordatorio de pago y el contrato.
+const debeAvisarAnuncio = () => !!(S.user && S.anuncio && !SOPORTE && LS.get('anv_' + S.anuncio.id, '') !== '1' && S.anuncioFlot !== S.anuncio.id);
+function avisoAnuncioLuego() { let n = 0; const p = () => { if (!debeAvisarAnuncio() || S.vencidaVista) return; if (PILA.length) { if (++n < 80) setTimeout(p, 1500); return; } avisoAnuncio(); }; setTimeout(p, 1800); }
+function avisoAnuncio() {
+  const a = S.anuncio; if (!debeAvisarAnuncio()) return;
+  S.anuncioFlot = a.id;
+  if (LS.get('anm_' + a.id, '') !== '1') { LS.set('anm_' + a.id, '1'); api('anuncioMostrado', { id: a.id }, true).catch(() => LS.set('anm_' + a.id, '')); }
+  const h = hoja({ titulo: 'Mensaje para ti', cls: 'chica', html: `<div class="cobro-h"><div class="cobro-ic" style="font-size:30px">📣</div><small>Molina Soluciones Digitales · ${esc(fFechaC(a.fecha))}</small><b style="font-size:18px;line-height:1.3">${esc(a.titulo)}</b></div><p class="sm" style="white-space:pre-line;margin:6px 2px 0;line-height:1.45">${esc(a.texto)}</p>` });
+  const bs = [{ t: 'Entendido', cls: 'pri', fn: () => { h.cerrar(); ACC.anuncioOk(); } }];
+  if (a.directo) bs.push({ t: `${ic('chat', 18)} Responder`, cls: '', fn: () => { h.cerrar(); ACC.anuncioOk(); ACC.soporteNuevo(); } });
+  h.botones(bs);
+}
 function bannerCobro() {
   if (enPlay()) return '';
   const c = S.cobroVM;
@@ -3061,7 +3074,7 @@ async function arrancar() {
     if (colaV().length) { ajustarPorCola(); guardarCache(); setTimeout(colaEnviar, 1500); }
     setTimeout(revisarProy, 3000); // negocios que ya usaban Proyectos en un giro que no lo trae
     if (d.encuesta) setTimeout(() => encuestaMostrar(d.encuesta, 0), 8000); // ¿Cómo te va con el programa? (día 5 de prueba o al mes de la licencia)
-    if (!cache) mostrarApp(); else { if (S.vista && !puedeVer(S.vista)) ir('inicio'); else render(); avisoCobroLuego(); avisoContratoLuego(); avisoLimpiezaLuego(); } // si cambió el usuario o su permiso, no se queda en una pantalla que ya no le toca
+    if (!cache) mostrarApp(); else { if (S.vista && !puedeVer(S.vista)) ir('inicio'); else render(); avisoCobroLuego(); avisoContratoLuego(); avisoLimpiezaLuego(); avisoAnuncioLuego(); } // si cambió el usuario o su permiso, no se queda en una pantalla que ya no le toca
   } catch (e) {
     if (!cache || !S.token) throw e;
     if (!e.sinRed) toast('Sin conexión: mostrando los últimos datos guardados', 'error'); // sin señal lo dice la barra de arriba
@@ -3129,6 +3142,7 @@ function mostrarApp() {
   const tiendaLuego = () => { if (S.elegirTienda) { S.elegirTienda = false; setTimeout(() => { if (modoTienda()) elegirTienda(true); }, 300); } };
   if (debeAvisarCobro()) setTimeout(() => avisoCobro(tiendaLuego), 400); else tiendaLuego();
   avisoContratoLuego();
+  avisoAnuncioLuego();
   vigilarPedidos();
   revisarNovedades();
   avisoLimpiezaLuego();
@@ -4043,7 +4057,7 @@ function panelMensajeA(id, n) {
     <label class="fld"><span>Se le muestra durante</span><select id="ma-d"><option value="3">3 días</option><option value="7" selected>7 días</option><option value="15">15 días</option><option value="30">30 días</option></select></label>
     <small class="hint">El aviso al teléfono solo le llega si activó los avisos. El mensaje en la app le sale siempre, hasta que toque «Entendido».</small>
     <div class="sec-t"><h3>Enviados a este negocio</h3></div><div class="list" id="ma-l"><div class="empty">Cargando…</div></div>` });
-  const lista = l => { const m = l.filter(a => a.paraId === id); $('#ma-l', h.el).innerHTML = m.map(a => `<div class="li"><div class="tx"><b>${esc(a.titulo)}</b><small>${esc(a.texto.slice(0, 120))}</small><small>${esc(String(a.fecha).slice(0, 16))} · ${String(a.canales).indexOf('banner') < 0 ? 'solo aviso al teléfono' : a.vistos ? '<span style="color:var(--ok)">✓ Ya lo vio</span>' : a.activo ? 'Todavía no lo ha visto' : 'Terminó sin que lo viera'}</small></div>${a.activo && String(a.canales).indexOf('banner') >= 0 && !a.vistos ? `<button class="btn sm ghost" data-q="${esc(a.id)}">Quitar</button>` : ''}</div>`).join('') || '<div class="empty">Todavía no le has enviado mensajes</div>'; };
+  const lista = l => { const m = l.filter(a => a.paraId === id); $('#ma-l', h.el).innerHTML = m.map(a => `<div class="li"><div class="tx"><b>${esc(a.titulo)}</b><small>${esc(a.texto.slice(0, 120))}</small><small>${esc(String(a.fecha).slice(0, 16))} · ${String(a.canales).indexOf('banner') < 0 ? 'solo aviso al teléfono' : a.vistos ? '<span style="color:var(--ok)">✓ Ya lo vio (tocó Entendido)</span>' : a.mostrados ? (a.activo ? '<span style="color:var(--warn,#b7791f)">Le apareció · todavía no toca Entendido</span>' : 'Le apareció, no tocó Entendido') : a.activo ? 'Todavía no le ha aparecido' : 'Terminó sin que le apareciera'}</small></div>${a.activo && String(a.canales).indexOf('banner') >= 0 && !a.vistos ? `<button class="btn sm ghost" data-q="${esc(a.id)}">Quitar</button>` : ''}</div>`).join('') || '<div class="empty">Todavía no le has enviado mensajes</div>'; };
   api('panelAnuncios', {}, true).then(lista).catch(() => {});
   h.el.addEventListener('click', async e => {
     const cb = e.target.closest('[data-c]'); if (cb) { st[cb.dataset.c] = !st[cb.dataset.c]; cb.classList.toggle('on', st[cb.dataset.c]); return; }
@@ -4229,7 +4243,7 @@ ACC.panelMensajes = async () => {
     <label class="fld"><span>Mensaje</span><textarea id="an-x" rows="3" maxlength="400" placeholder="Ej. Nueva función: tus clientes ya pueden mandarte el comprobante de pago con su pedido."></textarea></label>
     <label class="fld"><span>El banner se ve durante</span><select id="an-d"><option value="3">3 días</option><option value="7" selected>7 días</option><option value="15">15 días</option><option value="30">30 días</option></select></label>
     <div class="sec-t"><h3>Enviados</h3></div><div class="list" id="an-l"><div class="empty">Cargando…</div></div>` });
-  const lista = l => { $('#an-l', h.el).innerHTML = l.map(a => `<div class="li"><div class="tx"><b>${esc(a.titulo)}</b><small>${esc(a.texto.slice(0, 90))}</small><small>${esc(String(a.fecha).slice(0, 16))} · ${a.para ? 'solo ' + esc(a.para) : a.enviados + ' negocio' + (a.enviados === 1 ? '' : 's')}${String(a.canales).indexOf('banner') >= 0 ? ` · ${a.vistos} lo vi${a.vistos === 1 ? 'o' : 'eron'}` : ''}${a.activo ? '' : ' · terminado'}</small></div>${a.activo && String(a.canales).indexOf('banner') >= 0 ? `<button class="btn sm ghost" data-q="${esc(a.id)}">Quitar</button>` : ''}</div>`).join('') || '<div class="empty">Todavía no has enviado mensajes</div>'; };
+  const lista = l => { $('#an-l', h.el).innerHTML = l.map(a => `<div class="li"><div class="tx"><b>${esc(a.titulo)}</b><small>${esc(a.texto.slice(0, 90))}</small><small>${esc(String(a.fecha).slice(0, 16))} · ${a.para ? 'solo ' + esc(a.para) : a.enviados + ' negocio' + (a.enviados === 1 ? '' : 's')}${String(a.canales).indexOf('banner') >= 0 ? ` · ${a.vistos} lo vi${a.vistos === 1 ? 'o' : 'eron'}${a.mostrados ? ` · a ${a.mostrados} solo le${a.mostrados === 1 ? '' : 's'} apareció` : ''}` : ''}${a.activo ? '' : ' · terminado'}</small></div>${a.activo && String(a.canales).indexOf('banner') >= 0 ? `<button class="btn sm ghost" data-q="${esc(a.id)}">Quitar</button>` : ''}</div>`).join('') || '<div class="empty">Todavía no has enviado mensajes</div>'; };
   api('panelAnuncios', {}, true).then(lista).catch(() => {});
   h.el.addEventListener('click', async e => {
     const fb = e.target.closest('[data-f]'); if (fb) { st.filtro = fb.dataset.f; $$('#an-f .chip', h.el).forEach(x => x.classList.toggle('on', x === fb)); $('#an-g', h.el).hidden = st.filtro !== 'giro'; return; }
@@ -4264,7 +4278,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 36; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 37; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
