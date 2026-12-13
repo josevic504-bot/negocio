@@ -1959,7 +1959,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.137';
+const APP_VER = '1.9.138';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -7354,6 +7354,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (API_URL_DEFAULT && LS.get('modo', '') === 'demo') { LS.set('modo', 'real'); if (DEMO.on && !modoSes() && !q.has('demo')) { location.reload(); return; } }
   if (q.has('demo')) { try { sessionStorage.setItem(LS_NS + 'modoSes', 'demo'); } catch (e) {} LS.set('demoVisita', '1'); // la demo es solo de esta pestaña
     if (!LS.get('cuenta', '')) S.lmodo = 'demo'; history.replaceState(null, '', location.pathname); if (!DEMO.on) { location.reload(); return; } }
+  // 1.9.138: tienda de la cuenta de muestra (…?tienda=…&muestra=1): se abre con el negocio de muestra guardado en este teléfono
+  if (q.has('tienda') && q.has('muestra') && LS.get('demo_db', '') && LS.get('muestraGiro', '')) { try { sessionStorage.setItem(LS_NS + 'modoSes', 'demo'); sessionStorage.setItem(LS_NS + 'muestra', '1'); } catch (e) {} if (!DEMO.on) { location.reload(); return; } }
   if (q.has('tienda')) { S.enTienda = true; return iniciarTienda(q.get('tienda')); }
   if (q.has('vendedor')) { if (DEMO.on) { try { await demoFuente(); demoBackend(); } catch (e) { toast(e.message, 'error'); } } return iniciarVend(); }
   if (q.has('panel')) { if (DEMO.on) { try { await demoFuente(); demoBackend(); } catch (e) { toast(e.message, 'error'); } } return iniciarPanel(); }
@@ -7435,7 +7437,7 @@ R.inicio = () => {
       <div class="tstats">${rol === 'admin' ? `<button data-a="ir" data-v="reportes"><small>Ganancia hoy</small><b class="n ${d.hoy.ganancia < 0 ? 'neg' : 'ok'}">${money(d.hoy.ganancia)}</b></button>` : ''}<button data-a="ir" data-v="caja"><small>Caja ahora</small><b class="n">${money(d.caja)}</b></button>${rol === 'admin' ? `<button data-a="ir" data-v="reportes"><small>Ganancia mes</small><b class="n ${d.mes.ganancia < 0 ? 'neg' : 'ok'}">${money(d.mes.ganancia)}</b></button>` : `<button data-a="ir" data-v="pedidos"><small>Pedidos</small><b class="n">${S.plus ? (d.pedidos.nuevos ? d.pedidos.nuevos + ' nuevos' : 'Al día') : '—'}</b></button>`}</div>
       <div class="qa q5">${modOn('mascotas') ? qa('ir', 'cart', 'Vender', 'var(--h1)', 'var(--h2)', 'data-v="vender"') + qaRec() + qa('vetConsultaRapida', 'steth', 'Consulta', '#00915a', '#2fd58b') + (modOn('agenda') ? qa('nuevaAgenda', 'cal', 'Cita', '#1b4fd8', '#3d9bff', 'data-t="cita"') : qa('cobrarCliente', 'coin', 'Cobrar', '#1b4fd8', '#3d9bff')) + qa('nuevoGasto', 'receipt', 'Gasto', '#f25c05', '#ffa83a')
         : `${modOn('mesas') ? qa('ir', 'mesa', 'Mesas', 'var(--h1)', 'var(--h2)', 'data-v="mesas"') : qa('ir', 'cart', 'Vender', 'var(--h1)', 'var(--h2)', 'data-v="vender"')}${qaRec()}${qa('nuevoGasto', 'receipt', 'Gasto', '#f25c05', '#ffa83a')}
-      ${rol === 'admin' ? qa('nuevaCompra', 'truck', 'Compra', '#1b4fd8', '#3d9bff') : qa('ir', 'wallet', 'Caja', '#6a1fe0', '#b06cff', 'data-v="caja"')}${qa('cobrarCliente', 'coin', 'Cobrar', '#00915a', '#2fd58b')}`}</div></div>`;
+      ${modOn('agenda') ? qa('nuevaAgenda', 'cal', 'Cita', '#1b4fd8', '#3d9bff', 'data-t="cita"') : rol === 'admin' ? qa('nuevaCompra', 'truck', 'Compra', '#1b4fd8', '#3d9bff') : qa('ir', 'wallet', 'Caja', '#6a1fe0', '#b06cff', 'data-v="caja"')}${qa('cobrarCliente', 'coin', 'Cobrar', '#00915a', '#2fd58b')}`}</div></div>`;
     const vetT = !!(d.vet && modOn('mascotas'));
     if (vetT) { // veterinaria: primero citas, vacunas, hospedaje y mascotas
       if (d.agenda && modOn('agenda')) tiles += tile('t-cian', 'cal', 'Citas de hoy', String(d.agenda.hoy), d.agenda.atrasados ? d.agenda.atrasados + ' sin cerrar' : d.agenda.manana + ' mañana', ['ir', 'agenda']);
@@ -8673,7 +8675,8 @@ const EST_P = { cotizar: { t: 'Por cotizar', c: 'b-warn', s: -1, ramo: 1 }, coti
 // Enlace fijo con el código del negocio: nunca cambia (es el que llevan los códigos QR, para que sigan sirviendo aunque se cambie el nombre)
 function linkTiendaFijo() { const u = location.href.split('#')[0].split('?')[0]; return u + '?tienda=' + encodeURIComponent(S.multi ? S.negocioId : '1'); }
 // Enlace para compartir: con el nombre del negocio (…/variedades-sofia) cuando la app vive en la raíz del sitio; si no, el fijo
-function linkTienda() { let raiz = false; try { raiz = /^\/(index\.html)?$/.test(new URL(document.baseURI).pathname); } catch (e) {} return S.multi && S.enlace && raiz ? location.origin + '/' + S.enlace : linkTiendaFijo(); }
+function linkTienda() { if (DEMO.on && muestraOn()) return linkTiendaFijo() + '&muestra=1'; // 1.9.138: la tienda de la cuenta de muestra vive en este teléfono
+  let raiz = false; try { raiz = /^\/(index\.html)?$/.test(new URL(document.baseURI).pathname); } catch (e) {} return S.multi && S.enlace && raiz ? location.origin + '/' + S.enlace : linkTiendaFijo(); }
 const linkTiendaCon = extra => linkTienda() + (extra ? (linkTienda().includes('?') ? '&' : '?') + extra : '');
 function plusCard(corto) {
   return `<div class="plus-card"><div class="plus-h"><span class="plus-b">PLUS</span><h3>Tienda en línea con fotos</h3></div>
@@ -13977,9 +13980,18 @@ function formAgenda(a, tipo, pre) {
     if (!reg.dia) throw new Error('Elige el día');
     if (!reg.detalle) throw new Error(C.que === 'Servicio' ? 'Escribe el servicio' : 'Escribe qué encargó');
     if (!reg.id) delete reg.id;
+    // 1.9.138: aviso si a esa hora ya hay otra cita con la misma persona que atiende (no bloquea: puede guardar igual)
+    if (tipo === 'cita' && !cwOrd() && reg.hora && !reg.estado && (nuevo || reg.dia !== a.dia || reg.hora !== a.hora)) {
+      const at = x => String(x || '').trim().toLowerCase(), cerca = reg.dia >= mesesSumarDia(-7) && reg.dia <= mesesSumarDia(60);
+      const l = S.ag_cita && cerca ? S.ag_cita : await api('agenda', { tipo: 'cita', desde: reg.dia, hasta: reg.dia }, true).catch(() => []); // con la lista ya cargada no se llama al servidor
+      const ch = l.find(x => x.id !== a.id && x.tipo === 'cita' && x.estado === 'pendiente' && x.dia === reg.dia && x.hora === reg.hora && at(x.atiende) === at(reg.atiende));
+      if (ch && !(await confirmar(`${diaTxt(reg.dia)} a las <b>${fHoraC(reg.hora)}</b> ya hay una cita${reg.atiende ? ' con <b>' + esc(reg.atiende) + '</b>' : ''}: ${esc(ch.mascota ? ch.mascota + ' · ' + ch.cliente : ch.cliente)} · ${esc(ch.detalle)}.<br><br>¿La guardo de todas formas?`, { si: 'Guardar igual', no: 'Cambiar la hora' }))) return null;
+    }
     const g = await api('agendaGuardar', { registro: reg });
     S['ag_' + tipo] = null; S.inicio = null; h.cerrar();
     if (S.vista === C.vista) pintarAgenda(tipo); else if (S.vista === 'inicio') R.inicio();
+    // 1.9.138: la cita que crea el dueño se le confirma al cliente por WhatsApp (mensaje listo)
+    if (nuevo && tipo === 'cita' && g && g.telefono && (await confirmar(`¿Enviarle a ${esc(String(g.cliente || '').split(' ')[0] || 'tu cliente')} la confirmación de la cita por WhatsApp?`, { si: 'Enviar' }))) window.open(waLink(g.telefono, msjCitaConfirma(g)), '_blank');
     return g;
   };
   const bs = [];
@@ -13994,7 +14006,7 @@ function formAgenda(a, tipo, pre) {
       bs.push({ t: `${ic('clock', 16)} Pasar antes`, cls: 'acc', fn: async () => { const s = await api('citaOferta', { id: a.id }); h.cerrar(); hojaAdelanto(s, true); } });
     }
     if (vetAg && puede('admin', 'cajero')) bs.push({ t: `${ic('steth', 16)} Atender`, cls: 'acc', fn: async () => {
-      const g = await guardar();
+      const g = await guardar(); if (!g) return;
       if (!g.mascotaId) throw new Error('Elige la mascota de la cita');
       await abrirExpediente(g.mascotaId);
       const p = g.productoId ? byId(S.productos, g.productoId) : null, pr = num(g.monto) || (p ? p.precio : 0), vc = vacDeProducto(p, pr);
@@ -14002,15 +14014,20 @@ function formAgenda(a, tipo, pre) {
       formConsulta(S.exp.d, null, vc ? { agendaId: g.id, motivo: g.detalle, vacuna: vc } : { agendaId: g.id, motivo: g.detalle, items: pr ? [{ productoId: p ? p.id : '', descripcion: p ? p.nombre : g.detalle, cantidad: 1, precio: pr }] : [] });
     } });
     else if (puede('admin', 'cajero')) bs.push({ t: `${ic('cash', 16)} Cobrar`, cls: 'acc', fn: async () => {
-      const g = await guardar();
+      const g = await guardar(); if (!g) return;
       if (S.ticket.items.length && !(await confirmar('Hay un ticket en curso. ¿Lo reemplazo?', { si: 'Reemplazar' }))) return;
       const p = g.productoId ? byId(S.productos, g.productoId) : null, total = num(g.monto) || (p ? p.precio : 0);
       S.ticket = { items: [{ productoId: p ? p.id : '', descripcion: p ? p.nombre : g.detalle, cantidad: 1, precio: total, costo: 0 }], clienteId: g.clienteId || '', pedidoId: '', descuento: 0, anticipo: num(g.anticipo), agendaId: g.id };
       guardarTicket(); cerrarHojas(); ir('vender'); abrirCobro();
     } });
     bs.push({ t: `${ic('check', 16)} ${C.listo}`, cls: 'pri', fn: async () => { await guardar({ estado: 'atendido' }); toast(C.listo, 'ok'); } });
-  } else bs.push({ t: nuevo ? 'Guardar' : 'Guardar cambios', cls: 'pri', fn: async () => { await guardar(); toast('Guardado', 'ok'); } });
+  } else bs.push({ t: nuevo ? 'Guardar' : 'Guardar cambios', cls: 'pri', fn: async () => { if (await guardar()) toast('Guardado', 'ok'); } });
   h.botones(bs);
+}
+// 1.9.138: mensaje de confirmación de una cita (la que anota el dueño)
+function msjCitaConfirma(a) {
+  const cw = cwOrd(), dia = a.dia === hoy() ? 'hoy' : a.dia === mesesSumarDia(1) ? 'mañana' : fFechaL(a.dia);
+  return `Hola ${String(a.cliente || '').split(' ')[0]} 👋 ${cw ? 'Tu lavado' : a.mascota ? 'La cita de ' + a.mascota : 'Tu cita'} en *${S.config.nombre || ''}* quedó ${cw ? 'apartado' : 'apartada'}:\n📅 ${dia}${a.hora ? ' a las ' + fHoraC(a.hora) : ''}\n📌 ${a.detalle}${a.atiende ? ' · con ' + a.atiende : ''}${num(a.monto) ? '\n💵 ' + money(a.monto) : ''}\n\nSi no puedes venir, avísanos por aquí. ¡Te esperamos!`;
 }
 
 /* ---- Ajustes: funciones por tipo de negocio ---- */
@@ -15561,6 +15578,9 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.138', fecha: '2026-12-13', items: [
+    { i: 'cal', t: 'Crea citas desde Inicio y confírmalas por WhatsApp', d: 'Si tu negocio trabaja con citas, en Inicio tienes el botón «Cita». Al guardar una cita nueva te ofrecemos mandarle al cliente la confirmación por WhatsApp con el día, la hora y el servicio. Y si a esa hora ya hay otra cita con la misma persona que atiende, te avisamos antes de guardar.' }
+  ] },
   { v: '1.9.137', fecha: '2026-12-12', items: [
     { i: 'print', t: 'Imprime directo en tu impresora Bluetooth', d: 'En Ajustes › Mi negocio › Impresora Bluetooth conecta tu impresora térmica una sola vez (de tickets o de etiquetas). Al tocar «Imprimir» eliges: directo por Bluetooth, enviar como imagen para la app de tu impresora, o la ventana del celular como antes.' }
   ] },

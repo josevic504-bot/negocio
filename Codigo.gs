@@ -8552,8 +8552,8 @@ function sembrarGiro_(adminId, giro) {
     if (MULTI_NEGOCIO && NEG) { mSet_('Licencias', NEG.lic, { plus: 'Sí', estado: 'Activa' }); NEG.lic.plus = 'Sí'; NEG.lic.estado = 'Activa'; CacheService.getScriptCache().remove('L_' + NEG.id); }
     else PropertiesService.getScriptProperties().setProperty('PLUS', 'activo');
     guardarConfig_({ nombre: M[0], eslogan: M[2], direccion: 'Barrio Guamilito, 5 calle, San Pedro Sula', telefono: '9999-0000', tienda: 'si', tiendaEnvio: '50', tiendaMinimo: '0',
-      tiendaHorario: 'Lunes a sábado · 7:00 a. m. a 6:00 p. m.', tiendaMensaje: '¡Bienvenido a ' + M[0] + '! Haz tu pedido aquí y te atendemos de inmediato.',
-      tiendaDatosPago: 'BAC Credomatic · Cuenta 7300-1234-5 · a nombre de ' + M[1], fondoCaja: '500', tiendaSobre: M[3], tiendaAbre: '07:00', tiendaCierra: '18:00', tiendaDias: '1,2,3,4,5,6',
+      tiendaHorario: 'Todos los días · 6:00 a. m. a 10:00 p. m.', tiendaMensaje: '¡Bienvenido a ' + M[0] + '! Haz tu pedido aquí y te atendemos de inmediato.',
+      tiendaDatosPago: 'BAC Credomatic · Cuenta 7300-1234-5 · a nombre de ' + M[1], fondoCaja: '500', tiendaSobre: M[3], tiendaAbre: '06:00', tiendaCierra: '22:00', tiendaDias: '0,1,2,3,4,5,6', // muestra: abierta siempre que se enseñe
       duenoNombre: M[1], duenoCargo: 'Propietario', duenoMensaje: 'Gracias por preferirnos. Escríbenos por aquí y con gusto te atendemos.', duenoDatos: 'Atención personal | San Pedro Sula' });
     const wa = MULTI_NEGOCIO ? n => '504' + n : n => n;
     guardarUsuario_(admin, { registro: { usuario: wa(MULTI_NEGOCIO ? '88881111' : 'carla'), nombre: 'Carla Mejía', rol: 'cajero', color: '#1f7cff', activo: true }, clave: MULTI_NEGOCIO ? '1111' : 'carla123' });
