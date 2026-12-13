@@ -29,9 +29,12 @@ ok('los ejemplos del salón traen servicios (Corte de cabello)', corte && corte.
 ok('tiendaInfo manda la cita del salón con su personal y cupo 2', t.negocio.cita && t.negocio.cita.salon === 1 && t.negocio.cita.cupo === 2 && t.negocio.cita.personal.join() === 'Karla,Sofía', t.negocio.cita);
 
 sec('Reglas al apartar');
-let r = await pedir(S, [{ id: corte.id, cantidad: 1 }]);
+let r = await pedir(S, [{ id: corte.id, cantidad: 1 }], { atiende: '' });
 ok('con un servicio pide el día', !r.ok && /día de tu cita/.test(r.error), r);
-r = await pedir(S, [{ id: corte.id, cantidad: 1 }], { cita: DIA });
+const rv = await pedir(S, [{ id: corte.id, cantidad: 1 }]);
+ok('tienda abierta con la versión anterior (sin atiende): pedido normal, sin cita', rv.ok && !rv.data.cita, rv);
+await S.A('estadoPedido', { id: rv.data.id, estado: 'cancelado' });
+r = await pedir(S, [{ id: corte.id, cantidad: 1 }], { cita: DIA, atiende: '' });
 ok('pide la hora', !r.ok && /hora de tu cita/.test(r.error), r);
 r = await pedir(S, [{ id: corte.id, cantidad: 1 }], { cita: DIA, hora: '15:00', atiende: 'Pedro' });
 ok('rechaza a alguien que no está en la lista', !r.ok && /de la lista/.test(r.error), r);
@@ -43,7 +46,7 @@ r = await pedir(S, [{ id: corte.id, cantidad: 1 }], { cita: DIA, hora: '15:00', 
 ok('Karla ya no está libre a las 3:00', !r.ok && /Karla ya tiene una cita/.test(r.error), r);
 const r2 = await pedir(S, [{ id: corte.id, cantidad: 1 }], { cita: DIA, hora: '15:00', atiende: 'Sofía' });
 ok('Sofía sí, a la misma hora', r2.ok && r2.data.atiende === 'Sofía', r2);
-r = await pedir(S, [{ id: corte.id, cantidad: 1 }], { cita: DIA, hora: '15:00' });
+r = await pedir(S, [{ id: corte.id, cantidad: 1 }], { cita: DIA, hora: '15:00', atiende: '' });
 ok('con las 2 ocupadas, «con quien esté libre» ve la hora llena', !r.ok && /se llenó/.test(r.error), r);
 t = await info(S);
 ok('tiendaInfo cuenta 2 a las 3:00 y a Karla y Sofía', t.negocio.cita.ocupadas[DIA + ' 15:00'] === 2 && t.negocio.cita.porPersona[DIA + ' 15:00|karla'] === 1 && t.negocio.cita.porPersona[DIA + ' 15:00|sofía'] === 1, t.negocio.cita);
@@ -71,13 +74,13 @@ const S2 = await negocio('Salón Solo', 'belleza', {});
 t = await info(S2);
 const c2 = t.productos.find(p => p.nombre === 'Manicure');
 ok('sin lista: cupo 1 y sin personal', t.negocio.cita.cupo === 1 && t.negocio.cita.personal.length === 0, t.negocio.cita);
-ok('primera cita a las 9:00', (await pedir(S2, [{ id: c2.id, cantidad: 1 }], { cita: DIA, hora: '09:00' })).ok);
-r = await pedir(S2, [{ id: c2.id, cantidad: 1 }], { cita: DIA, hora: '09:00' });
+ok('primera cita a las 9:00', (await pedir(S2, [{ id: c2.id, cantidad: 1 }], { cita: DIA, hora: '09:00', atiende: '' })).ok);
+r = await pedir(S2, [{ id: c2.id, cantidad: 1 }], { cita: DIA, hora: '09:00', atiende: '' });
 ok('segunda a las 9:00: llena', !r.ok && /se llenó/.test(r.error), r);
 r = await pedir(S2, [{ id: c2.id, cantidad: 1 }], { cita: DIA, hora: '09:00', atiende: 'Karla' });
 ok('sin lista no acepta nombres', !r.ok, r);
 await S2.A('guardar', { entidad: 'Config', registro: { salonCupo: '2' } });
-ok('con salonCupo 2 cabe otra a las 9:00', (await pedir(S2, [{ id: c2.id, cantidad: 1 }], { cita: DIA, hora: '09:00' })).ok);
+ok('con salonCupo 2 cabe otra a las 9:00', (await pedir(S2, [{ id: c2.id, cantidad: 1 }], { cita: DIA, hora: '09:00', atiende: '' })).ok);
 
 sec('Otros giros no cambian');
 const V = await negocio('Variedades X', 'variedades', {});
