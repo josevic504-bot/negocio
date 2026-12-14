@@ -1971,7 +1971,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.143';
+const APP_VER = '1.9.144';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -7368,7 +7368,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (q.has('demo')) { try { sessionStorage.setItem(LS_NS + 'modoSes', 'demo'); } catch (e) {} LS.set('demoVisita', '1'); // la demo es solo de esta pestaña
     if (!LS.get('cuenta', '')) S.lmodo = 'demo'; history.replaceState(null, '', location.pathname); if (!DEMO.on) { location.reload(); return; } }
   // 1.9.138: tienda de la cuenta de muestra (…?tienda=…&muestra=1): se abre con el negocio de muestra guardado en este teléfono
-  if (q.has('tienda') && q.has('muestra') && LS.get('demo_db', '') && LS.get('muestraGiro', '')) { try { sessionStorage.setItem(LS_NS + 'modoSes', 'demo'); sessionStorage.setItem(LS_NS + 'muestra', '1'); } catch (e) {} if (!DEMO.on) { location.reload(); return; } }
+  // 1.9.144: también la tienda del modo demo (?demo); la marca de muestra solo si el teléfono tiene la cuenta de muestra
+  if (q.has('tienda') && q.has('muestra') && LS.get('demo_db', '')) { try { sessionStorage.setItem(LS_NS + 'modoSes', 'demo'); if (LS.get('muestraGiro', '')) sessionStorage.setItem(LS_NS + 'muestra', '1'); } catch (e) {} if (!DEMO.on) { location.reload(); return; } }
   if (q.has('tienda')) { S.enTienda = true; return iniciarTienda(q.get('tienda')); }
   if (q.has('vendedor')) { if (DEMO.on) { try { await demoFuente(); demoBackend(); } catch (e) { toast(e.message, 'error'); } } return iniciarVend(); }
   if (q.has('panel')) { if (DEMO.on) { try { await demoFuente(); demoBackend(); } catch (e) { toast(e.message, 'error'); } } return iniciarPanel(); }
@@ -8686,9 +8687,10 @@ function elegirParaVenta(cb) {
 /* ===================== PEDIDOS EN LÍNEA ===================== */
 const EST_P = { cotizar: { t: 'Por cotizar', c: 'b-warn', s: -1, ramo: 1 }, cotizado: { t: 'Precio enviado', c: 'b-info', s: -1, ramo: 1 }, nuevo: { t: 'Nuevo', c: 'b-warn', s: 0 }, confirmado: { t: 'Confirmado', c: 'b-info', s: 1 }, listo: { t: 'Listo', c: 'b-ok', s: 2 }, entregado: { t: 'Entregado', c: 'b-mut', s: 3 }, cancelado: { t: 'Cancelado', c: 'b-bad', s: -1 } };
 // Enlace fijo con el código del negocio: nunca cambia (es el que llevan los códigos QR, para que sigan sirviendo aunque se cambie el nombre)
-function linkTiendaFijo() { const u = location.href.split('#')[0].split('?')[0]; return u + '?tienda=' + encodeURIComponent(S.multi ? S.negocioId : '1'); }
+// 1.9.144: en la muestra o en el modo demo el enlace (y sus QR) lleva &muestra=1: esa tienda vive solo en este teléfono
+function linkTiendaFijo() { const u = location.href.split('#')[0].split('?')[0]; return u + '?tienda=' + encodeURIComponent(S.multi ? S.negocioId : '1') + (DEMO.on ? '&muestra=1' : ''); }
 // Enlace para compartir: con el nombre del negocio (…/variedades-sofia) cuando la app vive en la raíz del sitio; si no, el fijo
-function linkTienda() { if (DEMO.on && muestraOn()) return linkTiendaFijo() + '&muestra=1'; // 1.9.138: la tienda de la cuenta de muestra vive en este teléfono
+function linkTienda() { if (DEMO.on) return linkTiendaFijo(); // 1.9.138: la tienda de la cuenta de muestra vive en este teléfono
   let raiz = false; try { raiz = /^\/(index\.html)?$/.test(new URL(document.baseURI).pathname); } catch (e) {} return S.multi && S.enlace && raiz ? location.origin + '/' + S.enlace : linkTiendaFijo(); }
 const linkTiendaCon = extra => linkTienda() + (extra ? (linkTienda().includes('?') ? '&' : '?') + extra : '');
 function plusCard(corto) {
@@ -16702,7 +16704,8 @@ async function iniciarTienda(id) {
   } catch (e) {
     const m = String(e.message || '');
     if (m.indexOf('TIENDA_CERRADA|') === 0) { let x = {}; try { x = JSON.parse(m.slice(15)); } catch (z) {} return tiendaCerrada(x); }
-    $('#tienda').innerHTML = `<div class="shop-hero"><div class="hero-c"><div class="mono">${ic('alert', 28)}</div><div class="hero-name">Tienda no disponible</div></div></div><div class="shop-box"><div class="panel" style="text-align:center"><p>${esc(m)}</p><button class="btn pri" onclick="location.reload()">Intentar de nuevo</button></div></div>`;
+    const ejemplo = /[?&]muestra=1/.test(location.search); // 1.9.144: tienda de ejemplo abierta en otro teléfono
+    $('#tienda').innerHTML = `<div class="shop-hero"><div class="hero-c"><div class="mono">${ic('alert', 28)}</div><div class="hero-name">${ejemplo ? 'Tienda de ejemplo' : 'Tienda no disponible'}</div></div></div><div class="shop-box"><div class="panel" style="text-align:center">${ejemplo ? '<p>Esta es una tienda de ejemplo: solo se ve en el teléfono donde se armó.</p>' : `<p>${esc(m)}</p><button class="btn pri" onclick="location.reload()">Intentar de nuevo</button>`}</div></div>`;
     return;
   }
   const n = T.info.negocio;
