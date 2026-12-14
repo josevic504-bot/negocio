@@ -448,6 +448,10 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .seg.full{display:flex;width:100%}.seg.full button{flex:1}
 .seg button .ic{display:inline-block;vertical-align:-3px;margin-right:5px}
 .seg.tabs{display:flex;width:100%;overflow-x:auto}
+.sub-row{display:flex;gap:8px;align-items:stretch}.sub-row .seg{flex:1;min-width:0}.sub-ct{flex:none;gap:6px;padding:0 13px;border-radius:14px;font:700 13.5px var(--font);background:var(--pri);color:#fff;border:0;white-space:nowrap}.sub-ct.medias{background:var(--warn)}
+.hbtn.hb-add{width:auto;padding:0 13px 0 9px;gap:4px;display:flex;align-items:center;height:42px;background:#fff;color:var(--pri);border-color:#fff;font:800 15.5px var(--font);box-shadow:0 4px 12px rgba(0,0,0,.18)}.hbtn.hb-add .ic{stroke-width:2.8}.bar:has(.hb-add) .bar-t{font-size:20px}
+.sub-row .seg button{padding:7px 10px}@media(max-width:380px){.bar:has(.hb-add) .bar-t{font-size:17px}.sub-ct .ic{display:none}.sub-ct{padding:0 11px;font-size:13px}}
+.imp-pie{text-align:center;margin:16px 0 4px}.imp-pie .btn{color:var(--pri);font-weight:700}
 #subtabs{max-width:1100px;margin:auto;padding:12px 14px 0}#subtabs:not([hidden])+main{padding-top:12px}
 .subtabs button{flex:1}.lav-ch{display:flex;flex-wrap:wrap;gap:6px}.lav-ch .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 13px;font:500 13px var(--font);color:var(--ink);cursor:pointer}.lav-ch .chip.on{background:var(--pri);border-color:var(--pri);color:#fff}.lav-ch .chip.mas{border-style:dashed;color:var(--mut)}.cw-cb{background:var(--bg);border-radius:14px;padding:10px 12px;margin:0 0 12px}.cw-cb .fld{margin-bottom:6px}.sm-pays .pay{min-height:34px;font-size:12.5px}@media(min-width:760px){#subtabs .subtabs{display:inline-flex;width:auto}#subtabs .subtabs button{flex:none;min-width:130px}}.subtabs .cnt{background:linear-gradient(135deg,var(--a1),var(--a2));color:var(--ona);border-radius:9px;font-size:11px;padding:0 6px;line-height:18px;margin-left:4px}
 .chips.wrap{flex-wrap:wrap}
@@ -1966,7 +1970,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.141';
+const APP_VER = '1.9.142';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -2782,7 +2786,8 @@ function pintarSubtabs() {
   const g = grupoDe(S.vista), vis = g ? grupoVis(g) : [];
   if (vis.length < 2) { el.innerHTML = ''; el.hidden = true; return; }
   el.hidden = false;
-  el.innerHTML = `<div class="seg tabs subtabs">${vis.map(k => `<button class="${k === S.vista ? 'on' : ''}" data-a="ir" data-v="${k}">${esc(TAB_NOM[k] || VISTAS[k].c || VISTAS[k].t)}${k === 'pedidos' && S.pedidosNuevos ? ` <span class="cnt">${S.pedidosNuevos}</span>` : k === 'mensajes' && S.chatsNuevos ? ` <span class="cnt">${S.chatsNuevos}</span>` : ''}</button>`).join('')}</div>`;
+  const ct = g.id === 'gProductos' ? conteoTabHTML() : '';
+  el.innerHTML = `${ct ? '<div class="sub-row">' : ''}<div class="seg tabs subtabs">${vis.map(k => `<button class="${k === S.vista ? 'on' : ''}" data-a="ir" data-v="${k}">${esc(TAB_NOM[k] || VISTAS[k].c || VISTAS[k].t)}${k === 'pedidos' && S.pedidosNuevos ? ` <span class="cnt">${S.pedidosNuevos}</span>` : k === 'mensajes' && S.chatsNuevos ? ` <span class="cnt">${S.chatsNuevos}</span>` : ''}</button>`).join('')}</div>${ct ? ct + '</div>' : ''}`;
 }
 // Proyectos: sale en los giros que lo traen, si se activó en Ajustes, con cotizaciones, o si el negocio ya tiene proyectos
 const proyOn = () => modOn('proyectos') || modOn('cotizaciones') || LS.get('pjTiene_' + (S.negocioId || 'x'), '') === '1';
@@ -9509,7 +9514,7 @@ const ganTxt = m => `Ganancia por unidad: <b class="${m.g < 0 ? 'neg' : 'pos'}">
 const sugMg = (s, c, t) => { const m = margenInfo(s, c, t); return m ? `<small class="sug-mg">te deja ${fmtN(m.sobrePrecio, 1)}% de margen</small>` : ''; };
 const claseMargen = pct => pct === null ? 'b-mut' : pct < 10 ? 'b-bad' : pct < 25 ? 'b-warn' : 'b-ok';
 
-R.productos_bar = () => puede('admin', 'bodega') ? `<button class="hbtn" data-a="nuevoProducto" aria-label="Nuevo producto">${ic('plus', 22)}</button>` : '';
+R.productos_bar = () => puede('admin', 'bodega') ? `<button class="hbtn hb-add" data-a="nuevoProducto" aria-label="Agregar producto">${ic('plus', 22)}<span>Agregar</span></button>` : '';
 R.productos = () => {
   const f = S.f;
   if (S.params.filtro) { f.pfil = S.params.filtro; S.params.filtro = ''; }
@@ -9519,15 +9524,17 @@ R.productos = () => {
   const cats = catsUsadas();
   const sinFoto = act.filter(p => !p.foto).length;
   const fil = [['', 'Todos'], ['bajos', 'Por agotarse'], ['agotados', 'Agotados']].concat(modOn('caducidad') ? [['caducan', 'Por caducar']] : []).concat([['tienda', 'En la tienda'], ['sinfoto', 'Sin foto'], ['inactivos', 'Inactivos']]).filter(x => (x[0] !== 'tienda' || S.plus) && (x[0] !== 'sinfoto' || sinFoto));
+  // 1.9.142: ya no sale el aviso de productos sin foto (queda el filtro «Sin foto»)
   const avFoto = sinFoto && puede('admin', 'bodega') && f.pfil !== 'sinfoto' && !S.f.avFotoOff ? `<div class="aviso info sm">${ic('cam', 20)}<div><b>${sinFoto === 1 ? '1 producto no tiene foto.' : sinFoto + ' productos no tienen foto.'}</b> <small style="display:inline">Con fotos reales tu tienda y Vender se ven mucho mejor.</small></div><button class="btn sm pri" data-a="pfil" data-k="sinfoto">Ver</button><button class="btn icon ghost sm" data-a="avFotoOff" aria-label="Cerrar">${ic('x', 16)}</button></div>` : '';
-  $('#main').innerHTML = `${avFoto}${puede('admin', 'bodega') ? `<div class="kpis"><div class="kpi"><small>Productos activos</small><b>${act.length}</b></div><div class="kpi" style="--k:var(--warn)"><small>Por agotarse</small><b>${bajos.length}</b><i>${agot.length} agotados</i></div>${puede('admin', 'bodega') ? `<div class="kpi" style="--k:#00b56e"><small>Inventario al costo</small><b class="n">${money(valor)}</b></div>` : ''}</div>` : ''}
-    ${conteoBotonHTML(ctrl)}${puede('admin') && !SOPORTE ? `<button class="btn imp-btn" data-a="importarExcel">${ic('doc', 18)} Cargar productos desde Excel</button><p class="imp-hint">Plantilla, tu propia lista o el Excel de Treinta</p>` : ''}
+  $('#main').innerHTML = `${puede('admin', 'bodega') ? `<div class="kpis"><div class="kpi"><small>Productos activos</small><b>${act.length}</b></div><div class="kpi" style="--k:var(--warn)"><small>Por agotarse</small><b>${bajos.length}</b><i>${agot.length} agotados</i></div>${puede('admin', 'bodega') ? `<div class="kpi" style="--k:#00b56e"><small>Inventario al costo</small><b class="n">${money(valor)}</b></div>` : ''}</div>` : ''}
+
     <div class="srch" style="margin-bottom:10px">${ic('search', 18)}<input id="p-q" placeholder="Buscar por nombre, código o categoría…" value="${esc(f.pq || '')}"></div>
     <div class="chips">${fil.map(x => `<button class="chip ${(f.pfil || '') === x[0] ? 'on' : ''}" data-a="pfil" data-k="${x[0]}">${x[1]}</button>`).join('')}</div>
     <div class="chips" style="margin:6px 0 12px"><button class="chip ${!f.pcat ? 'on' : ''}" data-a="pcat" data-c="">Todas las categorías</button>${cats.map(c => `<button class="chip ${f.pcat === c ? 'on' : ''}" data-a="pcat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-    <div class="list" id="p-list"></div>`;
+    <div class="list" id="p-list"></div>
+    ${puede('admin') && !SOPORTE ? `<div class="imp-pie"><button class="btn ghost sm" data-a="importarExcel">${ic('doc', 16)} Cargar productos desde Excel</button><p class="imp-hint">Plantilla, tu propia lista o el Excel de Treinta</p></div>` : ''}`;
   $('#p-q').addEventListener('input', debounce(e => { S.f.pq = e.target.value; listaProductos(); }, 150));
-  listaProductos();
+  listaProductos(); pintarSubtabs();
 };
 ACC.importarExcel = () => panelImportar('neg_' + (S.negocioId || 'x'), { negocio: S.config.nombre || 'Mi negocio', giroId: S.config.giro, giro: giroNombre() }, true);
 function listaProductos() {
@@ -10017,7 +10024,13 @@ const ctVal = (c, k) => { const x = c.cont[k]; return x === undefined || x === n
 const ctContados = c => ctFilas(c).filter(f => ctVal(c, f.k) !== null).length;
 const ctNombre = f => f.p.nombre + (f.v ? ' · ' + etiquetaVar(f.v) : '');
 
-// Botón en Productos (solo administrador y bodega)
+// 1.9.142: «Contar inventario» va en la fila de Productos | Precios (solo administrador y bodega)
+function conteoTabHTML() {
+  if (!puede('admin', 'bodega') || !S.productos.some(p => p.activo && p.tipo === 'producto' && enTiendaP(p))) return '';
+  const c = ctLeer();
+  return `<button class="btn sub-ct${c ? ' medias' : ''}" data-a="conteoAbrir">${ic('layers', 17)}<span>${c ? 'Seguir contando' : 'Contar inventario'}</span></button>`;
+}
+// Botón en Productos (solo administrador y bodega) — ya no se usa en la pantalla (1.9.142), queda por compatibilidad
 function conteoBotonHTML(ctrl) {
   if (!puede('admin', 'bodega') || !ctrl.length) return '';
   const c = ctLeer(), u = S.ultimoConteo;
@@ -10047,7 +10060,7 @@ function conteoNuevo() {
   if (!U.length) { toast('No tienes productos con existencias para contar', 'error'); return; }
   const cats = [...new Set(U.map(p => p.categoria || 'Sin categoría'))].sort((a, b) => a.localeCompare(b));
   let alc = 'todo'; const sel = new Set();
-  const h = hoja({ titulo: 'Nuevo conteo', html: `<p class="sm mut" style="margin:0 0 12px">Cuenta lo que hay en tu tienda y el programa lo compara con lo registrado. Nada cambia hasta que apliques los ajustes.</p>
+  const h = hoja({ titulo: 'Nuevo conteo', html: `<p class="sm mut" style="margin:0 0 12px">Cuenta lo que hay en tu tienda y el programa lo compara con lo registrado. Nada cambia hasta que apliques los ajustes.</p>${S.ultimoConteo ? `<button type="button" class="ct-sub" style="margin:-4px 0 12px" data-a="conteoHist">Último conteo: ${esc(hace(S.ultimoConteo.fecha))} · ver conteos anteriores</button>` : ''}
     <span class="op-l">¿Qué vas a contar?</span>
     <div class="list" id="ct-alc">
       <div class="li ch ct-op on" data-alc="todo"><div class="av t-pri">${ic('box', 18)}</div><div class="tx"><b>Todo el inventario</b><small>${U.length} producto${U.length === 1 ? '' : 's'}</small></div><span class="ct-ck">${ic('check', 18)}</span></div>
