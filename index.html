@@ -589,6 +589,16 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .scan{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:4/3}
 .scan video{width:100%;height:100%;object-fit:cover}
 .scan i{position:absolute;left:12%;right:12%;top:48%;height:2px;background:var(--a1);box-shadow:0 0 12px var(--a1)}
+/* Guía para dar permiso a la cámara (1.9.145) */
+.pc-top{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;margin:2px 0 14px}
+.pc-ic{position:relative;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(120deg,var(--h1),var(--h2));box-shadow:0 8px 20px var(--glow)}
+.pc-ic em{position:absolute;right:-4px;bottom:-4px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--a1),var(--a2));color:var(--ona);border:3px solid var(--card)}
+.pc-top>b{font-size:19px;font-weight:600}.pc-top p{margin:0;color:var(--mut);font-size:15px;line-height:1.4;max-width:31ch}
+.pc-pasos{list-style:none;margin:0;padding:4px 14px;border:1px solid var(--line);border-radius:18px}
+.pc-pasos li{display:flex;gap:12px;align-items:center;padding:11px 0;font-size:15.5px;line-height:1.35}.pc-pasos li+li{border-top:1px solid var(--line)}
+.pc-pasos li>i{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:600 14px var(--font);color:var(--pri);border:1.5px solid var(--pri)}
+.pc-pasos li>span{flex:1;min-width:0;overflow-wrap:anywhere}.pc-aj{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--ink) 14%,transparent);vertical-align:middle;margin:0 2px}
+.pc-bt{display:flex;flex-direction:column;gap:10px;margin-top:16px}.pc-bt .btn{width:100%;padding:13px;font-size:16px;border-radius:16px}
 /* ===== Pedidos ===== */
 .oav{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:#fff;font-weight:600;background:linear-gradient(135deg,var(--t1),var(--t2));flex:none}
 .link-card{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 14px;box-shadow:var(--sh);flex-wrap:wrap}
@@ -1971,7 +1981,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.144';
+const APP_VER = '1.9.145';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -8057,7 +8067,58 @@ async function escanearCodigo(cb, una) {
       setTimeout(loop, 250);
     };
     loop();
-  } catch (e) { h.cerrar(); toast('No se pudo abrir la cámara', 'error'); }
+  } catch (e) {
+    if (!activo) return; // cerró la ventana mientras la cámara arrancaba: no hay nada que avisar
+    h.cerrar(); camaraAyuda(e, cb, una);
+  }
+}
+
+// 1.9.145: si la cámara no abre, se dice por qué y cómo darle permiso.
+// Con el permiso bloqueado el navegador no deja volver a preguntar ni abrir sus ajustes desde la página: solo se puede guiar.
+async function camaraPermiso() {
+  try { return await navigator.permissions.query({ name: 'camera' }); } catch (e) { return null; } // hay navegadores que no lo dicen
+}
+const navegadorNombre = () => { const u = navigator.userAgent || '';
+  return /SamsungBrowser/i.test(u) ? 'Samsung Internet' : /Edg(A|iOS)?\//.test(u) ? 'Edge' : /OPR\/|OPT\//.test(u) ? 'Opera' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Chrome|CriOS/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : 'tu navegador'; };
+function camaraPasos(caso) {
+  const nav = navegadorNombre(), ios = esIOS(), tel = ios || /Android/i.test(navigator.userAgent || '');
+  const aj = '<span class="pc-aj" aria-label="el ícono de ajustes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="3"/><path d="M13 7h8M3 17h8"/><circle cx="17" cy="17" r="3"/></svg></span>';
+  const iosAj = `Ajustes del iPhone › <b>${nav}</b> (si no lo ves, está en <b>Apps</b>)`;
+  if (caso === 'pedir') return [];
+  if (caso === 'telefono') return !tel ? ['Cierra otros programas que usen la cámara', `En los ajustes de privacidad de la computadora, permite la cámara a <b>${nav}</b>`]
+    : ios ? ['Cierra otras apps que usen la cámara', iosAj, 'En <b>Cámara</b>, elige <b>Permitir</b>']
+    : ['Cierra otras apps que usen la cámara', `Ajustes del teléfono › <b>Aplicaciones</b> › <b>${nav}</b> › <b>Permisos</b>`, 'En <b>Cámara</b>, elige <b>Permitir</b>'];
+  if (ios) return [iosAj, 'En <b>Cámara</b>, elige <b>Preguntar</b> o <b>Permitir</b>', 'Cierra el programa y vuelve a abrirlo'];
+  if (!tel) return [`Toca ${nav === 'Chrome' ? aj : 'el ícono'} a la izquierda de la dirección`, 'En <b>Cámara</b>, elige <b>Permitir</b>'];
+  // App instalada: no se ve la barra de la dirección, se entra por los ajustes del navegador
+  if (appInstalada()) return [`Abre <b>${nav}</b> y entra a su <b>Configuración</b>`, 'Entra a <b>Configuración de sitios</b> › <b>Cámara</b>', `Toca <b>${esc(location.hostname)}</b> y elige <b>Permitir</b>`];
+  return [`Toca ${nav === 'Chrome' ? aj : 'el ícono'} a la izquierda de la dirección`, 'Entra a <b>Permisos</b>', 'En <b>Cámara</b>, elige <b>Permitir</b>'];
+}
+async function camaraAyuda(e, cb, una) {
+  const n = String((e && e.name) || ''), per = await camaraPermiso(), est = per ? per.state : '', tactil = esTactil();
+  if (/NotFound|DevicesNotFound/.test(n) && !tactil) { toast('Este equipo no tiene cámara. Escribe el código o usa un lector de códigos.', 'error'); return; }
+  const negado = /NotAllowed|PermissionDenied|Security/.test(n);
+  const caso = !negado || est === 'granted' ? 'telefono' : est === 'prompt' ? 'pedir' : 'bloqueada';
+  if (caso === 'telefono') reportarError(new Error('La cámara no abrió: ' + (n || 'sin nombre') + ' · permiso ' + (est || 'desconocido'))); // para ver en el Panel en qué equipos pasa
+  const c = {
+    bloqueada: { t: 'La cámara está bloqueada', p: 'El navegador no deja que el programa la use. Actívala así:', i: 'lock', b: 'Ya la activé, escanear' },
+    pedir: { t: 'Falta tu permiso', p: `Para leer el código de barras el programa necesita la cámara. Cuando ${tactil ? 'el teléfono' : 'el navegador'} pregunte, toca <b>Permitir</b>.`, i: 'key', b: 'Dar permiso a la cámara' },
+    telefono: { t: `Tu ${tactil ? 'teléfono' : 'computadora'} no abrió la cámara`, p: est === 'granted' ? 'El programa ya tiene permiso, pero la cámara no respondió. Revisa esto:' : 'La cámara no respondió. Revisa esto:', i: 'gear', b: 'Probar otra vez' }
+  }[caso], pasos = camaraPasos(caso);
+  const h = hoja({ titulo: 'Escanear código', cls: 'chica', html: `<div class="pc-top"><div class="pc-ic">${ic('cam', 36)}<em>${ic(c.i, 15)}</em></div><b>${c.t}</b><p>${c.p}</p></div>
+    ${pasos.length ? `<ol class="pc-pasos">${pasos.map((x, i) => `<li><i>${i + 1}</i><span>${x}</span></li>`).join('')}</ol>` : ''}
+    <div class="pc-bt"><button class="btn pri" type="button" id="pc-ok">${ic('cam', 19)} ${c.b}</button><button class="btn otro" type="button" id="pc-foto">${ic('barcode', 19)} ${tactil ? 'Tomar' : 'Subir'} foto del código</button></div>`,
+    onClose: () => { if (per) per.onchange = null; document.removeEventListener('visibilitychange', alVolver); } });
+  const otra = () => { if (h.cerrado) return; h.cerrar(); escanearCodigo(cb, una); };
+  // Al dar el permiso en los ajustes, el escáner se abre solo
+  const alVolver = async () => { if (document.hidden || est === 'granted') return; const p = await camaraPermiso(); if (p && p.state === 'granted') otra(); };
+  if (per && est !== 'granted') per.onchange = () => { if (per.state === 'granted' && !document.hidden) otra(); };
+  document.addEventListener('visibilitychange', alVolver);
+  $('#pc-ok', h.el).onclick = async () => {
+    if (caso === 'bloqueada') { const p = await camaraPermiso(); if (p && p.state === 'denied') { toast('La cámara sigue bloqueada. Revisa los pasos.', 'error'); return; } }
+    otra();
+  };
+  $('#pc-foto', h.el).onclick = () => { h.cerrar(); escanearFoto(cb, true); };
 }
 
 // 1.9.132: algunos navegadores (el de ciertos teléfonos o el que abre la APK) no dejan usar la cámara en vivo.
@@ -8074,8 +8135,8 @@ async function leerCodigoFoto(file) {
     return r ? r.getText() : '';
   } catch (e) { return ''; } finally { URL.revokeObjectURL(url); }
 }
-function escanearFoto(cb) {
-  reportarError(new Error('Sin cámara en vivo: se usó la foto del código')); // para ver en el Panel qué navegador lo usa
+function escanearFoto(cb, elegida) { // elegida: tocó «Tomar foto del código» en la guía de permisos
+  if (!elegida) reportarError(new Error('Sin cámara en vivo: se usó la foto del código')); // para ver en el Panel qué navegador lo usa
   // Abre la cámara del teléfono directo (sin ventana en medio): se toma la foto y el producto entra al ticket
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
   inp.style.display = 'none'; document.body.appendChild(inp);
