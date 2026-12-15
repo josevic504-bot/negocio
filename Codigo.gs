@@ -386,6 +386,8 @@ function route_(req) {
   let res = rutaUsuario_(a, u, d, req);
   if (pp && res && Array.isArray(res.productos)) res = prodSoloCambios_(res, pp);
   if (['cajero', 'mesero', 'cocina'].indexOf(u.rol) >= 0) res = sinCostos_(res);
+  // Reserva de inventario: cada respuesta que la puede cambiar lleva la lista al día (sin pedirla aparte)
+  if (RSV_ACC.indexOf(a) >= 0 && res && typeof res === 'object' && !Array.isArray(res)) res._rsv = reservas_(u);
   // Al abrir: el teléfono manda la huella de sus productos en 64 grupos (pb) y solo bajan los grupos que cambiaron
   if (a === 'bootstrap' && Array.isArray(req.pb) && req.pb.length === PROD_CUBOS && res && Array.isArray(res.productos)) res = prodPorCubos_(res, req.pb);
   return res;
@@ -2750,6 +2752,12 @@ function cwVentaPatio_(u, d, venta, detalle, cfg) {
   upsert_('Ordenes', { numero: siguiente_('O'), clienteId: c ? c.id : '', cliente: c ? c.nombre : txt_(d.clienteNombre || 'Cliente de mostrador', 80), telefono: c ? c.telefono : '',
     equipo: tipo || 'Vehículo', placa: txt_(cw.placa, 80), falla: txt_(its.map(i => i.nombre).join(', '), 400), estado: 'entregado', presupuesto: venta.total, ventaId: venta.id,
     nota: 'Cobrado en Vender', lavador: lav, usuarioId: u.id, creado: ah, actualizado: ah, items: JSON.stringify(its), tipoVeh: tipo });
+}
+// Pedido que se entrega con esta venta: el que se cobra o, si se cobra su cita o su orden (carwash, salón), el de esa cita
+function pedLigado_(d) {
+  if (d.pedidoId) return rows_('Pedidos').find(x => x.id === d.pedidoId) || null;
+  const o = d.ordenId && !d.agendaId ? rows_('Ordenes').find(x => x.id === d.ordenId) : null, cid = d.agendaId || (o && o.citaId) || '';
+  return cid ? rows_('Pedidos').find(x => x.citaId === cid && !x.ventaId && ['nuevo', 'confirmado', 'listo'].indexOf(x.estado) >= 0) || null : null;
 }
 function cerrarLigados_(d, venta) {
   if (d.ordenId) { const o = rows_('Ordenes').find(x => x.id === d.ordenId); if (o && o.estado !== 'entregado') upsert_('Ordenes', { id: o.id, estado: 'entregado', ventaId: venta.id, actualizado: ahora_() });
@@ -5328,6 +5336,22 @@ function venta_(u, d, interno) {
     Object.keys(pedidoK).forEach(k => { const [id, vk] = k.split(SEPV); if (!vk) return; const p = pm[id], V = varsDe_(p), x = V && V[vk]; if (!x) return;
       const hay = r3_((Number(x.s) || 0) + (ed && !ed.listo ? dev[k] || 0 : 0)); if (hay < pedidoK[k]) throw new Error('No hay suficiente «' + p.nombre + ' (' + vk + ')» (quedan ' + hay + ')'); });
   }
+  // Reserva: lo apartado para otros pedidos confirmados no se vende. Solo el administrador puede venderlo igual (la app manda en rsvOk los productos que aceptó, o 1 = todo;
+  // una app de antes de la 1.9.146 no manda rsv y al administrador no se le frena). Lo que ya es de este pedido o de esta venta siempre pasa.
+  const rsvOk = u.rol !== 'admin' ? [] : !d.rsv || d.rsvOk === 1 ? null : Array.isArray(d.rsvOk) ? d.rsvOk.map(String) : []; // null = todo
+  if (cfg.venderSinStock !== 'si' && !off && !cta && rsvOk) {
+    const lig = pedLigado_(d), R = reservado_(lig ? lig.id : '', pm);
+    if (Object.keys(R).length) {
+      const mio = lig ? pedSuma_(pedLleva_(lig, pm)) : {};
+      Object.keys(Object.assign({}, pedido, pedidoK)).forEach(k => {
+        const [id, vk] = k.split(SEPV), p = pm[id]; if ((!R[k] && !R[id]) || rsvOk.indexOf(id) >= 0) return;
+        const V = vk ? varsDe_(p) : null, suma = ed && !ed.listo ? (vk ? dev[k] : devTot[id]) || 0 : 0;
+        const base = r3_((V && V[vk] ? Number(V[vk].s) || 0 : Number(p.stock) || 0) + suma), propio = Math.max(mio[k] || 0, (vk ? dev[k] : devTot[id]) || 0);
+        const hay = Math.max(0, r3_(base - (R[k] || 0)), Math.min(propio, base)), lleva = vk ? pedidoK[k] : pedido[id];
+        if (hay < lleva) throw new Error('Reservado: ' + noAlcanza_(p.nombre + (vk ? ' (' + vk + ')' : ''), hay, R[k] || 0) + (u.rol === 'admin' ? '.' : '. Solo el administrador puede venderlo.'));
+      });
+    }
+  }
   const metodo = METODOS.indexOf(d.metodo) >= 0 ? d.metodo : 'Efectivo';
   // Facturación SAR (solo si el negocio la activó en Ajustes)
   const sar = cfg.sarActivo === 'si' && !esRec, fd = d.fiscal || {}; // un recibo no es factura: no gasta número SAR
@@ -5604,7 +5628,7 @@ function editarVentaEn_(u, d) {
   // Datos fiscales de la factura anterior (si el cliente no cambió, se conservan)
   const fzA = parseJ_(v.fiscal, null), fd = d.fiscal || (fzA && d.clienteId === v.clienteId ? { rtn: fzA.rtn, nombre: fzA.nombre, exonerado: !!(fzA.oce || fzA.cre || fzA.sag), oce: fzA.oce, cre: fzA.cre, sag: fzA.sag } : undefined);
   const nd = { items: d.items, clienteId: d.clienteId, clienteNombre: d.clienteNombre === undefined ? v.clienteNombre : d.clienteNombre, metodo: d.metodo, descuento: d.descuento, recibido: d.recibido, nota: d.nota === undefined ? v.nota : d.nota, pedidoId: v.pedidoId,
-    fiscal: fd, servicio: v.servicio, mesa: v.mesa, cocina: v.cocina };
+    fiscal: fd, servicio: v.servicio, mesa: v.mesa, cocina: v.cocina, rsv: d.rsv, rsvOk: d.rsvOk };
   // 1) Validar todo (existencias, límite de crédito, abonos) sin escribir nada
   const pre = venta_(u, nd, { ed: ed, soloValidar: true });
   if (pre.saldo - pagado < -0.004) throw new Error('El nuevo total es menor que lo que el cliente ya abonó (' + money_(pagado, cfg) + '). Anula primero ese abono o deja un total mayor.');
@@ -6090,6 +6114,44 @@ function anularGastoEn_(u, d) {
 
 /* ===================== PEDIDOS EN LÍNEA (sistema) ===================== */
 
+/* ---- Reserva de inventario (1.9.146) ----
+ * Un pedido Confirmado o Listo que todavía no se cobra tiene sus productos reservados: siguen en la existencia, pero no están disponibles
+ * para otro pedido, para la tienda en línea ni para Vender. No se guarda en ningún lado: se calcula de los pedidos, así que se libera sola al
+ * entregar, cancelar o eliminar. No aplica en restaurante (esos pedidos pasan a Mesas) ni en la existencia de una sucursal (los pedidos son de la principal). */
+const RSV_ACC = ['bootstrap', 'pendientes', 'estadoPedido', 'editarPedido', 'editarRamo', 'eliminarPedido', 'pedidoNegocio', 'venta', 'editarVenta', 'anularVenta'];
+function reservan_(menos) {
+  if (LOC_STOCK || modOn_('mesas')) return [];
+  return rows_('Pedidos').filter(p => (p.estado === 'confirmado' || p.estado === 'listo') && !p.ventaId && p.id !== menos);
+}
+// Lo que lleva un pedido y sale del inventario: [[producto, opción, cantidad]]
+function pedLleva_(p, pm) {
+  const l = [];
+  (Array.isArray(p.items) ? p.items : parseJ_(p.items, [])).forEach(i => { const x = i && i.productoId ? pm[i.productoId] : null, n = r3_(Number(i && i.cantidad) || 0);
+    if (x && x.tipo === 'producto' && n > 0) l.push([x.id, varsDe_(x) ? varKey_(x, i.nombre) : '', n]); });
+  return l;
+}
+// Suma por producto y por opción: { id: n, id␁opción: n }
+function pedSuma_(l) { const o = {}; l.forEach(x => { o[x[0]] = r3_((o[x[0]] || 0) + x[2]); if (x[1]) { const k = x[0] + SEPV + x[1]; o[k] = r3_((o[k] || 0) + x[2]); } }); return o; }
+function reservado_(menos, pm) { const l = reservan_(menos); if (!l.length) return {}; pm = pm || porId_(rows_('Productos')); return pedSuma_([].concat.apply([], l.map(p => pedLleva_(p, pm)))); }
+// Lo que la app necesita para mostrar la reserva (el nombre del cliente solo para quien ve los pedidos)
+function reservas_(u) {
+  const l = reservan_(''); if (!l.length) return [];
+  const pm = porId_(rows_('Productos')), ver = u.rol === 'admin' || u.rol === 'cajero';
+  return l.map(p => ({ id: p.id, n: p.numero, c: ver ? p.nombre : '', e: p.estado, f: p.fecha, i: pedLleva_(p, pm) })).filter(x => x.i.length);
+}
+// Disponible de un producto (vk = opción): existencia menos lo reservado
+function dispo_(p, vk, R) {
+  const V = vk ? varsDe_(p) : null, t = r3_((Number(p.stock) || 0) - (R[p.id] || 0));
+  return Math.max(0, V && V[vk] ? Math.min(t, r3_((Number(V[vk].s) || 0) - (R[p.id + SEPV + vk] || 0))) : t);
+}
+// Mensaje para el negocio cuando no alcanza (a los clientes de la tienda no se les habla de reservas)
+function noAlcanza_(nom, hay, res) {
+  hay = Math.floor(hay);
+  if (!(res > 0)) return hay > 0 ? 'Solo quedan ' + hay + ' de «' + nom + '»' : '«' + nom + '» está agotado';
+  return hay > 0 ? 'Solo quedan ' + hay + ' disponibles de «' + nom + '»: ' + res + (res === 1 ? ' está reservada' : ' están reservadas') + ' para pedidos confirmados'
+    : 'Lo que queda de «' + nom + '» está reservado para pedidos confirmados';
+}
+
 function pedidos_(u, d) {
   req_(u, ['admin','cajero']);
   const lim = diasAtras_(45) + 'T00:00';
@@ -6142,6 +6204,15 @@ function estadoPedido_(u, d) {
   const rb = reciboDe_(p);
   if (rb && d.estado === 'cancelado') throw new Error('Ya registraste la factura de este pedido. Si el cliente no lo quiere, cuando llegue toca «Liberar» para pasarlo a tu existencia.');
   if (rb && !rb.llego && d.estado === 'listo') throw new Error('Toca «Ya llegó» cuando tengas el pedido: así queda apartado con su plazo.');
+  // Al confirmar se reserva: tiene que alcanzar con lo que no está reservado para otros (los ramos no: las flores se compran al armarlo)
+  if (['confirmado', 'listo'].indexOf(d.estado) >= 0 && ['confirmado', 'listo'].indexOf(p.estado) < 0 && !p.cotiza && !modOn_('mesas')) {
+    const cf = config_();
+    if (cf.venderSinStock !== 'si' && cf.tiendaSinStock !== 'si') {
+      const pm = porId_(rows_('Productos')), R = reservado_(p.id, pm), S = pedSuma_(pedLleva_(p, pm));
+      Object.keys(S).forEach(k => { const x = pm[k.split(SEPV)[0]], vk = k.split(SEPV)[1] || '', hay = dispo_(x, vk, R);
+        if (hay < S[k]) throw new Error('No alcanza para confirmar: el pedido lleva ' + S[k] + ' de «' + x.nombre + (vk ? ' (' + vk + ')' : '') + '». ' + noAlcanza_(x.nombre, hay, R[k] || 0) + '.'); });
+    }
+  }
   const pagado = anticipoDe_(p.id);
   if (d.estado === 'cancelado' && pagado > 0) throw new Error('Este pedido tiene un anticipo pagado de ' + money_(pagado, config_()) + '. Devuélvelo y anúlalo (en la cuenta del cliente) antes de cancelar.');
   const upd = { id: p.id, estado: d.estado, actualizado: ahora_() };
@@ -6471,18 +6542,18 @@ function pedidoNegocio_(u, d) {
   if (lista.length > 40) throw new Error('Son demasiados productos para un pedido');
   const pm = porId_(rows_('Productos')), act = girosActivos_(), fija = tiendaAsignada_(u, act);
   const sin = cfg.tiendaSinStock === 'si' || cfg.venderSinStock === 'si';
-  const items = [], suma = {}, sumaV = {};
+  const items = [], suma = {}, sumaV = {}, R = reservado_('', pm);
   lista.forEach(i => {
     const p = i && typeof i === 'object' ? pm[i.id] : null, cant = Math.floor(Number(i && i.cantidad) || 0);
     if (!p || !p.activo) throw new Error('Uno de los productos ya no está disponible. Quítalo y vuelve a guardarlo.');
     if (fija && giroDeProd_(p, act) !== fija) throw new Error('«' + p.nombre + '» es de otra tienda');
     if (cant < 1 || cant > 999) throw new Error('Cantidad no válida en «' + p.nombre + '»');
     suma[p.id] = (suma[p.id] || 0) + cant;
-    if (p.tipo === 'producto' && !sin && p.stock < suma[p.id]) throw new Error(p.stock > 0 ? 'Solo quedan ' + Math.floor(p.stock) + ' de «' + p.nombre + '»' : '«' + p.nombre + '» está agotado');
+    if (p.tipo === 'producto' && !sin && dispo_(p, '', R) < suma[p.id]) throw new Error(noAlcanza_(p.nombre, dispo_(p, '', R), R[p.id]));
     const V = varsDe_(p), vk = V ? varKey_(p, txt_(i.opcion, 160)) : '', op = vk || txt_(i.opcion, 160);
     if (V && !vk) throw new Error('Elige ' + opsDe_(p).map(o => o.n.toLowerCase()).join(' y ') + ' de «' + p.nombre + '»');
-    if (vk) { const kk = p.id + SEPV + vk; sumaV[kk] = (sumaV[kk] || 0) + cant; const hay = Math.floor(Number(V[vk] && V[vk].s) || 0);
-      if (p.tipo === 'producto' && !sin && hay < sumaV[kk]) throw new Error(hay > 0 ? 'Solo quedan ' + hay + ' de «' + p.nombre + ' (' + vk + ')»' : '«' + p.nombre + ' (' + vk + ')» está agotado'); }
+    if (vk) { const kk = p.id + SEPV + vk; sumaV[kk] = (sumaV[kk] || 0) + cant; const hay = Math.floor(dispo_(p, vk, R));
+      if (p.tipo === 'producto' && !sin && hay < sumaV[kk]) throw new Error(noAlcanza_(p.nombre + ' (' + vk + ')', hay, R[kk])); }
     const nom = op ? txt_(p.nombre + ' (' + op + ')', 240) : p.nombre, pu = precioVar_(p, vk);
     const ya = items.find(x => x.productoId === p.id && x.nombre === nom);
     if (ya) { ya.cantidad += cant; ya.total = r2_(ya.cantidad * ya.precio); }
@@ -6615,7 +6686,7 @@ function editarPedido_(u, d) {
   const antes = parseJ_(p.items, []), cambios = Array.isArray(d.cantidades) ? d.cantidades : [];
   if (cambios.length !== antes.length) throw new Error('El pedido cambió mientras lo editabas. Ábrelo de nuevo.');
   const cfg = config_(), pm = porId_(rows_('Productos')), sin = cfg.tiendaSinStock === 'si' || cfg.venderSinStock === 'si';
-  const items = [], lineas = [], suma = {}, sumaV = {}, quitadas = [];
+  const items = [], lineas = [], suma = {}, sumaV = {}, quitadas = [], R = reservado_(p.id, pm); // lo reservado para otros pedidos
   antes.forEach((it, i) => {
     const n = Math.floor(Number(cambios[i]) || 0);
     if (n < 0 || n > 999) throw new Error('Cantidad no válida en «' + it.nombre + '»');
@@ -6624,11 +6695,11 @@ function editarPedido_(u, d) {
     const pr = it.productoId ? pm[it.productoId] : null;
     if (pr) {
       suma[pr.id] = (suma[pr.id] || 0) + n;
-      if (n > it.cantidad && pr.tipo === 'producto' && !sin && pr.stock < suma[pr.id]) throw new Error(pr.stock > 0 ? 'Solo quedan ' + Math.floor(pr.stock) + ' de «' + pr.nombre + '»' : '«' + pr.nombre + '» está agotado');
+      if (n > it.cantidad && pr.tipo === 'producto' && !sin && dispo_(pr, '', R) < suma[pr.id]) throw new Error(noAlcanza_(pr.nombre, dispo_(pr, '', R), R[pr.id]));
       // Existencia por opción (tono, talla…), igual que al pedir: la opción viene en el nombre «Producto (Talla: L, Color: Blanco)»
       const V = varsDe_(pr), vk = V ? varKey_(pr, it.nombre) : '';
-      if (vk) { const kk = pr.id + SEPV + vk; sumaV[kk] = (sumaV[kk] || 0) + n; const hay = Math.floor(Number(V[vk] && V[vk].s) || 0);
-        if (n > it.cantidad && pr.tipo === 'producto' && !sin && hay < sumaV[kk]) throw new Error(hay > 0 ? 'Solo quedan ' + hay + ' de «' + pr.nombre + ' (' + vk + ')»' : '«' + pr.nombre + ' (' + vk + ')» está agotado'); }
+      if (vk) { const kk = pr.id + SEPV + vk; sumaV[kk] = (sumaV[kk] || 0) + n; const hay = Math.floor(dispo_(pr, vk, R));
+        if (n > it.cantidad && pr.tipo === 'producto' && !sin && hay < sumaV[kk]) throw new Error(noAlcanza_(pr.nombre + ' (' + vk + ')', hay, R[kk])); }
     }
     items.push(Object.assign({}, it, { cantidad: n, total: r2_(n * it.precio) }));
   });
@@ -7677,6 +7748,7 @@ function tiendaNeg_(d) {
 
 function tiendaInfo_(d) {
   const cfg = tiendaNeg_(d);
+  const RSV = reservado_(); // lo reservado para pedidos confirmados no se ofrece
   const ver = cfg.tiendaMostrarStock === 'si', sin = cfg.tiendaSinStock === 'si', nuevoDesde = diasAtras_(15);
   // Varias tiendas: la página muestra solo las tiendas encendidas en «Mi tienda en línea» (con una sola, abre directo en ella)
   const todosG = girosActivos_(cfg), activos = girosLinea_(cfg), catOn = activos.some(g => modEnGiro_('catalogo', g, cfg));
@@ -7703,14 +7775,14 @@ function tiendaInfo_(d) {
       if (p.foto2) o.foto2 = p.foto2; if (p.sub) o.sub = p.sub; if (p.lema) o.lema = p.lema; if (p.puntos) o.puntos = p.puntos; if (p.codigo && catOn && !/^EJ\d/.test(p.codigo) && !esCodAuto_(p.codigo)) o.codigo = p.codigo; // el comprador solo ve el código que el negocio escribió, no el automático
       if (p.precioEsp > 0 && p.minEsp > 1) { o.precioEsp = p.precioEsp; o.minEsp = p.minEsp; }
       const V = varsDe_(p);
-      if (V) { o.vars = {}; Object.keys(V).forEach(k => { const x = {}; if (Number(V[k].p) > 0) x.p = r2_(V[k].p); if (p.tipo === 'producto' && !sin) x.n = Math.max(0, Math.floor(Number(V[k].s) || 0)); o.vars[k] = x; }); }
+      if (V) { o.vars = {}; Object.keys(V).forEach(k => { const x = {}; if (Number(V[k].p) > 0) x.p = r2_(V[k].p); if (p.tipo === 'producto' && !sin) x.n = Math.floor(dispo_(p, k, RSV)); o.vars[k] = x; }); }
       if (String(p.creado).slice(0, 10) >= nuevoDesde) o.nuevo = true;
       if (p.tipo === 'servicio') { o.serv = 1; if (p.dura) o.dura = duraCita_(p.dura); }
       if (Number(p.rinde) > 0) o.rinde = Number(p.rinde);
       if (p.parte) o.parte = p.parte; if (p.alterno) o.alterno = p.alterno; if (p.marcaRep) o.marcaRep = p.marcaRep;
       if (p.compat) { const cp = parseJ_(p.compat, null); if (cp && Array.isArray(cp.v)) o.compat = cp; }
       if (p.caduca && activos.indexOf('vitaminas') >= 0 && p.caduca >= hoy_()) o.vence = String(p.caduca).slice(0, 7);
-      if (p.tipo === 'producto') { o.agotado = !sin && p.stock <= 0; if (ver) o.stock = Math.max(0, p.stock); else if (!sin) o.max = Math.max(0, Math.floor(p.stock)); }
+      if (p.tipo === 'producto') { const hay = dispo_(p, '', RSV); o.agotado = !sin && hay <= 0; if (ver) o.stock = hay; else if (!sin) o.max = Math.floor(hay); }
       return o;
     }).sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nombre.localeCompare(b.nombre)),
     hoy: hoy_()
@@ -7902,8 +7974,9 @@ function pedidoClienteEditar_(d) {
     const cuenta = (l, f) => l.reduce((a, x) => a + (f(x) ? x.cantidad : 0), 0), mismo = x => x.productoId === pr.id;
     const ahora = cuenta(items, mismo);
     if (pr.tipo === 'producto' && !sin) {
-      if (ahora > cuenta(antes, mismo) && pr.stock < ahora) throw new Error(pr.stock > 0 ? 'Solo quedan ' + Math.floor(pr.stock) + ' de «' + pr.nombre + '»' : '«' + pr.nombre + '» se agotó');
-      if (vk) { const igual = x => mismo(x) && varKey_(pr, x.nombre) === vk, hay = Math.floor(Number(V[vk] && V[vk].s) || 0), va = cuenta(items, igual);
+      const R = reservado_(p.id, pm), libre = Math.floor(dispo_(pr, '', R));
+      if (ahora > cuenta(antes, mismo) && libre < ahora) throw new Error(libre > 0 ? 'Solo quedan ' + libre + ' de «' + pr.nombre + '»' : '«' + pr.nombre + '» se agotó');
+      if (vk) { const igual = x => mismo(x) && varKey_(pr, x.nombre) === vk, hay = Math.floor(dispo_(pr, vk, R)), va = cuenta(items, igual);
         if (va > cuenta(antes, igual) && hay < va) throw new Error(hay > 0 ? 'Solo quedan ' + hay + ' de «' + pr.nombre + ' (' + vk + ')»' : '«' + pr.nombre + ' (' + vk + ')» se agotó'); }
     }
     detalle = (nom === it.nombre ? '' : it.nombre + ' → ') + nom + ' × ' + cant + (cant !== it.cantidad && nom === it.nombre ? ' (eran ' + it.cantidad + ')' : '');
@@ -8018,7 +8091,7 @@ function pedir_(d) {
   if (ramo && !(presupuesto > 0)) throw new Error('Escribe tu presupuesto');
   const sin = ramo || cfg.tiendaSinStock === 'si' || cfg.venderSinStock === 'si';
   const lista = personal ? [] : Array.isArray(d.items) ? d.items.slice(0, 40) : [];
-  const items = [], suma = {}, sumaV = {};
+  const items = [], suma = {}, sumaV = {}, R = sin ? {} : reservado_('', pm);
   const conCompras = linP.indexOf('compras') >= 0 && Number(cfg.comprasCambio) > 0;
   let anticipo = 0, fotos = 0;
   lista.forEach(i => {
@@ -8041,11 +8114,11 @@ function pedir_(d) {
     if (d.ramo && RAMO_CATS.indexOf(String(p.categoria).toLowerCase()) < 0) throw new Error('«' + p.nombre + '» no se puede elegir para armar un ramo');
     if (cant < 1 || cant > 999) throw new Error('Cantidad no válida en «' + p.nombre + '»');
     suma[p.id] = (suma[p.id] || 0) + cant;
-    if (p.tipo === 'producto' && !sin && p.stock < suma[p.id]) throw new Error(p.stock > 0 ? 'Solo quedan ' + Math.floor(p.stock) + ' de «' + p.nombre + '»' : '«' + p.nombre + '» se agotó');
+    if (p.tipo === 'producto' && !sin && dispo_(p, '', R) < suma[p.id]) { const q = Math.floor(dispo_(p, '', R)); throw new Error(q > 0 ? 'Solo quedan ' + q + ' de «' + p.nombre + '»' : '«' + p.nombre + '» se agotó'); }
     const op = txt_(i.opcion, 160), nom = op ? txt_(p.nombre + ' (' + op + ')', 240) : p.nombre;
     const V = varsDe_(p), vk = V ? varKey_(p, op) : '';
     if (V && !vk && !d.ramo) throw new Error('Elige ' + opsDe_(p).map(o => o.n.toLowerCase()).join(' y ') + ' de «' + p.nombre + '»');
-    if (vk) { const kk = p.id + SEPV + vk; sumaV[kk] = (sumaV[kk] || 0) + cant; const hay = Math.floor(Number(V[vk] && V[vk].s) || 0);
+    if (vk) { const kk = p.id + SEPV + vk; sumaV[kk] = (sumaV[kk] || 0) + cant; const hay = Math.floor(dispo_(p, vk, R));
       if (p.tipo === 'producto' && !sin && hay < sumaV[kk]) throw new Error(hay > 0 ? 'Solo quedan ' + hay + ' de «' + p.nombre + ' (' + vk + ')»' : '«' + p.nombre + ' (' + vk + ')» se agotó'); }
     const pu = precioVar_(p, vk);
     if (giroDeProd_(p, girosActivos_(cfg)) === 'recargas' && !/ID de jugador:\s*\S/i.test(op)) throw new Error('Escribe tu ID de jugador para «' + p.nombre + '»');
@@ -8975,7 +9048,7 @@ function trasladoCrear_(u, d) {
   if (!/^S/.test(dest) || sucursalesCfg_().map(x => x.id).indexOf(dest) < 0) throw new Error('Elige la sucursal');
   const its = Array.isArray(d.items) ? d.items : [];
   if (!its.length) throw new Error('Agrega los productos que vas a enviar');
-  const pm = porId_(conLocal_('', () => rows_('Productos'))), cambios = {}, items = [], pide = {};
+  const pm = porId_(conLocal_('', () => rows_('Productos'))), cambios = {}, items = [], pide = {}, pideT = {}, R = conLocal_('', () => reservado_('', pm));
   its.forEach(i => {
     const p = pm[i && i.productoId];
     if (!p || !p.activo) throw new Error('Uno de los productos ya no existe');
@@ -8983,9 +9056,9 @@ function trasladoCrear_(u, d) {
     const n = r3_(i.cantidad); if (!(n > 0)) throw new Error('Escribe la cantidad de «' + p.nombre + '»');
     const V = varsDe_(p), vk = V ? varKey_(p, i.variante) : '';
     if (V && !vk) throw new Error('Elige la opción de «' + p.nombre + '»');
-    const k = p.id + (vk ? SEPV + vk : ''), hay = vk ? Number(V[vk].s) || 0 : Number(p.stock) || 0;
-    pide[k] = r3_((pide[k] || 0) + n);
-    if (pide[k] > hay + 0.0005) throw new Error('No hay suficiente «' + p.nombre + (vk ? ' · ' + vk : '') + '» en la principal (hay ' + hay + ')');
+    const k = p.id + (vk ? SEPV + vk : ''), hay = dispo_(p, vk, R), res = R[k] || R[p.id] || 0;
+    pide[k] = r3_((pide[k] || 0) + n); pideT[p.id] = r3_((pideT[p.id] || 0) + n);
+    if (pide[k] > hay + 0.0005 || (vk && res && pideT[p.id] > dispo_(p, '', R) + 0.0005)) throw new Error('No hay suficiente «' + p.nombre + (vk ? ' · ' + vk : '') + '» en la principal (hay ' + hay + (res ? ' disponibles; ' + res + ' reservadas para pedidos' : '') + ')');
     const precio = i.precio !== undefined && i.precio !== '' && esNum_(i.precio) ? Math.max(0, r2_(i.precio)) : r2_(Number(p.costo) || 0);
     cambios[k] = r3_((cambios[k] || 0) - n);
     items.push({ productoId: p.id, variante: vk, nombre: p.nombre, cantidad: n, precio: precio, recibido: 0 });
