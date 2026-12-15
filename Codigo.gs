@@ -50,7 +50,7 @@ const SCHEMA_M = {
   // Mensajes de Vic a los negocios (aviso al teléfono y/o banner en la app). destinos y vistos: ids de negocio separados por coma
   Anuncios:    ['id','fecha','titulo','texto','filtro','destinos','canales','vence','vistos','creado','mostrados'],
   // Gastos del negocio de Vic (publicidad y otros). Solo los ve el Panel.
-  GastosPanel: ['id','fecha','tipo','plataforma','nombre','desde','hasta','moneda','montoOrig','tasa','monto','nota','anulado','creado','vendedor'],
+  GastosPanel: ['id','fecha','tipo','plataforma','nombre','desde','hasta','moneda','montoOrig','tasa','monto','nota','anulado','creado','vendedor','cat','origen'],
   // Contratos de licencia: Vic los crea desde el Panel y el dueño los firma desde su celular (la firma es una imagen pequeña)
   Contratos:   ['id','negocioId','fecha','titulo','texto','monto','desde','hasta','estado','firma','firmadoEl','firmadoPor','huella','pdfId','creado'],
   // Contador de visitas a las páginas (catálogo, Negocio VM, Salón VM, Eventos VM). Sin datos personales: vid es un número al azar del navegador.
@@ -3272,6 +3272,7 @@ function rutaPanel_(a, d) {
     case 'panelGastos':            return panelGastos_();
     case 'panelGastoGuardar':      return panelGastoGuardar_(d);
     case 'panelGastoAnular':       return panelGastoAnular_(d);
+    case 'panelCuentaAjustar':     return panelCuentaAjustar_(d);
     case 'panelTasa':              return { tasa: tasaDolar_(d && d.forzar) };
     case 'panelLlego':             return panelLlego_(d);
     case 'panelVisitas':           return panelVisitas_(d);
@@ -3620,7 +3621,7 @@ function panelResumen_() {
   });
   lics.forEach(x => { x.sop = sopDe[x.id] || null; });
   const n = k => lics.filter(x => x.estado === k).length;
-  const gastos = mRows_('GastosPanel').filter(g => !esSi_(g.anulado)), gastosMes = r2_(gastos.filter(g => fecha10_(g.fecha).slice(0, 7) === mes).reduce((a, g) => a + (Number(g.monto) || 0), 0));
+  const gastos = mRows_('GastosPanel').filter(g => !esSi_(g.anulado) && esGastoNeg_(g)), gastosMes = r2_(gastos.filter(g => fecha10_(g.fecha).slice(0, 7) === mes).reduce((a, g) => a + (Number(g.monto) || 0), 0));
   const ingresosMes = r2_(pagos.reduce((a, p) => a + (Number(p.monto) || 0), 0));
   const rc = resumenCampanas_();
   const orden = { dia3: 0, vence: 1, inactivo: 2, vencida: 3 };
@@ -9751,6 +9752,9 @@ function fecha10_(v) {
   if (/^\d{5}(\.\d+)?$/.test(t)) return Utilities.formatDate(new Date(Math.round((Number(t) - 25569) * 86400000)), 'UTC', 'yyyy-MM-dd');
   return '';
 }
+// Gastos del Panel por clase: publicidad y otro = del negocio; personal = dinero del negocio que Vic usó para él; entrada = dinero que entró y no es pago de licencia
+const tipoGP_ = g => { const t = String(g.tipo || '').trim().toLowerCase(); return ['publicidad', 'personal', 'entrada'].indexOf(t) >= 0 ? t : 'otro'; };
+const esGastoNeg_ = g => tipoGP_(g) === 'publicidad' || tipoGP_(g) === 'otro';
 const esPub_ = g => String(g.tipo || '').trim().toLowerCase() === 'publicidad';
 // Vendedores a los que se aplica una publicidad (códigos v-… separados por coma); su costo se reparte entre ellos
 const vendsDe_ = g => String(g.vendedor || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -10202,34 +10206,50 @@ function resumenCampanas_() {
   });
   return { lista: lista, invertido: r2_(invertido), recuperado: r2_(recuperado), conversion: Math.round(conv * 100), ticket: ticket };
 }
+// Cuenta del negocio: lo que entró (pagos de licencias y otras entradas) menos lo que salió de ella, más el ajuste con el saldo real
+function cuentaNeg_() {
+  let aj = {}; try { aj = JSON.parse(PropertiesService.getScriptProperties().getProperty('CUENTA_NEG') || '{}'); } catch (e) {}
+  const neg = {}; mRows_('Licencias').forEach(l => { neg[l.id] = l.negocio; });
+  const movs = mRows_('PagosLic').filter(p => Number(p.monto) > 0).map(p => ({ id: p.id, f: fecha10_(p.fecha), t: 'pago', n: neg[p.negocioId] || 'Cliente', c: p.concepto || 'Pago', m: r2_(Number(p.monto)), x: p.metodo || '' }))
+    .concat(mRows_('GastosPanel').filter(g => !esSi_(g.anulado)).map(g => ({ id: g.id, f: fecha10_(g.fecha), t: tipoGP_(g), n: g.nombre, c: g.cat || '', m: r2_(Number(g.monto) || 0), x: g.nota || '', b: g.origen === 'bolsillo' ? 1 : 0, p: g.plataforma || '' })))
+    .sort((a, b) => a.f < b.f ? 1 : a.f > b.f ? -1 : 0);
+  const calc = r2_(movs.reduce((a, x) => a + (x.t === 'pago' || x.t === 'entrada' ? x.m : x.b ? 0 : -x.m), 0));
+  return { movs: movs, calc: calc, saldo: r2_(calc + (Number(aj.dif) || 0)), ajustado: aj.f || '' };
+}
+function panelCuentaAjustar_(d) {
+  if (d.saldo === '' || d.saldo === undefined || !isFinite(Number(d.saldo))) throw new Error('Escribe cuánto tienes en la cuenta');
+  PropertiesService.getScriptProperties().setProperty('CUENTA_NEG', JSON.stringify({ dif: r2_(Number(d.saldo) - cuentaNeg_().calc), f: hoy_() }));
+  return panelGastos_();
+}
 function panelGastos_() {
   const rc = resumenCampanas_(), mes = hoy_().slice(0, 7);
   const otros = mRows_('GastosPanel').filter(g => !esPub_(g) && !esSi_(g.anulado)).sort((a, b) => a.fecha < b.fecha ? 1 : -1)
-    .map(g => ({ id: g.id, fecha: g.fecha, nombre: g.nombre, nota: g.nota, moneda: g.moneda, montoOrig: Number(g.montoOrig) || 0, tasa: Number(g.tasa) || 0, monto: Number(g.monto) || 0 }));
-  const todos = mRows_('GastosPanel').filter(g => !esSi_(g.anulado));
+    .map(g => ({ id: g.id, fecha: fecha10_(g.fecha), tipo: tipoGP_(g), cat: g.cat || '', origen: g.origen || '', nombre: g.nombre, nota: g.nota, moneda: g.moneda, montoOrig: Number(g.montoOrig) || 0, tasa: Number(g.tasa) || 0, monto: Number(g.monto) || 0 }));
+  const todos = mRows_('GastosPanel').filter(g => !esSi_(g.anulado) && esGastoNeg_(g));
   const porMes = {}; todos.forEach(g => { const m = fecha10_(g.fecha).slice(0, 7); porMes[m] = r2_((porMes[m] || 0) + (Number(g.monto) || 0)); });
-  return { campanas: rc.lista.map(c => ({ id: c.id, fecha: c.fecha, plataforma: c.plataforma, nombre: c.nombre, desde: c.desde, hasta: c.hasta, nota: c.nota, moneda: c.moneda,
+  return { cuenta: cuentaNeg_(), campanas: rc.lista.map(c => ({ origen: c.origen || '', id: c.id, fecha: c.fecha, plataforma: c.plataforma, nombre: c.nombre, desde: c.desde, hasta: c.hasta, nota: c.nota, moneda: c.moneda,
       montoOrig: Number(c.montoOrig) || 0, tasa: Number(c.tasa) || 0, monto: c.monto, registros: c.registros, activaron: c.activaron, pagado: c.pagado, recuperacion: c.recuperacion,
       costoRegistro: c.costoRegistro, enPrueba: c.enPrueba, posible: c.posible, clientes: c.clientes, enCurso: c.enCurso, vendedores: vendsDe_(c),
       productos: c.productos, vendieron: c.vendieron, costoVendio: c.costoVendio, sinDatos: c.sinDatos })),
     vendLista: vendedores_().map(v => ({ codigo: v.codigo, nombre: v.nombre })), otros: otros, invertido: rc.invertido, recuperado: rc.recuperado, conversion: rc.conversion, ticket: rc.ticket, gastosMes: porMes[mes] || 0, porMes: porMes, tasa: tasaDolar_(), version: VERSION };
 }
 function panelGastoGuardar_(d) {
-  const tipo = d.tipo === 'publicidad' ? 'publicidad' : 'otro';
+  const tipo = tipoGP_(d);
   const moneda = d.moneda === 'USD' ? 'USD' : 'HNL';
   const orig = r2_(Number(d.montoOrig) || 0);
   if (!(orig > 0)) throw new Error('Escribe el monto');
   const tasa = moneda === 'USD' ? Number(d.tasa) || tasaDolar_() : 1;
   if (moneda === 'USD' && !(tasa > 0)) throw new Error('Escribe el cambio del dólar');
   const nombre = txt_(d.nombre, 60);
-  if (!nombre) throw new Error(tipo === 'publicidad' ? 'Ponle un nombre a la publicidad' : 'Escribe en qué fue el gasto');
+  if (!nombre) throw new Error(tipo === 'publicidad' ? 'Ponle un nombre a la publicidad' : tipo === 'entrada' ? 'Escribe de dónde entró' : 'Escribe en qué fue el gasto');
   const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(d.fecha || '')) ? d.fecha : hoy_();
   const desde = tipo === 'publicidad' ? (/^\d{4}-\d{2}-\d{2}$/.test(String(d.desde || '')) ? d.desde : fecha) : '';
   const hasta = tipo === 'publicidad' && /^\d{4}-\d{2}-\d{2}$/.test(String(d.hasta || '')) ? d.hasta : '';
   if (hasta && hasta < desde) throw new Error('La fecha final no puede ser antes del inicio');
   const vcod = vendedores_().map(v => v.codigo), vend = tipo === 'publicidad' ? [...new Set([].concat(d.vendedores || []).map(String))].filter(c => vcod.indexOf(c) >= 0).join(',') : '';
   const rec = { id: d.id || mId_('P'), fecha: fecha, tipo: tipo, vendedor: vend, plataforma: tipo === 'publicidad' ? txt_(d.plataforma, 30) || 'Otra' : '', nombre: nombre, desde: desde, hasta: hasta,
-    moneda: moneda, montoOrig: orig, tasa: Math.round(tasa * 10000) / 10000, monto: r2_(orig * tasa), nota: txt_(d.nota, 120), anulado: '', creado: ahora_().replace('T', ' ') };
+    moneda: moneda, montoOrig: orig, tasa: Math.round(tasa * 10000) / 10000, monto: r2_(orig * tasa), nota: txt_(d.nota, 120), anulado: '', creado: ahora_().replace('T', ' '),
+    cat: tipo === 'publicidad' ? '' : txt_(d.cat, 30), origen: (tipo === 'publicidad' || tipo === 'otro') && d.origen === 'bolsillo' ? 'bolsillo' : '' };
   const prev = d.id ? mRows_('GastosPanel').find(g => g.id === d.id) : null;
   if (prev) { delete rec.creado; mSet_('GastosPanel', prev, rec); } else mAppend_('GastosPanel', rec);
   return panelGastos_();

@@ -73,6 +73,14 @@ html.en-play .compra{display:none!important}
 .pn-h a{color:var(--pri);text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;cursor:pointer}.pn-ord{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}#pn-cuenta{white-space:nowrap}.pn-chip{border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:12px!important;background:var(--card)}.pn-dir{font:inherit;text-transform:none;letter-spacing:0;font-size:12px;font-weight:600;color:var(--pri);background:color-mix(in srgb,var(--pri) 10%,transparent);border:1px solid color-mix(in srgb,var(--pri) 35%,transparent);border-radius:20px;padding:3px 10px;cursor:pointer;white-space:nowrap}
 .pn-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;background:linear-gradient(135deg,var(--h1),var(--h2));color:#fff;border-radius:20px;padding:16px;margin-top:4px;box-shadow:var(--sh)}
 .pn-hero small{display:block;opacity:.85;font-size:12.5px}.pn-hero b{display:block;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.pn-hero i{font-style:normal;font-size:12px;opacity:.85}
+.pg-hero{align-items:center}.pg-hero small{display:flex;align-items:center;gap:6px}.pg-hero .pn-hero-r{flex:none}.pg-hero .pn-hero-r i{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600;opacity:1}
+.pg-mes{display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px}.pg-mes b{font-size:16px}.pg-mes .ib{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt,inherit);display:grid;place-items:center}.pg-mes .ib:disabled{opacity:.35}
+.pg-res{padding:4px 14px 8px}.pg-l{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:none;border:0;font:inherit;color:inherit;text-align:left;padding:10px 0;font-size:14.5px}.pg-l.ok b{color:var(--ok)}.pg-l.per b{color:#8a4be0}.pg-l.pg-tt{border-top:1px solid var(--line);font-weight:700;font-size:15.5px}.pg-res>small{display:block;color:var(--mut);font-size:12px;line-height:1.45;padding:2px 0 4px}
+:root.dark .pg-l.per b{color:#b892ff}
+.pg-bt{display:grid;grid-template-columns:1.6fr 1fr;gap:9px;margin:12px 0}.pg-bt .btn{width:100%;margin:0}
+.pg-seg{display:flex;margin-bottom:12px}.pg-seg button{flex:1 1 auto;min-width:0;padding-left:2px;padding-right:2px;font-size:13px}
+.pg-bar{padding:12px 14px;margin-bottom:10px}.pg-bar>b{display:block;font-size:14px;margin-bottom:4px}.pg-bar>small{color:var(--mut);font-size:12px}.pg-bar>div{display:grid;grid-template-columns:118px 1fr auto;gap:9px;align-items:center;font-size:13px;padding:5px 0}.pg-bar i{height:9px;border-radius:6px;background:var(--line);overflow:hidden;display:block}.pg-bar em{display:block;height:100%;border-radius:6px}
+.pg-tipo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}.pg-tipo button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 4px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:inherit;font:600 13.5px var(--font)}.pg-tipo button.on{border-color:var(--pri);color:var(--pri);background:var(--pri2)}
 .pn-hero-r{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:14px;padding:8px 12px;text-align:right;font:inherit;cursor:pointer}.pn-hero-r b{font-size:18px}
 .pn-g2{display:grid;grid-template-columns:1fr 1fr;gap:9px}@media(min-width:760px){.pn-g2{grid-template-columns:repeat(4,1fr)}}
 .pn-k{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 13px;text-align:left;font:inherit;color:inherit;box-shadow:var(--sh)}button.pn-k{cursor:pointer}
@@ -4380,7 +4388,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 37; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 38; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4805,9 +4813,9 @@ function pnMarketing(d) {
     <div class="pn-h">Visitas <a data-a="panelVisitas">Ver detalle</a></div>
     <div class="pn-g2"><button class="pn-k" data-a="panelVisitas"><small>Hoy</small><b>${v.hoy || 0}</b><i>7 días: ${v.semana || 0}</i></button><button class="pn-k" data-a="panelVisitas"><small>Personas distintas</small><b>${v.unicos || 0}</b><i>en 7 días</i></button></div>
     ${ori.length ? `<button class="pn-card pn-ori" data-a="panelVisitas">${ori.map((o, i) => `<div><em>${esc(visOri(o.k)[0])}</em><span style="width:${Math.max(8, Math.round(o.n * 110 / mo))}px;opacity:${1 - i * .2}"></span><b>${o.n}</b></div>`).join('')}</button>` : ''}
-    <div class="pn-h">Publicidad <a data-a="panelGastosLista">+ Registrar</a></div>
-    ${k.invertidoPub ? `<button class="pn-card pn-pub" data-a="panelGastosLista"><div class="row sp"><b>Recuperado ${money(k.recuperadoPub)} de ${money(k.invertidoPub)}</b><b style="color:${pct >= 100 ? 'var(--ok)' : 'var(--warn)'}">${pct}%</b></div><div class="pn-prog"><span style="width:${Math.min(100, pct)}%;background:${pct >= 100 ? 'var(--ok)' : 'var(--warn)'}"></span></div><small>Toca para ver cada publicidad y lo que dejó</small></button>`
-      : `<button class="pn-card pn-vacio" data-a="panelGastosLista" style="width:100%">${ic('sparkle', 18)} Registra lo que inviertes en publicidad y mira cuánto recuperas</button>`}
+    <div class="pn-h">Publicidad <a data-a="panelGastosLista" data-k="pub">+ Registrar</a></div>
+    ${k.invertidoPub ? `<button class="pn-card pn-pub" data-a="panelGastosLista" data-k="pub"><div class="row sp"><b>Recuperado ${money(k.recuperadoPub)} de ${money(k.invertidoPub)}</b><b style="color:${pct >= 100 ? 'var(--ok)' : 'var(--warn)'}">${pct}%</b></div><div class="pn-prog"><span style="width:${Math.min(100, pct)}%;background:${pct >= 100 ? 'var(--ok)' : 'var(--warn)'}"></span></div><small>Toca para ver cada publicidad y lo que dejó</small></button>`
+      : `<button class="pn-card pn-vacio" data-a="panelGastosLista" data-k="pub" style="width:100%">${ic('sparkle', 18)} Registra lo que inviertes en publicidad y mira cuánto recuperas</button>`}
     <div class="pn-h">Ajustes de cobro y contacto</div>
     <div class="pn-card">
       ${pnFila('panelDatosPago', 'bank', 'var(--pri2)', 'Tus datos para que te paguen', d.datosPagoLic ? esc(d.datosPagoLic) : '<span style="color:var(--warn)">Escríbelos: los clientes los ven al pagar</span>')}
@@ -5733,12 +5741,24 @@ ACC.visFiltroOri = el => { P.visOri = el.dataset.o || ''; visCada(); };
 ACC.panelCopiarLink = async el => { const u = el.dataset.u; try { await navigator.clipboard.writeText(u); toast('Enlace copiado: ' + u.replace(/^https:\/\//, ''), 'ok'); } catch (e) { pedirTexto('Enlace', { valor: u }); } };
 /* ===== Gastos y publicidad (solo Panel) ===== */
 const PLATAFORMAS = ['TikTok', 'Facebook / Instagram', 'Google', 'WhatsApp', 'Volantes / impreso', 'Otra'];
-ACC.panelGastosLista = async () => {
-  panelCab('Gastos y publicidad', true);
+const CAT_NEG = ['Inteligencia artificial', 'Internet y dominio', 'Vendedores', 'Equipo', 'Otro'], CAT_PER = ['Comida', 'Casa', 'Transporte', 'Familia', 'Otro'];
+const CAT_IC = { 'Inteligencia artificial': 'sparkle', 'Internet y dominio': 'globe', Vendedores: 'userplus', Equipo: 'box', Comida: 'cart', Casa: 'home', Transporte: 'car', Familia: 'users', Publicidad: 'trend' };
+const GT = { neg: 'Negocio', per: 'Personal', pub: 'Publicidad', ent: 'Entró' };
+ACC.panelGastosLista = async el => {
+  if (el && el.dataset) P.gt = el.dataset.k || 'neg'; // desde Marketing abre en Publicidad
+  panelCab('Gastos', true);
   $('#main').innerHTML = '<div class="empty">Cargando…</div>';
-  const g = await api('panelGastos', {}); P.g = g;
+  P.g = await api('panelGastos', {}); P.gm = P.gm || hoy().slice(0, 7); P.gt = P.gt || 'neg';
+  if (!P.g.cuenta) { $('#main').innerHTML = `<div class="aviso info">${ic('info', 20)}<div><b>El servidor se está actualizando</b><small>Vuelve a entrar en unos 5 minutos.</small></div></div>`; return; }
+  pgPinta();
+};
+ACC.pgTab = el => { P.gt = el.dataset.k; pgPinta(); };
+ACC.pgMes = el => { const [a, m] = P.gm.split('-').map(Number), d = new Date(a, m - 1 + Number(el.dataset.d), 1); P.gm = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); pgPinta(); };
+function pgPinta() {
+  const g = P.g, c = g.cuenta, mes = P.gm, de = c.movs.filter(x => x.f.slice(0, 7) === mes), sum = l => r2(l.reduce((a, x) => a + x.m, 0)), t = P.gt;
+  const L = { ent: de.filter(x => x.t === 'pago' || x.t === 'entrada'), neg: de.filter(x => x.t === 'publicidad' || x.t === 'otro'), per: de.filter(x => x.t === 'personal') };
+  const E = sum(L.ent), N = sum(L.neg), Pe = sum(L.per), gan = r2(E - N), q = r2(gan - Pe), bol = sum(L.neg.filter(x => x.b));
   const avSrv = avisoServidor(g.version, 'Por eso la publicidad no aparece en la lista aunque sí se suma en los gastos del mes.');
-  const mesT = esc(fMes(hoy().slice(0, 7)).split(' ')[0]);
   const monTxt = x => x.moneda === 'USD' ? `US$ ${fmtN(x.montoOrig)} × L ${fmtN(x.tasa, 2)} = <b style="display:inline">${money(x.monto)}</b>` : `<b style="display:inline">${money(x.monto)}</b>`;
   const camp = c => {
     const est = c.monto && c.pagado >= c.monto ? ['b-ok', 'Recuperada'] : c.enCurso ? ['b-warn', 'En curso'] : ['b-mut', 'Terminada'];
@@ -5750,11 +5770,31 @@ ACC.panelGastosLista = async () => {
       ${c.enPrueba ? `<div class="cc-a w"><span style="color:var(--warn)">${ic('clock', 20)}</span><div class="tx"><b>Posible recuperación: ${money(c.posible)}</b><small>${c.enPrueba} en prueba · estimado con tu conversión (${g.conversion} %) y pago promedio (${money(g.ticket)})</small></div></div>` : ''}
       ${c.clientes.length ? `<div style="margin:10px 0 0 54px;font-size:12px;color:var(--mut);line-height:1.5">Llegaron: ${c.clientes.map(x => esc(x.negocio) + (x.pagado > 0 ? ' ✓' : x.estado === 'eliminada' ? ' (eliminado)' : '')).join(' · ')}</div>` : ''}</div>`;
   };
-  $('#main').innerHTML = avSrv + `<div class="kpis k4"><div class="kpi" style="--k:var(--bad)"><small>Gastos de ${mesT}</small><b class="n">${money(g.gastosMes)}</b></div><div class="kpi" style="--k:#00b56e"><small>Recuperado con publicidad</small><b class="n">${money(g.recuperado)}</b><i>de ${money(g.invertido)} invertidos${g.invertido ? ' · ' + Math.round(g.recuperado * 100 / g.invertido) + ' %' : ''}</i></div></div>
-    <button class="btn pri big" style="width:100%;margin:12px 0" data-a="panelGasto">${ic('plus', 18)} Registrar gasto</button>
-    <div class="sec-t"><h3>Publicidad</h3><a>${g.campanas.length}</a></div>${g.campanas.map(camp).join('') || '<div class="empty">Aún no has registrado publicidad</div>'}
-    <div class="sec-t"><h3>Otros gastos</h3><a>${g.otros.length}</a></div><div class="list">${g.otros.map(x => `<div class="li" data-a="panelGasto" data-id="${x.id}"><div class="av t-azul">${ic('receipt', 20)}</div><div class="tx"><b>${esc(x.nombre)}</b><small>${esc(fFechaC(x.fecha))}${x.moneda === 'USD' ? ' · US$ ' + fmtN(x.montoOrig) + ' × L ' + fmtN(x.tasa, 2) : ''}${x.nota ? ' · ' + esc(x.nota) : ''}</small></div><div class="am n">${money(x.monto)}</div></div>`).join('') || '<div class="empty">Sin otros gastos</div>'}</div>
-    <p class="h" style="text-align:center;font-size:12px;margin-top:14px">Solo tú ves esto. Los clientes que se registran durante las fechas de una publicidad se le asignan solos; lo cambias en su ficha. La publicidad de un vendedor solo cuenta a quien llega por su enlace.</p>`;
+  const catDe = x => x.t === 'publicidad' ? 'Publicidad' : x.c || 'Sin clasificar';
+  const barras = (l, col) => { const o = {}; l.forEach(x => { o[catDe(x)] = r2((o[catDe(x)] || 0) + x.m); }); const k = Object.keys(o).sort((a, b) => o[b] - o[a]), mx = Math.max(1, ...k.map(y => o[y]));
+    return k.length ? `<div class="pn-card pg-bar"><b>En qué se fue</b>${k.map(y => `<div><span>${esc(y)}</span><i><em style="width:${Math.max(3, Math.round(o[y] * 100 / mx))}%;background:${col}"></em></i><b class="n">${money(o[y])}</b></div>`).join('')}</div>` : ''; };
+  const fila = x => { const ent = x.t === 'pago' || x.t === 'entrada', ct = ent ? '' : catDe(x);
+    return `<div class="li" ${x.t === 'pago' ? '' : `data-a="panelGasto" data-id="${x.id}"`}><div class="av ${ent ? 't-verde' : x.t === 'personal' ? 't-morado' : 't-azul'}">${ic(ent ? 'down' : CAT_IC[ct] || 'receipt', 20)}</div><div class="tx"><b>${esc(x.n)}</b><small>${esc(fFechaC(x.f))} · ${esc(ent ? (x.t === 'pago' ? x.c + (x.x ? ' · ' + x.x : '') : 'Otra entrada') : ct + (x.p ? ' · ' + x.p : ''))}${x.b ? ' · de tu bolsillo' : ''}</small></div><div class="am n" style="color:${ent ? 'var(--ok)' : 'inherit'}">${ent ? '+' : '−'}${money(x.m)}</div></div>`; };
+  const lista = (l, v) => l.length ? `<div class="list">${l.map(fila).join('')}</div>` : `<div class="empty">${v}</div>`;
+  const ln = (a, b, cls, k) => `<${k ? `button data-a="pgTab" data-k="${k}"` : 'div'} class="pg-l ${cls || ''}"><span>${a}</span><b class="n">${b}</b></${k ? 'button' : 'div'}>`;
+  const cont = t === 'neg' ? barras(L.neg, 'var(--info)') + lista(L.neg, 'Sin gastos del negocio este mes') : t === 'per' ? barras(L.per, '#8a4be0') + lista(L.per, 'Sin gastos personales este mes') : t === 'ent' ? lista(L.ent, 'No entró dinero este mes')
+    : `<div class="pn-card pg-bar" style="margin-bottom:10px"><b>Recuperado ${money(g.recuperado)} de ${money(g.invertido)}${g.invertido ? ' · ' + Math.round(g.recuperado * 100 / g.invertido) + ' %' : ''}</b><small>Toda tu publicidad, de todos los meses</small></div>` + (g.campanas.map(camp).join('') || '<div class="empty">Aún no has registrado publicidad</div>');
+  const mt = fMes(mes);
+  $('#main').innerHTML = avSrv + `<div class="pn-hero pg-hero"><div><small>${ic('bank', 15)} En la cuenta del negocio</small><b>${c.saldo < 0 ? '−' : ''}${money(Math.abs(c.saldo))}</b><i>${c.ajustado ? 'Revisado con tu banco el ' + esc(fFechaC(c.ajustado)) : 'Calculado con tus registros. Ajústalo a lo que tienes hoy'}</i></div><button class="pn-hero-r" data-a="pgAjustar"><i>${ic('edit', 16)} Ajustar</i></button></div>
+    <div class="pg-mes"><button class="ib" data-a="pgMes" data-d="-1" aria-label="Mes anterior">${ic('left', 18)}</button><b>${esc(mt.charAt(0).toUpperCase() + mt.slice(1))}</b><button class="ib" data-a="pgMes" data-d="1" aria-label="Mes siguiente" ${mes >= hoy().slice(0, 7) ? 'disabled' : ''}>${ic('right', 18)}</button></div>
+    <div class="pn-card pg-res">${ln('Entró', '+' + money(E), 'ok', 'ent')}${ln('Gastos del negocio', '−' + money(N), '', 'neg')}${ln('Ganancia del negocio', (gan < 0 ? '−' : '') + money(Math.abs(gan)), 'pg-tt')}${ln('Tus gastos personales', '−' + money(Pe), 'per', 'per')}${ln('Te quedó del mes', (q < 0 ? '−' : '') + money(Math.abs(q)), 'pg-tt')}${bol ? `<small>${money(bol)} de los gastos del negocio los pagaste de tu bolsillo: no salieron de la cuenta.</small>` : ''}</div>
+    <div class="pg-bt"><button class="btn pri big" data-a="panelGasto">${ic('plus', 18)} Registrar gasto</button><button class="btn big" data-a="pgEntrada">${ic('down', 18)} Entrada</button></div>
+    <div class="seg pg-seg">${Object.keys(GT).map(k => `<button data-a="pgTab" data-k="${k}" class="${t === k ? 'on' : ''}">${GT[k]}</button>`).join('')}</div>
+    <div id="pg-c">${cont}</div>
+    <p class="h" style="text-align:center;font-size:12px;margin-top:14px">Solo tú ves esto. Los pagos de licencias que anotas en cada cliente entran solos.</p>`;
+}
+ACC.pgEntrada = () => panelGastoForm(null, { tipo: 'entrada' });
+ACC.pgAjustar = () => {
+  const c = P.g.cuenta, h = hoja({ titulo: 'Saldo de la cuenta', cls: 'chica', html: `<p class="h" style="margin:0 0 10px">Mira el saldo en tu banco y escríbelo. Desde ahí se lleva solo: suma lo que entra y resta lo que gastas.</p>
+    <label class="fld"><span>Saldo de la cuenta del negocio</span><input id="pg-s" type="number" step="0.01" class="n" inputmode="decimal" placeholder="0.00"></label><div class="aviso info" id="pg-d"></div>` });
+  const i = $('#pg-s', h.b), p = () => { const d = r2(num(i.value) - c.saldo); $('#pg-d', h.b).innerHTML = `${ic('info', 18)}<div><b>Según tus registros: ${c.saldo < 0 ? '−' : ''}${money(Math.abs(c.saldo))}</b><small>${i.value === '' ? 'Si no coincide, se corrige la diferencia.' : !d ? 'Coincide con tu banco.' : d > 0 ? `Tienes ${money(d)} más de lo anotado. Se corrige la diferencia.` : `Faltan ${money(-d)} por anotar. Si recuerdas en qué fue, mejor regístralo como gasto.`}</small></div>`; };
+  i.addEventListener('input', p); p();
+  h.botones([{ t: 'Guardar saldo', cls: 'pri', fn: async () => { P.g = await api('panelCuentaAjustar', { saldo: i.value }); h.cerrar(); toast('Saldo guardado', 'ok'); pgPinta(); } }]);
 };
 // Embudo de cada publicidad: cuántos se registraron, cargaron productos, vendieron y activaron
 function embudoCamp(c) {
@@ -5769,41 +5809,46 @@ function panelGastoForm(x, pre) {
   pre = pre || {};
   const pub = x ? !!x.plataforma : true, vl = P.g.vendLista || [];
   let vsel = x ? (x.vendedores || []).slice() : (pre.vend || []).slice();
-  let tipo = pub ? 'publicidad' : 'otro', moneda = x ? x.moneda : 'HNL';
-  const h = hoja({ titulo: x ? 'Editar gasto' : 'Registrar gasto', html: `
-    <div class="seg" id="g-tipo" style="margin-bottom:12px"><button data-t="publicidad" class="${tipo === 'publicidad' ? 'on' : ''}">Publicidad</button><button data-t="otro" class="${tipo === 'otro' ? 'on' : ''}">Otro gasto</button></div>
+  let tipo = x ? (pub ? 'publicidad' : x.tipo || 'otro') : pre.tipo || (pre.vend ? 'publicidad' : P.gt === 'per' ? 'personal' : P.gt === 'pub' ? 'publicidad' : 'otro'), moneda = x ? x.moneda : 'HNL', cat = x ? x.cat || '' : '', origen = x ? x.origen || '' : '';
+  const ent = tipo === 'entrada';
+  const h = hoja({ titulo: ent ? (x ? 'Editar entrada' : 'Registrar entrada') : x ? 'Editar gasto' : 'Registrar gasto', html: `
+    ${ent ? '<p class="h" style="margin:0 0 12px">Dinero que entró a la cuenta y no es pago de una licencia. Esos entran solos.</p>' : `<div class="pg-tipo" id="g-tipo">${[['otro', 'bank', 'Negocio'], ['publicidad', 'trend', 'Publicidad'], ['personal', 'user', 'Personal']].map(k => `<button type="button" data-t="${k[0]}" class="${tipo === k[0] ? 'on' : ''}">${ic(k[1], 20)}${k[2]}</button>`).join('')}</div>`}
     <div id="g-pub"><div class="f2"><label class="fld"><span>Plataforma</span><select id="g-pl">${PLATAFORMAS.map(p => `<option ${x && x.plataforma === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label><label class="fld"><span>Nombre de la publicidad</span><input id="g-n1" maxlength="60" value="${esc(x && pub ? x.nombre : '')}" placeholder="Ej.: Prueba gratis 7 días"></label></div>
       <div class="f2"><label class="fld"><span>Desde</span><input type="date" id="g-d" value="${esc(x && x.desde || hoy())}"></label><label class="fld"><span>Hasta (vacío = en curso)</span><input type="date" id="g-h" value="${esc(x && x.hasta || '')}"></label></div>
       ${vl.length ? `<span class="op-l">¿De qué vendedor es? <i style="font-style:normal;color:var(--mut)">(opcional)</i></span><div class="pick-l" id="g-vd"><button type="button" class="chip" data-v="">Mía (general)</button>${vl.map(v => `<button type="button" class="chip" data-v="${esc(v.codigo)}">${esc(v.nombre)}</button>`).join('')}</div><p class="h" id="g-vdt" style="font-size:12px;margin:-2px 0 10px"></p>` : ''}</div>
-    <div id="g-otro"><div class="f2"><label class="fld"><span>¿En qué fue?</span><input id="g-n2" maxlength="60" value="${esc(x && !pub ? x.nombre : '')}" placeholder="Ej.: Dominio y hosting"></label><label class="fld"><span>Fecha</span><input type="date" id="g-f" value="${esc(x && x.fecha || hoy())}"></label></div></div>
+    <div id="g-otro"><div class="f2"><label class="fld"><span>${ent ? '¿De dónde entró?' : '¿En qué fue?'}</span><input id="g-n2" maxlength="60" value="${esc(x && !pub ? x.nombre : '')}" placeholder="${ent ? 'Ej.: Puse dinero mío' : 'Ej.: Supermercado'}"></label><label class="fld"><span>Fecha</span><input type="date" id="g-f" value="${esc(x && x.fecha || hoy())}"></label></div>${ent ? '' : '<span class="op-l">Clase de gasto</span><div class="pick-l" id="g-cat"></div>'}</div>
     <div class="sec-t" style="margin-top:6px"><h3>Monto</h3></div>
     <div class="seg" id="g-mon" style="margin-bottom:10px"><button data-m="HNL" class="${moneda === 'HNL' ? 'on' : ''}">Lempiras</button><button data-m="USD" class="${moneda === 'USD' ? 'on' : ''}">Dólares</button></div>
     <div class="f2"><label class="fld"><span id="g-ml">Monto</span><input id="g-m" type="number" step="0.01" min="0" class="n" value="${x ? x.montoOrig : ''}" placeholder="0.00"></label><label class="fld" id="g-tw"><span>Cambio (L por US$)</span><input id="g-t" type="number" step="0.0001" min="0" class="n" value="${x && x.tasa > 1 ? x.tasa : (P.g.tasa || '')}"></label></div>
+    ${ent ? '' : `<div id="g-ow"><span class="op-l">¿De dónde salió el dinero?</span><div class="pick-l" id="g-or"><button type="button" class="chip" data-o="">Cuenta del negocio</button><button type="button" class="chip" data-o="bolsillo">Mi bolsillo</button></div></div>`}
     <div class="aviso info" id="g-res" style="margin-top:4px"></div>
     <label class="fld"><span>Nota (opcional)</span><input id="g-no" maxlength="120" value="${esc(x && x.nota || '')}" placeholder="Ej.: segmentado a San Pedro Sula"></label>` });
   const B = h.b;
   const pinta = () => {
     $('#g-pub', B).hidden = tipo !== 'publicidad'; $('#g-otro', B).hidden = tipo === 'publicidad';
-    $('#g-tw', B).style.visibility = moneda === 'USD' ? '' : 'hidden'; $('#g-ml', B).textContent = moneda === 'USD' ? 'Monto en dólares' : 'Monto en lempiras';
+    $('#g-tw', B).hidden = moneda !== 'USD'; $('#g-ml', B).textContent = moneda === 'USD' ? 'Monto en dólares' : 'Monto en lempiras';
     const m = num($('#g-m', B).value), t = moneda === 'USD' ? num($('#g-t', B).value) : 1;
+    if ($('#g-cat', B)) $('#g-cat', B).innerHTML = (tipo === 'personal' ? CAT_PER : CAT_NEG).map(k => `<button type="button" class="chip ${cat === k ? 'on' : ''}" data-c="${k}">${k}</button>`).join('');
+    if ($('#g-ow', B)) { $('#g-ow', B).hidden = tipo === 'personal'; $$('#g-or [data-o]', B).forEach(b => b.classList.toggle('on', b.dataset.o === origen)); }
     if ($('#g-vd', B)) {
       $$('#g-vd [data-v]', B).forEach(b => b.classList.toggle('on', b.dataset.v ? vsel.indexOf(b.dataset.v) >= 0 : !vsel.length));
       $('#g-vdt', B).textContent = !vsel.length ? 'Cuenta a todos los que lleguen en esas fechas por el canal de la plataforma.' : vsel.length === 1 ? `Solo cuenta a quien llegue por el enlace de ${nombreVend(vsel[0]).split(' ')[0]} y sale en su ficha.` : `Se reparte en partes iguales: ${money(r2(r2(m * t) / vsel.length))} a cada uno. Solo cuenta a quien llegue por sus enlaces.`;
     }
-    $('#g-res', B).innerHTML = `${ic('info', 18)}<div><b>Se registra: ${money(r2(m * t))}</b><small>${moneda === 'USD' ? (P.g.tasa ? 'Cambio de hoy consultado automáticamente. Corrígelo si tu banco te cobró otro.' : 'No se pudo consultar el cambio de hoy; escríbelo tú.') : 'Monto en lempiras.'}</small></div>`;
+    { const c = P.g.cuenta, v = r2(m * t), prevM = x && !(x.origen === 'bolsillo') ? (ent ? x.monto : -x.monto) : 0, mv = origen === 'bolsillo' && tipo !== 'personal' ? 0 : ent ? v : -v, q = c ? r2(c.saldo - prevM + mv) : 0;
+      $('#g-res', B).innerHTML = `${ic('bank', 18)}<div><b>${moneda === 'USD' ? money(v) + ' · ' : ''}En la cuenta ${mv ? 'te quedan' : 'siguen'} ${q < 0 ? '−' : ''}${money(Math.abs(q))}</b><small>${tipo === 'personal' ? 'Sale de la cuenta, pero no cuenta como gasto del negocio.' : ent ? 'Suma a la cuenta.' : origen === 'bolsillo' ? 'Cuenta como gasto del negocio, pero no sale de la cuenta.' : 'Sale de la cuenta y cuenta como gasto del negocio.'}${moneda === 'USD' ? (P.g.tasa ? ' Cambio de hoy; corrígelo si tu banco te cobró otro.' : ' No se pudo consultar el cambio de hoy; escríbelo tú.') : ''}</small></div>`; }
   };
-  B.addEventListener('click', e => { const t = e.target.closest('[data-t]'), m = e.target.closest('[data-m]'), v = e.target.closest('#g-vd [data-v]'); if (v) { const k = v.dataset.v; vsel = !k ? [] : vsel.indexOf(k) >= 0 ? vsel.filter(y => y !== k) : vsel.concat([k]); pinta(); } if (t) { tipo = t.dataset.t; $$('#g-tipo button', B).forEach(b => b.classList.toggle('on', b === t)); pinta(); } if (m) { moneda = m.dataset.m; $$('#g-mon button', B).forEach(b => b.classList.toggle('on', b === m)); pinta(); } });
+  B.addEventListener('click', e => { const t = e.target.closest('[data-t]'), m = e.target.closest('[data-m]'), v = e.target.closest('#g-vd [data-v]'); if (v) { const k = v.dataset.v; vsel = !k ? [] : vsel.indexOf(k) >= 0 ? vsel.filter(y => y !== k) : vsel.concat([k]); pinta(); } if (t) { tipo = t.dataset.t; cat = ''; $$('#g-tipo button', B).forEach(b => b.classList.toggle('on', b === t)); pinta(); } const ca = e.target.closest('[data-c]'), or = e.target.closest('[data-o]'); if (ca) { cat = cat === ca.dataset.c ? '' : ca.dataset.c; pinta(); } if (or) { origen = or.dataset.o; pinta(); } if (m) { moneda = m.dataset.m; $$('#g-mon button', B).forEach(b => b.classList.toggle('on', b === m)); pinta(); } });
   B.addEventListener('input', pinta); pinta();
   // Si el servidor no trajo el cambio del día, el teléfono lo consulta directo
   if (!(P.g.tasa > 0)) fetch('https://open.er-api.com/v6/latest/USD').then(r => r.json()).then(j => {
     const t = Math.round(Number(j && j.rates && j.rates.HNL) * 10000) / 10000;
     if (t > 0) { P.g.tasa = t; const i = $('#g-t', B); if (i && !i.value) i.value = t; pinta(); }
   }).catch(() => {});
-  const bt = [{ t: 'Guardar gasto', cls: 'pri', fn: async () => {
-    const d = { id: x ? x.id : '', tipo, moneda, montoOrig: num($('#g-m', B).value), tasa: num($('#g-t', B).value), nota: $('#g-no', B).value };
+  const bt = [{ t: ent ? 'Guardar entrada' : 'Guardar gasto', cls: 'pri', fn: async () => {
+    const d = { id: x ? x.id : '', tipo, cat, origen, moneda, montoOrig: num($('#g-m', B).value), tasa: num($('#g-t', B).value), nota: $('#g-no', B).value };
     if (tipo === 'publicidad') Object.assign(d, { plataforma: $('#g-pl', B).value, nombre: $('#g-n1', B).value, desde: $('#g-d', B).value, hasta: $('#g-h', B).value, fecha: $('#g-d', B).value, vendedores: vsel });
     else Object.assign(d, { nombre: $('#g-n2', B).value, fecha: $('#g-f', B).value });
-    P.g = await api('panelGastoGuardar', d); toast('Gasto guardado', 'ok'); h.cerrar(); pre.listo ? pre.listo() : ACC.panelGastosLista();
+    P.g = await api('panelGastoGuardar', d); toast(ent ? 'Entrada guardada' : 'Gasto guardado', 'ok'); h.cerrar(); if (pre.listo) return pre.listo(); P.gt = { personal: 'per', publicidad: 'pub', entrada: 'ent', otro: 'neg' }[tipo]; ACC.panelGastosLista();
   } }];
   if (x) bt.unshift({ t: 'Anular', cls: 'bad', fn: async () => { if (!await confirmar('¿Anular este gasto? Deja de contar en el mes y en la publicidad.', { si: 'Anular', peligro: true })) return; await api('panelGastoAnular', { id: x.id }); toast('Gasto anulado', 'ok'); h.cerrar(); ACC.panelGastosLista(); } });
   h.botones(bt);
