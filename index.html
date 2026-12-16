@@ -2012,7 +2012,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.148';
+const APP_VER = '1.9.149';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -3365,7 +3365,7 @@ function pintarLogin() {
         <div class="f2"><label class="fld"><span>Tu WhatsApp</span><input id="r-wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="9876-5432" required></label>
         <label class="fld"><span>Crea un PIN (4 a 6 números)</span>${pw('id="r-pin" inputmode="numeric" maxlength="6" autocomplete="new-password" required')}</label></div>
         <button class="btn pri big" type="submit" id="r-btn">Comenzar prueba gratis</button><div class="lg-err" id="r-err"></div><button type="button" class="in-link" data-a="introVer">${ic('help', 15)} Ver introducción del programa</button>${DEMO.on ? '' : `<button type="button" class="in-link" data-a="verDemo">${ic('eye', 15)} Verlo por dentro sin registrarme</button>`}</form>`
-    : `<h3 class="lg-t">${nombre ? 'Hola de nuevo' : 'Ingresar'}</h3>${(() => { const n = LS.get('avisoEquipo', ''); return n ? `<div class="aviso warn" id="lg-equipo" style="margin:0 0 14px;text-align:left"><span style="font-size:20px">📱</span><div><b>Se cerró la sesión en este equipo</b><small>Tu cuenta se abrió en otro teléfono o computadora. Tu plan permite ${esc(n)} ${n === '1' ? 'equipo' : 'equipos'} a la vez y este era el que llevaba más tiempo sin abrir el programa. Entra con tu PIN para usarlo aquí (se cerrará el que lleve más tiempo sin usarse).</small></div></div>` : ''; })()}
+    : `<h3 class="lg-t">${nombre ? 'Hola de nuevo' : 'Ingresar'}</h3>${(() => { const n = LS.get('avisoEquipo', ''); return n ? `<div class="aviso warn" id="lg-equipo" style="margin:0 0 14px;text-align:left"><span style="font-size:20px">📱</span><div><b>Se cerró la sesión en este equipo</b><small>Tu cuenta se abrió en otro teléfono o computadora. Tu plan permite ${esc(n)} ${n === '1' ? 'equipo' : 'equipos'} a la vez y este era el que llevaba más tiempo sin abrir el programa. Entra con tu PIN para usarlo aquí (se cerrará el que lleve más tiempo sin usarse).</small></div></div>` : ''; })()}${S.segura ? `<div class="aviso" id="lg-segura" style="margin:0 0 14px;text-align:left;background:var(--okb);border-color:color-mix(in srgb,var(--ok) 35%,transparent)"><span style="color:var(--ok)">${ic('lock', 22)}</span><div><b>Ahora entras con conexión segura</b><small>Ingresa una vez más con tu WhatsApp y tu PIN. Tus datos están completos.</small></div></div>` : ''}
       <form id="f-log" autocomplete="on">
         ${multi ? `<label class="fld"><span>Tu WhatsApp</span><input id="l-user" type="tel" inputmode="tel" autocomplete="tel" placeholder="9876-5432" required></label>
         <label class="fld"><span>PIN</span>${pw('id="l-pass" inputmode="numeric" maxlength="6" autocomplete="current-password" required')}</label>`
@@ -7511,7 +7511,19 @@ ACC.panelPlantillas = async () => {
 };
 
 /* ===================== ARRANQUE ===================== */
+// 1.9.149: si alguien abre http:// (sin candado) se pasa solo a https://. Sin https el navegador no da la cámara en vivo, los avisos, el Bluetooth
+// ni el modo sin internet. Lo guardado en el teléfono no pasa de una dirección a la otra: si hay ventas sin enviar no se mueve todavía (primero se envían).
+function ventasSinEnviar() {
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i) || ''; if (k.indexOf(LS_NS + 'colaV_') === 0) { const l = JSON.parse(localStorage.getItem(k) || '[]'); if (Array.isArray(l) && l.length) return true; } } return false; } catch (e) { return false; }
+}
+function irSegura() {
+  if (location.protocol !== 'http:' || !/(^|\.)molinasoluciones\.com$/i.test(location.hostname) || ventasSinEnviar()) return false;
+  const u = new URL(location.href); u.protocol = 'https:'; if (S.token && !DEMO.on) u.searchParams.set('segura', '1');
+  location.replace(u.href); return true;
+}
 document.addEventListener('DOMContentLoaded', async () => {
+  if (irSegura()) return;
+  if (/[?&]segura=1(&|$)/.test(location.search)) { const u = new URL(location.href); u.searchParams.delete('segura'); history.replaceState(null, '', u.pathname + u.search + u.hash); if (!S.token) { S.segura = true; S.lmodo = 'ing'; S.lmodoElegido = 1; } }
   aplicarTema(LS.get('tema', TEMA_DEF));
   const q = new URLSearchParams(location.search);
   // Enlace de demostración: …/?demo abre el negocio de ejemplo
