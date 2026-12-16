@@ -16866,6 +16866,28 @@ function etqUnidades() {
     return V ? Object.keys(V).map(u) : [u('')];
   });
 }
+// Sin código no hay barras: a esos se les asigna el que sigue de su tipo de negocio (VAR-0001…), igual que a un producto nuevo.
+// Aquí solo se calcula, para la vista previa; se guarda en el producto al imprimir (etqGuardaCods).
+const etqPuedeCod = p => !sucUser() || p.sucursal === tiendaFija(); // los de la principal, la sucursal no los cambia
+function etqConCod(l) {
+  const ya = {}, sig = {};
+  return l.map(x => { const p = x.u.p; if (x.u.cod || !etqPuedeCod(p)) return x;
+    if (!ya[p.id]) { const m = /^(.*-)(\d+)$/.exec(codAuto(giroDeP(p))), n = sig[m[1]] || Number(m[2]); sig[m[1]] = n + 1; ya[p.id] = m[1] + String(n).padStart(4, '0'); }
+    return { n: x.n, u: Object.assign({}, x.u, { cod: ya[p.id], nuevo: 1 }) }; });
+}
+async function etqGuardaCods(l, avance) {
+  const ps = [...new Map(l.filter(x => x.u.nuevo).map(x => [x.u.p.id, x.u])).values()]; let n = 0;
+  try {
+    for (const u of ps) {
+      avance(++n, ps.length); let g = null, cod = u.cod;
+      for (let k = 0; !g; k++) { // si otro equipo ya usó ese número, se toma el siguiente
+        try { g = await api('guardar', { entidad: 'Productos', registro: { id: u.p.id, codigo: cod } }, true); }
+        catch (e) { if (k > 8 || !/ya es de/.test(e.message || '')) throw e; cod = cod.replace(/\d+$/, z => String(Number(z) + 1).padStart(4, '0')); }
+      }
+      const i = S.productos.findIndex(x => x.id === g.id); if (i >= 0) S.productos[i] = g;
+    }
+  } finally { if (n) { guardarCache(); if (S.vista === 'productos' && $('#p-list')) listaProductos(); } }
+}
 let ETQ_CTX = null;
 const ETQ_LETRA = 'Arial,Helvetica,sans-serif';
 function etqAncho(t, s, b) { if (!ETQ_CTX) ETQ_CTX = document.createElement('canvas').getContext('2d'); ETQ_CTX.font = (b ? 'bold ' : '') + '100px ' + ETQ_LETRA; return ETQ_CTX.measureText(t).width / 100 * s; }
@@ -16990,7 +17012,7 @@ function etqHoja(pre) {
   const st = { todos: !pre && !S.f.pcat, cu: '1', n: 2, sel: new Map(), q: '', cat: pre ? '*' : S.f.pcat || '', ver: 60 };
   if (pre) U.forEach(u => { if (pre[u.k] > 0) st.sel.set(u.k, Math.min(ETQ_MAX, Math.ceil(pre[u.k]))); });
   const base = () => { const l = U.filter(u => u.p.tipo === 'producto'); return l.length ? l : U; }; // «Todos»: lo que lleva inventario
-  const lista = () => (st.todos ? base().map(u => ({ u, n: st.cu === 'ex' ? Math.max(0, Math.min(ETQ_MAX, Math.ceil(u.st))) : st.cu === 'n' ? st.n : 1 })) : U.filter(u => st.sel.has(u.k)).map(u => ({ u, n: st.sel.get(u.k) }))).filter(x => x.n > 0);
+  const lista = () => { const l = (st.todos ? base().map(u => ({ u, n: st.cu === 'ex' ? Math.max(0, Math.min(ETQ_MAX, Math.ceil(u.st))) : st.cu === 'n' ? st.n : 1 })) : U.filter(u => st.sel.has(u.k)).map(u => ({ u, n: st.sel.get(u.k) }))).filter(x => x.n > 0); return c.bar ? etqConCod(l) : l; };
   const prods = l => new Set(l.map(x => x.u.p.id)).size;
   const vis = () => { const q = norm(st.q); return U.filter(u => (st.cat === '*' ? st.sel.has(u.k) : !st.cat || u.p.categoria === st.cat) && (!q || norm(u.p.nombre + ' ' + u.op).includes(q) || norm(u.cod).includes(q))); };
   const chip = (k, v, t, on) => `<button type="button" class="chip ${on ? 'on' : ''}" data-x="${k}" data-v="${esc(v)}" aria-pressed="${!!on}">${t}</button>`;
@@ -16998,21 +17020,22 @@ function etqHoja(pre) {
   const guarda = () => LS.set('etq', JSON.stringify(c));
   const pie = () => {
     const l = lista(), tot = l.reduce((a, x) => a + x.n, 0), M = etqMedida(c), hs = c.papel === 'carta' ? Math.ceil(tot / c.hoja) : 0;
-    const m = l[0] || (base()[0] ? { u: base()[0], n: 1 } : null), v = $('#et-v', h.el);
+    const m = l[0] || (base()[0] ? etqConCod([{ u: base()[0], n: 1 }])[0] : null), v = $('#et-v', h.el);
     if (v && m) v.innerHTML = c.papel === 'carta' ? `<div class="et-hj">${etqHojas(l.length ? l : [m], c, 1).html[0]}</div><small>${hs > 1 ? `Así saldrá la primera de ${hs} hojas` : 'Así saldrá tu hoja'}</small>`
       : etqSVG(etqDibujo(m.u, M, c, 1)).replace(/width="[^"]+" height="[^"]+"/, `style="width:${Math.round(Math.min(270, 170 * M.w / M.h))}px"`) + `<small>Así saldrá · ${cant(M.w)} × ${cant(M.h)} mm</small>`;
     const r = $('#et-r', h.el); if (r) r.innerHTML = `<b>${prods(l) === 1 ? '1 producto' : prods(l) + ' productos'} · ${tot === 1 ? '1 etiqueta' : tot + ' etiquetas'}</b><small>${st.cu === 'ex' ? 'Una por cada unidad que tienes en existencia' : U.some(u => u.vk) ? 'Cuenta aparte cada talla, color o tono' : 'De lo que lleva inventario'}</small>`;
     const mk = $('#et-n', h.el); if (mk) mk.textContent = st.sel.size;
-    const sin = c.bar ? [...new Map(l.filter(x => !x.u.cod).map(x => [x.u.p.id, x.u.p])).values()] : [], mal = c.bar ? prods(l.filter(x => x.u.cod && !etqCodOk(x.u.cod))) : 0, cor = c.bar ? prods(l.filter(x => x.u.cod && etqCodOk(x.u.cod) && etqDibujo(x.u, M, c, c.papel !== 'carta').corto)) : 0;
-    const crea = sin.filter(p => !sucUser() || p.sucursal === tiendaFija()), pl = (n, a, b) => n === 1 ? '1 producto ' + a : n + ' productos ' + b;
-    $('#et-av', h.el).innerHTML = (sin.length ? `<div class="aviso warn sm">${ic('barcode', 20)}<div><b>${pl(sin.length, 'no tiene código', 'no tienen código')}.</b> <small style="display:inline">${sin.length === 1 ? 'Saldrá' : 'Saldrán'} sin barras.</small></div>${crea.length ? `<button type="button" class="btn sm pri" data-x="crear">Crear ${crea.length === 1 ? 'código' : 'códigos'}</button>` : ''}</div>` : '')
+    const nue = prods(l.filter(x => x.u.nuevo)), sin = c.bar ? prods(l.filter(x => !x.u.cod)) : 0, mal = c.bar ? prods(l.filter(x => x.u.cod && !etqCodOk(x.u.cod))) : 0, cor = c.bar ? prods(l.filter(x => x.u.cod && etqCodOk(x.u.cod) && etqDibujo(x.u, M, c, c.papel !== 'carta').corto)) : 0;
+    const pl = (n, a, b) => n === 1 ? '1 producto ' + a : n + ' productos ' + b;
+    $('#et-av', h.el).innerHTML = (nue ? `<div class="aviso info sm">${ic('barcode', 20)}<div>${nue === 1 ? 'A <b>1 producto sin código</b> se le pone uno' : `A <b>${nue} productos sin código</b> se les pone uno`} al imprimir, para que salga${nue === 1 ? '' : 'n'} con sus barras.</div></div>` : '')
+      + (sin ? `<div class="aviso warn sm">${ic('alert', 20)}<div>${pl(sin, 'no tiene código', 'no tienen código')}: ${sin === 1 ? 'saldrá' : 'saldrán'} sin barras. El código lo pone la principal.</div></div>` : '')
       + (mal ? `<div class="aviso warn sm">${ic('alert', 20)}<div>${pl(mal, 'tiene', 'tienen')} letras con tilde o «ñ» en el código: saldrá sin barras. Cámbialo en el producto.</div></div>` : '')
       + (cor ? `<div class="aviso warn sm">${ic('alert', 20)}<div>${pl(cor, 'tiene un código muy largo', 'tienen un código muy largo')} para este tamaño: puede no leerse. Usa una etiqueta más ancha.</div></div>` : '');
     const b = $('.btn', h.f), t = `${ic('print', 18)} Imprimir ${tot === 1 ? '1 etiqueta' : tot + ' etiquetas'}${hs ? ` · ${hs} hoja${hs === 1 ? '' : 's'}` : ''}`;
     if (b) { b.innerHTML = t; b.disabled = !tot; }
   };
   const fila = u => { const n = st.sel.get(u.k), on = n !== undefined;
-    return `<div class="li ${on ? '' : 'no'}" data-x="fila" data-k="${esc(u.k)}"><span class="ck ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}">${ic('check', 14)}</span>${avatarProd(u.p)}<div class="tx"><b>${esc(u.p.nombre)}${u.op ? ' · ' + esc(u.op) : ''}</b><small>${u.cod ? esc(u.cod) : 'Sin código'} · ${money(u.pre)}</small></div>${on ? `<div class="qty"><button type="button" data-x="q" data-d="-1" aria-label="Menos">−</button><input type="number" inputmode="numeric" min="0" max="${ETQ_MAX}" value="${n}" aria-label="Cantidad de etiquetas"><button type="button" data-x="q" data-d="1" aria-label="Más">+</button></div>` : ''}</div>`; };
+    return `<div class="li ${on ? '' : 'no'}" data-x="fila" data-k="${esc(u.k)}"><span class="ck ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}">${ic('check', 14)}</span>${avatarProd(u.p)}<div class="tx"><b>${esc(u.p.nombre)}${u.op ? ' · ' + esc(u.op) : ''}</b><small>${u.cod ? esc(u.cod) : etqPuedeCod(u.p) ? 'Código nuevo' : 'Sin código'} · ${money(u.pre)}</small></div>${on ? `<div class="qty"><button type="button" data-x="q" data-d="-1" aria-label="Menos">−</button><input type="number" inputmode="numeric" min="0" max="${ETQ_MAX}" value="${n}" aria-label="Cantidad de etiquetas"><button type="button" data-x="q" data-d="1" aria-label="Más">+</button></div>` : ''}</div>`; };
   const lst = () => {
     const l = vis(), el = $('#et-l', h.el); if (!el) return;
     el.innerHTML = l.slice(0, st.ver).map(fila).join('') || `<div class="empty">${st.cat === '*' ? 'Todavía no has marcado productos' : 'No hay productos con ese filtro'}</div>`;
@@ -17052,7 +17075,6 @@ function etqHoja(pre) {
     else if (x === 'mas') { st.ver += 100; lst(); }
     else if (x === 'marcar') { const l = vis(), t = l.every(u => st.sel.has(u.k)); l.forEach(u => t ? st.sel.delete(u.k) : st.sel.has(u.k) || st.sel.set(u.k, 1)); lst(); }
     else if (x === 'cam') return escanearCodigo(k => { const r = suma(k); if (!r) toast('No hay producto con el código ' + k, 'error'); return r === 2; }); // la cámara sigue abierta para escanear varios
-    else if (x === 'crear') return crear(b);
     else if (x === 'fila' || x === 'q') { const f = b.closest('[data-k]'), k = f.dataset.k, u = U.find(y => y.k === k); if (!u) return;
       if (x === 'q') { const n = Math.min(ETQ_MAX, (st.sel.get(k) || 0) + Number(b.dataset.d)); if (n < 1) st.sel.delete(k); else st.sel.set(k, n); } else if (st.sel.has(k)) st.sel.delete(k); else st.sel.set(k, 1);
       f.outerHTML = fila(u); const t = $('#et-t', h.el), l = vis(); t.textContent = l.length && l.every(y => st.sel.has(y.k)) ? 'Quitar los de la lista' : 'Marcar todos los de la lista'; const ck = $('#et-c [data-v="*"]', h.el); if (ck) ck.hidden = !st.sel.size && st.cat !== '*'; }
@@ -17071,20 +17093,14 @@ function etqHoja(pre) {
     else if (t.closest('.qty')) { const k = t.closest('[data-k]').dataset.k; if (!st.sel.get(k)) st.sel.delete(k); lst(); pie(); }
   });
   h.b.addEventListener('keydown', e => { if (e.target.id !== 'et-q' || e.key !== 'Enter') return; e.preventDefault(); const q = e.target.value.trim(); if (!q || suma(q)) return; const l = vis(); if (l.length === 1) { st.sel.set(l[0].k, Math.min(ETQ_MAX, (st.sel.get(l[0].k) || 0) + 1)); lst(); pie(); } else if (!l.length) toast('No hay producto con «' + q + '»', 'error'); });
-  // A los que no tienen código se les pone el que sigue de su tipo de negocio (VAR-0001…), como a un producto nuevo
-  async function crear(b) {
-    const ps = [...new Map(lista().filter(x => !x.u.cod && (!sucUser() || x.u.p.sucursal === tiendaFija())).map(x => [x.u.p.id, x.u.p])).values()];
-    if (ps.length > 1 && !(await confirmar(`Se le pondrá un código a ${ps.length} productos (por ejemplo ${esc(codAuto(giroDeP(ps[0])))}). Lo puedes cambiar después en cada producto.`, { titulo: 'Crear códigos', si: 'Crear' }))) return;
-    b.disabled = true; let n = 0;
-    try { for (const p of ps) { b.textContent = `Creando ${n + 1} de ${ps.length}…`; const g = await api('guardar', { entidad: 'Productos', registro: { id: p.id, codigo: codAuto(giroDeP(p)) } }, true), i = S.productos.findIndex(x => x.id === g.id); if (i >= 0) S.productos[i] = g; n++; } }
-    catch (e) { err(e); }
-    if (n) { guardarCache(); if (S.vista === 'productos' && $('#p-list')) listaProductos(); toast(n === 1 ? 'Código creado' : n + ' códigos creados', 'ok'); }
-    U = etqUnidades(); lst(); pie();
-  }
-  h.botones([{ t: 'Imprimir', cls: 'pri', fn: async () => {
-    const l = lista(), tot = l.reduce((a, x) => a + x.n, 0); if (!tot) throw new Error('Elige al menos un producto');
+  h.botones([{ t: 'Imprimir', cls: 'pri', fn: async (_, bt) => {
+    let l = lista(); const tot = l.reduce((a, x) => a + x.n, 0); if (!tot) throw new Error('Elige al menos un producto');
     if (tot > 3000) throw new Error('Son ' + tot + ' etiquetas. Imprime hasta 3000 a la vez: ve por categoría.');
     if (tot > 200 && !(await confirmar(`Vas a imprimir <b>${tot} etiquetas</b>${c.papel === 'carta' ? ` en ${Math.ceil(tot / c.hoja)} hojas` : ''}. ¿Seguimos?`, { titulo: 'Son bastantes', si: 'Sí, imprimir' }))) return;
+    if (l.some(x => x.u.nuevo)) { // primero quedan guardados los códigos: lo impreso es lo que después lee el escáner
+      try { await etqGuardaCods(l, (n, t) => { bt.textContent = t === 1 ? 'Creando el código…' : `Creando códigos ${n} de ${t}…`; }); } finally { U = etqUnidades(); if (!st.todos) lst(); pie(); }
+      l = lista();
+    }
     etqEnviar(l, c);
   } }]);
   arriba(); abajo(); pie();
