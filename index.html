@@ -2012,7 +2012,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.149';
+const APP_VER = '1.9.150';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -7518,7 +7518,7 @@ function ventasSinEnviar() {
 }
 function irSegura() {
   if (location.protocol !== 'http:' || !/(^|\.)molinasoluciones\.com$/i.test(location.hostname) || ventasSinEnviar()) return false;
-  const u = new URL(location.href); u.protocol = 'https:'; if (S.token && !DEMO.on) u.searchParams.set('segura', '1');
+  const u = new URL(location.href); u.protocol = 'https:'; if (!DEMO.on && (S.token || LS.get('cuenta', ''))) u.searchParams.set('segura', '1'); // 1.9.150: también si ya tenía cuenta y la sesión estaba cerrada (si no, le salía «Crea tu cuenta»)
   location.replace(u.href); return true;
 }
 document.addEventListener('DOMContentLoaded', async () => {
