@@ -13,7 +13,8 @@ await cr('cua', { nombre: 'Cuaderno profesional cuadriculado de 200 hojas con es
 await cr('blu', { nombre: 'Blusa manga larga', categoria: 'Ropa', codigo: 'BLU-01', precio: 390, costo: 190, stock: 0, opciones: 'Talla: S, M, L', variantes: JSON.stringify({ 'Talla: S': { s: 3 }, 'Talla: M': { s: 1, p: 410 }, 'Talla: L': { s: 0 } }) });
 await cr('env', { nombre: 'Envoltura de regalo', categoria: 'Regalos', tipo: 'servicio', codigo: 'ENV-1', precio: 40 });
 await cr('gor', { nombre: 'Gorra deportiva', categoria: 'Ropa', codigo: 'GOR-1', precio: 220, costo: 90, stock: 0 });
-db.T.Productos.find(x => x.id === P.gor).codigo = ''; // uno viejo sin código
+await cr('hul', { nombre: 'Hule para cabello', categoria: 'Ropa', precio: 15, costo: 5, stock: 3 });
+for (const k of ['gor', 'hul']) db.T.Productos.find(x => x.id === P[k]).codigo = ''; // dos viejos sin código
 await api('guardarUsuario', { registro: { usuario: '99112233', nombre: 'Carla Caja', rol: 'cajero', activo: true }, clave: '1111' }, tok); const tc = (await api('login', { whatsapp: '99112233', pin: '1111' })).data.token;
 await api('guardarUsuario', { registro: { usuario: '99112244', nombre: 'Beto Bodega', rol: 'bodega', activo: true }, clave: '1111' }, tok); const tb = (await api('login', { whatsapp: '99112244', pin: '1111' })).data.token;
 
@@ -30,12 +31,19 @@ const eh = s => pg.evaluate(s => document.querySelector('.sheet-bg:last-child ' 
 await pg.ir('productos'); const pos = await pg.evaluate(() => { const a = document.querySelector('#p-q').closest('.srch').getBoundingClientRect(), b = document.querySelector('[data-a=etiquetas]').getBoundingClientRect(); return [a.right <= b.left, Math.abs(a.top - b.top) < 2, Math.abs(a.height - b.height) < 2, b.right <= innerWidth]; });
 ok('botón «Etiquetas» a la par de la búsqueda', pos.every(Boolean), pos.join()); await pg.evaluate(() => scrollTo(0, 0)); await pg.cap('productos');
 // 2. todos
-await pg.accion('etiquetas', 700); ok('empieza en todos, 1 de cada uno', /Todos \(6\)/.test(await pg.hojaTxt()) && /Imprimir 8 etiquetas/.test(await pie()), await pie()); await pg.cap('todos');
-ok('avisa del que no tiene código', /1 producto no tiene código/.test(await eh('#et-av')), await eh('#et-av'));
-await tx('Según existencia'); ok('según existencia: 2+8+22+4+3+1', /Imprimir 40 etiquetas/.test(await pie()), await pie());
-await tx('Otra cantidad'); await pg.fill('#et-nn', '5'); ok('otra cantidad: 5 de cada uno', /Imprimir 40 etiquetas/.test(await pie()), await pie());
-await tx('1 de cada uno'); await tx('Crear código'); await w(700); const cg = db.T.Productos.find(x => x.id === P.gor).codigo;
-ok('crea el código que falta', /^VAR-\d{4}$/.test(cg) && cg !== db.T.Productos.find(x => x.id === P.cam).codigo && !(await eh('#et-av')), cg);
+await pg.accion('etiquetas', 700); ok('empieza en todos, 1 de cada uno', /Todos \(7\)/.test(await pg.hojaTxt()) && /Imprimir 9 etiquetas/.test(await pie()), await pie()); await pg.cap('todos');
+ok('avisa que a los 2 sin código se les pone uno', /A 2 productos sin código se les pone uno al imprimir/.test(await eh('#et-av')), await eh('#et-av'));
+await tx('Según existencia'); ok('según existencia: 2+8+22+4+3+1+3', /Imprimir 43 etiquetas/.test(await pie()), await pie());
+await tx('Otra cantidad'); await pg.fill('#et-nn', '5'); ok('otra cantidad: 5 de cada uno', /Imprimir 45 etiquetas/.test(await pie()), await pie());
+await tx('1 de cada uno'); ok('mirar no guarda nada', db.T.Productos.find(x => x.id === P.gor).codigo === '');
+db.T.Productos.find(x => x.id === P.env).codigo = 'VAR-0002'; // otro equipo ya usó el que seguía
+await tx('Elegir productos'); await pg.fill('#et-q', 'gorra'); await w(100); await tx('Marcar todos'); ok('la vista previa ya trae barras y código', /VAR-0002/.test(await pg.evaluate(() => document.querySelector('#et-v').textContent)) && await pg.evaluate(() => !!document.querySelector('#et-v path')), await eh('#et-v')); await pg.evaluate(() => { document.querySelector('.sheet-b').scrollTop = 0; }); await w(200); await pg.cap('sin-codigo');
+await pg.evaluate(() => document.querySelector('.sheet-f .btn').click()); await w(900); if (/¿Dónde lo imprimo/.test(await pg.hojaTxt())) await tx('Ventana del celular', '.imp-op'); await w(300);
+const cg = db.T.Productos.find(x => x.id === P.gor).codigo, imp = await pg.evaluate(() => [document.querySelector('#print-area').textContent, document.querySelectorAll('#print-area path').length].join('|'));
+ok('al imprimir se guarda el código y sale con barras', cg === 'VAR-0003' && imp.includes('VAR-0003') && /\|1$/.test(imp), cg + ' ' + imp);
+ok('el código impreso se lee y es el del producto', await pg.evaluate(async () => { const u = etqUnidades().find(x => x.p.nombre === 'Gorra deportiva'); return await lee(etqCanvas(etqDibujo(u, etqMedida(etqCfg()), etqCfg(), 1))); }) === 'VAR-0003'); ok('el que no se imprimió sigue igual', db.T.Productos.find(x => x.id === P.hul).codigo === '');
+await pg.evaluate(() => { impLimpia(); window.__imp = 0; }); db.T.Productos.find(x => x.id === P.env).codigo = 'ENV-1';
+await tx('Quitar los de la lista'); await pg.fill('#et-q', ''); await w(100); await tx('Todos (');
 // 3. elegir
 await tx('Elegir productos'); ok('nada marcado: el botón no deja', await pg.evaluate(() => document.querySelector('.sheet-f .btn').disabled) && /Todavía|Todas/.test(await pg.hojaTxt()));
 const toca = n => pg.evaluate(n => { [...document.querySelectorAll('#et-l .li')].find(x => x.innerText.includes(n)).querySelector('.ck').click(); }, n), pon = (n, v) => pg.evaluate(([n, v]) => { const i = [...document.querySelectorAll('#et-l .li')].find(x => x.innerText.includes(n)).querySelector('input'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }, [n, v]);
@@ -47,7 +55,7 @@ await pg.fill('#et-q', 'BLU-01'); await pg.press('#et-q', 'Enter'); await w(200)
 await toca('Cuaderno'); await pon('Cuaderno', '0'); ok('cantidad 0 lo desmarca', /Imprimir 11 etiquetas/.test(await pie()), await pie()); await pg.evaluate(() => { document.querySelectorAll('.toast').forEach(x => x.remove()); document.querySelector('#et-b').scrollIntoView(); }); await w(200); ok('la lista no se sale de la pantalla', await pg.evaluate(() => [...document.querySelectorAll('#et-l .li')].every(x => { const r = x.getBoundingClientRect(); return r.left > 0 && r.right < innerWidth && r.width > 300; }))); await pg.cap('elegir');
 await pg.evaluate(() => document.querySelector('#et-c [data-v="*"]').click()); ok('filtro «Marcados»', (await pg.evaluate(() => document.querySelectorAll('#et-l .li').length)) === 2);
 // 4. la etiqueta: todo cabe y el código se lee en todos los tamaños
-const med = await pg.evaluate(async () => { const r = [], us = etqUnidades(), b = etqCfg();
+const med = await pg.evaluate(async () => { const r = [], us = etqConCod(etqUnidades().map(u => ({ u, n: 1 }))).map(x => x.u), b = etqCfg();
   const Ms = Object.keys(ETQ_ROLLO).map(t => ({ ...b, papel: 'rollo', tam: t })).concat([[30, 20], [100, 50], [80, 15]].map(([w, h]) => ({ ...b, papel: 'rollo', tam: 'otro', w, h })), [10, 30, 80].map(n => ({ ...b, papel: 'carta', hoja: n })));
   for (const c of Ms) for (const u of us) { const M = etqMedida(c), d = etqDibujo(u, M, c, 1), bad = [];
     d.t.forEach(t => { const a = etqAncho(t.t, t.s, t.b); if (t.x - a / 2 < .3 || t.x + a / 2 > M.w - .3) bad.push('ancho ' + t.t); if (t.y - t.s * .75 < 0 || t.y > M.h) bad.push('alto ' + t.t); });
