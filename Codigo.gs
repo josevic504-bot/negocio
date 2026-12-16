@@ -385,6 +385,8 @@ function route_(req) {
   // Menos datos: si el teléfono ya tiene los productos (pp), después de vender, editar, anular o comprar solo se devuelven los que cambiaron
   const pp = req.pp && PROD_SOLO_CAMBIOS.indexOf(a) >= 0 ? prodHuellas_() : null;
   let res = rutaUsuario_(a, u, d, req);
+  // Productos por giro: los guardados de otros giros no bajan a la app
+  if (res && Array.isArray(res.productos) && gAparte_()) res = Object.assign({}, res, { productos: res.productos.filter(p => !gaDe_(p)) });
   if (pp && res && Array.isArray(res.productos)) res = prodSoloCambios_(res, pp);
   if (['cajero', 'mesero', 'cocina'].indexOf(u.rol) >= 0) res = sinCostos_(res);
   // Reserva de inventario: cada respuesta que la puede cambiar lleva la lista al día (sin pedirla aparte)
@@ -546,6 +548,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'susEstado':       return lock_(() => susEstado_(u, d));
     case 'susAsignar':      return lock_(() => susAsignar_(u, d));
     case 'cambiarGiro':     return lock_(() => cambiarGiro_(u, d));
+    case 'giroPreparar':    return lock_(() => giroPreparar_(u));
     case 'cambiarNegocio':  return lock_(() => cambiarNegocio_(u, d));
     case 'ordenes':         return ordenes_(u, d);
     case 'ordenGuardar':    return lock_(() => ordenGuardar_(u, d));
@@ -1505,6 +1508,7 @@ function bootstrap_(u, d) {
   if (MULTI_NEGOCIO && NEG) { try { const dsf = licDesfase_(r.config), upd = Object.assign({ ultimaConexion: ahora_().replace('T', ' ') }, dsf); if (d && d.app) upd.version = String(d.app).slice(0, 12); if (d && d.ins) { const eq = equiposAct_(NEG.lic, u, d); if (eq !== null) upd.equipos = eq; } if (!SOLO_VER && d && d._dev) { const ses = equiposSes_(NEG.lic, u, d._dev); if (ses !== null && ses !== String(NEG.lic.sesiones || '')) upd.sesiones = ses; } if (d && d.vid && !NEG.lic.vid && u.rol === 'admin') upd.vid = String(d.vid).replace(/[^A-Za-z0-9]/g, '').slice(0, 24); mSet_('Licencias', NEG.lic, Object.assign(upd, usoLic_())); if (Object.keys(dsf).length || upd.sesiones) CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {} } // con equipos nuevos o cerrados, la licencia en caché ya no sirve
   if (MULTI_NEGOCIO && NEG) { try { r.enlace = enlaceAsegurar_(NEG.lic); } catch (e) { r.enlace = ''; } }
   if (MULTI_NEGOCIO && NEG) { try { r.beta = betaDe_(NEG.lic); } catch (e) { r.beta = []; } } // funciones en prueba encendidas para este negocio
+  if (gAparte_()) r.gAparte = gaEstado_(); // productos guardados por giro
   r.sucursales = esSuc_() ? sucursalesCfg_() : []; // locales (principal y sucursales) con la función «sucursales»
   if (sucOn_()) r.maxSuc = maxSucDe_(NEG && NEG.lic); // cuántas sucursales puede tener (lo decide el Panel)
   if (MULTI_NEGOCIO && NEG && !SOLO_VER && u.rol === 'admin' && !encargado_(u)) { try { const en = encuestaToca_(NEG.lic); if (en) r.encuesta = en; } catch (e) {} }
@@ -3171,6 +3175,82 @@ function susResumen_() {
   const perfiles = cu.reduce((t, c) => t + Math.max(1, Number(c.perfiles) || 1), 0), ocupados = cu.reduce((t, c) => t + (oc[c.id] ? (oc[c.id]['0'] ? Math.max(1, Number(c.perfiles) || 1) : Object.keys(oc[c.id]).length) : 0), 0);
   return { vencidas: venc.length, montoVencidas: suma(venc), hoy: hoyL.length, semana: semL.length, montoSemana: suma(semL.concat(hoyL)), activas: l.filter(s => s.vence >= h).length, cuentas: cu.length, perfiles: perfiles, ocupados: ocupados, dias: dias };
 }
+/* ===== Productos por giro (función en prueba «giroaparte», dic-2026) =====
+ * Para quien cambia de giro a cada rato (por ejemplo, un vendedor que enseña el programa). Al cambiar, los productos del giro
+ * anterior se guardan: quedan inactivos y con giro '~tienda' ('~tienda:0' si el dueño ya lo tenía desactivado). Nunca se mandan
+ * a la app (los quita route_), así que no salen en Productos, Vender ni en las categorías. Al volver quedan como estaban.
+ * Config.gaSem = giros que ya recibieron sus 3 artículos de prueba (no se vuelven a poner si los borra).
+ * Solo con un giro y sin sucursales. */
+const GA_TRES = {
+  tienda: ['Arroz 1 lb', 'Frijoles rojos 1 lb', 'Refresco 2 L'],
+  variedades: ['Termo de acero 750 ml', 'Mochila escolar', 'Lámpara LED recargable'],
+  ferreteria: ['Martillo de uña 16 oz', 'Foco LED 9 W', 'Cemento bolsa 42.5 kg'],
+  comida: ['Baleada con todo', 'Pollo frito (2 piezas)', 'Licuado de frutas'],
+  boutique: ['Vestido de verano', 'Jeans', 'Tenis deportivos'],
+  farmacia: ['Acetaminofén 500 mg (10)', 'Suero oral', 'Alcohol 250 ml'],
+  vitaminas: ['Multivitamínico adulto', 'Omega 3 · 90 cápsulas', 'Proteína whey 2 lb'],
+  repuestos: ['Pastillas de freno delanteras', 'Kit de arrastre (cadena y piñones)', 'Cambio de aceite (mano de obra)'],
+  carwash: ['Lavado y aspirado', 'Pulido y encerado', 'Aromatizante'],
+  tecnologia: ['Celular gama media', 'Cargador 20 W', 'Cambio de pantalla'],
+  belleza: ['Corte de cabello', 'Manicure', 'Shampoo 500 ml'],
+  catalogo: ['Base líquida acabado mate', 'Labial líquido mate', 'Loción para dama 100 ml'],
+  panaderia: ['Semita', 'Pastel de cumpleaños', 'Rosquillas (bolsa)'],
+  servicios: ['Servicio básico', 'Visita a domicilio', 'Materiales'],
+  streaming: ['Netflix · 1 perfil', 'Disney+ · 1 perfil', 'Combo Netflix + Disney+'],
+  compras: ['Tenis blancos', 'Organizador de cocina', 'Bolso de mano'],
+  recargas: ['Free Fire · 100 diamantes', 'PUBG Mobile · 60 UC', 'Roblox · 400 Robux'],
+  floristeria: ['Arreglo de rosas rojas', 'Ramo de girasoles', 'Rosa (unidad)'],
+  manualidades: ['Taza personalizada', 'Caja sorpresa decorada', 'Lazo de regalo'],
+  joyeria: ['Anillo solitario plata 925', 'Cadena de oro 14k', 'Reloj clásico de acero'],
+  veterinaria: ['Consulta general', 'Vacuna antirrábica', 'Alimento perro adulto 4 kg'],
+  otro: ['Producto de ejemplo 1', 'Producto de ejemplo 2', 'Servicio de ejemplo']
+};
+function gAparte_() {
+  if (!MULTI_NEGOCIO || !NEG || !NEG.lic) return false;
+  try { return betaDe_(NEG.lic).indexOf('giroaparte') >= 0 && girosActivos_().length === 1 && !esSuc_(); } catch (e) { return false; }
+}
+const gaDe_ = p => { const m = /^~([a-z]+)(:0)?$/.exec(String(p && p.giro || '')); return m ? { g: m[1], act: !m[2] } : null; };
+// Los productos del giro actual: con la función apagada son todos
+function prodsGiro_() { const l = rows_('Productos'); return gAparte_() ? l.filter(p => !gaDe_(p)) : l; }
+const gaGuardar_ = (p, g) => upsert_('Productos', { id: p.id, giro: '~' + g + (p.activo ? '' : ':0'), activo: false });
+// Ejemplos de otros giros que quedaron desactivados en cambios anteriores: cada uno pasa al giro de donde salió
+function gaRepartir_(actual) {
+  const n_ = x => String(x).trim().toLowerCase(), mios = {}; GIROS[actual].ej.forEach(x => { mios[n_(x[0])] = 1; });
+  const de = {}; Object.keys(GIROS).forEach(g => GIROS[g].ej.forEach(x => { if (!de[n_(x[0])]) de[n_(x[0])] = g; }));
+  rows_('Productos').forEach(p => { const k = n_(p.nombre); if (!p.activo && !gaDe_(p) && /^EJ\d/.test(String(p.codigo || '')) && !mios[k] && de[k]) gaGuardar_(p, de[k]); });
+}
+// La primera vez que se entra a un giro: sus 3 artículos de prueba (si ya los tenía desactivados, se vuelven a activar)
+function gaSembrar_(u, giro) {
+  const sem = String(config_().gaSem || '').split(',').filter(Boolean);
+  if (sem.indexOf(giro) >= 0) return 0;
+  const tres = GA_TRES[giro] || [], hay = {}; let n = 0;
+  prodsGiro_().forEach(p => { const k = String(p.nombre).trim().toLowerCase(); if (!hay[k] || p.activo) hay[k] = p; });
+  tres.forEach(t => { const p = hay[t.toLowerCase()]; if (p && !p.activo) { upsert_('Productos', { id: p.id, activo: true }); n++; } });
+  n += cargarEjemplos_(u, { giro: giro, solo: tres }).agregados;
+  guardarConfig_({ gaSem: sem.concat(giro).join(',') });
+  return n;
+}
+// Para la app: cuántos productos activos hay guardados en cada giro, cuáles ya tienen sus artículos de prueba y cuáles son
+function gaEstado_() {
+  const n = {}; rows_('Productos').forEach(p => { const x = gaDe_(p); if (x && x.act) n[x.g] = (n[x.g] || 0) + 1; });
+  return { n: n, sem: String(config_().gaSem || '').split(',').filter(Boolean), tres: GA_TRES };
+}
+// La app lo pide una sola vez, cuando el giro actual todavía no tiene sus artículos de prueba (función recién encendida)
+function giroPreparar_(u) {
+  req_(u, ['admin']);
+  if (!gAparte_()) throw new Error('Esta función no está disponible para tu negocio');
+  const g = girosActivos_()[0];
+  gaRepartir_(g);
+  const n = gaSembrar_(u, g);
+  return { productos: rows_('Productos'), config: sinInternos_(config_()), agregados: n, gAparte: gaEstado_() };
+}
+function gaCambiar_(u, ant, nuevo) {
+  if (own_(GIROS, ant)) gaRepartir_(ant);
+  const l = rows_('Productos').slice();
+  if (own_(GIROS, ant)) l.filter(p => !gaDe_(p)).forEach(p => gaGuardar_(p, ant));
+  l.forEach(p => { const x = gaDe_(p); if (x && x.g === nuevo) upsert_('Productos', { id: p.id, giro: '', activo: x.act }); });
+}
+
 // Cambiar el tipo de negocio desde Ajustes: conserva todos los datos; opcionalmente carga ejemplos y desactiva los productos del tipo anterior
 function cambiarGiro_(u, d) {
   req_(u, ['admin']);
@@ -3178,7 +3258,9 @@ function cambiarGiro_(u, d) {
   const cfg = config_(), ant = cfg.giro;
   if (ant === d.giro) return { config: sinInternos_(config_()), productos: rows_('Productos'), girosActivos: girosActivos_() };
   let desactivados = 0;
-  if (d.desactivar && own_(GIROS, ant)) {
+  const aparte = gAparte_(); // cada giro guarda sus productos
+  if (aparte) gaCambiar_(u, ant, d.giro);
+  if (!aparte && d.desactivar && own_(GIROS, ant)) {
     const cats = GIROS[ant].cats.map(c => c.toLowerCase());
     rows_('Productos').forEach(p => { if (p.activo && cats.indexOf(String(p.categoria).toLowerCase()) >= 0) { upsert_('Productos', { id: p.id, activo: false }); desactivados++; } });
   }
@@ -3192,9 +3274,10 @@ function cambiarGiro_(u, d) {
   }
   guardarConfig_({ giro: d.giro });
   let agregados = 0;
-  if (d.ejemplos) agregados = cargarEjemplos_(u, { giro: d.giro }).agregados;
+  if (aparte) agregados = gaSembrar_(u, d.giro);
+  else if (d.ejemplos) agregados = cargarEjemplos_(u, { giro: d.giro }).agregados;
   if (MULTI_NEGOCIO && NEG) { try { const upd = { giro: GIROS[d.giro].n }; if (girosExtra) { upd.giros = girosExtra.join(','); NEG.lic.giros = upd.giros; } mSet_('Licencias', NEG.lic, upd); CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {} }
-  return { config: sinInternos_(config_()), productos: rows_('Productos'), agregados: agregados, desactivados: desactivados, girosActivos: girosActivos_() };
+  return { config: sinInternos_(config_()), productos: rows_('Productos'), agregados: agregados, desactivados: desactivados, girosActivos: girosActivos_(), gAparte: aparte ? gaEstado_() : undefined };
 }
 
 /* ===================== PANEL MOLINA (súper admin) Y SOPORTE ===================== */
@@ -3903,7 +3986,7 @@ function productoUno_(l, d) {
   setNegocio_(l);
   try {
     const clave = nombre.toLowerCase();
-    if (rows_('Productos').some(p => p.activo !== false && String(p.nombre).trim().toLowerCase() === clave)) throw new Error('Ya tiene un producto llamado «' + nombre + '». Para cambiarlo usa la carga desde Excel.');
+    if (prodsGiro_().some(p => p.activo !== false && String(p.nombre).trim().toLowerCase() === clave)) throw new Error('Ya tiene un producto llamado «' + nombre + '». Para cambiarlo usa la carga desde Excel.');
     const adm = prodAdmin_(); if (!adm) throw new Error('El negocio no tiene administrador');
     const reg = { nombre: nombre, categoria: categoria, precio: r2_(precio), tienda: d.tienda !== false };
     if (costo !== null) reg.costo = r4_(costo);
@@ -3985,7 +4068,7 @@ function importarDeshacer_(u, d) {
 function importarFilas_(d, quien) {
   const filas = Array.isArray(d.filas) ? d.filas.slice(0, 1000) : [];
   if (!filas.length) throw new Error('La hoja no tiene productos');
-  const prods = rows_('Productos'), porCod = {}, porNom = {};
+  const prods = prodsGiro_(), porCod = {}, porNom = {};
   prods.forEach(p => { if (p.codigo) porCod[String(p.codigo).toLowerCase()] = p; porNom[String(p.nombre).trim().toLowerCase()] = p; });
   const n_ = numImp_, catDef = txt_(d.catDefecto, 40);
   const vacio = x => x === undefined || x === null || String(x).trim() === '';
@@ -4650,7 +4733,7 @@ function guardar_(u, d) {
     if (r.codigo !== undefined) r.codigo = txt_(r.codigo, 40);
     // El código repetido solo se revisa si el producto es nuevo o si le cambian el código (si dos ya lo comparten, igual se pueden editar)
     if (r.codigo && (!prev || String(prev.codigo || '').toLowerCase() !== r.codigo.toLowerCase())) {
-      const dupC = rows_('Productos').find(p => p.codigo && String(p.codigo).toLowerCase() === r.codigo.toLowerCase() && p.id !== r.id);
+      const dupC = prodsGiro_().find(p => p.codigo && String(p.codigo).toLowerCase() === r.codigo.toLowerCase() && p.id !== r.id);
       if (dupC) throw new Error('El código ' + r.codigo + ' ya es de «' + dupC.nombre + '». Cámbialo o déjalo en blanco.');
     }
     if (!prev && !r.codigo) r.codigo = codigoAuto_(r.giro && actP.indexOf(r.giro) >= 0 ? r.giro : giroDeProd_(r, actP)); // sin código → prefijo del giro + número
@@ -4795,14 +4878,14 @@ function cargarEjemplos_(u, d) {
   const cfg = config_();
   const gid = own_(GIROS, d.giro) ? d.giro : own_(GIROS, cfg.giro) ? cfg.giro : 'otro', g = GIROS[gid];
   if (gid !== cfg.giro && girosActivos_(cfg).indexOf(gid) < 0) throw new Error('Ese tipo de negocio no está activo en tu tienda');
-  const existentes = rows_('Productos').map(p => p.nombre.toLowerCase());
+  const existentes = prodsGiro_().map(p => p.nombre.toLowerCase());
   // Códigos de ejemplo sin repetir: si ya hay EJ001… de otro giro, se sigue con el siguiente libre
   const codsUsados = {}; rows_('Productos').forEach(p => { if (p.codigo) codsUsados[String(p.codigo).toUpperCase()] = 1; });
   let sigEj = 0;
   const codEj = () => { let c; do { sigEj++; c = 'EJ' + String(sigEj).padStart(3, '0'); } while (codsUsados[c]); codsUsados[c] = 1; return c; };
   let n = 0;
   g.ej.forEach((x, i) => {
-    if (existentes.indexOf(x[0].toLowerCase()) >= 0) return;
+    if (existentes.indexOf(x[0].toLowerCase()) >= 0 || (Array.isArray(d.solo) && d.solo.indexOf(x[0]) < 0)) return;
     const p = upsert_('Productos', { codigo: codEj(), nombre: x[0], categoria: x[1], icono: x[2], precio: x[3], costo: x[4],
       tipo: x[5] > 0 ? 'producto' : 'servicio', unidad: 'unidad', stock: 0, stockMin: x[5] > 0 ? Math.max(1, Math.round(x[5] / 5)) : 0,
       tasaIsv: '', foto: '', descripcion: x[7] && x[7].descripcion || '', opciones: x[6] || '', tienda: true, activo: true, creado: ahora_(), plataforma: x[7] && x[7].plataforma || '', entrega: x[7] && x[7].entrega || '', incluye: x[7] && x[7].incluye || '', giro: gid === cfg.giro ? '' : gid,
@@ -5814,7 +5897,7 @@ function compra_(u, d) {
   const prods = rows_('Productos'), pm = porId_(prods);
   // Para crear productos dentro de la compra sin repetir nombres ni códigos
   const nombres = {}, codigos = {};
-  prods.forEach(p => { nombres[String(p.nombre).trim().toLowerCase()] = p; if (p.codigo) codigos[String(p.codigo).toLowerCase()] = p; });
+  prodsGiro_().forEach(p => { nombres[String(p.nombre).trim().toLowerCase()] = p; if (p.codigo) codigos[String(p.codigo).toLowerCase()] = p; });
   const vacio = x => x === undefined || x === null || String(x).trim() === '';
   const items = (d.items || []).map(i => {
     const precio = vacio(i.precio) ? null : r2_(i.precio);
@@ -6416,7 +6499,7 @@ function liberarApartado_(u, d) {
   if (anticipo === 'devolver') abonos.forEach(a => noMuyViejo_(a, a.metodo === 'Efectivo', 'El anticipo de este pedido'));
   // Todo se valida antes de escribir
   const porNombre = {}, codigos = {};
-  rows_('Productos').forEach(x => { porNombre[String(x.nombre).trim().toLowerCase()] = x; if (x.codigo) codigos[String(x.codigo).toLowerCase()] = x; });
+  prodsGiro_().forEach(x => { porNombre[String(x.nombre).trim().toLowerCase()] = x; if (x.codigo) codigos[String(x.codigo).toLowerCase()] = x; });
   const lineas = [];
   items.forEach((i, k) => {
     if (!esCompraLinea_(i) || r.costos[k] === null || r.costos[k] === undefined || !(Number(i.cantidad) > 0)) return;
