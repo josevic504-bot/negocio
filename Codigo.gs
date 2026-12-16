@@ -183,6 +183,7 @@ const CONFIG_DEF = {
   // Varias tiendas (1.9.78): tiendas que NO salen en la tienda en línea (ids separados por coma) y funciones por tienda { módulo: [tiendas] }
   tiendaOff: '', modTiendas: '',
   // Facturación SAR (autoimpresor): apagada por defecto
+  feRtnOk: '', feSolvente: '', feInternet: '', feFirma: '', feFirmaVence: '', feFecha: '', // preparación para la factura electrónica (Acuerdo 739-2026); nunca la firma ni su contraseña
   sarActivo: 'no', sarRazon: '', sarRtn: '', sarDireccion: '', sarCai: '', sarEst: '000', sarPunto: '001', sarDesde: '', sarHasta: '', sarLimite: '',
   seqL: '0', contabInventario: 'perpetuo', contabIsvCompras: 'si', contabCerrado: '', contabMapeo: '', contabConcil: '', seqV: '0', seqC: '0', seqP: '0', seqO: '0', seqF: '', sysLimpieza: '', sysChats: '', sysApartados: '', sysVer: ''
 };

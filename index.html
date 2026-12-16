@@ -1352,6 +1352,9 @@ body.en-tienda{padding-bottom:110px}
 .sar-h{display:flex;align-items:center;gap:7px;margin-bottom:8px;color:var(--info);font-size:14px}.sar-h b{color:var(--ink);font-variant-numeric:tabular-nums}.sar-h .badge{margin-left:auto}
 .sar-box .fld{margin-bottom:8px}.sar-box .chk{margin:2px 0 8px}
 .sar-est{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:6px 0 12px;display:flex;flex-direction:column;gap:6px}
+.fe-cab{margin:14px 0 4px}.fe-it{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px dashed var(--line)}#fe-auto{margin-top:12px}.fe-it:first-child{border-top:0}
+.fe-it>.ic{flex:none;color:var(--warn);margin-top:1px}.fe-it.ok>.ic{color:var(--ok)}.fe-it b,.fe-con b{display:block;font-weight:500;font-size:14.5px}.fe-it small,.fe-con small{display:block;color:var(--mut);font-size:12.5px;line-height:1.4}
+.fe-con{display:flex;gap:12px;align-items:flex-start;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:4px 0 14px;color:var(--mut)}.fe-con b{color:var(--ink)}.fe-con>.ic{flex:none;margin-top:1px}
 .sar-est small{display:block;font-size:12px}.sar-est b{font-size:18px}
 .sar-prev{font-size:13px;color:var(--mut);margin:-4px 0 12px}.sar-prev b{color:var(--ink);white-space:nowrap}
 .aj .aviso{margin:8px 0 12px}
@@ -12019,6 +12022,7 @@ R.ajustes = () => {
     <label class="fld"><span>Recordatorio de saldo</span><textarea data-k="msjCobro" rows="2">${v('msjCobro')}</textarea></label>
     <button class="btn pri" data-a="guardarAj" data-s="mensajes">Guardar</button>`);
   if (adm) h += sec('sar', 'doc', 'Facturación SAR', sarAjustesHTML(), sarOn() ? '<span class="badge b-ok">Activa</span>' : 'Apagada · tus ventas salen como comprobante');
+  if (adm && sarOn()) h += sec('fe', 'doc', 'Factura electrónica', feAjustesHTML(), 'Todavía no es obligatoria');
   if (adm) h += sec('plus', 'sparkle', 'Plan Plus', S.plus ? (S.plusIncluido ? `<p class="sm"><span class="plus-b">PLUS</span> Incluido en tu prueba gratis: tienda en línea y fotos de productos.</p>${siCompra('<p class="xs mut">Cuando actives tu licencia, el plan Plus se activa por separado. Escríbenos y lo dejamos listo.</p>')}${plusCard(1)}` : `<p class="sm"><span class="plus-b">PLUS</span> Activo: tienda en línea y fotos de productos.</p>`) : plusCard(1));
   if (!enAppInstalada() && !esIOS()) h += sec('apk', 'save', 'App para Android', `<p class="sm mut" style="margin:0 0 12px">Instala el sistema en el teléfono o la tablet Android y ábrelo con un toque desde la pantalla de inicio. Tus datos son los mismos en la app y en el navegador.</p>
     <div class="row" style="gap:8px;flex-wrap:wrap">${esAndroid() ? `<button class="btn pri" data-a="apkVer">${ic('save', 18)} Descargar APK</button>` : ''}<button class="btn" data-a="apkCopiar">${ic('copy', 18)} Copiar enlace</button></div>
@@ -12032,7 +12036,7 @@ R.ajustes = () => {
   const lg = $('#aj-logo'); if (lg) lg.addEventListener('change', subirLogo);
   const df = $('#aj-dfoto'); if (df) df.addEventListener('change', subirDuenoFoto);
   const fi = $('#aj-firma'); if (fi) fi.addEventListener('change', subirFirma);
-  initSarAjustes();
+  initSarAjustes(); initFeAjustes();
   { const ft = $('.ft-tabs .on'); if (ft) ft.parentNode.scrollLeft = Math.max(0, ft.offsetLeft - ft.parentNode.offsetLeft - 16); }
   if (S.params.sec) { const el = $('#aj-' + S.params.sec); S.params.sec = ''; if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }
 };
@@ -12731,6 +12735,41 @@ ACC.guardarSAR = async () => {
   toast(nuevo ? 'Facturación SAR activada · siguiente ' + r.sar.siguiente : 'Datos del SAR guardados', 'ok', 4500); R.ajustes();
 };
 ACC.verLibroSAR = () => ir('reportes', { tab: 'sar' });
+
+/* ---------- Ajustes › Factura electrónica: preparación (Acuerdo 739-2026) ----------
+ * Solo sale con la facturación SAR encendida. Son anotaciones del negocio: aquí nunca se guarda la firma ni su contraseña. */
+function feAjustesHTML() {
+  const c = S.config, v = k => esc(c[k] || ''), chk = (k, t, d) => `<label class="sw-row"><input type="checkbox" data-k="${k}" data-on="si" data-off="" ${c[k] === 'si' ? 'checked' : ''}><span class="sw"></span><div><b>${t}</b><small>${d}</small></div></label>`;
+  return `<div class="aviso info sm">${ic('info', 18)}<div>Sigue facturando con tu <b>CAI</b> como siempre. Aquí dejas listo tu negocio para cuando el SAR te pida el cambio.</div></div>
+    <div class="row sp fe-cab"><b>¿Está listo tu negocio?</b><span class="badge" id="fe-cuenta"></span></div>
+    <div class="pj-bar"><i id="fe-barra"></i></div>
+    <div id="fe-auto"></div>
+    ${chk('feRtnOk', 'Mis datos están al día en el RTN', 'La dirección, el teléfono y el correo que tiene el SAR son los actuales.')}
+    ${chk('feSolvente', 'No tengo declaraciones ni pagos pendientes', 'Es requisito para emitir facturas electrónicas.')}
+    ${chk('feInternet', 'Tengo internet permanente', 'Cada factura se enviará al SAR en un máximo de 24 horas.')}
+    <div class="f2" style="margin-top:12px"><label class="fld"><span>Firma electrónica avanzada</span><select data-k="feFirma" id="fe-firma">${[['', 'Todavía no la tengo'], ['tramite', 'En trámite'], ['si', 'Ya la tengo']].map(([k, t]) => `<option value="${k}" ${(c.feFirma || '') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    <label class="fld" id="fe-vence-g"><span>La firma vence el</span><input type="date" data-k="feFirmaVence" id="fe-vence" value="${v('feFirmaVence')}"></label></div>
+    <label class="fld"><span>Fecha en que me toca</span><input type="date" data-k="feFecha" id="fe-fecha" value="${v('feFecha')}"><small class="hint" id="fe-nota"></small></label>
+    <div class="fe-con">${ic('lock', 18)}<div><b>Conexión con el SAR</b><small>Se activará cuando el SAR publique sus reglas técnicas. No compartas tu firma ni su contraseña.</small></div></div>
+    <button class="btn pri" data-a="guardarAj" data-s="fe">Guardar</button>`;
+}
+function initFeAjustes() {
+  const s = $('#aj-fe'); if (!s) return;
+  const pinta = () => {
+    const c = S.config, firma = $('#fe-firma').value, vence = $('#fe-vence').value, f = $('#fe-fecha').value;
+    const falta = [[c.sarDireccion || c.direccion, 'la dirección'], [c.telefono, 'el teléfono'], [c.correo, 'el correo']].filter(x => !String(x[0] || '').trim()).map(x => x[1]);
+    const a = [[/^\d{14}$/.test(String(c.sarRtn || '').replace(/\D/g, '')), 'RTN del negocio', 'Completo, con 14 números.', 'Escríbelo en Facturación SAR: son 14 números.'],
+      [!falta.length, 'Dirección, teléfono y correo', 'Completos en el programa.', 'Falta ' + falta.join(', ').replace(/, ([^,]*)$/, ' y $1') + ' en Mi negocio.'],
+      [firma === 'si' && (!vence || vence >= hoy()), 'Firma electrónica avanzada', 'Anotada como vigente.', firma === 'si' ? 'Ya venció: hay que renovarla.' : firma === 'tramite' ? 'En trámite. Cámbiala abajo cuando la tengas.' : 'Cada factura irá firmada por tu negocio. Pregunta en el SAR cómo obtenerla.']];
+    $('#fe-auto').innerHTML = a.map(x => `<div class="fe-it ${x[0] ? 'ok' : ''}">${ic(x[0] ? 'check' : 'alert', 18)}<div><b>${x[1]}</b><small>${x[0] ? x[2] : x[3]}</small></div></div>`).join('');
+    const ch = $$('input[type=checkbox]', s), n = a.filter(x => x[0]).length + ch.filter(x => x.checked).length, t = a.length + ch.length;
+    $('#fe-cuenta').textContent = n === t ? 'Todo listo' : n + ' de ' + t + ' listos'; $('#fe-cuenta').className = 'badge ' + (n === t ? 'b-ok' : '');
+    $('#fe-barra').style.width = n / t * 100 + '%';
+    $('#fe-vence-g').hidden = firma !== 'si'; if (firma !== 'si') $('#fe-vence').value = '';
+    $('#fe-nota').textContent = f ? `Desde el ${fNum(f)} ya no podrás usar las facturas con CAI que te queden del rango. Pide rangos pequeños antes de esa fecha.` : 'Déjala vacía hasta que el SAR anuncie cuándo le toca a tu negocio.';
+  };
+  s.addEventListener('change', pinta); pinta();
+}
 
 /* ---------- Aviso en Inicio ---------- */
 function avisoSAR() {
