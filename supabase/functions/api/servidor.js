@@ -338,7 +338,7 @@ function RECORDATORIOS_(ids) {
     login: () => ({ n: SIN_NEG }), subirFoto: () => ({ n: SIN_NEG }), ventas: () => ({ n: SIN_NEG }), traslados: () => ({ n: SIN_NEG }), cuentasSuc: () => ({ n: SIN_NEG }),
     cuentaCliente: () => ({ n: ['Productos', 'Proveedores'] }),
     pedidos: () => ({ n: ['Clientes', 'Proveedores'] }),
-    tiendaInfo: () => ({ n: ['Proveedores'] }),
+    tiendaInfo: d => ({ n: d.res ? ['Proveedores'] : ['Proveedores', 'Resenas'] }), // las reseñas solo las pide el generador de Tiendas Catrachas
     ajusteStock: () => ({ n: ['Ventas', 'Gastos', 'Distribuciones', 'Clientes', 'Proveedores'] }),
     panelResumen: () => ({ m: ['Contratos', 'Solicitudes', 'Buscadores', 'SoporteMsg', 'Anuncios'] }),
     panelVisitas: () => ({ soloM: ['Visitas'] }), panelGastos: () => ({ soloM: ['GastosPanel', 'PagosLic'] }), panelSolicitudes: () => ({ soloM: ['Solicitudes'] }),
@@ -632,14 +632,15 @@ function RECORDATORIOS_(ids) {
     const lics = (mm.Licencias || []).filter(l => negValido(l.id) && !l.eliminadoEl && ['eliminada', 'duplicada'].indexOf(String(l.estado).trim().toLowerCase()) < 0), out = [];
     const sino = v => v === true || ['si', 'sí', 'true', '1'].indexOf(String(v).toLowerCase()) >= 0;
     for (let i = 0; i < lics.length; i += 10) {
-      const lote = lics.slice(i, i + 10), r = await db.cargar({ n: Object.fromEntries(lote.map(l => [l.id, ['Config', 'Productos']])) });
+      const lote = lics.slice(i, i + 10), r = await db.cargar({ n: Object.fromEntries(lote.map(l => [l.id, SCHEMA.Resenas ? ['Config', 'Productos', 'Resenas'] : ['Config', 'Productos']])) });
       lote.forEach(l => {
         const x = r.n[l.id] || {}, cfg = {}; (x.Config || []).forEach(c => { cfg[c.clave] = c.valor; });
         if (cfg.dirOn !== 'si') return;
         let m = {}; try { m = JSON.parse(l.catrachas || '{}') || {}; } catch (e) {}
         const ocultos = Array.isArray(m.x) ? m.x.map(String) : [];
         const ps = (x.Productos || []).filter(p => activoP(p) && sino(p.tienda) && p.foto).map(p => ({ id: String(p.id), nombre: p.nombre, precio: Number(p.precio) || 0, foto: p.foto, creado: String(p.creado || '').slice(0, 10), oculto: ocultos.indexOf(String(p.id)) >= 0 }));
-        out.push({ id: l.id, negocio: cfg.nombre || l.negocio, giro: l.giro, ciudad: cfg.dirCiudad || '', visitas: vis['t-' + String(l.id).toLowerCase()] || 0, destacada: m.d === 1, oculta: m.o === 1, sinEnlace: m.s === 1, productos: ps });
+        out.push({ id: l.id, negocio: cfg.nombre || l.negocio, giro: l.giro, ciudad: cfg.dirCiudad || '', visitas: vis['t-' + String(l.id).toLowerCase()] || 0, destacada: m.d === 1, oculta: m.o === 1, sinEnlace: m.s === 1, productos: ps,
+          resenas: (x.Resenas || []).filter(y => y.estado !== 'pedida').map(y => ({ id: y.id, n: Number(y.estrellas) || 0, q: y.nombre, c: y.texto, f: y.fecha, r: y.respuesta, oculta: y.estado === 'oculta', reporte: y.reporte, linea: !!y.pedidoId })) });
       });
     }
     return out.sort((a, b) => (b.destacada - a.destacada) || b.visitas - a.visitas);
@@ -730,6 +731,12 @@ function RECORDATORIOS_(ids) {
       if (o.op === 'upd' && o.t === 'Pedidos' && o.n && o.row && o.row.items && /(^| · )Cambio del cliente [^·]*$/.test(o.row.nota || '')) {
         const pe = objFila(tablaN(o.n, 'Pedidos'), o.k && o.k.id) || {};
         out.push({ negocio: o.n, tipo: 'pedidos', titulo: '✏️ Cambiaron un pedido' + (pe.numero ? ' · ' + pe.numero : ''), cuerpo: corto((pe.nombre || 'Un cliente') + ' · nuevo total ' + money(o.n, o.row.total), 140), vista: 'pedidos', tag: 'ped-cambio-' + (o.k && o.k.id) });
+        return;
+      }
+      // Reseñas: un comprador opinó (la fila puede existir desde que el negocio la pidió) o el negocio reportó una
+      if (o.t === 'Resenas' && o.n && o.row) {
+        if (o.row.estrellas && o.row.estado === 'visible') { const x = objFila(tablaN(o.n, 'Resenas'), o.k && o.k.id) || o.row, n = Math.max(1, Math.min(5, Number(o.row.estrellas))); out.push({ negocio: o.n, tipo: 'mensajes', titulo: '⭐ Reseña nueva: ' + '★'.repeat(n) + '☆'.repeat(5 - n), cuerpo: corto((o.row.nombre || x.nombre || 'Un cliente') + (o.row.texto ? ': ' + o.row.texto : ' calificó su compra'), 140), vista: 'resenas', tag: 'res-' + (o.k && o.k.id) }); }
+        else if (o.op === 'upd' && o.row.reporte) { const li = objFila(tablaM('Licencias'), o.n) || {}; out.push({ negocio: '_panel', tipo: 'soporte', titulo: '🚩 Reportaron una reseña · ' + corto(li.negocio || 'Un negocio', 40), cuerpo: corto(o.row.reporte, 140), url: 'panel', tag: 'resrep-' + (o.k && o.k.id) }); }
         return;
       }
       // Vic: el negocio mandó el comprobante del pago de su licencia
