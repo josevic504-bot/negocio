@@ -2303,18 +2303,22 @@ function encuestaMostrar(en, intento) {
   if (!en || !S.user || DEMO.on || SOPORTE || S.vencidaVista || S.encuestaVista) return;
   if (PILA.length || document.hidden) { if (intento < 3) setTimeout(() => encuestaMostrar(en, intento + 1), 20000); return; } // no interrumpe lo que está haciendo
   S.encuestaVista = true;
-  let n = 0, listo = false;
-  const preg = en.t === 'mes' ? 'Ya llevas un mes con tu licencia de Gestión de Negocio VM. ¿Qué tan fácil te ha sido?' : `Ya llevas ${en.dia || 5} días usando Gestión de Negocio VM. ¿Qué tan fácil te ha sido?`;
+  let n = en.otra ? Number(en.n) || 0 : 0, listo = false;
+  const preg = en.otra ? 'Ya nos diste tu opinión, ¡gracias! ¿Nos cuentas qué te ha servido y si podemos publicarlo?' : en.t === 'mes' ? 'Ya llevas un mes con tu licencia de Gestión de Negocio VM. ¿Qué tan fácil te ha sido?' : `Ya llevas ${en.dia || 5} días usando Gestión de Negocio VM. ¿Qué tan fácil te ha sido?`;
   const h = hoja({ titulo: '¿Cómo te va con el programa?', html: `<p class="h" style="margin:0 0 14px">${esc(preg)}</p>
     <div style="display:flex;gap:8px;margin-bottom:6px" id="enc-c">${CARAS.map((c, i) => `<button type="button" data-n="${i + 1}" aria-label="${i + 1} de 5" style="flex:1;font-size:32px;padding:10px 0;border-radius:16px;border:2px solid transparent;background:var(--card2, #f6f6f8)">${c}</button>`).join('')}</div>
     <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-bottom:14px"><span>Muy difícil</span><span>Muy fácil</span></div>
-    <label class="fld"><span>¿Qué le mejorarías? (opcional)</span><textarea id="enc-x" rows="3" maxlength="300" placeholder="Ej. Me gustaría poder imprimir el ticket"></textarea></label>
+    <label class="fld"><span>¿Qué es lo que más te ha servido?${en.otra ? '' : ' (opcional)'}</span><textarea id="enc-b" rows="2" maxlength="300" placeholder="Ej. Ya sé cuánto vendí y cuánto me deben"></textarea></label>
+    <label style="display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 14px;font-size:14px;cursor:pointer"><input type="checkbox" id="enc-p" style="width:22px;height:22px;flex:none;margin:0"><span><b>Sí, pueden publicarlo</b><br><span class="mut" style="font-size:13px">Sale en molinasoluciones.com lo que escribiste arriba y tu calificación en estrellas, con tu nombre${en.q ? ' (' + esc(en.q) + ')' : ''} y el de tu negocio. Puedes pedir que lo quitemos cuando quieras.</span></span></label>
+    <label class="fld"><span>¿Qué le mejorarías? (opcional, no se publica)</span><textarea id="enc-x" rows="2" maxlength="300" placeholder="Ej. Me gustaría poder imprimir el ticket"></textarea></label>
     <small class="hint">Lo lee directamente quien hizo el programa. Toma 10 segundos.</small>`,
     onClose: () => { if (!listo) api('encuesta', { t: en.t, omitir: true }, true).catch(() => {}); } });
-  $('#enc-c', h.el).addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; n = Number(b.dataset.n); $$('#enc-c [data-n]', h.el).forEach(x => { const on = Number(x.dataset.n) === n; x.style.borderColor = on ? 'var(--pri)' : 'transparent'; x.style.background = on ? 'var(--pri2)' : 'var(--card2, #f6f6f8)'; }); });
+  const marca = () => $$('#enc-c [data-n]', h.el).forEach(x => { const on = Number(x.dataset.n) === n; x.style.borderColor = on ? 'var(--pri)' : 'transparent'; x.style.background = on ? 'var(--pri2)' : 'var(--card2, #f6f6f8)'; });
+  $('#enc-c', h.el).addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) { n = Number(b.dataset.n); marca(); } }); if (n) marca();
   h.botones([{ t: 'Ahora no', fn: () => h.cerrar() }, { t: 'Enviar', cls: 'pri', fn: async () => {
     if (!n) throw new Error('Toca una carita');
-    await api('encuesta', { t: en.t, n, c: $('#enc-x', h.el).value.trim() }); listo = true; h.cerrar(); toast('¡Gracias! Tu opinión nos ayuda a mejorar el programa', 'ok', 4000);
+    const b = $('#enc-b', h.el).value.trim(), p = $('#enc-p', h.el).checked; if (p && !b) throw new Error('Escribe qué es lo que más te ha servido para poder publicarlo');
+    await api('encuesta', { t: en.t, n, b, p, c: $('#enc-x', h.el).value.trim() }); listo = true; h.cerrar(); toast('¡Gracias! Tu opinión nos ayuda a mejorar el programa', 'ok', 4000);
   } }]);
 }
 /* ===================== ERRORES DE LA APP → Panel Molina =====================
@@ -4446,7 +4450,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 42; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 43; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -6770,19 +6774,27 @@ ACC.panelTCRevisar = async () => {
 };
 /* ---- Panel › Opiniones de tus clientes (encuesta) ---- */
 const opBajas = d => { const lim = addDias(hoy(), -7); return ((d.opiniones && d.opiniones.lista) || []).filter(o => o.n <= 2 && String(o.f).slice(0, 10) >= lim); };
+// Reseñas del programa: solo se publica lo que el cliente autorizó y Vic escogió (sale en molinasoluciones.com/para-tu-negocio/)
+const opPerm = o => o.colab ? '' : o.p ? `<small style="margin-top:6px;font-weight:600;color:var(--ok)">✓ Dio permiso${o.q ? ' · sale como ' + esc(o.q) : ''}${o.w ? ' · publicada' : ''}</small><div style="margin-top:8px"><button class="btn sm ${o.w ? '' : 'pri'}" data-op="${o.w ? 'quitar' : 'publicar'}" data-i="${esc(o.id)}" data-t="${o.t}">${o.w ? 'Quitar de la página' : 'Publicar en la página'}</button></div>`
+  : !o.ult ? '' : o.pp && !o.pp.no ? `<small style="margin-top:6px;white-space:normal">⏳ Le pediste permiso: le sale la próxima vez que abra el programa</small>`
+  : `<small style="margin-top:6px">🔒 Sin permiso: solo la ves tú${o.pp ? ' · dijo «Ahora no»' : ''}</small><div style="margin-top:8px"><button class="btn sm" data-op="pedir" data-i="${esc(o.id)}" data-t="${o.t}">Pedirle permiso</button></div>`;
 ACC.panelOpiniones = () => {
   const op = (P.d && P.d.opiniones) || { lista: [], preguntados: 0 }, l = op.lista; let f = '';
   const h = hoja({ titulo: 'Opiniones de tus clientes', ancho: 1, html: '' });
   const pinta = () => {
     const prom = l.length ? (l.reduce((a, x) => a + x.n, 0) / l.length).toFixed(1) : '—', cnt = k => l.filter(x => x.n === k).length, mx = Math.max(1, ...[1, 2, 3, 4, 5].map(cnt));
-    const fil = { '': () => true, c: x => !!x.c, b: x => x.n <= 2, prueba: x => x.t === 'prueba', mes: x => x.t === 'mes' }, ver = l.filter(fil[f]);
+    const fil = { '': () => true, c: x => !!(x.c || x.b), p: x => x.p && !x.colab, b: x => x.n <= 2, prueba: x => x.t === 'prueba', mes: x => x.t === 'mes' }, ver = l.filter(fil[f]);
     h.b.innerHTML = `<div class="kpis"><div class="kpi" style="--k:var(--ok)"><small>Promedio</small><b>${prom}${l.length ? ' ★' : ''}</b><i>de ${l.length} respuesta${l.length === 1 ? '' : 's'}</i></div><div class="kpi" style="--k:var(--warn)"><small>Respondieron</small><b>${op.preguntados ? Math.round(l.length * 100 / op.preguntados) + '%' : '—'}</b><i>${l.length} de ${op.preguntados} a los que se les preguntó</i></div></div>
       ${l.length ? `<div class="pn-card" style="padding:12px 14px;margin-bottom:12px">${[5, 4, 3, 2, 1].map(k => `<div style="display:flex;align-items:center;gap:8px;font-size:13px;margin:3px 0"><span style="width:26px">${k} ★</span><div class="pn-prog" style="flex:1"><span style="width:${Math.round(cnt(k) * 100 / mx)}%;background:${k <= 2 ? 'var(--bad)' : k === 3 ? 'var(--warn)' : 'var(--ok)'}"></span></div><span style="width:16px;text-align:right">${cnt(k)}</span></div>`).join('')}</div>` : ''}
-      <div class="chips" style="margin-bottom:10px">${[['', 'Todas', l.length], ['c', 'Con comentario', l.filter(fil.c).length], ['b', '😞 Bajas', l.filter(fil.b).length], ['prueba', 'Prueba', l.filter(fil.prueba).length], ['mes', '1 mes de licencia', l.filter(fil.mes).length]].map(([k, t, n]) => `<button class="chip ${k === f ? 'on' : ''}" data-o="${k}">${t} · ${n}</button>`).join('')}</div>
-      ${ver.length ? `<div class="list">${ver.map(o => `<div class="li" data-v="${esc(o.id)}" style="align-items:flex-start;cursor:pointer"><div class="av ${o.n <= 2 ? 't-rojo' : o.n === 3 ? 't-naranja' : 't-verde'}" style="font-size:20px">${CARAS[o.n - 1]}</div><div class="tx"><b>${esc(o.negocio)}</b><small>${'★'.repeat(o.n)}${'☆'.repeat(5 - o.n)} · ${o.t === 'mes' ? '1 mes de licencia' : 'prueba'} · ${esc(cuandoP(o.f))}</small>${o.c ? `<small style="white-space:normal;margin-top:4px">«${esc(o.c)}»</small>` : ''}</div>${ic('right', 16)}</div>`).join('')}</div>`
+      <div class="chips" style="margin-bottom:10px">${[['', 'Todas', l.length], ['c', 'Con comentario', l.filter(fil.c).length], ['p', '✓ Con permiso', l.filter(fil.p).length], ['b', '😞 Bajas', l.filter(fil.b).length], ['prueba', 'Prueba', l.filter(fil.prueba).length], ['mes', '1 mes de licencia', l.filter(fil.mes).length]].map(([k, t, n]) => `<button class="chip ${k === f ? 'on' : ''}" data-o="${k}">${t} · ${n}</button>`).join('')}</div>
+      ${ver.length ? `<div class="list">${ver.map(o => `<div class="li" data-v="${esc(o.id)}" style="align-items:flex-start;cursor:pointer"><div class="av ${o.n <= 2 ? 't-rojo' : o.n === 3 ? 't-naranja' : 't-verde'}" style="font-size:20px">${CARAS[o.n - 1]}</div><div class="tx"><b>${esc(o.negocio)}</b><small>${'★'.repeat(o.n)}${'☆'.repeat(5 - o.n)} · ${o.t === 'mes' ? '1 mes de licencia' : 'prueba'} · ${esc(cuandoP(o.f))}</small>${o.b ? `<small style="white-space:normal;margin-top:4px;color:var(--ink)">«${esc(o.b)}»</small>` : ''}${o.c ? `<small style="white-space:normal;margin-top:4px"><b style="display:inline">Mejoraría:</b> «${esc(o.c)}»</small>` : ''}${opPerm(o)}</div>${ic('right', 16)}</div>`).join('')}</div>`
         : `<div class="empty">${l.length ? 'Nada con ese filtro' : 'Todavía nadie ha respondido. La pregunta les sale solos en el día 5 de la prueba y al mes de su primer pago.'}</div>`}`;
   };
-  h.b.addEventListener('click', e => { const c = e.target.closest('[data-o]'); if (c) { f = c.dataset.o; pinta(); return; } const v = e.target.closest('[data-v]'); if (v) panelFicha(v.dataset.v); });
+  h.b.addEventListener('click', async e => { const c = e.target.closest('[data-o]'); if (c) { f = c.dataset.o; pinta(); return; }
+    const b = e.target.closest('[data-op]'); if (b) { const o = l.find(x => x.id === b.dataset.i && x.t === b.dataset.t); if (!o || b.disabled) return; b.disabled = true;
+      try { const r = await api('panelOpinion', { id: o.id, t: o.t, op: b.dataset.op }); if (b.dataset.op === 'pedir') o.pp = r.pp; else o.w = b.dataset.op === 'publicar' ? 1 : 0;
+        toast(b.dataset.op === 'pedir' ? 'Listo: le sale la pregunta la próxima vez que abra el programa' : o.w ? 'Publicada: sale en la página en unas 2 horas' : 'Quitada: deja de salir en unas 2 horas', 'ok', 4000); pinta(); } catch (x) { b.disabled = false; err(x); } return; }
+    const v = e.target.closest('[data-v]'); if (v) panelFicha(v.dataset.v); });
   pinta();
 };
 /* ---- Panel › Cartera de licencias: cuánto te deben, cuánto esperas este mes y lo atrasado (pagos programados de las fichas) ---- */
@@ -7018,7 +7030,7 @@ async function panelFicha(id) {
       ${n.errores && n.errores.total ? `<button type="button" class="kpi" data-a="panelErrores" data-neg="${esc(n.id)}" style="--k:${n.errores.nuevos ? 'var(--bad)' : 'var(--ok)'};text-align:left;width:100%;margin-bottom:12px"><small>Errores de la app</small><b>${n.errores.veces7 ? n.errores.veces7 + ' en 7 días' : 'Ninguno en 7 días'}</b><i>${n.errores.nuevos ? n.errores.nuevos + ' sin revisar · toca para verlos' : 'toca para ver el historial'}</i></button>` : ''}
       ${panelPasos(n)}
       ${panelFuncionesHTML(n)}
-      ${(n.opiniones || []).length ? `<div class="sec-t"><h3>Su opinión</h3></div><div class="list">${n.opiniones.map(o => `<div class="li" style="align-items:flex-start"><div class="av ${o.n <= 2 ? 't-rojo' : o.n === 3 ? 't-naranja' : 't-verde'}" style="font-size:20px">${CARAS[o.n - 1]}</div><div class="tx"><b>${'★'.repeat(o.n)}${'☆'.repeat(5 - o.n)}</b><small>${o.t === 'mes' ? '1 mes de licencia' : 'día 5 de prueba'} · ${esc(cuandoP(o.f))}</small>${o.c ? `<small style="white-space:normal;margin-top:4px">«${esc(o.c)}»</small>` : ''}</div></div>`).join('')}</div>` : ''}
+      ${(n.opiniones || []).length ? `<div class="sec-t"><h3>Su opinión</h3></div><div class="list">${n.opiniones.map(o => `<div class="li" style="align-items:flex-start"><div class="av ${o.n <= 2 ? 't-rojo' : o.n === 3 ? 't-naranja' : 't-verde'}" style="font-size:20px">${CARAS[o.n - 1]}</div><div class="tx"><b>${'★'.repeat(o.n)}${'☆'.repeat(5 - o.n)}</b><small>${o.t === 'mes' ? '1 mes de licencia' : 'día 5 de prueba'} · ${esc(cuandoP(o.f))}</small>${o.b ? `<small style="white-space:normal;margin-top:4px">«${esc(o.b)}»</small>` : ''}${o.c ? `<small style="white-space:normal;margin-top:4px"><b style="display:inline">Mejoraría:</b> «${esc(o.c)}»</small>` : ''}</div></div>`).join('')}</div>` : ''}
       ${panelEquipos(n)}
       ${n.eliminada ? `<div class="aviso warn" style="border-color:var(--bad)">${ic('trash', 20)}<div><b>${n.eliminada.inactivo ? 'Eliminada por inactividad' : 'Cuenta eliminada por el cliente'} · ${esc(fCorta(n.eliminada.fecha))}</b><small>${n.eliminada.inactivo ? esc(n.eliminada.motivo) + '. Su WhatsApp quedó libre para registrarse de nuevo. ' : n.eliminada.motivo ? 'Motivo: «' + esc(n.eliminada.motivo) + '». ' : ''}${n.eliminada.purgado ? 'Sus datos ya se borraron definitivamente.' : `Sus datos y respaldos se borran definitivamente el ${esc(fFechaC(n.eliminada.borraEl))}. Hasta entonces puedes recuperarla; una copia queda en Respaldos, abajo.`}</small></div>${n.eliminada.purgado ? '' : `<button class="btn sm pri" data-x="recuperar">${ic('undo', 15)} Recuperar</button>`}</div>` : ''}${panelSecSalud(n)}${n.colab ? `<div class="aviso colab">${ic('star', 20)}<div><b>Colaborador · todo activo sin cobro</b><small>Licencia, Plus y Contabilidad sin vencimiento; cambia de tipo de negocio cuando quiera y los giros extra se le activan sin cobro. No cuenta en conversión ni ingresos del panel.</small></div></div>` : ''}
       </div></div>

@@ -3384,6 +3384,7 @@ function rutaPanel_(a, d) {
     case 'panelVendContratoTexto': return panelVendContratoTexto_(d);
     case 'panelTCMarcar':          return panelTCMarcar_(d);
     case 'panelResenaMarcar':      return panelResenaMarcar_(d);
+    case 'panelOpinion':           return panelOpinion_(d);
     case 'panelBeta':              return panelBeta_(d);
     case 'panelMaxSuc':            return panelMaxSuc_(d);
     case 'panelMaxEquipos':        return panelMaxEquipos_(d);
@@ -3444,30 +3445,41 @@ function diasDesde_(f) { const ms = msDeLocal_(String(f || '').replace(' ', 'T')
 /* ---- Encuesta de satisfacción (Panel › «Opiniones de tus clientes») ----
  * Se le pregunta al dueño (administrador sin tienda asignada) en el día 5 de la prueba y al mes del primer pago de licencia.
  * «Ahora no» la aplaza 3 días; después de dos veces ya no se pregunta. Se guarda en Licencias.encuesta:
- * { r: [{ t, n, c, f }], s: { prueba: { v, h }, mes: { v, h } } }  (t: prueba | mes · n: 1 a 5 · c: comentario · v: veces que dijo «ahora no» · h: no preguntar antes de)  */
+ * { r: [{ t, n, c, f }], s: { prueba: { v, h }, mes: { v, h } } }  (t: prueba | mes · n: 1 a 5 · c: comentario · v: veces que dijo «ahora no» · h: no preguntar antes de)
+ * Reseñas del programa (2026-12-17): cada respuesta puede traer b (lo que más le ha servido), p: 1 (dio permiso de publicarlo) y q (el nombre con que sale).
+ * Vic decide cuáles salen en molinasoluciones.com/para-tu-negocio/ (w: 1, panelOpinion_); las lee opiniones_programa() en Supabase. c («¿qué le mejorarías?») nunca se publica.
+ * s.ver = 2: Vic le pidió permiso a quien ya había respondido (s.pp = { f: cuándo, no: 1 si dijo «ahora no» }) */
+// «Kimberly Yamileth Orellana» → «Kimberly Y.»: así sale en la página
+function nomCorto_(n) { const p = txt_(n, 60).split(/\s+/).filter(Boolean); return p[0] ? p[0] + (p[1] ? ' ' + p[1].charAt(0).toUpperCase() + '.' : '') : ''; }
 function encuestaDe_(l) { const x = parseJ_(l && l.encuesta, {}) || {}; return { r: Array.isArray(x.r) ? x.r : [], s: x.s && typeof x.s === 'object' ? x.s : {} }; }
 function encuestaToca_(l) {
   const e = encuestaDe_(l);
-  if (e.s.ver) return { t: 'mes' }; // para verla una vez (aunque sea colaborador): Licencias.encuesta.s.ver = 1; se borra al responder o al decir «ahora no»
+  const q = nomCorto_(l.dueno);
+  if (e.s.ver === 2 && e.r.length) { const x = e.r[e.r.length - 1]; return { t: x.t, otra: 1, n: x.n, q: q }; } // Vic le pidió permiso para publicar lo que ya opinó
+  if (e.s.ver) return { t: 'mes', q: q }; // para verla una vez (aunque sea colaborador): Licencias.encuesta.s.ver = 1; se borra al responder o al decir «ahora no»
   if (esColab_(l)) return null;
   const h = hoy_(), lic = licNegocio_(l), ya = t => e.r.some(x => x.t === t), pausa = t => { const s = e.s[t] || {}; return (Number(s.v) || 0) >= 2 || (s.h && s.h > h); };
-  if (lic.estado === 'prueba' && diaPrueba_(l) >= 5 && !ya('prueba') && !pausa('prueba')) return { t: 'prueba', dia: diaPrueba_(l) };
+  if (lic.estado === 'prueba' && diaPrueba_(l) >= 5 && !ya('prueba') && !pausa('prueba')) return { t: 'prueba', dia: diaPrueba_(l), q: q };
   if (lic.estado === 'completa' && !ya('mes') && !pausa('mes')) {
     const p1 = mRows_('PagosLic').filter(p => p.negocioId === l.id && Number(p.monto) > 0).map(p => fecha10_(p.fecha)).sort()[0];
-    if (p1 && addDiasIso_(p1, 30) <= h) return { t: 'mes' };
+    if (p1 && addDiasIso_(p1, 30) <= h) return { t: 'mes', q: q };
   }
   return null;
 }
 function encuestaGuardar_(u, d) {
   if (!MULTI_NEGOCIO || !NEG) return true;
   if (u.rol !== 'admin') throw new Error('Solo el administrador responde la encuesta');
-  const t = d.t === 'mes' ? 'mes' : 'prueba', l = NEG.lic, e = encuestaDe_(l);
+  const t = d.t === 'mes' ? 'mes' : 'prueba', l = NEG.lic, e = encuestaDe_(l), otra = e.s.ver === 2;
   delete e.s.ver;
-  if (d.omitir) { const s = e.s[t] || {}; e.s[t] = { v: (Number(s.v) || 0) + 1, h: addDiasIso_(hoy_(), 3) }; }
+  if (d.omitir && otra) e.s.pp = { f: (e.s.pp || {}).f || hoy_(), no: 1 };
+  else if (d.omitir) { const s = e.s[t] || {}; e.s[t] = { v: (Number(s.v) || 0) + 1, h: addDiasIso_(hoy_(), 3) }; }
   else {
     const n = Math.round(Number(d.n)); if (!(n >= 1 && n <= 5)) throw new Error('Elige una carita');
-    e.r = e.r.filter(x => x.t !== t).concat([{ t: t, n: n, c: txt_(d.c, 300), f: ahora_().replace('T', ' ') }]);
-    mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Opinión: ' + n + ' de 5' + (d.c ? ' · «' + txt_(d.c, 120) + '»' : '') });
+    const antes = e.r.find(x => x.t === t) || {}, b = txt_(d.b, 300), x = { t: t, n: n, c: txt_(d.c, 300) || (otra ? antes.c || '' : ''), f: ahora_().replace('T', ' ') };
+    if (b) x.b = b;
+    if (d.p) { if (!b) throw new Error('Escribe qué es lo que más te ha servido para poder publicarlo'); x.p = 1; x.q = nomCorto_(l.dueno) || 'Cliente'; }
+    e.r = e.r.filter(y => y.t !== t).concat([x]); delete e.s.pp;
+    mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Opinión: ' + n + ' de 5' + (b ? ' · «' + txt_(b, 120) + '»' : '') + (d.p ? ' · dio permiso de publicarla' : '') + (d.c ? ' · Mejoraría: «' + txt_(d.c, 120) + '»' : '') });
   }
   mSet_('Licencias', l, { encuesta: JSON.stringify(e) });
   try { CacheService.getScriptCache().remove('L_' + l.id); } catch (x) {}
@@ -3478,8 +3490,26 @@ function opinionesTodas_(lics) {
   const out = [], preg = {};
   lics.forEach(x => { const l = mRows_('Licencias').find(k => k.id === x.id); if (!l || !l.encuesta) return; const e = encuestaDe_(l);
     if (e.r.length || Object.keys(e.s).length) preg[x.id] = 1;
-    e.r.forEach(r => out.push({ id: x.id, negocio: x.negocio, dueno: x.dueno, whatsapp: x.whatsapp, t: r.t, n: r.n, c: r.c, f: r.f })); });
+    e.r.forEach(r => out.push({ id: x.id, negocio: x.negocio, dueno: x.dueno, whatsapp: x.whatsapp, t: r.t, n: r.n, c: r.c, f: r.f, b: r.b || '', p: r.p ? 1 : 0, w: r.w ? 1 : 0, q: r.q || '', colab: esColab_(l) ? 1 : 0, pp: e.s.pp || null, ult: r === e.r[e.r.length - 1] ? 1 : 0 })); });
   return { lista: out.sort((a, b) => a.f < b.f ? 1 : -1), preguntados: Object.keys(preg).length };
+}
+// Panel: { id, t, op: 'publicar' | 'quitar' } pone o quita una opinión de la página; { id, op: 'pedir' } le pide permiso al cliente la próxima vez que abra el programa
+function panelOpinion_(d) {
+  const l = licDe_(d.id), e = encuestaDe_(l);
+  if (esColab_(l)) throw new Error('Es una cuenta de colaborador: no cuenta como opinión de un cliente');
+  if (d.op === 'pedir') {
+    if (!e.r.length) throw new Error('Este cliente todavía no ha respondido la encuesta');
+    if (e.r[e.r.length - 1].p) throw new Error('Este cliente ya dio permiso');
+    e.s.ver = 2; e.s.pp = { f: hoy_() };
+  } else {
+    const x = e.r.find(y => y.t === d.t); if (!x) throw new Error('La opinión no existe');
+    if (d.op === 'publicar') { if (!x.p || !x.b) throw new Error('El cliente no ha dado permiso de publicar su opinión'); x.w = 1; }
+    else if (d.op === 'quitar') delete x.w;
+    else throw new Error('Acción no válida');
+  }
+  mSet_('Licencias', l, { encuesta: JSON.stringify(e) });
+  try { CacheService.getScriptCache().remove('L_' + l.id); } catch (x) {}
+  return { pp: e.s.pp || null };
 }
 /* ---- Cerrar sesiones desde el Panel (ficha › «Dónde lo usa») ----
  * Cada sesión guarda la «generación» del negocio y del usuario al entrar (código|usuario|firma||n.u). Licencias.sesiones = { n, u: { idUsuario: n } }.
@@ -4189,7 +4219,7 @@ function panelNegocio_(d) {
   if (f.otraPub) f.otraPub = { nombre: f.otraPub.plataforma + ' · «' + f.otraPub.nombre + '»' };
   f.campanas = camps.map(x => ({ id: x.id, nombre: x.plataforma + ' · «' + x.nombre + '»', desde: x.desde, hasta: x.hasta }));
   f.seguimiento = mRows_('Seguimiento').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
-  f.opiniones = encuestaDe_(l).r.map(x => ({ t: x.t, n: x.n, c: x.c, f: x.f }));
+  f.opiniones = encuestaDe_(l).r.map(x => ({ t: x.t, n: x.n, c: x.c, f: x.f, b: x.b || '' }));
   f.equipos = equiposVivos_(l).map(e => ({ d: e.d, o: e.o, so: e.so, u: e.u, n: e.n, r: e.r, t: e.t })); // «Dónde lo usa»
   f.pagos = mRows_('PagosLic').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
   f.contratos = contratosDe_(l.id).map(contratoPublico_);
