@@ -4446,7 +4446,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 41; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 42; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -6335,8 +6335,8 @@ async function prodUnoForm(id, n) {
       <label class="fld"><span>Nombre del producto *</span><input id="pu-n" maxlength="80" placeholder="Como lo verá su cliente"></label>
       <label class="fld"><span>Categoría *</span><input id="pu-c" maxlength="40" list="pu-cl" placeholder="${esc(cats[0] || 'Varios')}" value="${esc(cat || '')}"><datalist id="pu-cl">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
       ${cats.length ? `<div class="chips" style="flex-wrap:wrap;margin:-4px 0 8px">${cats.slice(0, 8).map(c => `<button type="button" class="chip" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
-      <div class="row" style="gap:8px"><label class="fld" style="flex:1"><span>Precio de venta *</span><input id="pu-p" inputmode="decimal" placeholder="0.00"></label><label class="fld" style="flex:1"><span>Costo</span><input id="pu-co" inputmode="decimal" placeholder="Opcional"></label></div>
       <label class="fld"><span>Existencia</span><input id="pu-e" inputmode="decimal" placeholder="Cuántos tiene"></label>
+      <div class="row" style="gap:8px"><label class="fld" style="flex:1"><span>Precio de venta *</span><input id="pu-p" inputmode="decimal" placeholder="0.00"></label><label class="fld" style="flex:1"><span>Costo</span><input id="pu-co" inputmode="decimal" placeholder="Opcional"></label></div>
       <label class="fld"><span>Descripción (opcional)</span><textarea id="pu-d" rows="2" maxlength="300" placeholder="Material, medidas, colores…"></textarea></label>
       <label class="chk"><input type="checkbox" id="pu-t" checked><span>Mostrar en su tienda en línea</span></label>
       <small class="hint">Para tallas o colores con precio distinto, o para cambiar productos que ya tiene, usa la carga desde Excel.</small>`;
@@ -10043,6 +10043,11 @@ function formProducto(p, onSave, pre) {
     ${susOn() ? susFormProducto(p) : ''}
     ${esRep ? repFormHTML(p, st) : ''}
     ${opcArriba() ? opcForm(p) : ''}
+    <label class="sw-row"><input type="checkbox" id="pf-ctrl" ${p.tipo === 'producto' ? 'checked' : ''}><span class="sw"></span><div><b>Controlar existencias</b><small>Apágalo para servicios o platos que no llevan inventario</small></div></label>
+    <div id="pf-stk" class="f2">${nuevo ? `<label class="fld"><span>Existencia inicial</span><input id="pf-stock" inputmode="decimal" placeholder="0"></label>` : `<div class="fld"><span>Existencias</span><div class="stk-now"><b>${cant(p.stock)}</b><button class="btn sm" type="button" data-a="pfAjuste">Ajustar</button><button class="btn sm ghost" type="button" data-a="pfKardex">Movimientos</button></div></div>`}
+    ${!nuevo ? rsvCaja(p) : ''}
+      <label class="fld"><span>Avisar cuando queden</span><input id="pf-min" inputmode="decimal" value="${p.stockMin || ''}" placeholder="0"></label></div>
+    ${salonOn() ? `<label class="fld" id="pf-duraw" ${p.tipo === 'producto' ? 'hidden' : ''}><span>¿Cuánto dura el servicio?</span><select id="pf-dura"><option value="">30 min (sin definir)</option>${DURAS.map(([m, t]) => `<option value="${m}" ${Number(p.dura) === m ? 'selected' : ''}>${t}</option>`).join('')}</select><small class="hint">Con esto tu tienda y tu Agenda saben cuánto tiempo ocupa cada cita.</small></label>` : ''}
     <div class="precio-box"><h4>${ic('tag', 18)} Precio de venta</h4>
       <div class="f2"><label class="fld"><span>Costo ${nuevo ? '(opcional)' : 'promedio'}</span><input id="pf-costo" inputmode="decimal" value="${p.costo ? p.costo : ''}" placeholder="¿Cuánto te cuesta?"></label>
       <label class="fld"><span>Precio de venta *</span><input id="pf-precio" inputmode="decimal" value="${(enSucP ? p.precioP : p.precio) ? (enSucP ? p.precioP : p.precio) : ''}" placeholder="0.00"></label></div>
@@ -10065,11 +10070,6 @@ function formProducto(p, onSave, pre) {
     ${S.plus || modOn('variantes') ? `<div class="precio-box" id="pf-varbox"><h4>${ic('layers', 18)} Existencia y precio por opción</h4>
       <label class="sw-row" style="margin:0"><input type="checkbox" id="pf-var" ${varsDe(p) ? 'checked' : ''}><span class="sw"></span><div><b>Llevar cada opción por separado</b><small>Cada tono, talla o presentación con su propia existencia y, si quieres, su propio precio</small></div></label>
       <div id="pf-vg"></div></div>` : ''}
-    <label class="sw-row"><input type="checkbox" id="pf-ctrl" ${p.tipo === 'producto' ? 'checked' : ''}><span class="sw"></span><div><b>Controlar existencias</b><small>Apágalo para servicios o platos que no llevan inventario</small></div></label>
-    <div id="pf-stk" class="f2">${nuevo ? `<label class="fld"><span>Existencia inicial</span><input id="pf-stock" inputmode="decimal" placeholder="0"></label>` : `<div class="fld"><span>Existencias</span><div class="stk-now"><b>${cant(p.stock)}</b><button class="btn sm" type="button" data-a="pfAjuste">Ajustar</button><button class="btn sm ghost" type="button" data-a="pfKardex">Movimientos</button></div></div>`}
-    ${!nuevo ? rsvCaja(p) : ''}
-      <label class="fld"><span>Avisar cuando queden</span><input id="pf-min" inputmode="decimal" value="${p.stockMin || ''}" placeholder="0"></label></div>
-    ${salonOn() ? `<label class="fld" id="pf-duraw" ${p.tipo === 'producto' ? 'hidden' : ''}><span>¿Cuánto dura el servicio?</span><select id="pf-dura"><option value="">30 min (sin definir)</option>${DURAS.map(([m, t]) => `<option value="${m}" ${Number(p.dura) === m ? 'selected' : ''}>${t}</option>`).join('')}</select><small class="hint">Con esto tu tienda y tu Agenda saben cuánto tiempo ocupa cada cita.</small></label>` : ''}
     <div id="pf-paqw" ${p.tipo === 'producto' || nuevo ? '' : 'hidden'}><label class="sw-row" style="margin-bottom:6px"><input type="checkbox" id="pf-paq" ${num(p.paquete) > 1 ? 'checked' : ''}><span class="sw"></span><div><b>📦 Se compra por paquete</b><small>Vasos, platos, cubiertos, cajas… En la compra pones los paquetes y entra por unidad</small></div></label>
       <label class="fld" id="pf-paqn" ${num(p.paquete) > 1 ? '' : 'hidden'}><span>Normalmente trae (unidades)</span><input id="pf-paqv" inputmode="numeric" value="${num(p.paquete) > 1 ? p.paquete : ''}" placeholder="Ej. 50"><small class="hint">Si un día compras otro tamaño, lo cambias en la compra y el costo por unidad sale solo.</small></label></div>
     ${esComida() ? '<div id="pf-rest"></div>' : ''}
