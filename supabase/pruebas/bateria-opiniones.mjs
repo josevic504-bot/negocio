@@ -1,0 +1,33 @@
+// Reseñas del programa: permiso en la encuesta y publicar desde el Panel · cd supabase/pruebas && node bateria-opiniones.mjs
+import { api, db } from './prueba.mjs';
+let si = 0, no = 0; const ok = (n, c, d) => { if (c) { si++; console.log('✓ ' + n); } else { no++; console.log('✗ ' + n + (d !== undefined ? ' → ' + JSON.stringify(d).slice(0, 300) : '')); } };
+const mal = (n, r, re) => ok(n, !r.ok && re.test(String(r.error)), r.ok ? 'ACEPTADO' : r.error);
+await db.aplicar({ props: { PANEL_CLAVE: 'clave-panel' } });
+const PT = (await api('panelLogin', { clave: 'clave-panel' })).data.token, P = (a, d) => api(a, d, undefined, { panel: PT });
+const nuevo = async (n, w) => { const t = (await api('registrar', { ciudad: 'Choloma', negocio: n, nombre: 'Marlen Yamileth Castro', giro: 'tienda', whatsapp: w, pin: '1234' })).data.token; return { t, id: (await api('bootstrap', {}, t)).data.negocioId }; };
+const A = await nuevo('Variedades Marlen', '32000001'), B = await nuevo('Vieja', '32000002'), enc = N => JSON.parse(db.T.Licencias.find(l => l.id === N.id).encuesta || '{}');
+const pon = (N, e) => db.aplicar({ ops: [] }).then(() => { db.T.Licencias.find(l => l.id === N.id).encuesta = JSON.stringify(e); });
+const op = async (N, t) => (await P('panelResumen', {})).data.opiniones.lista.find(x => x.id === N.id && (!t || x.t === t));
+
+await pon(A, { r: [], s: { ver: 1 } }); let r = await api('bootstrap', {}, A.t); ok('la encuesta trae el nombre corto con que saldría', r.data.encuesta && r.data.encuesta.q === 'Marlen Y.', r.data.encuesta);
+mal('permiso sin escribir qué le ha servido', await api('encuesta', { t: 'mes', n: 5, p: true, b: ' ' }, A.t), /más te ha servido/);
+ok('y no se guardó nada', enc(A).r.length === 0);
+r = await api('encuesta', { t: 'mes', n: 5, b: 'Cierro la caja en cinco minutos.', c: 'Más reportes' }, A.t); ok('sin permiso se guarda como siempre', r.ok && !enc(A).r[0].p && enc(A).r[0].b, enc(A));
+mal('Vic no puede publicar sin permiso', await P('panelOpinion', { id: A.id, t: 'mes', op: 'publicar' }), /no ha dado permiso/);
+r = await P('panelOpinion', { id: A.id, op: 'pedir' }); ok('Vic le pide permiso', r.ok && r.data.pp.f, r);
+r = await api('bootstrap', {}, A.t); ok('le sale la pregunta con sus estrellas puestas', r.data.encuesta && r.data.encuesta.otra === 1 && r.data.encuesta.n === 5 && r.data.encuesta.t === 'mes', r.data.encuesta);
+await api('encuesta', { t: 'mes', omitir: true }, A.t); ok('«Ahora no»: no insiste y queda anotado', enc(A).s.pp.no === 1 && !enc(A).s.ver && !(await api('bootstrap', {}, A.t)).data.encuesta && enc(A).r.length === 1);
+ok('el Panel lo sabe', (await op(A)).pp.no === 1);
+await P('panelOpinion', { id: A.id, op: 'pedir' }); r = await api('encuesta', { t: 'mes', n: 4, b: 'Ya sé cuánto me deben.', p: true, c: '' }, A.t); ok('da permiso', r.ok && enc(A).r[0].p === 1 && enc(A).r[0].q === 'Marlen Y.' && enc(A).r[0].n === 4 && !enc(A).s.pp, enc(A));
+ok('conserva lo que había pedido mejorar', enc(A).r[0].c === 'Más reportes');
+let o = await op(A); ok('con permiso no se publica sola', o.p === 1 && o.w === 0, o);
+mal('no se le vuelve a pedir', await P('panelOpinion', { id: A.id, op: 'pedir' }), /ya dio permiso/);
+r = await P('panelOpinion', { id: A.id, t: 'mes', op: 'publicar' }); ok('Vic la publica', r.ok && enc(A).r[0].w === 1, r);
+mal('el negocio no se puede publicar solo', await api('panelOpinion', { id: A.id, t: 'mes', op: 'publicar' }, A.t), /PANEL/);
+await api('encuesta', { t: 'mes', n: 1, b: 'Texto nuevo', p: true, w: 1 }, A.t); ok('si cambia lo que escribió, hay que publicarla otra vez', !enc(A).r[0].w);
+await P('panelOpinion', { id: A.id, t: 'mes', op: 'publicar' }); await P('panelOpinion', { id: A.id, t: 'mes', op: 'quitar' }); ok('Vic la quita', !enc(A).r[0].w && enc(A).r[0].p === 1);
+await pon(B, { r: [{ t: 'prueba', n: 5, c: 'Agregar ofertas', f: '2026-12-15 20:14' }], s: {} }); o = await op(B); ok('las opiniones de antes siguen y sin permiso', o.n === 5 && o.p === 0 && o.ult === 1, o);
+mal('pedir permiso a quien no ha respondido', await P('panelOpinion', { id: (await nuevo('Sin responder', '32000003')).id, op: 'pedir' }), /todavía no ha respondido/);
+await P('panelOpinion', { id: B.id, op: 'pedir' }); ok('a una de prueba le pregunta sobre esa respuesta', (await api('bootstrap', {}, B.t)).data.encuesta.t === 'prueba');
+db.T.Licencias.find(l => l.id === B.id).estado = 'Colaborador'; mal('las cuentas de colaborador no se publican', await P('panelOpinion', { id: B.id, t: 'prueba', op: 'publicar' }), /colaborador/);
+console.log(`\n== ${si} pasadas · ${no} fallidas ==`); process.exit(no ? 1 : 0);

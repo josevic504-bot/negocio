@@ -1,0 +1,21 @@
+// Reseñas del programa en pantalla · cd supabase/pruebas && OUT=/ruta node ui/87-opiniones.mjs
+import { nuevaPagina, ok, cerrar, api, db } from './base.mjs';
+await db.aplicar({ props: { PANEL_CLAVE: 'clave123' } });
+const reg = async (n, d, w) => { const t = (await api('registrar', { ciudad: 'El Progreso', negocio: n, nombre: d, giro: 'tienda', whatsapp: w, pin: '1234' })).data.token; return { t, id: (await api('bootstrap', {}, t)).data.negocioId }; };
+const A = await reg('Variedades Marlen', 'Marlen Yamileth Castro', '33110001'), B = await reg('Boutique Azul', 'Josué Andino', '33110002');
+const L = N => db.T.Licencias.find(l => l.id === N.id), enc = N => JSON.parse(L(N).encuesta);
+L(A).encuesta = '{"r":[],"s":{"ver":1}}'; L(B).encuesta = '{"r":[{"t":"prueba","n":5,"c":"Agregar ofertas","f":"2026-12-15 20:14"}],"s":{}}';
+const enviar = pg => pg.evaluate(() => [...document.querySelectorAll('.sheet-f button')].pop().click());
+const pg = await nuevaPagina({ token: A.t }); await pg.goto('http://localhost:8765/'); await pg.waitForSelector('#enc-p', { timeout: 25000 }); await pg.addStyleTag({ content: '#toasts{display:none!important}' }); await pg.waitForTimeout(600);
+ok('la casilla viene apagada', !(await pg.isChecked('#enc-p'))); ok('dice con qué nombre sale', /\(Marlen Y\.\)/.test(await pg.hojaTxt()) && /no se publica/.test(await pg.hojaTxt()));
+await pg.locator('#enc-c [data-n="5"]').click(); await pg.check('#enc-p'); await enviar(pg); await pg.waitForTimeout(600); ok('con permiso y sin texto no envía', enc(A).r.length === 0 && await pg.locator('#enc-p').count() === 1);
+await pg.fill('#enc-b', 'Ya no me quedo adivinando cuánto vendí. Cierro la caja en cinco minutos.'); await pg.waitForTimeout(300); await pg.cap('encuesta'); ok('cabe sin salirse de ancho', await pg.evaluate(() => document.querySelector('.sheet').scrollWidth <= innerWidth));
+await enviar(pg); await pg.waitForTimeout(1200); ok('queda con permiso', enc(A).r[0].p === 1);
+const pp = await nuevaPagina(); await pp.goto('http://localhost:8765/?panel'); await pp.waitForTimeout(1500); const i = pp.locator('input[type=password]').first(); await i.fill('clave123'); await i.press('Enter'); await pp.waitForTimeout(2500); await pp.addStyleTag({ content: '#toasts{display:none!important}' });
+await pp.evaluate(() => ACC.panelOpiniones()); await pp.waitForTimeout(900); ok('Panel: una con permiso y otra sin permiso', /Dio permiso · sale como Marlen Y\./.test(await pp.hojaTxt()) && /Sin permiso: solo la ves tú/.test(await pp.hojaTxt()), await pp.hojaTxt());
+await pp.evaluate(() => document.querySelector('[data-op]').scrollIntoView({ block: 'center' })); await pp.cap('panel');
+await pp.locator('[data-op=publicar]').click(); await pp.waitForTimeout(1200); ok('Panel: publicar', enc(A).r[0].w === 1 && /publicada/.test(await pp.hojaTxt()) && await pp.locator('[data-op=quitar]').count() === 1);
+await pp.locator('[data-op=pedir]').click(); await pp.waitForTimeout(1200); ok('Panel: pedir permiso', enc(B).s.ver === 2 && /Le pediste permiso/.test(await pp.hojaTxt()));
+const b = await nuevaPagina({ token: B.t }); await b.goto('http://localhost:8765/'); await b.waitForSelector('#enc-p', { timeout: 25000 }); await b.waitForTimeout(600); ok('al cliente le sale «Ya nos diste tu opinión» con sus 5 puestas', /Ya nos diste tu opinión/.test(await b.hojaTxt())); await b.cap('permiso');
+await b.fill('#enc-b', 'Mis clientes ven el catálogo.'); await b.check('#enc-p'); await enviar(b); await b.waitForTimeout(1200); ok('acepta sin volver a tocar la carita', enc(B).r[0].p === 1 && enc(B).r[0].n === 5 && enc(B).r[0].c === 'Agregar ofertas', enc(B));
+await cerrar();
