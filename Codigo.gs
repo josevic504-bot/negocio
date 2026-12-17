@@ -125,15 +125,18 @@ const SCHEMA = {
   ExistSuc:       ['id','productoId','sucursal','stock','variantes','actualizado','precio'],
   Traslados:      ['id','numero','fecha','destino','items','total','estado','nota','notaRecibe','usuarioId','recibidoPor','recibidoEl','anulacion','creado'],
   AbonosSuc:      ['id','fecha','sucursal','monto','metodo','foto','nota','estado','motivo','usuarioId','confirmadoPor','confirmadoEl','creado','anulacion','confMs'],
+  // Reseñas de compradores (función en prueba «resenas»): una por venta o pedido. clave: la del enlace que manda el negocio (sirve una vez).
+  // estado: pedida (falta que el cliente opine) | visible | oculta (la quitó Vic desde el Panel). reporte: por qué la reportó el negocio
+  Resenas:        ['id','clave','ventaId','pedidoId','pedida','fecha','estrellas','texto','nombre','respuesta','respondida','estado','reporte','usuarioId'],
   Config:         ['clave','valor']
 };
 const PREFIJO = { Usuarios:'U', Productos:'R', Clientes:'C', Proveedores:'B', Ventas:'V', VentaDetalle:'D', Abonos:'A', Compras:'K', CompraDetalle:'E',
-  Pagos:'G', Gastos:'X', Inventario:'I', Pedidos:'P', Cierres:'Z', Distribuciones:'Q', Proyectos:'J', ProyectoGastos:'Y', ProyectoProductos:'W', Chats:'H', Mensajes:'M', Ordenes:'O', Agenda:'T', Cuentas:'N', Suscripciones:'S', PlanCuentas:'F', Asientos:'L', Mascotas:'A', Consultas:'Q', Vacunas:'Y', Cotizaciones:'Z', MesaCuentas:'MC', Comandas:'CM', Lavadores:'LV', LavMovs:'LM', Asistencia:'AS', ExistSuc:'ES', Traslados:'T', AbonosSuc:'A' }; // idMs_ lee la fecha desde el 2.º carácter: las tablas que se leen por ventana de tiempo llevan prefijo de 1 letra
-const NUMS = new Set(['interes','usado','paquete','recetaExtra','sinLeer','margen','precio','costo','stock','stockMin','limite','subtotal','descuento','isv','total','recibido','cambio','saldo','cantidad','monto',
+  Pagos:'G', Gastos:'X', Inventario:'I', Pedidos:'P', Cierres:'Z', Distribuciones:'Q', Proyectos:'J', ProyectoGastos:'Y', ProyectoProductos:'W', Chats:'H', Mensajes:'M', Ordenes:'O', Agenda:'T', Cuentas:'N', Suscripciones:'S', PlanCuentas:'F', Asientos:'L', Mascotas:'A', Consultas:'Q', Vacunas:'Y', Cotizaciones:'Z', MesaCuentas:'MC', Comandas:'CM', Lavadores:'LV', LavMovs:'LM', Asistencia:'AS', ExistSuc:'ES', Traslados:'T', AbonosSuc:'A', Resenas:'RS' }; // idMs_ lee la fecha desde el 2.º carácter: las tablas que se leen por ventana de tiempo llevan prefijo de 1 letra
+const NUMS = new Set(['estrellas','interes','usado','paquete','recetaExtra','sinLeer','margen','precio','costo','stock','stockMin','limite','subtotal','descuento','isv','total','recibido','cambio','saldo','cantidad','monto',
   'envio','fondo','ventas','cobros','gastos','pagos','esperado','contado','diferencia','costoUnit','peso','presupuesto','precioAnt','anticipo','garantia','temperatura','validez','precioEsp','minEsp','rinde','personas']);
 const BOOLS = new Set(['activo','anulada','anulado','tienda','caja','deCliente']);
 const SOLO_FECHA = new Set(['fechaGasto','dia','inicio','fin','inventario','vence','caduca','promesa','nacimiento','control','proxima','avisado','entrega']);
-const TEXTO = new Set(['dni','plazo','recibo','pagoRec','referencias','aval','variantes','variante','marcados','lineas','padre','naturaleza','fotoFecha','tasaIsv','codigo','telefono','rtn','fecha','fechaGasto','creado','valor','mes','desde','hasta','actualizado','isv','numero','factura','usuario','clave','dia','inicio','fin','inventario','factura','fiscal','anulacion','marca','opciones','clave','ultimo','vence','pin','perfil','correo','incluye','caduca','promesa','cita','hora','serie','placa','equipo','mesa','cocina','servicio','nacimiento','control','proxima','avisado','chip','lote','entrega','aceptadaEl','contratoEl','actaEl','items','planPagos','condiciones','contrato','acta','lotes','mesero','zona','abierta','cerrada','ventaIds','creada','lista','pedidoId']);
+const TEXTO = new Set(['pedida','respondida','dni','plazo','recibo','pagoRec','referencias','aval','variantes','variante','marcados','lineas','padre','naturaleza','fotoFecha','tasaIsv','codigo','telefono','rtn','fecha','fechaGasto','creado','valor','mes','desde','hasta','actualizado','isv','numero','factura','usuario','clave','dia','inicio','fin','inventario','factura','fiscal','anulacion','marca','opciones','clave','ultimo','vence','pin','perfil','correo','incluye','caduca','promesa','cita','hora','serie','placa','equipo','mesa','cocina','servicio','nacimiento','control','proxima','avisado','chip','lote','entrega','aceptadaEl','contratoEl','actaEl','items','planPagos','condiciones','contrato','acta','lotes','mesero','zona','abierta','cerrada','ventaIds','creada','lista','pedidoId']);
 const ROLES = ['admin','cajero','bodega','mesero','cocina'];
 const METODOS = ['Efectivo','Tarjeta','Transferencia','Crédito'];
 const EST_PEDIDO = ['nuevo','confirmado','listo','entregado','cancelado'];
@@ -360,6 +363,8 @@ function route_(req) {
   if (a === 'tiendaInfo') return tiendaInfo_(d);
   if (a === 'pedir') { pedirLimites_(d); return lock_(() => pedir_(d)); }
   if (a === 'misPedidos') return misPedidos_(d);
+  if (a === 'resenaVer') { tiendaNeg_(d); return resenaVer_(d); }
+  if (a === 'resenaEnviar') { tiendaNeg_(d); return lock_(() => resenaEnviar_(d)); }
   if (a === 'pedidoComprobante') { tiendaNeg_(d); return lock_(() => pedidoComprobante_(d)); }
   if (a === 'citaResponder') { tiendaNeg_(d); return lock_(() => citaResponder_(d)); }
   if (a === 'pedidoClienteEditar') { tiendaNeg_(d); return lock_(() => pedidoClienteEditar_(d)); }
@@ -461,6 +466,9 @@ function rutaUsuario_(a, u, d, req) {
     case 'pendientes':      return pendientes_(u, d);
     case 'guardar':         return lock_(() => guardar_(u, d));
     case 'oferta':          return lock_(() => oferta_(u, d));
+    case 'resenasLista':    return resenasLista_(u);
+    case 'resenaPedir':     return lock_(() => resenaPedir_(u, d));
+    case 'resenaAccion':    return lock_(() => resenaAccion_(u, d));
     case 'eliminar':        return lock_(() => eliminar_(u, d));
     case 'guardarUsuario':  d._token = req.token; return lock_(() => guardarUsuario_(u, d));
     case 'cambiarClave':    d._token = req.token; return lock_(() => cambiarClave_(u, d));
@@ -3375,6 +3383,7 @@ function rutaPanel_(a, d) {
     case 'panelProductoUno':       return panelProductoUno_(d);
     case 'panelVendContratoTexto': return panelVendContratoTexto_(d);
     case 'panelTCMarcar':          return panelTCMarcar_(d);
+    case 'panelResenaMarcar':      return panelResenaMarcar_(d);
     case 'panelBeta':              return panelBeta_(d);
     case 'panelMaxSuc':            return panelMaxSuc_(d);
     case 'panelMaxEquipos':        return panelMaxEquipos_(d);
@@ -3574,6 +3583,15 @@ function panelTCMarcar_(d) {
   if (d.x) { const id = String(d.x).slice(0, 40), x = Array.isArray(m.x) ? m.x.map(String) : []; m.x = x.indexOf(id) >= 0 ? x.filter(y => y !== id) : x.concat(id); if (!m.x.length) delete m.x; }
   mSet_('Licencias', l, { catrachas: Object.keys(m).length ? JSON.stringify(m) : '' });
   return { destacada: m.d === 1, oculta: m.o === 1, ocultos: m.x || [], sinEnlace: m.s === 1 };
+}
+// Vic oculta (o vuelve a mostrar) una reseña de un negocio en Tiendas Catrachas. El negocio no puede: solo responde o la reporta
+function panelResenaMarcar_(d) {
+  setNegocio_(licDe_(d.id));
+  const x = rows_('Resenas').find(y => y.id === String(d.rid || ''));
+  if (!x || x.estado === 'pedida') throw new Error('La reseña no existe');
+  const g = upsert_('Resenas', { id: x.id, estado: d.o ? 'oculta' : 'visible', reporte: '' }); // ya la revisó: deja de salir como reportada
+  resenasCambio_();
+  return { oculta: g.estado === 'oculta' };
 }
 /* ---- Panel › Cartera de licencias: los pagos programados pendientes de todos los clientes y los recibidos este mes ----
  * Lo que debe cada cliente en total (precio acordado o cuotas) ya viene en porCobrar. Sin colaboradores ni eliminados. */
@@ -5297,6 +5315,95 @@ function oferta_(u, d) {
   if (Object.keys(l).filter(k => l[k].h >= h).length > OFERTAS_MAX) throw new Error('Son máximo ' + OFERTAS_MAX + ' ofertas a la vez');
   const v = JSON.stringify(o); guardarConfig_({ ofertas: v });
   return { ofertas: v };
+}
+
+/* ===================== RESEÑAS DE COMPRADORES (1.9.153 · función en prueba «resenas») =====================
+ * Solo opina quien compró: (1) el cliente de un pedido en línea entregado (se comprueba con su WhatsApp) o (2) quien abre el enlace
+ * que el negocio le mandó desde una venta (id + clave, sirve una vez). Una reseña por venta. Salen en molinasoluciones.com (Tiendas Catrachas).
+ * El negocio responde o reporta; no puede borrarlas ni cambiarlas. Ocultarlas es cosa de Vic (Panel › Revisar Tiendas Catrachas).
+ * Config.resenasV cambia con cada reseña: así cambia la huella de la tienda y el directorio la vuelve a pedir. */
+const RESENA_DIAS = 60; // días para opinar después de comprar o de recibir el enlace
+function resenasOn_() { if (!MULTI_NEGOCIO || !NEG || betaDe_(NEG.lic).indexOf('resenas') < 0) return false; const c = config_(); return c.tienda === 'si' && c.dirOn === 'si'; }
+function resenasReq_() { if (!resenasOn_()) throw new Error('Las reseñas no están activadas en este negocio'); }
+function resenasCambio_() { guardarConfig_({ resenasV: Date.now().toString(36) }); }
+// Lo que se publica: nunca el teléfono, la venta ni la clave
+function resenaPub_(x) { const o = { n: Number(x.estrellas), q: x.nombre, f: String(x.fecha).slice(0, 10) }; if (x.texto) o.c = x.texto; if (x.respuesta) o.r = x.respuesta; return o; }
+function resenasPub_() {
+  const l = desc_(rows_('Resenas').filter(x => x.estado === 'visible' && Number(x.estrellas) > 0), 'fecha'), cu = [0, 0, 0, 0, 0];
+  l.forEach(x => { cu[Math.min(5, Number(x.estrellas)) - 1]++; });
+  return { n: l.length, prom: l.length ? r2_(l.reduce((a, x) => a + Number(x.estrellas), 0) / l.length) : 0, cu: cu, l: l.slice(0, 30).map(resenaPub_) };
+}
+// La reseña ya hecha (o el enlace ya pedido) de una venta o de su pedido en línea
+function resenaDe_(ventaId, pedidoId) { const l = rows_('Resenas').filter(x => (ventaId && x.ventaId === ventaId) || (pedidoId && x.pedidoId === pedidoId)); return l.find(x => x.estado !== 'pedida') || l[0] || null; }
+function resenasLista_(u) {
+  req_(u, ['admin']); resenasReq_();
+  const l = desc_(rows_('Resenas').filter(x => x.estado !== 'pedida'), 'fecha'), p = resenasPub_();
+  return { n: p.n, prom: p.prom, pedidas: rows_('Resenas').filter(x => x.estado === 'pedida').length,
+    l: l.slice(0, 200).map(x => ({ id: x.id, n: Number(x.estrellas), q: x.nombre, c: x.texto, f: x.fecha, r: x.respuesta, oculta: x.estado === 'oculta', reporte: x.reporte })) };
+}
+// El negocio pide la reseña de una venta: devuelve el enlace de esa venta (siempre el mismo mientras el cliente no opine)
+function resenaPedir_(u, d) {
+  req_(u, ['admin', 'cajero']); resenasReq_();
+  const v = rows_('Ventas').find(x => x.id === String(d.ventaId || ''));
+  if (!v) throw new Error('La venta no existe');
+  if (v.anulada) throw new Error('Esta venta está anulada');
+  if (String(v.fecha).slice(0, 10) < diasAtras_(RESENA_DIAS)) throw new Error('Solo se puede pedir la reseña de ventas de los últimos ' + RESENA_DIAS + ' días');
+  const pe = rows_('Pedidos').find(x => x.ventaId === v.id), ya = resenaDe_(v.id, pe ? pe.id : '');
+  if (ya && ya.estado !== 'pedida') return { ya: true };
+  const x = ya ? upsert_('Resenas', { id: ya.id, pedida: ahora_() }) : upsert_('Resenas', { clave: Utilities.getUuid().replace(/-/g, '').slice(0, 16), ventaId: v.id, pedidoId: pe ? pe.id : '', pedida: ahora_(), estado: 'pedida', usuarioId: u.id });
+  return { enlace: x.id + '.' + x.clave };
+}
+function resenaEnlace_(t) {
+  const p = String(t || '').split('.'), x = p[1] && p[1].length >= 12 ? rows_('Resenas').find(y => y.id === p[0] && y.clave === p[1]) : null;
+  if (!x) throw new Error('Este enlace de reseña no es válido');
+  return x;
+}
+// El cliente abre el enlace: si ya opinó, o la venta se anuló, se le dice antes de que escriba
+function resenaVer_(d) {
+  if (!resenasOn_()) return { estado: 'cerrada' };
+  const x = resenaEnlace_(d.t);
+  if (x.estado !== 'pedida') return { estado: 'ya' };
+  if (String(x.pedida).slice(0, 10) < diasAtras_(RESENA_DIAS)) return { estado: 'vencida' };
+  const v = rows_('Ventas').find(y => y.id === x.ventaId);
+  if (!v || v.anulada) return { estado: 'cerrada' };
+  return { estado: 'abierta', fecha: String(v.fecha).slice(0, 10) };
+}
+function resenaEnviar_(d) {
+  resenasReq_();
+  const n = Math.round(Number(d.n)), texto = txt_(d.texto, 400), nombre = txt_(d.nombre, 30) || 'Cliente';
+  if (!(n >= 1 && n <= 5)) throw new Error('Toca las estrellas para calificar');
+  // Sin enlaces ni teléfonos: es una página pública
+  [texto, nombre].forEach(t => { if (/https?:|www\.|\b[\w-]+\.(com|net|org|hn)\b/i.test(t)) throw new Error('Escribe tu reseña sin enlaces'); if (/(\d[\s.-]?){8,}/.test(t)) throw new Error('Escribe tu reseña sin números de teléfono'); });
+  let rec;
+  if (d.t) {
+    const v = resenaVer_(d);
+    if (v.estado === 'ya') throw new Error('Ya dejaste tu reseña de esta compra. ¡Gracias!');
+    if (v.estado === 'vencida') throw new Error('Este enlace ya venció');
+    if (v.estado !== 'abierta') throw new Error('Este enlace de reseña ya no está disponible');
+    rec = { id: resenaEnlace_(d.t).id };
+  } else {
+    const p = rows_('Pedidos').find(x => x.id === String(d.id || ''));
+    if (!p || !tel8_(d.telefono) || tel8_(p.telefono) !== tel8_(d.telefono)) throw new Error('No encontramos ese pedido');
+    const ya = resenaDe_(p.ventaId, p.id);
+    if (ya && ya.estado !== 'pedida') throw new Error('Ya dejaste tu reseña de esta compra. ¡Gracias!');
+    if (!resenaPuede_(p)) throw new Error('Podrás opinar cuando recibas tu pedido');
+    rec = ya ? { id: ya.id, pedidoId: p.id } : { clave: '', ventaId: p.ventaId || '', pedidoId: p.id, pedida: '' };
+  }
+  upsert_('Resenas', Object.assign(rec, { fecha: ahora_(), estrellas: n, texto: texto, nombre: nombre, estado: 'visible' }));
+  resenasCambio_();
+  return true;
+}
+// Un pedido en línea entregado hace poco y que el cliente hizo en la tienda (los que anota el negocio van por el enlace de la venta)
+function resenaPuede_(p) { return p.estado === 'entregado' && !p.origen && String(p.fecha).slice(0, 10) >= diasAtras_(RESENA_DIAS); }
+// d: { op: 'responder', id, texto } (vacío quita la respuesta) · { op: 'reportar', id, motivo }
+function resenaAccion_(u, d) {
+  req_(u, ['admin']); resenasReq_();
+  const x = rows_('Resenas').find(y => y.id === String(d.id || '') && y.estado !== 'pedida');
+  if (!x) throw new Error('La reseña no existe');
+  if (d.op === 'responder') { const t = txt_(d.texto, 300); upsert_('Resenas', { id: x.id, respuesta: t, respondida: t ? ahora_() : '' }); resenasCambio_(); }
+  else if (d.op === 'reportar') { const m = txt_(d.motivo, 200); if (!m) throw new Error('Escribe por qué la reportas'); upsert_('Resenas', { id: x.id, reporte: m }); }
+  else throw new Error('Acción no válida');
+  return resenasLista_(u);
 }
 // Lo que salió con una venta o entró con una compra, por producto y opción (para devolverlo al anular)
 function movDe_(refId, tipo, desdeMs) {
@@ -7964,6 +8071,7 @@ function tiendaInfo_(d) {
   // Tiendas Catrachas (directorio público): el negocio lo encendió, tiene Plus (pagado o incluido en la prueba gratis) y ya creó productos propios (o les puso foto a los de ejemplo)
   R.negocio.dir = cfg.dirOn === 'si' && plus_() && rows_('Productos').some(p => p.activo && p.tienda && (!/^EJ\d/.test(String(p.codigo || '')) || p.foto))
     ? { ciudad: cfg.dirCiudad || '', frase: cfg.dirFrase || '' } : null;
+  if (d.res && resenasOn_()) R.resenas = resenasPub_(); // solo las pide el generador de Tiendas Catrachas
   // Vic le quitó desde el Panel el enlace «Descubre más tiendas hondureñas» al pie de su tienda (Licencias.catrachas.s)
   if (MULTI_NEGOCIO && NEG && NEG.lic && (parseJ_(NEG.lic.catrachas, {}) || {}).s === 1) R.negocio.sinTC = true;
   return R;
@@ -8568,7 +8676,7 @@ function misPedidos_(d) {
   if (!t8 || !ids.length) return [];
   const l = rows_('Pedidos').filter(p => ids.indexOf(p.id) >= 0 && tel8_(p.telefono) === t8);
   const pm = d.historial || l.some(p => p.estado === 'nuevo') ? porId_(rows_('Productos')) : {};
-  const ag = l.some(p => p.citaId) ? porId_(rows_('Agenda')) : {};
+  const ag = l.some(p => p.citaId) ? porId_(rows_('Agenda')) : {}, resOn = l.some(resenaPuede_) && resenasOn_();
   return l.map(p => { const its = parseJ_(p.items, []), o = { id: p.id, numero: p.numero, fecha: p.fecha, estado: p.estado, total: p.total, entrega: p.entrega, pago: p.pago, pagoEstado: p.pagoEstado || '', items: its.length };
       // Carwash: su cita (día y hora) y, si se liberó un espacio, la invitación a pasar antes
       const ca = p.citaId && ag[p.citaId]; if (ca) o.cita = { dia: ca.dia, hora: ca.hora, horaOrig: ca.horaOrig || '', horaNueva: ca.adelanto === 'invitado' ? ca.horaNueva || '' : '', adelanto: ca.adelanto || '', estado: ca.estado, vehiculo: p.vehiculo || '', placa: p.placa || '', atiende: ca.atiende || '', dura: p.vehiculo ? '' : ca.dura || '' };
@@ -8576,6 +8684,7 @@ function misPedidos_(d) {
       // Solo un pedido que el cliente todavía puede cambiar lleva sus productos y su versión
       if (EST_RAMO.indexOf(p.estado) >= 0 || p.cotiza) { o.ramo = true; o.presupuesto = Number(p.presupuesto) || 0; o.envio = p.envio; o.cotiza = parseJ_(p.cotiza, null); if (o.cotiza && o.cotiza.personal) { o.personal = true; o.desc = o.cotiza.desc; o.cat = o.cotiza.cat; o.cant = o.cotiza.cant; } o.flores = o.personal ? [] : its.filter(i => i.tipo !== 'ramo').map(i => cantTxt_(i.cantidad) + ' ' + String(i.nombre).replace(/ \(([^()]*)\)$/, (m, x) => ' ' + x.replace(/[^,:]+: /g, ''))); }
       if (!bloqueoCliente_(p)) { o.editable = true; o.version = verPedido_(p); o.lineas = its.map(i => ({ id: i.productoId || '', nombre: i.nombre, opcion: opcionLinea_(i, pm), cantidad: i.cantidad, precio: i.precio, normal: Number(i.normal) || 0, ofp: Number(i.ofp) || 0, total: i.total })); }
+      if (resOn && resenaPuede_(p)) { const rs = resenaDe_(p.ventaId, p.id); o.resena = rs && rs.estado !== 'pedida' ? 'ya' : 'si'; }
       // Historial: lo que el cliente pidió en cada pedido
       if (d.historial) { o.subtotal = p.subtotal; o.envio = p.envio; o.detalle = its.map(i => ({ id: i.productoId || '', nombre: i.nombre, opcion: opcionLinea_(i, pm), cantidad: i.cantidad, precio: i.precio, normal: Number(i.normal) || 0, ofp: Number(i.ofp) || 0, total: i.total })); }
       return o; })

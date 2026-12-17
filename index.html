@@ -984,6 +984,10 @@ body.en-tienda{padding-bottom:110px}
 .ofn[data-a]{cursor:pointer}.ofn .av{flex:none}.ofn img{width:58px;height:58px;border-radius:14px;object-fit:cover;flex:none}.ofn .tx{flex:1;min-width:0}.ofn .tx b{display:block;font-weight:500;font-size:15.5px}.ofn .tx small{display:block;color:var(--mut);font-size:13px;margin-top:1px}
 .ofn .p{text-align:right;font-variant-numeric:tabular-nums}.ofn .p b{display:block;color:var(--pri);font-size:17px;font-weight:600}.ofn .p s{color:var(--mut);font-size:13px}
 .ofn .d{background:var(--pri);color:#fff;border-radius:7px;font-size:12px;font-weight:700;padding:1px 6px}
+.rs{display:inline-block;position:relative;white-space:nowrap;letter-spacing:1px;line-height:1;color:color-mix(in srgb,var(--mut) 32%,transparent);font-size:16px}.rs>i{position:absolute;left:0;top:0;overflow:hidden;color:#D99A1C;font-style:normal}
+.rs-top{text-align:center}.rs-top b{display:block;font-size:38px;line-height:1.1}.rs-top .rs{font-size:22px;margin:4px 0 6px}
+.rs-c .h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rs-c .h small{margin-left:auto;color:var(--mut)}.rs-c p{margin:8px 0 0}.rs-c .rp{margin-top:10px;padding:10px 12px;border-radius:13px;background:color-mix(in srgb,var(--pri) 8%,var(--card));font-size:14px}.rs-c .rp b{display:block;font-size:12px}.rs-c .row{margin-top:12px}.rs-c .row .btn{flex:1;justify-content:center}
+.rs-e{display:flex;justify-content:center;gap:4px;margin:10px 0 2px}.rs-e button{border:0;background:none;font-size:44px;line-height:1;padding:4px;cursor:pointer;color:color-mix(in srgb,var(--mut) 35%,transparent)}.rs-e button.on{color:#D99A1C}.rs-t{text-align:center;font-weight:600;min-height:22px;margin:0 0 12px}
 .of-res{background:color-mix(in srgb,var(--pri) 7%,var(--card));border-radius:16px;padding:12px 15px;margin:4px 0 14px}.of-res div{display:flex;justify-content:space-between;padding:3px 0;font-size:14.5px}.of-res .g{border-top:1px solid var(--line);margin-top:5px;padding-top:8px;font-weight:600;color:var(--ok)}
 
 .of-res .g.mal{color:var(--bad)}.of-res{border:0}
@@ -2043,7 +2047,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.152';
+const APP_VER = '1.9.153';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -2326,6 +2330,7 @@ const BETA = {
   iconos3d: ['🏅', 'Íconos 3D (medalla dorada)', 'Íconos del menú, Inicio, accesos rápidos y tipos de negocio en medalla con aro dorado y silueta blanca. En Ajustes › Apariencia se escoge «Color del tema» o «Color por módulo» (solo en ese equipo).'],
   giroaparte: ['refresh', 'Productos por giro', 'Para quien cambia de tipo de negocio para enseñar el programa: cada giro guarda sus productos y sus categorías, abre con 3 artículos de prueba y al volver todo sigue como estaba.'],
   ofertas: ['percent', 'Ofertas', 'Pestaña Ofertas junto a Mi tienda: rebaja por porcentaje o precio fijo, con fecha de inicio y fin. Salen en un bloque llamativo con cuenta regresiva en la tienda en línea y el mismo precio vale en Vender, pedidos, Mesas y Patio.'],
+  resenas: ['star', 'Reseñas de compradores', 'Pestaña Reseñas junto a Mi tienda y botón «Pedir reseña» en cada venta. Solo opina quien compró; salen con estrellas en Tiendas Catrachas y el negocio puede responder. Necesita la tienda en línea y Tiendas Catrachas encendidas.'],
   respcorreo: ['send', 'Respaldo por correo quincenal', 'El día 1 y el 15 el administrador recibe en su correo un resumen y el Excel completo del negocio. Se enciende en Ajustes › Respaldo de mi negocio.']
 };
 const beta = k => (S.beta || []).indexOf(k) >= 0;
@@ -2864,6 +2869,7 @@ const VISTAS = {
   mensajes:    { t: 'Mensajes', i: 'chat', roles: ['admin', 'cajero'] },
   tienda:      { t: 'Mi tienda en línea', c: 'Tienda', i: 'store', roles: ['admin'] },
   ofertas:     { t: 'Ofertas', i: 'percent', roles: ['admin'], si: () => ofertasOn() }, // función en prueba
+  resenas:     { t: 'Reseñas', i: 'star', roles: ['admin'], si: () => beta('resenas') }, // función en prueba
   productos:   { t: 'Productos', i: 'box', roles: TODOS },
   precios:     { t: 'Precios', i: 'tag', roles: ['admin', 'bodega'] },
   proyectos:   { get t() { return esComida() ? 'Eventos' : modOn('cotizaciones') ? 'Cotizaciones y proyectos' : 'Proyectos'; }, get c() { return esComida() ? 'Eventos' : 'Proyectos'; }, i: 'layers', get roles() { return modOn('cotizaciones') ? TODOS : ['admin', 'bodega']; }, si: () => proyOn() },
@@ -2888,18 +2894,18 @@ const VISTAS = {
   ajustes:     { t: 'Ajustes', i: 'gear', roles: TODOS },
   sucursales:  { t: 'Sucursales', i: 'store', roles: ['admin', 'cajero'], si: () => modoSuc() && (dueno() || /^S/.test(tiendaFija())) } // función en prueba: envíos y cuenta entre locales
 };
-const NAV_PC = ['inicio', 'vender', 'mesas', 'cocina', 'pedidos', 'mascotas', 'agenda', 'vacunas', 'ordenes', 'encargos', 'mensajes', 'tienda', 'ofertas', 'productos', 'vencimientos', 'cuentas', 'lotes', 'recompra', 'clientes', 'compras', 'gastos', 'caja', 'reportes'];
+const NAV_PC = ['inicio', 'vender', 'mesas', 'cocina', 'pedidos', 'mascotas', 'agenda', 'vacunas', 'ordenes', 'encargos', 'mensajes', 'tienda', 'ofertas', 'resenas', 'productos', 'vencimientos', 'cuentas', 'lotes', 'recompra', 'clientes', 'compras', 'gastos', 'caja', 'reportes'];
 const R = {}; // funciones que pintan cada vista
 // Usuario de una sucursal (local fijo S…): no ve lo de la principal (pedidos y tienda en línea, proyectos)
 const sucUser = () => modoSuc() && /^S/.test(tiendaFija());
-const SUC_NO_V = ['pedidos', 'mensajes', 'tienda', 'ofertas', 'proyectos'];
+const SUC_NO_V = ['pedidos', 'mensajes', 'tienda', 'ofertas', 'resenas', 'proyectos'];
 const puedeVer = v => VISTAS[v] && VISTAS[v].roles.includes(S.user.rol) && (!VISTAS[v].si || VISTAS[v].si()) && !(SUC_NO_V.includes(v) && sucUser());
 
 /* ---------- Menú más simple (1.9.99): módulos gemelos en un solo botón con pestañas ---------- */
 // m: pantallas del grupo (la primera que el rol pueda ver es la que abre el botón); ico: dibujo del botón; pc: nombre en la barra de computadora
 const GRUPOS = [
   { id: 'gVentas', t: 'Ventas', pc: 'Vender', ico: 'vender', m: ['vender', 'ventas'] },
-  { id: 'gTienda', t: 'Tienda en línea', ico: 'tienda', m: ['pedidos', 'mensajes', 'tienda', 'ofertas'] },
+  { id: 'gTienda', t: 'Tienda en línea', ico: 'tienda', m: ['pedidos', 'mensajes', 'tienda', 'ofertas', 'resenas'] },
   { id: 'gProductos', t: 'Productos', ico: 'productos', m: ['productos', 'precios'] },
   { id: 'gCompras', t: 'Compras', ico: 'compras', m: ['compras', 'proveedores'] },
   { id: 'gCaja', t: 'Caja', ico: 'caja', m: ['caja', 'gastos'] },
@@ -2934,6 +2940,7 @@ function pintarSubtabs() {
   el.hidden = false;
   const ct = g.id === 'gProductos' ? conteoTabHTML() : '';
   el.innerHTML = `${ct ? '<div class="sub-row">' : ''}<div class="seg tabs subtabs">${vis.map(k => `<button class="${k === S.vista ? 'on' : ''}" data-a="ir" data-v="${k}">${esc(TAB_NOM[k] || VISTAS[k].c || VISTAS[k].t)}${k === 'pedidos' && S.pedidosNuevos ? ` <span class="cnt">${S.pedidosNuevos}</span>` : k === 'mensajes' && S.chatsNuevos ? ` <span class="cnt">${S.chatsNuevos}</span>` : ''}</button>`).join('')}</div>${ct ? ct + '</div>' : ''}`;
+  const tb = $('.subtabs', el), on = tb && $('button.on', tb); if (on) tb.scrollLeft = Math.max(0, on.offsetLeft - tb.offsetLeft - (tb.clientWidth - on.offsetWidth) / 2); // con muchas pestañas, la abierta queda a la vista
 }
 // Proyectos: sale en los giros que lo traen, si se activó en Ajustes, con cotizaciones, o si el negocio ya tiene proyectos
 const proyOn = () => modOn('proyectos') || modOn('cotizaciones') || LS.get('pjTiene_' + (S.negocioId || 'x'), '') === '1';
@@ -4439,7 +4446,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 40; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 41; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4858,7 +4865,7 @@ function pnMarketing(d) {
     <button class="pn-cta" data-a="panelBetaLista">${ic('sparkle', 22)}<div><b>Funciones en prueba</b><small>${Object.keys(BETA).length ? Object.keys(BETA).length + ' función' + (Object.keys(BETA).length === 1 ? '' : 'es') + ' · enciéndelas en pocos negocios antes de publicarlas' : 'Lo nuevo sale apagado: lo enciendes en pocos negocios y luego para todos'}</small></div></button>
     <button class="pn-cta" data-a="panelOpiniones">${ic('star', 22)}<div><b>Opiniones de tus clientes</b><small>${(() => { const l = (d.opiniones && d.opiniones.lista) || []; return l.length ? `Promedio ${(l.reduce((a, x) => a + x.n, 0) / l.length).toFixed(1)} ★ · ${l.length} respuesta${l.length === 1 ? '' : 's'}` : 'La encuesta del día 5 de prueba y del mes de licencia'; })()}</small></div></button>
     <button class="pn-cta" data-a="panelFuncionesTodos">${ic('check', 22)}<div><b>Qué se usa del programa</b><small>Cuántos negocios usan cada función y a quién enseñarle lo que no usa</small></div></button>
-    <button class="pn-cta" data-a="panelTCRevisar">${ic('store', 22)}<div><b>Revisar Tiendas Catrachas</b><small>Destacar tiendas, ocultar una tienda o un producto del directorio y revisar las fotos nuevas</small></div></button>
+    <button class="pn-cta" data-a="panelTCRevisar">${ic('store', 22)}<div><b>Revisar Tiendas Catrachas</b><small>Destacar tiendas, ocultar una tienda o un producto del directorio, revisar las fotos nuevas y las reseñas</small></div></button>
     <button class="pn-cta" data-a="panelCatrachas">${ic('chart', 22)}<div><b>Análisis de Tiendas Catrachas</b><small>Visitas al directorio, clics a las tiendas, lo que buscan y el interés de los negocios</small></div></button>
     <button class="pn-cta" data-a="panelSolicitudes">${ic('store', 22)}<div><b>Solicitudes de Tiendas Catrachas <span class="badge" id="pn-sol-n" hidden></span></b><small>Negocios con tienda propia que quieren aparecer en el directorio (L 150 al mes)</small></div></button>
     <div class="pn-h">Visitas <a data-a="panelVisitas">Ver detalle</a></div>
@@ -6732,11 +6739,14 @@ ACC.panelTCRevisar = async () => {
       return;
     }
     const nuevas = []; l.forEach(t => t.productos.forEach(p => { if (p.creado >= lim7) nuevas.push([t, p]); }));
+    const resen = []; l.forEach(t => (t.resenas || []).forEach(x => resen.push([t, x]))); resen.sort((a, b) => (!!b[1].reporte - !!a[1].reporte) || (a[1].f < b[1].f ? 1 : -1)); // las reportadas primero
     const vis = tab === 'dest' ? l.filter(t => t.destacada) : tab === 'ocu' ? l.filter(t => t.oculta) : l;
-    const chips = [['tiendas', 'En el directorio', l.filter(t => !t.oculta).length], ['dest', '⭐ Destacadas', l.filter(t => t.destacada).length], ['ocu', '🚫 Ocultas', l.filter(t => t.oculta).length], ['fotos', '📷 Fotos nuevas', nuevas.length]];
-    h.b.innerHTML = `<div class="aviso">${ic('info', 20)}<div><b>Lo que ocultes aquí solo sale de molinasoluciones.com</b><small>La tienda del cliente sigue igual en su enlace. Las destacadas salen primero en el directorio y en su ciudad. El sitio se actualiza solo cada 30 minutos.</small></div></div>
+    const chips = [['tiendas', 'En el directorio', l.filter(t => !t.oculta).length], ['dest', '⭐ Destacadas', l.filter(t => t.destacada).length], ['ocu', '🚫 Ocultas', l.filter(t => t.oculta).length], ['fotos', '📷 Fotos nuevas', nuevas.length], ['res', '⭐ Reseñas', resen.length]];
+    h.b.innerHTML = `<div class="aviso">${ic('info', 20)}<div><b>Lo que ocultes aquí solo sale de molinasoluciones.com</b><small>La tienda del cliente sigue igual en su enlace. Las destacadas salen primero en el directorio y en su ciudad. El sitio se actualiza solo cada 2 horas.</small></div></div>
       <div class="chips" style="margin:10px 0">${chips.map(([k, t, n]) => `<button class="chip ${k === tab ? 'on' : ''}" data-t="${k}">${t} · ${n}</button>`).join('')}</div>
-      ${tab === 'fotos' ? (nuevas.length ? `<p class="h" style="margin:0 0 10px">Productos con foto que entraron esta semana. Toca ✕ para sacar uno del directorio.</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${nuevas.map(([t, p]) => prod(t, p)).join('')}</div>` : '<div class="empty">No hay fotos nuevas esta semana</div>')
+      ${tab === 'res' ? (resen.length ? `<div class="list">${resen.map(([t, x]) => `<div class="li" style="align-items:flex-start;${x.oculta ? 'opacity:.6;' : ''}"><div class="av ${colorDe(t.negocio)}">${esc(iniciales(t.negocio))}</div><div class="tx"><b>${esc(t.negocio)} ${x.oculta ? marca(t, 'Oculta', 'var(--badb)', 'var(--bad)') : ''}</b><small style="white-space:normal">${estrellas(x.n)} ${esc(x.q)} · ${esc(fFechaC(x.f))} · ${x.linea ? 'pedido en línea' : 'enlace de una venta'}</small>${x.c ? `<small style="white-space:normal;margin-top:4px">«${esc(x.c)}»</small>` : ''}${x.r ? `<small style="white-space:normal;margin-top:4px"><b>Respondió:</b> ${esc(x.r)}</small>` : ''}${x.reporte ? `<small style="white-space:normal;margin-top:4px;color:var(--bad)">🚩 La reportó: ${esc(x.reporte)}</small>` : ''}
+          <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">${x.reporte && !x.oculta ? `<button class="btn sm" data-ro="${esc(t.id)}|${esc(x.id)}|0">✓ Dejarla</button>` : ''}<button class="btn sm" data-ro="${esc(t.id)}|${esc(x.id)}|${x.oculta ? 0 : 1}">${x.oculta ? '👁 Mostrar' : '🚫 Ocultar'}</button></div></div></div>`).join('')}</div>` : '<div class="empty">Todavía no hay reseñas</div>')
+        : tab === 'fotos' ? (nuevas.length ? `<p class="h" style="margin:0 0 10px">Productos con foto que entraron esta semana. Toca ✕ para sacar uno del directorio.</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${nuevas.map(([t, p]) => prod(t, p)).join('')}</div>` : '<div class="empty">No hay fotos nuevas esta semana</div>')
         : vis.length ? `<div class="list">${vis.map(t => `<div class="li" style="align-items:flex-start;${t.oculta ? 'opacity:.6;' : ''}"><div class="av ${colorDe(t.negocio)}">${esc(iniciales(t.negocio))}</div><div class="tx"><b>${esc(t.negocio)} ${t.destacada ? marca(t, '⭐ Destacada', '#fff4d6', '#a16207') : ''} ${t.oculta ? marca(t, 'Oculta', 'var(--badb)', 'var(--bad)') : ''} ${t.sinEnlace ? marca(t, 'Sin enlace en su tienda', '#eee', '#666') : ''}</b><small>${esc(t.giro || '')}${t.ciudad ? ' · ' + esc(t.ciudad) : ''} · ${t.visitas} visita${t.visitas === 1 ? '' : 's'} en 30 días · ${t.productos.length} con foto</small>
           <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-d="${esc(t.id)}">${t.destacada ? '★ Quitar destacada' : '☆ Destacar'}</button><button class="btn sm" data-o="${esc(t.id)}">${t.oculta ? '👁 Mostrar' : '🚫 Ocultar'}</button><button class="btn sm" data-s="${esc(t.id)}">${t.sinEnlace ? '🔗 Poner enlace en su tienda' : '🔗 Quitar enlace de su tienda'}</button><button class="btn sm" data-p="${esc(t.id)}">Productos</button></div></div></div>`).join('')}</div>` : `<div class="empty">${tab === 'tiendas' ? 'Ningún negocio ha encendido Tiendas Catrachas' : 'Ninguna'}</div>`}`;
   };
@@ -6744,9 +6754,10 @@ ACC.panelTCRevisar = async () => {
     const c = e.target.closest('[data-t]'); if (c) { tab = c.dataset.t; pinta(); return; }
     if (e.target.closest('[data-x="atras"]')) { tienda = null; pinta(); return; }
     const pp = e.target.closest('[data-p]'); if (pp) { tienda = pp.dataset.p; pinta(); return; }
-    const d = e.target.closest('[data-d]'), o = e.target.closest('[data-o]'), px = e.target.closest('[data-px]'), sx = e.target.closest('[data-s]');
+    const d = e.target.closest('[data-d]'), o = e.target.closest('[data-o]'), px = e.target.closest('[data-px]'), sx = e.target.closest('[data-s]'), ro = e.target.closest('[data-ro]');
     try {
-      if (d) { const t = l.find(x => x.id === d.dataset.d); const r = await api('panelTCMarcar', { id: t.id, d: !t.destacada }); t.destacada = r.destacada; toast(t.destacada ? 'Destacada: sale primero en el directorio' : 'Ya no está destacada', 'ok'); }
+      if (ro) { const [tid, rid, o1] = ro.dataset.ro.split('|'), x = l.find(y => y.id === tid).resenas.find(y => y.id === rid), r = await api('panelResenaMarcar', { id: tid, rid, o: o1 === '1' }); x.oculta = r.oculta; x.reporte = ''; toast(r.oculta ? 'Reseña oculta: deja de salir en unas 2 horas' : 'La reseña queda publicada', 'ok'); }
+      else if (d) { const t = l.find(x => x.id === d.dataset.d); const r = await api('panelTCMarcar', { id: t.id, d: !t.destacada }); t.destacada = r.destacada; toast(t.destacada ? 'Destacada: sale primero en el directorio' : 'Ya no está destacada', 'ok'); }
       else if (o) { const t = l.find(x => x.id === o.dataset.o); if (!t.oculta && !(await confirmar(`¿Ocultar <b>${esc(t.negocio)}</b> de Tiendas Catrachas? Su tienda en línea sigue funcionando igual.`, { si: 'Ocultar' }))) return; const r = await api('panelTCMarcar', { id: t.id, o: !t.oculta }); t.oculta = r.oculta; toast(t.oculta ? 'Oculta del directorio' : 'Vuelve a salir en el directorio', 'ok'); }
       else if (px) { const [tid, pid] = px.dataset.px.split('|'), t = l.find(x => x.id === tid), r = await api('panelTCMarcar', { id: tid, x: pid }); t.productos.forEach(p => { p.oculto = r.ocultos.indexOf(p.id) >= 0; }); }
       // Enlace «Descubre más tiendas hondureñas» al pie de la tienda del cliente (no cambia el directorio)
@@ -8788,7 +8799,7 @@ function ventaLista(v, det, accesos) {
   const h = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic('check', 40)}</i><h2>${v.recibo ? (v.prov ? '¡Recibo guardado!' : '¡Recibo registrado!') : v.factura ? '¡Factura emitida!' : v.prov ? '¡Venta guardada!' : '¡Venta registrada!'}</h2>${v.prov ? `<div class="aviso warn sm prov-av">${ic('wifi', 18)}<div><b>Sin conexión: quedó guardada en este teléfono.</b><small>Se enviará sola al volver la señal y ahí recibe su número definitivo${sarOn() ? ' y su factura' : ''}.</small></div></div>` : ''}<p class="mut">${v.factura ? 'Factura ' + esc(v.factura) : esc(v.numero)} · ${esc(v.metodo)}${cli ? ' · ' + esc(cli.nombre) : ''}</p>
     <div class="ok-tot n">${money(v.total)}</div>${v.anticipo > 0 ? `<div class="cambio"><span>${recAplTxt(v) || 'Anticipo ya pagado'} · cobrado hoy</span><b class="n">${money(v.anticipo)} · ${money(v.total - v.anticipo)}</b></div>` : ''}${v.metodo === 'Efectivo' && v.cambio > 0 ? `<div class="cambio"><span>Cambio</span><b class="n">${money(v.cambio)}</b></div>` : ''}${v.metodo === 'Crédito' ? `<div class="cambio warn"><span>Queda debiendo</span><b class="n">${money(v.saldo)}</b></div>` : ''}</div>
     ${accesosHTML(accesos)}
-    ${plzResumenVenta(v)}<div class="acciones"><button class="btn" data-a="recVenta">${ic('image', 18)} ${v.factura ? 'Factura' : 'Comprobante'}</button><button class="btn" data-a="impVenta">${ic('print', 18)} Imprimir</button>${modOn('comanda') && v.servicio ? `<button class="btn" data-a="comanda">${ic('receipt', 18)} Comanda</button>` : ''}${cli && cli.telefono ? `<a class="btn wa" href="${waLink(cli.telefono, textoVenta(v, det) + textoAccesos(accesos))}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>` });
+    ${plzResumenVenta(v)}<div class="acciones"><button class="btn" data-a="recVenta">${ic('image', 18)} ${v.factura ? 'Factura' : 'Comprobante'}</button>${!v.anulada && resenasOn() ? `<button class="btn" data-a="resenaPedir" data-id="${esc(v.id)}">${ic('star', 18)} Pedir reseña</button>` : ''}<button class="btn" data-a="impVenta">${ic('print', 18)} Imprimir</button>${modOn('comanda') && v.servicio ? `<button class="btn" data-a="comanda">${ic('receipt', 18)} Comanda</button>` : ''}${cli && cli.telefono ? `<a class="btn wa" href="${waLink(cli.telefono, textoVenta(v, det) + textoAccesos(accesos))}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>` });
   S.ultVenta = { v, det };
   h.botones([{ t: v.recibo ? `${ic('check')} Listo` : `${ic('cart')} Nueva venta`, cls: 'pri big', fn: () => h.cerrar() }]);
   h.onClose = () => { if (S.vista === 'vender' && S.config.venderInicio === 'factura') setTimeout(() => { if (!PILA.length && !S.hFact && S.vista === 'vender') abrirFactura(); }, 60); };
@@ -8812,7 +8823,7 @@ function detalleVenta(v) {
     ${puede('admin') ? `<div class="tot"><span>Costo · ganancia</span><b class="n">${money(v.costo)} · ${money(v.total - v.isv - v.costo)}</b></div>` : ''}</div>
     ${v.nota && !v.anulada ? `<p class="sm mut">Nota: ${esc(v.nota)}</p>` : ''}
     ${recDetalleHTML(v)}
-    ${plzResumenVenta(v)}<div class="acciones"><button class="btn" data-a="recVenta">${ic('image', 18)} ${v.factura ? 'Factura' : 'Comprobante'}</button><button class="btn" data-a="impVenta">${ic('print', 18)} Imprimir</button>${modOn('comanda') && v.servicio ? `<button class="btn" data-a="comanda">${ic('receipt', 18)} Comanda</button>` : ''}${cli && cli.telefono ? `<a class="btn wa" href="${waLink(cli.telefono, textoVenta(v, v.detalle))}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>` });
+    ${plzResumenVenta(v)}<div class="acciones"><button class="btn" data-a="recVenta">${ic('image', 18)} ${v.factura ? 'Factura' : 'Comprobante'}</button>${!v.anulada && resenasOn() ? `<button class="btn" data-a="resenaPedir" data-id="${esc(v.id)}">${ic('star', 18)} Pedir reseña</button>` : ''}<button class="btn" data-a="impVenta">${ic('print', 18)} Imprimir</button>${modOn('comanda') && v.servicio ? `<button class="btn" data-a="comanda">${ic('receipt', 18)} Comanda</button>` : ''}${cli && cli.telefono ? `<a class="btn wa" href="${waLink(cli.telefono, textoVenta(v, v.detalle))}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>` });
   S.ventaAnt = v.anterior || null;
   h._cuentaV = v; pintarCuentaVenta(h, v);
   const rbd = $('#rbd-disp', h.el);
@@ -12303,6 +12314,41 @@ R.ofertas = () => {
       ${ya.length && enLinea ? `<button class="btn" style="width:100%;justify-content:center;margin-bottom:14px" data-a="compartirTienda">${ic('share', 17)} Compartir mi tienda</button>` : ''}
       ${fin.length ? `<section class="panel"><h3 style="margin:0 0 2px">Terminadas</h3><p class="xs mut" style="margin:0 0 4px">Toca una para repetirla. Se borran solas a los 30 días.</p>${fin.map(o => fila(o, 'terminó el ' + fCorta(o.x.h))).join('')}</section>` : ''}`;
   const t = $('#of-t'); if (t) t.addEventListener('change', async () => { try { ofertaTomar(await api('oferta', { op: 'titulo', t: t.value })); toast('Nombre guardado', 'ok', 1500); t.value = ofertasCfg().t === 'Ofertas' ? '' : ofertasCfg().t; } catch (e) { err(e); } });
+};
+/* ===================== RESEÑAS DE COMPRADORES (función en prueba «resenas») ===================== */
+const resenasOn = () => beta('resenas') && S.plus && S.config.tienda === 'si' && S.config.dirOn === 'si' && !sucUser();
+const estrellas = n => `<span class="rs" role="img" aria-label="${fmtN(n, n % 1 ? 1 : 0)} de 5 estrellas"><i style="width:${Math.round(n * 20)}%">★★★★★</i>★★★★★</span>`;
+R.resenas = async () => {
+  if (!resenasOn()) { $('#main').innerHTML = `<div class="empty-big">${ic('star', 40)}<h3>Reseñas de tus clientes</h3><p>Las reseñas salen en tu página de Tiendas Catrachas. Para usarlas, abre tu tienda en línea y enciende «Tiendas Catrachas» en Mi tienda.</p><button class="btn acc" data-a="ir" data-v="tienda">Ir a Mi tienda</button></div>`; return; }
+  pintarResenas(await api('resenasLista', {}, true));
+};
+function pintarResenas(r) {
+  S.resenas = r; if (S.vista !== 'resenas') return;
+  $('#main').innerHTML = !r.l.length ? `<div class="empty-big">${ic('star', 40)}<h3>Todavía no tienes reseñas</h3><p>${r.pedidas ? (r.pedidas === 1 ? 'Ya pediste 1 reseña; falta que tu cliente opine.' : `Ya pediste ${r.pedidas} reseñas; falta que tus clientes opinen.`) : 'Abre una venta y toca «Pedir reseña» para mandarle el enlace a tu cliente por WhatsApp.'} A quien compra en tu tienda en línea se le pide sola cuando marcas su pedido como entregado.</p><button class="btn acc" data-a="ir" data-v="ventas">Ver mis ventas</button></div>`
+    : `<section class="panel rs-top"><b>${r.n ? fmtN(r.prom, 1) : '—'}</b>${estrellas(r.prom)}<div class="sm mut">${r.n} ${r.n === 1 ? 'reseña' : 'reseñas'} en Tiendas Catrachas${r.pedidas ? ` · ${r.pedidas} por responder` : ''}</div></section>
+      ${r.l.map(x => `<section class="panel rs-c"><div class="h"><b>${esc(x.q)}</b>${estrellas(x.n)}<small>${esc(fFechaC(x.f))}</small></div>${x.oculta ? '<div class="sm neg">No sale en Tiendas Catrachas: la quitó el administrador</div>' : x.reporte ? '<div class="sm mut">🚩 La reportaste: la estamos revisando</div>' : ''}
+        ${x.c ? `<p>${esc(x.c)}</p>` : '<p class="sm mut">Sin comentario</p>'}${x.r ? `<div class="rp"><b>Tu respuesta</b>${esc(x.r)}</div>` : ''}
+        ${x.oculta ? '' : `<div class="row"><button class="btn ${x.r ? '' : 'pri'}" data-a="resenaResponder" data-id="${esc(x.id)}">${x.r ? 'Cambiar respuesta' : 'Responder'}</button>${x.reporte ? '' : `<button class="btn" data-a="resenaReportar" data-id="${esc(x.id)}">Reportar</button>`}</div>`}</section>`).join('')}
+      <p class="xs mut" style="text-align:center;margin:4px 12px 16px">Una reseña nueva o tu respuesta pueden tardar hasta 2 horas en verse en Tiendas Catrachas.</p>`;
+}
+ACC.resenaResponder = el => {
+  const x = ((S.resenas || {}).l || []).find(y => y.id === el.dataset.id); if (!x) return;
+  const h = hoja({ titulo: 'Responder a ' + esc(x.q), html: `<div class="rs-c" style="margin-bottom:12px">${estrellas(x.n)}${x.c ? `<p>${esc(x.c)}</p>` : ''}</div><label class="fld"><span>Tu respuesta</span><textarea id="rs-r" rows="4" maxlength="300" placeholder="Ej. ¡Gracias por su compra! Aquí estamos para servirle.">${esc(x.r)}</textarea><small class="hint">La ve cualquiera que entre a tu página en Tiendas Catrachas.${x.r ? ' Vacía, se quita.' : ''}</small></label>` });
+  h.botones([{ t: 'Guardar respuesta', cls: 'pri big', fn: async () => { const t = $('#rs-r', h.el).value.trim(); if (!t && !x.r) throw new Error('Escribe tu respuesta'); const r = await api('resenaAccion', { op: 'responder', id: x.id, texto: t }); h.cerrar(); toast(t ? 'Respuesta guardada' : 'Respuesta quitada', 'ok'); pintarResenas(r); } }]);
+};
+ACC.resenaReportar = el => {
+  const x = ((S.resenas || {}).l || []).find(y => y.id === el.dataset.id); if (!x) return;
+  const h = hoja({ titulo: 'Reportar reseña', html: `<p class="sm mut" style="margin-top:0">Úsalo si es ofensiva, falsa o no es de un cliente tuyo. La revisa el administrador del programa; mientras tanto sigue saliendo.</p><label class="fld"><span>¿Qué tiene de malo?</span><textarea id="rs-m" rows="3" maxlength="200"></textarea></label>` });
+  h.botones([{ t: 'Enviar reporte', cls: 'pri big', fn: async () => { const r = await api('resenaAccion', { op: 'reportar', id: x.id, motivo: $('#rs-m', h.el).value }); h.cerrar(); toast('Reporte enviado', 'ok'); pintarResenas(r); } }]);
+};
+ACC.resenaPedir = async el => {
+  const v = (S.ultVenta || {}).v, r = await api('resenaPedir', { ventaId: el.dataset.id });
+  if (r.ya) return toast('Tu cliente ya dejó su reseña de esta venta', 'ok', 4000);
+  const cli = v && v.clienteId ? byId(S.clientes, v.clienteId) : null, nom = String(cli ? cli.nombre : v && v.clienteNombre || '').split(' ')[0], u = linkTiendaCon('resena=' + encodeURIComponent(r.enlace));
+  const t = `Hola${nom ? ' ' + nom : ''} 👋 Gracias por tu compra en *${S.config.nombre || 'nuestra tienda'}*. ¿Nos cuentas cómo te fue? Toma menos de un minuto: ${u}`;
+  const h = hoja({ titulo: 'Pedir reseña', html: `<p class="sm mut" style="margin-top:0">Este enlace es solo para esta venta y sirve una vez. La reseña sale en tu página de Tiendas Catrachas, sea buena o mala.</p><div class="of-res" style="font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(t)}</div>
+    <a class="btn wa big" style="width:100%;justify-content:center" href="${waLink(cli && cli.telefono || '', t)}" target="_blank" rel="noopener">${ic('wa', 18)} Enviar por WhatsApp</a><button type="button" class="btn big" id="rs-cp" style="width:100%;justify-content:center;margin-top:10px">${ic('copy', 18)} Copiar mensaje</button>` });
+  $('#rs-cp', h.el).onclick = async () => { try { await navigator.clipboard.writeText(t); toast('Mensaje copiado', 'ok'); } catch (e) { pedirTexto('Enlace para la reseña', { valor: u }); } };
 };
 const ofertaTomar = r => { S.config.ofertas = r.ofertas; guardarCache(); };
 ACC.ofertaVer = el => { const p = byId(S.productos, el.dataset.id); if (p) hojaOferta(p); };
@@ -16444,6 +16490,9 @@ const AYUDA = {
   ofertas: { d: 'Productos rebajados por unos días. El precio de oferta vale en tu tienda en línea y al cobrar en Vender.',
     p: ['Toca <b>Nueva oferta</b>, elige el producto y ponle nombre a la promoción (p. ej. «Ofertas de Navidad»).', 'Marca el porcentaje o escribe el precio de oferta: abajo ves cuánto te queda de ganancia.', 'Pon el día en que empieza y el día en que termina.'],
     t: ['En tu tienda salen de primero, con el precio anterior tachado y una cuenta regresiva.', 'Al terminar, el precio normal vuelve solo.', 'Si el producto también tiene precio por cantidad, tu cliente paga el menor de los dos.'] },
+  resenas: { d: 'Lo que opinan tus clientes de su compra. Salen con estrellas en tu página de Tiendas Catrachas.',
+    p: ['Después de vender, abre la venta y toca <b>Pedir reseña</b>: mándale el enlace a tu cliente por WhatsApp.', 'A quien te compra en tu tienda en línea se le pide sola en «Tus pedidos», cuando marcas el pedido como entregado.', 'Toca <b>Responder</b> para agradecer o aclarar: tu respuesta también sale en la página.'],
+    t: ['Cada venta da derecho a una sola reseña.', 'Las reseñas no se pueden borrar ni cambiar. Si una es ofensiva o falsa, toca Reportar y la revisamos.', 'Una reseña nueva puede tardar hasta 2 horas en verse en Tiendas Catrachas.'] },
   mensajes: { d: 'Los mensajes que tus clientes te escriben desde tu tienda en línea (plan Plus).',
     p: ['Toca una conversación para leerla y responder.', 'Usa las <b>respuestas rápidas</b> para contestar con un toque.', 'Desde el chat puedes <b>crear un pedido</b> o avisarle al cliente por WhatsApp.'],
     t: ['El cliente ve tu respuesta cuando vuelve a abrir la tienda; si es urgente, avísale por WhatsApp.', 'Las conversaciones sin mensajes nuevos por 2 meses se borran solas.'] },
@@ -17423,9 +17472,32 @@ async function iniciarTienda(id) {
   pintarTienda();
   let ramoUrl = ''; try { ramoUrl = new URLSearchParams(location.search).get('ramo') || ''; } catch (e) {}
   if (ramoUrl) abrirRamoEnlace(ramoUrl).catch(err); else misPedidosTienda();
+  // Enlace de «Pedir reseña» que le mandó el negocio: ?resena=<id>.<clave>
+  let resUrl = ''; try { resUrl = new URLSearchParams(location.search).get('resena') || ''; } catch (e) {}
+  if (resUrl) abrirResenaEnlace(resUrl).catch(err);
   // Desde Tiendas Catrachas (o un enlace compartido): ?p=<código del producto> abre ese producto directamente
   let pUrl = ''; try { pUrl = new URLSearchParams(location.search).get('p') || ''; } catch (e) {}
   if (pUrl && !ramoUrl) { const pr = T.info.productos.find(x => String(x.id) === pUrl); if (pr) setTimeout(() => tProducto(pr.id), 300); else toast('Ese producto ya no está disponible en la tienda', '', 4000); }
+}
+/* ---- Reseña del comprador: desde el enlace de una venta (t) o desde su pedido en línea entregado (id + su WhatsApp) ---- */
+async function abrirResenaEnlace(t) {
+  const r = await api('resenaVer', { negocio: T.id, t }, true);
+  if (r.estado === 'abierta') return hojaResena({ t }, 'Compra del ' + fFechaC(r.fecha));
+  toast(r.estado === 'ya' ? 'Ya dejaste tu reseña de esta compra. ¡Gracias!' : r.estado === 'vencida' ? 'Este enlace ya venció' : 'Este enlace de reseña ya no está disponible', '', 5000);
+}
+const RES_TXT = ['', 'Muy mala', 'Mala', 'Regular', 'Buena', 'Excelente'];
+function hojaResena(de, sub) {
+  let n = 0; const cli = LS.json('cliente_tienda', {}) || {}, pn = de.t ? [] : String(cli.nombre || '').trim().split(/\s+/), nom = pn[0] ? pn[0] + (pn[1] ? ' ' + pn[1][0].toUpperCase() + '.' : '') : '';
+  const h = hoja({ titulo: '¿Cómo te fue con tu compra?', html: `<div style="text-align:center"><b style="font-size:17px">${esc(T.info.negocio.nombre)}</b><div class="sm mut">${esc(sub)}</div></div>
+    <div class="rs-e" id="rs-e">${[1, 2, 3, 4, 5].map(k => `<button type="button" data-n="${k}" aria-label="${k} de 5 estrellas">★</button>`).join('')}</div><p class="rs-t" id="rs-x" aria-live="polite">Toca las estrellas</p>
+    <label class="fld"><span>Cuéntales a otros cómo te fue (opcional)</span><textarea id="rs-c" rows="3" maxlength="400"></textarea></label>
+    <label class="fld"><span>Tu nombre, como quieres que salga</span><input id="rs-n" maxlength="30" value="${esc(nom)}" placeholder="Ej. Karla M."></label>
+    <p class="xs mut" style="margin:0 2px">Tu reseña es pública: sale en la página de la tienda en Tiendas Catrachas. Tu teléfono no se muestra.</p>` });
+  $('#rs-e', h.el).onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; n = Number(b.dataset.n); $$('#rs-e [data-n]', h.el).forEach(x => x.classList.toggle('on', Number(x.dataset.n) <= n)); $('#rs-x', h.el).textContent = RES_TXT[n]; };
+  h.botones([{ t: 'Publicar mi reseña', cls: 'acc big', fn: async () => {
+    if (!n) throw new Error('Toca las estrellas para calificar');
+    await api('resenaEnviar', Object.assign({ negocio: T.id, n, texto: $('#rs-c', h.el).value, nombre: $('#rs-n', h.el).value }, de));
+    h.cerrar(); toast('¡Gracias! Tu reseña ayuda a otros a comprar con confianza', 'ok', 5000); if (!de.t) misPedidosTienda(); } }]);
 }
 // Floristería: el cliente abre el enlace que le mandó la tienda (puede ser otro navegador, p. ej. el de WhatsApp)
 async function abrirRamoEnlace(id) {
@@ -18159,7 +18231,7 @@ async function misPedidosTienda() {
     const listoTxt = p => p.entrega === 'domicilio' ? '¡Va en camino!' : p.entrega === 'mesa' ? '¡Listo! Te lo llevan a la mesa' : T.info.negocio.mesas ? '¡Listo para recoger!' : '¡Listo!';
     l.forEach(p => { if (p.estado === 'listo') p.estTxt = listoTxt(p); });
     if (T.info.negocio.mesas && l.some(p => ['nuevo', 'confirmado', 'listo'].includes(p.estado))) { clearTimeout(T.tMisR); T.tMisR = setTimeout(() => { if (!document.hidden) misPedidosTienda(); }, 20000); }
-    const vis = l.filter(p => p.estado !== 'entregado' && p.estado !== 'cancelado' || (Date.now() - parseLocal(p.fecha).getTime()) < 86400000 * 2).slice(0, 3);
+    const vis = l.filter(p => p.estado !== 'entregado' && p.estado !== 'cancelado' || p.resena === 'si' || (Date.now() - parseLocal(p.fecha).getTime()) < 86400000 * 2).slice(0, 3);
     clearTimeout(T.tMis); if (vis.some(p => (p.ramo && p.estado === 'cotizar') || (p.cita && p.cita.estado === 'pendiente' && p.cita.dia === (T.info.hoy || hoy())))) T.tMis = setTimeout(() => { if (!document.hidden) misPedidosTienda(); else document.addEventListener('visibilitychange', () => misPedidosTienda(), { once: true }); }, 30000);
     const comp = p => { if (!p.pago || p.pago === 'Efectivo' || p.pago === 'En la mesa' || ['cancelado', 'entregado'].includes(p.estado)) return p.pagoEstado === 'ok' ? '<div class="mis-c ok">✓ Pago verificado</div>' : '';
       if (p.pagoEstado === 'ok') return '<div class="mis-c ok">✓ El negocio confirmó tu pago</div>';
@@ -18182,8 +18254,9 @@ async function misPedidosTienda() {
       : p.estado === 'cotizado' && p.cotiza ? `<div class="ramo-c"><div class="pp"><span class="sm mut">La tienda te propone</span><b class="n">${money(p.cotiza.precio)}</b></div><div class="sm" style="margin:6px 0 2px">${esc(detR(p))}</div><div class="sm mut">Tu presupuesto: ${money(p.presupuesto)}${p.envio ? ' · Envío ' + money(p.envio) : ''}</div>${p.cotiza.nota ? `<div class="nt">«${esc(p.cotiza.nota)}»</div>` : ''}<div class="row"><button type="button" class="btn" data-rr="${esc(p.id)}" data-si="">No, gracias</button><button type="button" class="btn acc" data-rr="${esc(p.id)}" data-si="1">Aceptar · ${money(p.total)}</button></div>${preg(p)}</div>` : '';
     const cambiar = p => p.ramo && ['cotizar', 'cotizado'].includes(p.estado) ? '' : p.editable ? `<div class="mis-h">Puedes cambiarlo mientras la tienda no lo confirme. Toca un producto.</div>${p.lineas.map((x, i) => linea(p, i)).join('')}`
       : ['nuevo', 'confirmado', 'listo'].includes(p.estado) ? (tel ? `<a class="mis-w" href="${waLink(tel, 'Hola, quiero cambiar mi pedido ' + p.numero)}" target="_blank" rel="noopener">¿Quieres cambiarlo? <b>Escríbele a la tienda</b></a>` : '<span class="mis-w">Para cambiarlo, escríbele a la tienda.</span>') : '';
-    box.innerHTML = vis.length ? `<div class="mis"><b>Tus pedidos</b>${vis.map(p => `<div class="mis-r"><span>${p.personal ? '✨' : est[p.estado][2]} ${esc(p.numero)} · ${p.ramo && p.estado === 'cotizar' ? (p.personal ? 'Diseño personalizado' : 'Ramo a tu gusto') : money(p.total)}</span><span class="badge ${est[p.estado][1]}">${p.estTxt || est[p.estado][0]}</span></div>${cwC(p)}${p.ramo && ['cotizar', 'cotizado'].includes(p.estado) ? ramoC(p) : comp(p)}${cambiar(p)}`).join('')}<button type="button" class="btn hist" data-hist="1">Ver mi historial · ${l.length} ${l.length === 1 ? 'pedido' : 'pedidos'}</button></div>` : `<div class="mis"><button type="button" class="btn hist" style="margin:2px 0" data-hist="1">Ver mi historial · ${l.length} ${l.length === 1 ? 'pedido' : 'pedidos'}</button></div>`;
+    box.innerHTML = vis.length ? `<div class="mis"><b>Tus pedidos</b>${vis.map(p => `<div class="mis-r"><span>${p.personal ? '✨' : est[p.estado][2]} ${esc(p.numero)} · ${p.ramo && p.estado === 'cotizar' ? (p.personal ? 'Diseño personalizado' : 'Ramo a tu gusto') : money(p.total)}</span><span class="badge ${est[p.estado][1]}">${p.estTxt || est[p.estado][0]}</span></div>${cwC(p)}${p.ramo && ['cotizar', 'cotizado'].includes(p.estado) ? ramoC(p) : comp(p)}${p.resena === 'si' ? `<button type="button" class="btn pri" data-rsn="${esc(p.id)}" style="width:100%;justify-content:center;margin:2px 0 8px">${ic('star', 17)} ¿Cómo te fue? Deja tu reseña</button>` : p.resena === 'ya' ? '<div class="mis-c ok">★ Gracias por tu reseña</div>' : ''}${cambiar(p)}`).join('')}<button type="button" class="btn hist" data-hist="1">Ver mi historial · ${l.length} ${l.length === 1 ? 'pedido' : 'pedidos'}</button></div>` : `<div class="mis"><button type="button" class="btn hist" style="margin:2px 0" data-hist="1">Ver mi historial · ${l.length} ${l.length === 1 ? 'pedido' : 'pedidos'}</button></div>`;
     box.onclick = e => { if (e.target.closest('[data-hist]')) return tHistorial().catch(err);
+      const rn = e.target.closest('[data-rsn]'); if (rn) { const p = vis.find(x => x.id === rn.dataset.rsn); if (p) hojaResena({ id: p.id, telefono: cli.telefono }, 'Pedido ' + p.numero + ' · ' + fFechaC(p.fecha)); return; }
       const cr = e.target.closest('[data-cr]'); if (cr) { const si = !!cr.dataset.si;
         api('citaResponder', { negocio: T.id, id: cr.dataset.cr, telefono: cli.telefono, acepta: si }).then(r => { toast(si ? '¡Listo! Te esperamos a las ' + horaTxt(r.hora) : 'Listo, conservas tu hora de las ' + horaTxt(r.hora), 'ok', 4500); misPedidosTienda(); }).catch(x => { err(x); misPedidosTienda(); }); return; }
       const pq = e.target.closest('[data-pq]'); if (pq) { const p = vis.find(x => x.id === pq.dataset.pq); if (p) chatTienda('', { id: p.id, numero: p.numero, total: p.total, estado: p.estado, personal: p.personal }); return; }
