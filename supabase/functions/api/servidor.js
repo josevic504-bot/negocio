@@ -325,6 +325,28 @@ function RECORDATORIOS_(ids) {
   const BASE_M = ['Licencias', 'Accesos'];
   const BASE_N = ['Usuarios', 'Config'];
 
+  /* ---------- Primera lectura más liviana (medida con las baterías, dic-2026) ----------
+     El mapa de arriba sale de leer el código: incluye tablas que la acción casi nunca usa, y con un negocio grande pesan mucho.
+     Aquí se quitan de la primera lectura. Si a un negocio sí le hace falta una, se pide sola (Falta) y la acción se repite:
+     el resultado es el mismo, con una lectura más; ese equipo ya la trae en la siguiente. */
+  const SIN_NEG = ['Productos', 'Clientes', 'Proveedores'];
+  const SIN_INICIO = ['Inventario', 'ProyectoProductos', 'Mascotas', 'Vacunas', 'Agenda', 'PlanCuentas', 'Asientos', 'Consultas'];
+  const QUITAR = {
+    bootstrap: d => ({ m: ['Visitas'], n: d.inicio ? SIN_INICIO : SIN_INICIO.concat(['VentaDetalle', 'Traslados', 'AbonosSuc', 'MesaCuentas', 'Cotizaciones', 'Ordenes', 'Cuentas', 'Suscripciones', 'Cierres', 'Abonos', 'Pagos', 'ProyectoGastos', 'Distribuciones', 'Proyectos']) }),
+    inicio: () => ({ n: SIN_INICIO.concat(['Proveedores']) }),
+    pendientes: () => ({ n: SIN_NEG.concat(['Ventas', 'Gastos', 'Distribuciones', 'Abonos', 'Mensajes']) }),
+    login: () => ({ n: SIN_NEG }), subirFoto: () => ({ n: SIN_NEG }), ventas: () => ({ n: SIN_NEG }), traslados: () => ({ n: SIN_NEG }), cuentasSuc: () => ({ n: SIN_NEG }),
+    cuentaCliente: () => ({ n: ['Productos', 'Proveedores'] }),
+    pedidos: () => ({ n: ['Clientes', 'Proveedores'] }),
+    tiendaInfo: () => ({ n: ['Proveedores'] }),
+    ajusteStock: () => ({ n: ['Ventas', 'Gastos', 'Distribuciones', 'Clientes', 'Proveedores'] }),
+    panelResumen: () => ({ m: ['Contratos', 'Solicitudes', 'Buscadores', 'SoporteMsg', 'Anuncios'] }),
+    panelVisitas: () => ({ soloM: ['Visitas'] }), panelGastos: () => ({ soloM: ['GastosPanel', 'PagosLic'] }), panelSolicitudes: () => ({ soloM: ['Solicitudes'] }),
+    panelErrores: () => ({ soloM: ['ErroresApp'] }), panelEspacio: () => ({ soloM: [] }), panelUso: () => ({ soloM: [] })
+  };
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const HIZO_FALTA = new Map(); // acción|equipo → tablas quitadas que sí le hicieron falta
+
   // Cada petición lleva sus propios datos (Rq): varias peticiones pueden estar esperando a la base de datos a la vez
   async function cargar(R, p) {
     const t = Date.now();
@@ -757,6 +779,16 @@ function RECORDATORIOS_(ids) {
     const accion = String(body && body.action || '');
     const mp = MAPA[accion] || (accion.indexOf('panel') === 0 ? MAPA.panel : null) || { m: [], n: [] };
     const ap = APRENDIDO[accion] || { m: new Set(mp.m), n: new Set(mp.n) };
+    // Lo que de verdad se pide en la primera lectura
+    const qt = own(QUITAR, accion) ? QUITAR[accion]((body && body.data) || {}) : null;
+    const kFalta = accion + '|' + (body.token || (body.data && body.data.negocio) || (body.panel ? 'P' : ''));
+    const primero = k => {
+      const l = [...ap[k]]; if (!qt) return l;
+      const fue = HIZO_FALTA.get(kFalta), queda = t => fue && fue.has(t);
+      if (k === 'm' && qt.soloM) return l.filter(t => qt.soloM.indexOf(t) >= 0 || queda(t));
+      return l.filter(t => (qt[k] || []).indexOf(t) < 0 || queda(t));
+    };
+    const anotaFalta = t => { if (!qt) return; let f = HIZO_FALTA.get(kFalta); if (!f) { if (HIZO_FALTA.size > 500) HIZO_FALTA.clear(); HIZO_FALTA.set(kFalta, f = new Set()); } f.add(t); };
     let intento = 0;
     const nuevoR = () => ({ m: {}, mFilas: {}, n: {}, c: {}, props: {}, web: {}, viajes: 0, sesionNeg: null, pedidosNeg: {} });
     let Rq = nuevoR();
@@ -769,12 +801,13 @@ function RECORDATORIOS_(ids) {
       if (accion === 'login') { c.push('F_' + wa2, 'BL_' + wa2, 'BS_' + wa2); if (ip) c.push('F_i' + ip, 'BL_i' + ip, 'BS_i' + ip); }
       if (accion === 'panelLogin') { const kp = ip ? 'p' + ip : 'PANEL'; c.push('F_' + kp, 'BL_' + kp, 'BS_' + kp); }
       if (accion === 'registrar') c.push('REG_H', 'REG_' + wa2);
+      if (accion === 'panelResumen') c.push('VPURGA'); // casi siempre tiene valor: sin pedirla, el Panel se calculaba dos veces
       const cSesion = accion === 'venta' && d.clave ? ['VK_{neg}_' + String(d.clave).trim().replace(/\s+/g, ' ').slice(0, 60)] : [];
       // Tienda en línea y chat del cliente: llegan sin sesión pero dicen de qué negocio son
       const n = {};
-      if (!body.token && typeof d.negocio === 'string' && /^N[0-9A-Z]{4,20}$/.test(d.negocio)) n[d.negocio] = BASE_N.concat([...ap.n]);
-      await cargar(Rq, { m: BASE_M.concat([...ap.m]), n, sesion: body.token || '', nSesion: BASE_N.concat([...ap.n]), c, cSesion, props: true,
-        nWa: accion === 'login' && wa2 ? { wa: wa2, t: BASE_N.concat([...ap.n]) } : undefined });
+      if (!body.token && typeof d.negocio === 'string' && /^N[0-9A-Z]{4,20}$/.test(d.negocio)) n[d.negocio] = BASE_N.concat(primero('n'));
+      await cargar(Rq, { m: BASE_M.concat(primero('m')), n, sesion: body.token || '', nSesion: BASE_N.concat(primero('n')), c, cSesion, props: true,
+        nWa: accion === 'login' && wa2 ? { wa: wa2, t: BASE_N.concat(primero('n')) } : undefined });
     };
     await primeraCarga();
     if (body.importar) return importar(body.importar, Rq);
@@ -829,14 +862,14 @@ function RECORDATORIOS_(ids) {
         // Cargar lo que faltó (y, si el negocio ya pidió varias tablas, todas las suyas de una vez)
         const p = { m: [], n: {}, c: [] };
         Cq.faltan.forEach(q => {
-          if (q.m) { p.m.push(q.m); ap.m.add(q.m); }
+          if (q.m) { p.m.push(q.m); ap.m.add(q.m); anotaFalta(q.m); }
           if (q.n) {
             const pedidas = (Rq.pedidosNeg[q.n] = (Rq.pedidosNeg[q.n] || 0) + 1);
             const ya = Rq.n[q.n] ? Object.keys(Rq.n[q.n].t) : [];
-            const lista = pedidas > 2 ? Object.keys(SCHEMA).filter(t => ya.indexOf(t) < 0) : BASE_N.concat([...ap.n]).filter(t => ya.indexOf(t) < 0);
+            const lista = qt && (qt.n || []).indexOf(q.t) >= 0 && pedidas < 2 ? [] : pedidas > (qt ? 3 : 2) ? Object.keys(SCHEMA).filter(t => ya.indexOf(t) < 0) : BASE_N.concat([...ap.n]).filter(t => ya.indexOf(t) < 0);
             if (lista.indexOf(q.t) < 0) lista.push(q.t);
             p.n[q.n] = (p.n[q.n] || []).concat(lista);
-            ap.n.add(q.t);
+            ap.n.add(q.t); anotaFalta(q.t);
           }
           if (q.c) p.c.push(q.c);
           if (q.u) p.u = q.u;
