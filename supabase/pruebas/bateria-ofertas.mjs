@@ -39,6 +39,7 @@ await G(B, '', { precio: 595 }); await G(V, 10); let p = await tienda(A);
 ok('precio 520, antes 650, −20 %', p.precio === 520 && p.antes === 650 && p.of.p === 20 && p.of.h === dia(7), p); p = await tienda(B); ok('precio fijo 595 → −30 %', p.precio === 595 && p.antes === 850 && p.of.p === 30, p);
 p = await tienda(V); ok('cada talla con su rebaja (400→360, 500→450)', p.precio === 360 && p.antes === 400 && p.vars['Talla: M'].p === 450 && p.vars['Talla: M'].a === 500 && !p.vars['Talla: S'].p, p);
 ok('título por defecto', (await info()).ofertas.t === 'Ofertas'); ok('cambiar título', (await of({ op: 'titulo', t: '  Ofertas de Navidad ' })).ok && (await info()).ofertas.t === 'Ofertas de Navidad');
+ok('el nombre también se pone al crear la oferta', (await G(A, 20, { t: 'Liquidación' })).ok && (await info()).ofertas.t === 'Liquidación'); await G(A, 20); ok('sin mandar nombre, se conserva', (await info()).ofertas.t === 'Liquidación'); await G(A, 20, { t: '' }); ok('vacío: vuelve a «Ofertas»', (await info()).ofertas.t === 'Ofertas');
 r = await pedir([{ id: A, cantidad: 2 }, { id: V, cantidad: 1, opcion: 'Talla: M' }, { id: B, cantidad: 1 }]); ok('pedido cobra la oferta (1040+450+595)', r.ok && r.data.total === 2085 && r.data.descuento === 260 + 50 + 255, r); const pid = r.data.id;
 console.log('\n── Vender ──');
 ok('cajero: sin precio cobra la oferta', tot(await vender(tc, A, 1)) === 520); ok('cajero: manda 520', tot(await vender(tc, A, 1, { precio: 520 })) === 520); ok('cajero: no puede inventar 300', tot(await vender(tc, A, 1, { precio: 300 })) === 520);
