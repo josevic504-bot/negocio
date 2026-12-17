@@ -460,6 +460,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'tiendaEnlace':    return lock_(() => tiendaEnlace_(u, d));
     case 'pendientes':      return pendientes_(u, d);
     case 'guardar':         return lock_(() => guardar_(u, d));
+    case 'oferta':          return lock_(() => oferta_(u, d));
     case 'eliminar':        return lock_(() => eliminar_(u, d));
     case 'guardarUsuario':  d._token = req.token; return lock_(() => guardarUsuario_(u, d));
     case 'cambiarClave':    d._token = req.token; return lock_(() => cambiarClave_(u, d));
@@ -2115,7 +2116,7 @@ function varTipo_(p, tipo) {
 function ordItems_(u, lista, prev, tipoVeh, lavador) {
   if (!Array.isArray(lista)) return [];
   const pm = porId_(rows_('Productos')), antes = {}; (prev || []).forEach(x => { if (x && x.k) antes[x.k] = x; });
-  const ahora = ahora_();
+  const ahora = ahora_(), O = ofertas_();
   return lista.slice(0, 40).filter(x => x && typeof x === 'object').map((x, n) => {
     const p = x.productoId ? pm[x.productoId] : null, ya = x.k && antes[x.k];
     if (x.productoId && !p) throw new Error('Un servicio ya no existe en tu lista');
@@ -2123,8 +2124,8 @@ function ordItems_(u, lista, prev, tipoVeh, lavador) {
     let variante = txt_(x.variante, 80);
     if (p && varsDe_(p)) { variante = varKey_(p, variante) || varTipo_(p, tipoVeh); }
     else variante = p ? '' : variante;
-    let precio = esNum_(x.precio) ? Math.max(0, r2_(x.precio)) : p ? precioVar_(p, variante) : 0;
-    if (p && u.rol !== 'admin' && !x._pedido) { const pv = precioVar_(p, variante); if (ya && ya.productoId === p.id && Math.abs(precio - ya.precio) < 0.005) precio = ya.precio; else precio = pv; } // solo el administrador cambia precios
+    let precio = esNum_(x.precio) ? Math.max(0, r2_(x.precio)) : p ? precioHoy_(p, variante, O) : 0;
+    if (p && u.rol !== 'admin' && !x._pedido) { const pv = precioHoy_(p, variante, O); if (ya && ya.productoId === p.id && Math.abs(precio - ya.precio) < 0.005) precio = ya.precio; else precio = pv; } // solo el administrador cambia precios
     if (!p && u.rol === 'bodega' && !ya) precio = 0;
     const nombre = txt_(p ? p.nombre : x.nombre, 120); if (!nombre) throw new Error('Escribe el servicio');
     return { k: ya ? ya.k : String(x.k || ('L' + Date.now().toString(36) + n)).slice(0, 24), productoId: p ? p.id : '', nombre: nombre, variante: variante, cantidad: cant, precio: precio,
@@ -2944,7 +2945,7 @@ function mesaAccion_(u, d) {
 }
 function mesaAgregar_(u, c, d) {
   if (!Array.isArray(d.items) || !d.items.length) throw new Error('Elige qué pidió la mesa');
-  const pm = porId_(rows_('Productos')), hora = ahora_();
+  const pm = porId_(rows_('Productos')), hora = ahora_(), O = ofertas_();
   d.items.slice(0, 60).forEach(i => {
     const p = i && pm[i.productoId];
     if (!p || !p.activo) throw new Error('Un producto ya no existe o está desactivado');
@@ -2956,7 +2957,7 @@ function mesaAgregar_(u, c, d) {
     const ya = c.items.find(x => x.productoId === p.id && (x.variante || '') === variante && (x.nota || '') === nota && (x.quien || '') === quien && !(Number(x.env) > 0));
     if (ya) ya.cantidad = r3_(ya.cantidad + n);
     else c.items.push({ k: 'L' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), productoId: p.id, descripcion: p.nombre + (variante ? ' · ' + variante : ''), variante: variante,
-      cantidad: n, precio: precioVar_(p, vk), env: 0, nota: nota, quien: quien, por: u.id, hora: hora });
+      cantidad: n, precio: precioHoy_(p, vk, O), env: 0, nota: nota, quien: quien, por: u.id, hora: hora });
   });
   const x = guardarCuentaMesa_(c, c.items, c.estado === 'cuenta' ? { estado: 'abierta' } : {}); // si ya había pedido la cuenta y pide más, vuelve a ocupada
   return { cuenta: x, cuentas: cuentasMesaActivas_().map(cuentaMesa_) };
@@ -5221,6 +5222,81 @@ function varKey_(p, texto) {
 }
 function precioVar_(p, vk) { const V = varsDe_(p), x = V && vk ? V[vk] : null; return x && Number(x.p) > 0 ? r2_(x.p) : Number(p.precio) || 0; }
 const tienePrecioVar_ = (p, vk) => { const V = varsDe_(p), x = V && vk ? V[vk] : null; return !!(x && Number(x.p) > 0); };
+
+/* ===================== OFERTAS (1.9.151 · función en prueba «ofertas») =====================
+ * Config.ofertas = { t: título, l: { productoId: { p: % de rebaja | m: precio fijo, d: desde, h: hasta } } } (días completos, hora de Honduras).
+ * El precio normal del producto nunca se cambia: la rebaja se calcula al mostrar, pedir o cobrar, y por eso termina sola.
+ * Vale en la tienda en línea, Vender, pedidos anotados, Mesas y Patio. Con precio por cantidad, el cliente paga el menor de los dos.
+ * No aplica en la existencia de una sucursal (tiene sus propios precios). */
+const OFERTAS_MAX = 100;
+const ofertasOn_ = () => !!(MULTI_NEGOCIO && NEG && betaDe_(NEG.lic).indexOf('ofertas') >= 0);
+function ofertasCfg_() { const o = parseJ_(config_().ofertas, null) || {}; return { t: txt_(o.t, 40) || 'Ofertas', l: o.l && typeof o.l === 'object' && !Array.isArray(o.l) ? o.l : {} }; }
+function ofertas_() { return ofertasOn_() && !LOC_STOCK ? ofertasCfg_().l : {}; }
+// La oferta de un producto que vale ese día (hoy si no se dice)
+function ofertaDe_(p, O, dia) { const x = p && O && own_(O, p.id) ? O[p.id] : null; if (!x) return null; const h = dia || hoy_(); return x.d <= h && h <= x.h ? x : null; }
+// Precio rebajado (0 = no rebaja nada). Un precio fijo no se aplica a una talla o presentación que tiene su propio precio
+function precioOf_(x, base, propio) {
+  if (!x || !(base > 0)) return 0;
+  const n = Number(x.m) > 0 ? (propio ? 0 : r2_(x.m)) : r2_(base * (1 - (Number(x.p) || 0) / 100));
+  return n > 0 && n < base - 0.004 ? n : 0;
+}
+function precioHoy_(p, vk, O, dia) { const b = precioVar_(p, vk); return precioOf_(ofertaDe_(p, O, dia), b, tienePrecioVar_(p, vk)) || b; }
+// Lo que paga el cliente llevando n piezas: { precio, normal (si hay rebaja), ofp (precio de la oferta) }
+function mejorPrecio_(p, vk, n, O, dia) {
+  const b = precioVar_(p, vk), of = precioOf_(ofertaDe_(p, O, dia), b, tienePrecioVar_(p, vk)), esp = tienePrecioVar_(p, vk) ? 0 : precioCant_(p, n), o = { precio: b };
+  if (of) { o.ofp = of; o.normal = b; o.precio = of; }
+  if (esp && esp !== b && !(of && of <= esp)) { o.precio = esp; o.normal = b; }
+  return o;
+}
+function ponerPrecios_(items, pm, suma, O) {
+  items.forEach(i => {
+    const p = i.productoId ? pm[i.productoId] : null;
+    if (p) { const q = mejorPrecio_(p, i._vk || '', suma[p.id], O); if (q.normal) { i.normal = q.normal; if (q.ofp) i.ofp = q.ofp; i.precio = q.precio; i.total = r2_(i.cantidad * i.precio); } }
+    delete i._vk;
+  });
+}
+// d: { op: 'guardar', id, pct | precio, desde, hasta } · { op: 'quitar', id } · { op: 'titulo', t }
+function oferta_(u, d) {
+  req_(u, ['admin']);
+  if (!ofertasOn_()) throw new Error('La función de ofertas no está activada en tu negocio');
+  if (LOC_STOCK) throw new Error('Las ofertas se manejan desde la principal');
+  const o = ofertasCfg_(), l = o.l, enc = encargado_(u), h = hoy_(), pm = porId_(rows_('Productos'));
+  if (d.op === 'titulo') {
+    if (enc) throw new Error('Esto solo lo puede cambiar el dueño del negocio');
+    o.t = txt_(d.t, 40) || 'Ofertas';
+  } else {
+    const id = String(d.id || ''), p = pm[id];
+    if (!p) throw new Error('El producto ya no existe');
+    if (enc && giroDeProd_(p, girosActivos_()) !== enc) throw new Error('«' + p.nombre + '» es de otra tienda');
+    if (d.op === 'quitar') delete l[id];
+    else if (d.op === 'guardar') {
+      const esDia = f => /^\d{4}-\d{2}-\d{2}$/.test(String(f || '')) && !isNaN(new Date(f + 'T12:00:00Z').getTime()), desde = d.desde ? String(d.desde) : h, hasta = String(d.hasta || '');
+      if (!p.activo) throw new Error('«' + p.nombre + '» está desactivado');
+      if (!esDia(desde) || !esDia(hasta)) throw new Error('Elige la fecha en que empieza y la fecha en que termina');
+      if (hasta < desde) throw new Error('La oferta no puede terminar antes de empezar');
+      if (hasta < h) throw new Error('La fecha en que termina ya pasó');
+      if (hasta > diasAtras_(-366)) throw new Error('La oferta puede durar hasta un año');
+      const V = varsDe_(p), propios = !!V && Object.keys(V).some(k => Number(V[k].p) > 0), x = { d: desde, h: hasta };
+      if (d.precio !== undefined && d.precio !== '' && d.precio !== null) {
+        if (propios) throw new Error('«' + p.nombre + '» tiene precios distintos por opción: ponle un porcentaje de rebaja');
+        if (!esNum_(d.precio) || !(r2_(d.precio) > 0)) throw new Error('Escribe el precio de oferta');
+        if (!(r2_(d.precio) < Number(p.precio) - 0.004)) throw new Error('El precio de oferta debe ser menor que el precio normal');
+        x.m = r2_(d.precio);
+      } else {
+        const pct = r2_(Number(d.pct) || 0);
+        if (!(pct > 0)) throw new Error('Elige cuánto rebajas o escribe el precio de oferta');
+        if (pct > 90) throw new Error('La rebaja máxima es de 90 %');
+        if (!(Number(p.precio) > 0) && !propios) throw new Error('«' + p.nombre + '» no tiene precio de venta');
+        x.p = pct;
+      }
+      l[id] = x;
+    } else throw new Error('Acción no válida');
+  }
+  const lim = diasAtras_(30); Object.keys(l).forEach(k => { if (!pm[k] || l[k].h < lim) delete l[k]; }); // las terminadas se recuerdan 30 días
+  if (Object.keys(l).filter(k => l[k].h >= h).length > OFERTAS_MAX) throw new Error('Son máximo ' + OFERTAS_MAX + ' ofertas a la vez');
+  const v = JSON.stringify(o); guardarConfig_({ ofertas: v });
+  return { ofertas: v };
+}
 // Lo que salió con una venta o entró con una compra, por producto y opción (para devolverlo al anular)
 function movDe_(refId, tipo, desdeMs) {
   const o = {};
@@ -5347,6 +5423,8 @@ function venta_(u, d, interno) {
   }
   // Pedido en línea: debe estar pendiente; sus precios son los que vio el cliente
   const preciosPedido = Object.create(null), costosPedido = Object.create(null);
+  // Precios que ya se acordaron en el pedido, la orden del Patio o la cuenta de la mesa (p. ej. con una oferta que terminó antes de cobrar)
+  const acordados = Object.create(null), acuerda = l => (Array.isArray(l) ? l : []).forEach(x => { if (x && x.productoId) (acordados[x.productoId] = acordados[x.productoId] || []).push(r2_(x.precio)); });
   // Venta ligada a una cita/encargo: vale el precio acordado en la cita (lo puso quien la agendó)
   const agLig = d.agendaId ? rows_('Agenda').find(x => x.id === d.agendaId && x.estado === 'pendiente') : null;
   const precioLigado = p => !!agLig && !!agLig.productoId && agLig.productoId === p.id; // solo la línea de la cita, y solo al precio acordado en ella
@@ -5357,6 +5435,7 @@ function venta_(u, d, interno) {
     if ((pe.ventaId || pe.estado === 'entregado') && !(ed && (!pe.ventaId || pe.ventaId === ed.de))) throw new Error('Este pedido ya se cobró');
     if (pe.estado === 'cancelado') throw new Error('Este pedido está cancelado');
     parseJ_(pe.items, []).forEach(x => { if (x && x.productoId) preciosPedido[x.productoId] = r2_(x.precio); });
+    acuerda(parseJ_(pe.items, []));
     // Compras en línea: lo apartado sale con el costo real de la factura; si todavía viene en camino no se puede entregar
     const rb = reciboDe_(pe);
     if (rb && !rb.liberado) {
@@ -5367,6 +5446,8 @@ function venta_(u, d, interno) {
   // Cuenta de una mesa (restaurante): debe seguir abierta; la venta queda a nombre del mesero que atendió la mesa
   const cta = d.cuentaId && !ed ? rows_('MesaCuentas').find(x => x.id === d.cuentaId) : null;
   if (d.cuentaId && !ed && (!cta || ['abierta', 'cuenta'].indexOf(cta.estado) < 0)) throw new Error('La cuenta de esta mesa ya se cobró o se cerró. Revisa en Mesas.');
+  if (cta) acuerda(parseJ_(cta.items, []));
+  if (d.ordenId) { const oa = rows_('Ordenes').find(x => x.id === d.ordenId); if (oa && !oa.ventaId) acuerda(parseJ_(oa.items, [])); }
   const pm = porId_(rows_('Productos'));
   if (!Array.isArray(d.items)) throw new Error('El ticket está vacío');
   if (Array.isArray(d.sus)) { // las fechas se validan antes de escribir nada
@@ -5376,6 +5457,7 @@ function venta_(u, d, interno) {
   const sumaP = {}; d.items.forEach(i => { if (i && i.productoId) sumaP[i.productoId] = (sumaP[i.productoId] || 0) + (Number(i.cantidad) || 0); });
   // Suscripciones por varios meses: la línea vale precio × meses (también cuando cobra un cajero)
   const mesesIdx = {}; if (Array.isArray(d.sus)) d.sus.forEach(sd => { const m = parseInt(sd && sd.meses, 10); if (sd && m >= 2 && m <= 24) mesesIdx[Number(sd.idx)] = m; });
+  const OFV = ofertas_(), diaOf = off && /^\d{4}-\d{2}-\d{2}T/.test(String(off.fecha || '')) && String(off.fecha).slice(0, 10) <= hoy_() ? String(off.fecha).slice(0, 10) : ''; // sin señal: vale la oferta del día en que se cobró
   const items = d.items.map((i, ix) => {
     if (!i || typeof i !== 'object') throw new Error('Un artículo del ticket no es válido');
     const p = i.productoId ? pm[i.productoId] : null;
@@ -5387,13 +5469,14 @@ function venta_(u, d, interno) {
     const vk = p && varsDe_(p) ? varKey_(p, i.variante || i.descripcion) : '';
     if (p && varsDe_(p) && !vk && p.tipo === 'producto') throw new Error('Elige ' + opsDe_(p).map(o => o.n.toLowerCase()).join(' y ') + ' de «' + p.nombre + '»');
     if (!(i.precio === undefined || i.precio === '' || i.precio === null) && !esNum_(i.precio)) throw new Error('Precio no válido');
-    let precio = (i.precio === undefined || i.precio === '' || i.precio === null) ? (p ? precioVar_(p, vk) : 0) : r2_(i.precio);
+    let precio = (i.precio === undefined || i.precio === '' || i.precio === null) ? (p ? precioHoy_(p, vk, OFV, diaOf) : 0) : r2_(i.precio);
     if (p && u.rol !== 'admin' && precioLigado(p)) { const acordado = r2_(Number(agLig.monto) || 0), pvL = precioVar_(p, vk); if (Math.abs(precio - acordado) > 0.004 && Math.abs(precio - pvL) > 0.004) precio = acordado > 0 ? acordado : pvL; }
     else if (p && u.rol !== 'admin') { // solo el administrador cambia precios (en un pedido en línea vale el precio del pedido)
       const delPedido = preciosPedido[p.id];
-      const esp = tienePrecioVar_(p, vk) ? 0 : precioCant_(p, sumaP[p.id]), pv = precioVar_(p, vk);
+      const esp = tienePrecioVar_(p, vk) ? 0 : precioCant_(p, sumaP[p.id]), pv = precioHoy_(p, vk, OFV, diaOf), pn = precioVar_(p, vk);
       const porMeses = mesesIdx[ix] && susDeProducto_(p).length ? r2_(pv * mesesIdx[ix]) : 0;
-      if (Math.abs(precio - pv) > 0.004 && !(delPedido !== undefined && Math.abs(precio - delPedido) < 0.005) && !(esp && Math.abs(precio - esp) < 0.005) && !(porMeses && Math.abs(precio - porMeses) < 0.005)) precio = delPedido !== undefined ? delPedido : porMeses || pv;
+      // El precio normal también se acepta con la oferta puesta: una app que todavía no la tiene cobró lo que mostró en pantalla
+      if (Math.abs(precio - pv) > 0.004 && Math.abs(precio - pn) > 0.004 && !(acordados[p.id] || []).some(x => Math.abs(precio - x) < 0.005) && !(porMeses && Math.abs(precio - r2_(pn * mesesIdx[ix])) < 0.005) && !(delPedido !== undefined && Math.abs(precio - delPedido) < 0.005) && !(esp && Math.abs(precio - esp) < 0.005) && !(porMeses && Math.abs(precio - porMeses) < 0.005)) precio = delPedido !== undefined ? delPedido : porMeses || pv;
     }
     if (precio < 0) throw new Error('Precio no válido');
     const desc = p ? p.nombre + (i.variante ? ' · ' + txt_(i.variante, 60) : '') : txt_(i.descripcion, 80);
@@ -6642,10 +6725,9 @@ function pedidoNegocio_(u, d) {
     const nom = op ? txt_(p.nombre + ' (' + op + ')', 240) : p.nombre, pu = precioVar_(p, vk);
     const ya = items.find(x => x.productoId === p.id && x.nombre === nom);
     if (ya) { ya.cantidad += cant; ya.total = r2_(ya.cantidad * ya.precio); }
-    else items.push({ productoId: p.id, nombre: nom, cantidad: cant, precio: pu, total: r2_(cant * pu), _propio: tienePrecioVar_(p, vk) });
+    else items.push({ productoId: p.id, nombre: nom, cantidad: cant, precio: pu, total: r2_(cant * pu), _vk: vk });
   });
-  // Precio especial por cantidad, igual que en la tienda
-  items.forEach(i => { const p = pm[i.productoId], pe = !i._propio ? precioCant_(p, suma[p.id]) : 0; if (pe && pe !== i.precio) { i.normal = i.precio; i.precio = pe; i.total = r2_(i.cantidad * pe); } delete i._propio; });
+  ponerPrecios_(items, pm, suma, ofertas_()); // oferta y precio especial por cantidad, igual que en la tienda
   const subtotal = r2_(items.reduce((a, i) => a + i.total, 0));
   const conEnvio = !(d.envio === undefined || d.envio === '' || d.envio === null);
   if (conEnvio && (!esNum_(d.envio) || Number(d.envio) < 0)) throw new Error('El envío no es válido');
@@ -6701,9 +6783,10 @@ function repreciarPedido_(items, pm) {
   items.forEach(i => {
     const p = i.productoId ? pm[i.productoId] : null; if (!p || !(Number(p.precioEsp) > 0) || !(Number(p.minEsp) > 1)) return;
     if (tienePrecioVar_(p, varsDe_(p) ? varKey_(p, i.nombre) : '')) return;
-    const nor = Number(p.precio) || 0, esp = r2_(p.precioEsp);
-    if (Math.abs(i.precio - nor) > 0.004 && Math.abs(i.precio - esp) > 0.004) return;
-    if (precioCant_(p, suma[p.id])) { i.precio = esp; i.normal = nor; } else { i.precio = nor; delete i.normal; }
+    const nor = Number(p.precio) || 0, esp = r2_(p.precioEsp), of = Number(i.ofp) || 0; // ofp: la oferta con la que se pidió se respeta aunque ya haya terminado
+    if (Math.abs(i.precio - nor) > 0.004 && Math.abs(i.precio - esp) > 0.004 && !(of && Math.abs(i.precio - of) < 0.005)) return;
+    const c = precioCant_(p, suma[p.id]), mejor = of && !(c && c < of) ? of : c;
+    if (mejor) { i.precio = mejor; i.normal = nor; } else { i.precio = nor; delete i.normal; }
     i.total = r2_(i.cantidad * i.precio);
   });
 }
@@ -7839,6 +7922,7 @@ function tiendaInfo_(d) {
   const todosG = girosActivos_(cfg), activos = girosLinea_(cfg), catOn = activos.some(g => modEnGiro_('catalogo', g, cfg));
   // Tienda por secciones (un bloque por categoría): Beauty & Moda (catálogo), Recargas y Streaming de fábrica, o cualquier giro con el módulo encendido
   const secGiros = activos.filter(g => g === 'catalogo' || modEnGiro_('secciones', g, cfg)), secOn = secGiros.length > 0;
+  const OFT = ofertas_(); let hayOf = false;
   const R = {
     negocio: { nid: MULTI_NEGOCIO && NEG ? NEG.id : '', nombre: cfg.nombre, gid: own_(GIROS, cfg.giro) ? cfg.giro : 'otro', giro: (own_(GIROS, cfg.giro) ? GIROS[cfg.giro] : GIROS.otro).n, eslogan: cfg.eslogan, logo: cfg.logo, tema: cfg.tema, telefono: cfg.telefono, direccion: cfg.direccion,
       moneda: cfg.moneda, mensaje: cfg.tiendaMensaje, horario: cfg.tiendaHorario, entrega: cfg.tiendaEntrega, envio: Number(cfg.tiendaEnvio) || 0,
@@ -7858,9 +7942,12 @@ function tiendaInfo_(d) {
     productos: rows_('Productos').filter(p => p.activo && p.tienda && !p.sucursal && activos.indexOf(giroDeProd_(p, todosG)) >= 0).map(p => {
       const o = { id: p.id, nombre: p.nombre, categoria: p.categoria, precio: p.precio, icono: p.icono, foto: p.foto, descripcion: p.descripcion, unidad: p.unidad, opciones: p.opciones || '', g: giroDeProd_(p, todosG) };
       if (p.foto2) o.foto2 = p.foto2; if (p.sub) o.sub = p.sub; if (p.lema) o.lema = p.lema; if (p.puntos) o.puntos = p.puntos; if (p.codigo && catOn && !/^EJ\d/.test(p.codigo) && !esCodAuto_(p.codigo)) o.codigo = p.codigo; // el comprador solo ve el código que el negocio escribió, no el automático
-      if (p.precioEsp > 0 && p.minEsp > 1) { o.precioEsp = p.precioEsp; o.minEsp = p.minEsp; }
-      const V = varsDe_(p);
-      if (V) { o.vars = {}; Object.keys(V).forEach(k => { const x = {}; if (Number(V[k].p) > 0) x.p = r2_(V[k].p); if (p.tipo === 'producto' && !sin) x.n = Math.floor(dispo_(p, k, RSV)); o.vars[k] = x; }); }
+      // Oferta: «precio» ya va rebajado (también para una página abierta con la versión anterior); «antes» es el precio normal
+      const ofx = ofertaDe_(p, OFT), ofB = precioOf_(ofx, Number(p.precio) || 0, false), V = varsDe_(p);
+      if (ofB) { o.antes = o.precio; o.precio = ofB; }
+      if (p.precioEsp > 0 && p.minEsp > 1 && p.precioEsp < o.precio) { o.precioEsp = p.precioEsp; o.minEsp = p.minEsp; }
+      if (V) { o.vars = {}; Object.keys(V).forEach(k => { const x = {}; if (Number(V[k].p) > 0) { x.p = r2_(V[k].p); const q = precioOf_(ofx, x.p, true); if (q) { x.a = x.p; x.p = q; } } if (p.tipo === 'producto' && !sin) x.n = Math.floor(dispo_(p, k, RSV)); o.vars[k] = x; }); }
+      if (ofB || (V && Object.keys(o.vars).some(k => o.vars[k].a))) { o.of = { p: Number(ofx.m) > 0 ? Math.round((1 - ofB / p.precio) * 100) : Number(ofx.p), h: ofx.h }; hayOf = true; }
       if (String(p.creado).slice(0, 10) >= nuevoDesde) o.nuevo = true;
       if (p.tipo === 'servicio') { o.serv = 1; if (p.dura) o.dura = duraCita_(p.dura); }
       if (Number(p.rinde) > 0) o.rinde = Number(p.rinde);
@@ -7872,6 +7959,7 @@ function tiendaInfo_(d) {
     }).sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nombre.localeCompare(b.nombre)),
     hoy: hoy_()
   };
+  if (hayOf) R.negocio.ofertas = { t: ofertasCfg_().t };
   // Tiendas Catrachas (directorio público): el negocio lo encendió, tiene Plus (pagado o incluido en la prueba gratis) y ya creó productos propios (o les puso foto a los de ejemplo)
   R.negocio.dir = cfg.dirOn === 'si' && plus_() && rows_('Productos').some(p => p.activo && p.tienda && (!/^EJ\d/.test(String(p.codigo || '')) || p.foto))
     ? { ciudad: cfg.dirCiudad || '', frase: cfg.dirFrase || '' } : null;
@@ -8050,8 +8138,11 @@ function pedidoClienteEditar_(d) {
     if (V && !vk) throw new Error('Elige ' + opsDe_(pr).map(o => o.n.toLowerCase()).join(' y ') + ' de «' + pr.nombre + '»');
     if (nom === it.nombre && cant === it.cantidad) throw new Error('No cambiaste nada');
     if (nom !== it.nombre && opsDe_(pr).length && !op) throw new Error('Elige ' + opsDe_(pr).map(o => o.n.toLowerCase()).join(' y ') + ' de «' + pr.nombre + '»');
-    const precio = nom === it.nombre ? (Number(it.normal) > 0 ? it.normal : it.precio) : precioVar_(pr, vk);
+    // Otra talla u opción: vale la oferta de hoy o la del día en que pidió, la mejor para el cliente
+    const O = ofertas_(), bv = precioVar_(pr, vk), ofN = nom === it.nombre ? Number(it.ofp) || 0 : Math.min(precioHoy_(pr, vk, O), precioHoy_(pr, vk, O, String(p.fecha).slice(0, 10)));
+    const nor = nom === it.nombre ? (Number(it.normal) > 0 ? it.normal : it.precio) : bv, precio = ofN > 0 && ofN < nor ? ofN : nor;
     items[ix] = { productoId: pr.id, nombre: nom, cantidad: cant, precio: precio, total: r2_(cant * precio) };
+    if (precio < nor) { items[ix].normal = nor; items[ix].ofp = precio; }
     if (it.foto) items[ix].foto = it.foto; // Manualidades: la imagen del cliente sigue con su línea
     const otra = items.findIndex((x, j) => j !== ix && x.productoId === pr.id && x.nombre === nom);
     if (otra >= 0) { items[ix].cantidad += items[otra].cantidad; items[ix].total = r2_(items[ix].cantidad * precio); items.splice(otra, 1); }
@@ -8209,11 +8300,11 @@ function pedir_(d) {
     if (giroDeProd_(p, girosActivos_(cfg)) === 'recargas' && !/ID de jugador:\s*\S/i.test(op)) throw new Error('Escribe tu ID de jugador para «' + p.nombre + '»');
     const ya = items.find(x => x.productoId === p.id && x.nombre === nom);
     if (ya) { ya.cantidad += cant; ya.total = r2_(ya.cantidad * ya.precio); }
-    else items.push({ productoId: p.id, nombre: nom, cantidad: cant, precio: pu, total: r2_(cant * pu), _propio: tienePrecioVar_(p, vk), _foto: i.foto && fotos < 5 ? (fotos++, i.foto) : '' });
+    else items.push({ productoId: p.id, nombre: nom, cantidad: cant, precio: pu, total: r2_(cant * pu), _vk: vk, _foto: i.foto && fotos < 5 ? (fotos++, i.foto) : '' });
   });
   if (pers) items.push({ productoId: '', tipo: 'diseno', nombre: 'Diseño personalizado · ' + pers.cat, cantidad: pers.cant, precio: 0, total: 0 });
   if (!items.length) throw new Error('Tu pedido está vacío');
-  items.forEach(i => { const p = i.productoId ? pm[i.productoId] : null; const pe = p && !i._propio && !ramo ? precioCant_(p, suma[p.id]) : 0; if (pe && pe !== i.precio) { i.normal = i.precio; i.precio = pe; i.total = r2_(i.cantidad * pe); } delete i._propio; });
+  if (!ramo) ponerPrecios_(items, pm, suma, ofertas_()); else items.forEach(i => { delete i._vk; }); // oferta y precio por cantidad (un ramo lo cotiza el negocio)
   const subtotal = r2_(items.reduce((a, i) => a + i.total, 0));
   const min = Number(cfg.tiendaMinimo) || 0;
   if (min > 0 && !ramo && subtotal < min) throw new Error('El pedido mínimo es de ' + money_(min, cfg));
@@ -8277,7 +8368,7 @@ function pedir_(d) {
       else if (ch && ramo) autoMensaje_(cfg.autoRecibido !== 'no' && cfg.tienda === 'si' ? ch : null, plantilla_('¡Gracias {cliente}! Recibimos tu solicitud {numero}. Te mandamos el precio por aquí.', { cliente: nombre.split(' ')[0], numero: p.numero }));
     } catch (e) { chatClave = ''; }
   }
-  return { chatClave: chatClave, id: p.id, numero: p.numero, fecha: p.fecha, total: p.total, subtotal: ramo ? 0 : subtotal, ramo: ramo, personal: personal, presupuesto: presupuesto, envio: envio, descuento: descuentoCant_(items), items: items, entrega: entrega, pago: pago, anticipo: p.anticipo || 0, diasCompra: anticipo ? cfg.comprasDias : '', cita: cita, hora: hora, atiende: atiende, dura: dura, vehiculo: vehiculo, placa: placa,
+  return { chatClave: chatClave, id: p.id, numero: p.numero, fecha: p.fecha, total: p.total, subtotal: ramo ? 0 : subtotal, ramo: ramo, personal: personal, presupuesto: presupuesto, envio: envio, descuento: descuentoCant_(items), oferta: items.some(i => i.ofp) ? 1 : 0, items: items, entrega: entrega, pago: pago, anticipo: p.anticipo || 0, diasCompra: anticipo ? cfg.comprasDias : '', cita: cita, hora: hora, atiende: atiende, dura: dura, vehiculo: vehiculo, placa: placa,
     negocio: cfg.nombre, telefonoNegocio: cfg.telefono, datosPago: pago === 'Transferencia' ? cfg.tiendaDatosPago : pago === 'Tigo Money' ? cfg.tiendaTigo : '', enlacePago: pago === 'Tarjeta' ? cfg.tiendaEnlacePago || '' : '' };
 }
 
@@ -8319,7 +8410,7 @@ function chatEnviar_(d) {
   }
   // Referencia de lo que pregunta (producto o cotización): va al inicio del mensaje entre ⟦ ⟧ y la app la muestra como etiqueta
   let ref = '';
-  if (prod && d.ref) ref = '🛍️ ' + prod.nombre + ' · ' + money_(prod.precio, cfg);
+  if (prod && d.ref) ref = '🛍️ ' + prod.nombre + ' · ' + money_(precioHoy_(prod, '', ofertas_()), cfg);
   const ped = d.pedidoId ? rows_('Pedidos').find(x => x.id === d.pedidoId && tel8_(x.telefono) && tel8_(x.telefono) === tel8_(c.telefono)) : null;
   const esDis = ped && parseJ_(ped.cotiza, {}).personal;
   if (ped && d.ref) ref = (esDis ? '✨ Cotización de diseño ' : ped.cotiza || EST_RAMO.indexOf(ped.estado) >= 0 ? '💐 Cotización de ramo ' : '🧾 Pedido ') + ped.numero + (ped.estado === 'cotizar' ? ' · esperando precio' : ' · ' + money_(ped.total, cfg));
@@ -8483,9 +8574,9 @@ function misPedidos_(d) {
       else if (p.cita && p.hora) o.cita = { dia: p.cita, hora: p.hora, estado: 'porConfirmar', atiende: p.atiende || '', vehiculo: p.vehiculo || '', dura: p.dura || '' }; // 1.9.139: apartada, falta que el negocio la confirme
       // Solo un pedido que el cliente todavía puede cambiar lleva sus productos y su versión
       if (EST_RAMO.indexOf(p.estado) >= 0 || p.cotiza) { o.ramo = true; o.presupuesto = Number(p.presupuesto) || 0; o.envio = p.envio; o.cotiza = parseJ_(p.cotiza, null); if (o.cotiza && o.cotiza.personal) { o.personal = true; o.desc = o.cotiza.desc; o.cat = o.cotiza.cat; o.cant = o.cotiza.cant; } o.flores = o.personal ? [] : its.filter(i => i.tipo !== 'ramo').map(i => cantTxt_(i.cantidad) + ' ' + String(i.nombre).replace(/ \(([^()]*)\)$/, (m, x) => ' ' + x.replace(/[^,:]+: /g, ''))); }
-      if (!bloqueoCliente_(p)) { o.editable = true; o.version = verPedido_(p); o.lineas = its.map(i => ({ id: i.productoId || '', nombre: i.nombre, opcion: opcionLinea_(i, pm), cantidad: i.cantidad, precio: i.precio, normal: Number(i.normal) || 0, total: i.total })); }
+      if (!bloqueoCliente_(p)) { o.editable = true; o.version = verPedido_(p); o.lineas = its.map(i => ({ id: i.productoId || '', nombre: i.nombre, opcion: opcionLinea_(i, pm), cantidad: i.cantidad, precio: i.precio, normal: Number(i.normal) || 0, ofp: Number(i.ofp) || 0, total: i.total })); }
       // Historial: lo que el cliente pidió en cada pedido
-      if (d.historial) { o.subtotal = p.subtotal; o.envio = p.envio; o.detalle = its.map(i => ({ id: i.productoId || '', nombre: i.nombre, opcion: opcionLinea_(i, pm), cantidad: i.cantidad, precio: i.precio, normal: Number(i.normal) || 0, total: i.total })); }
+      if (d.historial) { o.subtotal = p.subtotal; o.envio = p.envio; o.detalle = its.map(i => ({ id: i.productoId || '', nombre: i.nombre, opcion: opcionLinea_(i, pm), cantidad: i.cantidad, precio: i.precio, normal: Number(i.normal) || 0, ofp: Number(i.ofp) || 0, total: i.total })); }
       return o; })
     .sort((a, b) => a.fecha < b.fecha ? 1 : -1);
 }
