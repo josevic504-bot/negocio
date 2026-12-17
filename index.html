@@ -102,7 +102,7 @@ html.en-play .compra{display:none!important}
 .pn-bars span{width:100%;border-radius:6px 6px 0 0;background:var(--pri2);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}.pn-bars s{display:block;background:color-mix(in srgb,var(--pri) 55%,transparent)}
 .pn-bars .on s{background:var(--pri)}.pn-bars .on{color:var(--ink);font-weight:600}
 .pv-de{margin:6px 0 0 54px;font-size:12.5px;color:var(--pri);font-weight:600;display:flex;align-items:center;gap:5px}.pv-l{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--mut);display:flex;align-items:center;gap:5px}.pv-c{border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:8px;background:var(--card)}.pv-c small{display:block;color:var(--mut);font-size:12px;margin-top:3px}.pv-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.pv-h b{min-width:0}.pv-c .lnk{flex:none;background:none;border:0;color:var(--bad);font:600 12.5px var(--font);cursor:pointer;padding:0}
-.pn-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:9px}.pn-chips .chip{flex:0 0 auto}
+.pn-chips{margin-bottom:9px}
 .pn-cta{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:18px;padding:14px 16px;background:linear-gradient(135deg,var(--h1),var(--h2));color:#fff;text-align:left;font:inherit;cursor:pointer;box-shadow:var(--sh);margin-top:4px}
 .sf-tag{display:inline-block;font-size:10px;font-weight:700;padding:1px 7px;border-radius:8px;margin-left:6px;vertical-align:1px;line-height:16px}.sf-act{background:var(--okb);color:var(--ok)}.sf-pru{background:var(--warnb);color:var(--warn)}.sf-sus{background:var(--badb);color:var(--bad)}.sf-demo{background:var(--infob);color:var(--info)}
 .sf-cod{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--pri);font-weight:600}.sf-sec{font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--mut);margin:16px 0 8px}
@@ -172,13 +172,15 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .srch{position:relative}.srch .ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mut)}.srch input{padding-left:40px}
 /* ===== Chips / pestañas ===== */
-.chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+/* Filtros y pestañas: todas las opciones a la vista, en las filas que hagan falta (no se deslizan de lado). Las listas largas (.muchos: categorías) muestran 2 filas y «Ver todas» */
+.chips{display:flex;flex-wrap:wrap;gap:7px;padding:2px 0 4px}.chips .chip{white-space:normal;max-width:100%;text-align:left}
+.chips.muchos.cerr{overflow:hidden;padding-bottom:0}.chips.muchos:has(+.chips-mas){margin-bottom:0!important}.chips.muchos.cerr .chip.sube{order:-1}.chips-mas{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--pri);font:600 13px var(--font);padding:6px 2px 2px;margin:0 0 8px;cursor:pointer}
 .pick-l{display:flex;flex-wrap:wrap;gap:7px;margin:2px 0 8px}.pick-l .chip{margin:0}.pick-n{border-style:dashed}.pick input{width:100%}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;border-radius:99px;font:500 13.5px var(--font);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .chip.on{background:var(--pri);border-color:var(--pri);color:var(--onpri)}
 .chip .c{background:var(--pri2);color:var(--pri);border-radius:9px;padding:0 6px;font-size:11.5px;font-weight:600}
 .chip.on .c{background:rgba(255,255,255,.25);color:#fff}
-.seg{display:inline-flex;background:var(--pri2);border-radius:14px;padding:4px;gap:2px;max-width:100%;overflow-x:auto}
+.seg{display:inline-flex;background:var(--pri2);border-radius:14px;padding:4px;gap:2px;max-width:100%;flex-wrap:wrap}
 .seg button{border:0;background:none;color:var(--ink);padding:7px 14px;border-radius:11px;font:500 13.5px var(--font);cursor:pointer;white-space:nowrap}
 .seg button.on{background:var(--card);color:var(--pri);box-shadow:0 2px 6px rgba(0,0,0,.08)}
 /* ===== Tarjetas ===== */
@@ -457,7 +459,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .sw-row b{display:block;font-weight:500;font-size:14.5px}.sw-row small{color:var(--mut);font-size:12.5px}
 .seg.full{display:flex;width:100%}.seg.full button{flex:1}
 .seg button .ic{display:inline-block;vertical-align:-3px;margin-right:5px}
-.seg.tabs{display:flex;width:100%;overflow-x:auto}
+.seg.tabs{display:flex;width:100%}
 .sub-row{display:flex;gap:8px;align-items:stretch}.sub-row .seg{flex:1;min-width:0}.sub-ct{flex:none;gap:6px;padding:0 13px;border-radius:14px;font:700 13.5px var(--font);background:var(--pri);color:#fff;border:0;white-space:nowrap}.sub-ct.medias{background:var(--warn)}
 .hbtn.hb-add{width:auto;padding:0 13px 0 9px;gap:4px;display:flex;align-items:center;height:42px;background:#fff;color:var(--pri);border-color:#fff;font:800 15.5px var(--font);box-shadow:0 4px 12px rgba(0,0,0,.18)}.hbtn.hb-add .ic{stroke-width:2.8}.bar:has(.hb-add) .bar-t{font-size:20px}
 .sub-row .seg button{padding:7px 10px}@media(max-width:380px){.bar:has(.hb-add) .bar-t{font-size:17px}.sub-ct .ic{display:none}.sub-ct{padding:0 11px;font-size:13px}}
@@ -850,7 +852,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .td-emo{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;font-size:24px;flex:none;background:var(--pri2);background:color-mix(in srgb,var(--sc,var(--pri)) 15%,transparent)}
 .td-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.td-tx b{font-size:16px}.td-tx small{font-size:12.5px;color:var(--mut)}.td-tx small b{font-size:12.5px;color:var(--ink)}
 .td-ped{position:absolute;top:-8px;right:12px;background:var(--acc,#f25c05);color:#fff;font-size:11px;font-weight:600;padding:2px 9px;border-radius:99px}
-.cj-t{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;scrollbar-width:none}
+.cj-t{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .cj-t button{flex:none;border:1px solid var(--line);border-left:4px solid var(--sc);background:var(--card);border-radius:14px;padding:8px 12px;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
 .cj-t button.on{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri2)}
 .cj-t small{display:block;font-size:11.5px;color:var(--mut)}.cj-t b{font-size:14px}
@@ -1565,7 +1567,7 @@ body[data-vista="vender"] .apk-bar,body.noscroll .apk-bar{opacity:0;pointer-even
 .rp-vr input{min-width:0;font:inherit;font-size:14px;padding:9px 6px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit}.rp-vr .x{border:0;background:none;color:var(--mut);cursor:pointer;padding:4px 0}
 .rp-ok{position:absolute;left:6px;bottom:6px;background:var(--okb);color:var(--ok);border-radius:7px;padding:1px 7px;font-size:11px;font-weight:700}.rp-ok.u{background:var(--infob);color:var(--info)}
 .rp-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:8px 10px;margin:0 0 10px}.rp-bar.on{border-color:var(--pri)}
-.rp-bar select{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:7px 8px;background:var(--card);color:inherit;min-width:0;flex:1}.rp-bar .chips{flex-wrap:nowrap}
+.rp-bar select{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:7px 8px;background:var(--card);color:inherit;min-width:0;flex:1}
 .rp-bt{display:flex;gap:6px;align-items:center;font-size:14px;margin-right:auto}.rp-sel{display:flex;gap:6px;width:100%;align-items:center}.rp-x{border:0;background:none;color:var(--mut);padding:6px;cursor:pointer}
 .rp-np{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-find .rp-bar{box-shadow:0 8px 24px rgba(0,0,0,.08);padding:12px;margin-bottom:12px}
@@ -1666,7 +1668,7 @@ body[data-vista="vender"] .apk-bar,body.noscroll .apk-bar{opacity:0;pointer-even
 .u-grp .av.u-all{width:30px;height:30px;min-width:30px;background:var(--pri);color:var(--onpri)}
 .sw-row.tl-r{padding:12px 0}.sw-row.tl-r .gimg{width:42px;height:42px;vertical-align:0;flex:none}.sw-row.tl-r .tx{flex:1;min-width:0}.sw-row.tl-r .tx b{display:block;font-size:15px}.sw-row.tl-r .tx small{color:var(--mut);font-size:12.5px}
 .tl-on{font-weight:600;color:#00965c}.tl-off{font-weight:600;color:var(--mut)}
-.ft-tabs{display:flex;gap:8px;overflow-x:auto;margin:4px 0 12px;scrollbar-width:none}.ft-tabs button{display:flex;align-items:center;gap:7px;border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:7px 12px;font:500 13.5px var(--font);color:var(--ink);white-space:nowrap;cursor:pointer}
+.ft-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}.ft-tabs button{display:flex;align-items:center;gap:7px;border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:7px 12px;font:500 13.5px var(--font);color:var(--ink);white-space:nowrap;cursor:pointer}
 .ft-tabs button .gimg{width:22px;height:22px;vertical-align:0}.ft-tabs button.on{border-color:var(--pri);background:var(--pri2);color:var(--pri);font-weight:600}
 .sp-ya{font:600 11.5px var(--font);color:#00965c;margin:2px 0 1px}
 /* Ayuda en vivo */
@@ -2298,6 +2300,27 @@ function toast(msg, tipo, ms) {
   return t;
 }
 function err(e) { console.error(e); if (e && e.message === 'CONTRATO') return; if (esBug(e)) reportarError(e); if (S.vencidaVista) return; toast(e && e.message ? e.message : String(e), 'error', 5000); }
+/* ---- Filtros con muchas opciones (.chips.muchos: categorías) ----
+   Si pasan de 2 filas se ven 2 y el botón «Ver todas»; la opción elegida siempre queda a la vista. Lo que la persona abrió se recuerda mientras usa la app. */
+const CHIPS_AB = {};
+function chipsMuchos() {
+  $$('.chips.muchos:not([data-m])').forEach(c => {
+    if (!c.offsetParent) return; // todavía no se ve: se mide cuando aparezca
+    c.dataset.m = 1;
+    const viejo = c.nextElementSibling; if (viejo && viejo.classList.contains('chips-mas')) viejo.remove();
+    c.classList.remove('cerr'); c.style.maxHeight = ''; const l = $$('.chip', c); l.forEach(x => x.classList.remove('sube'));
+    const filas = [...new Set(l.map(x => x.offsetTop))].sort((a, b) => a - b); if (filas.length < 3) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chips-mas'; c.insertAdjacentElement('afterend', b);
+    const pinta = () => {
+      const ab = !!CHIPS_AB[c.id]; c.classList.remove('cerr'); c.style.maxHeight = ''; l.forEach(x => x.classList.remove('sube'));
+      if (!ab) { const on = l.find(x => x.classList.contains('on')); if (on && on.offsetTop >= filas[2]) on.classList.add('sube'); c.classList.add('cerr'); c.style.maxHeight = (filas[2] - filas[0] - 4) + 'px'; }
+      b.setAttribute('aria-expanded', ab); b.textContent = ab ? 'Ver menos ▴' : `Ver todas (${l.length}) ▾`;
+    };
+    b.onclick = () => { CHIPS_AB[c.id] = !CHIPS_AB[c.id]; pinta(); }; pinta();
+  });
+}
+{ let t = 0; const ya = () => { if (!t) t = requestAnimationFrame(() => { t = 0; chipsMuchos(); }); }, otra = () => { $$('.chips.muchos').forEach(c => c.removeAttribute('data-m')); ya(); };
+  new MutationObserver(ya).observe(document.documentElement, { childList: true, subtree: true }); let an = innerWidth; addEventListener('resize', () => { if (innerWidth !== an) { an = innerWidth; otra(); } }); if (document.fonts && document.fonts.ready) document.fonts.ready.then(otra); }
 /* ===================== ENCUESTA (¿Cómo te va con el programa?) =====================
    La pide el servidor al abrir (día 5 de la prueba o al mes del primer pago). Solo el dueño. «Ahora no» la aplaza 3 días (máximo dos veces). */
 const CARAS = ['😞', '😕', '😐', '🙂', '😍'];
@@ -4452,7 +4475,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 44; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 45; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -6788,7 +6811,7 @@ ACC.panelOpiniones = () => {
     const fil = { '': () => true, c: x => !!(x.c || x.b), p: x => x.p && !x.colab, b: x => x.n <= 2, prueba: x => x.t === 'prueba', mes: x => x.t === 'mes' }, ver = l.filter(fil[f]);
     h.b.innerHTML = `<div class="kpis"><div class="kpi" style="--k:var(--ok)"><small>Promedio</small><b>${prom}${l.length ? ' ★' : ''}</b><i>de ${l.length} respuesta${l.length === 1 ? '' : 's'}</i></div><div class="kpi" style="--k:var(--warn)"><small>Respondieron</small><b>${op.preguntados ? Math.round(l.length * 100 / op.preguntados) + '%' : '—'}</b><i>${l.length} de ${op.preguntados} a los que se les preguntó</i></div></div>
       ${l.length ? `<div class="pn-card" style="padding:12px 14px;margin-bottom:12px">${[5, 4, 3, 2, 1].map(k => `<div style="display:flex;align-items:center;gap:8px;font-size:13px;margin:3px 0"><span style="width:26px">${k} ★</span><div class="pn-prog" style="flex:1"><span style="width:${Math.round(cnt(k) * 100 / mx)}%;background:${k <= 2 ? 'var(--bad)' : k === 3 ? 'var(--warn)' : 'var(--ok)'}"></span></div><span style="width:16px;text-align:right">${cnt(k)}</span></div>`).join('')}</div>` : ''}
-      <div class="chips" style="margin-bottom:10px">${[['', 'Todas', l.length], ['c', 'Con comentario', l.filter(fil.c).length], ['p', '✓ Con permiso', l.filter(fil.p).length], ['b', '😞 Bajas', l.filter(fil.b).length], ['prueba', 'Prueba', l.filter(fil.prueba).length], ['mes', '1 mes de licencia', l.filter(fil.mes).length]].map(([k, t, n]) => `<button class="chip ${k === f ? 'on' : ''}" data-o="${k}">${t} · ${n}</button>`).join('')}</div>
+      <div class="chips wrap" style="margin-bottom:10px">${[['', 'Todas', l.length], ['c', 'Con comentario', l.filter(fil.c).length], ['p', '✓ Con permiso', l.filter(fil.p).length], ['b', '😞 Bajas', l.filter(fil.b).length], ['prueba', 'Prueba', l.filter(fil.prueba).length], ['mes', '1 mes de licencia', l.filter(fil.mes).length]].map(([k, t, n]) => `<button class="chip ${k === f ? 'on' : ''}" data-o="${k}">${t} · ${n}</button>`).join('')}</div>
       ${ver.length ? `<div class="list">${ver.map(o => `<div class="li" data-v="${esc(o.id)}" style="align-items:flex-start;cursor:pointer"><div class="av ${o.n <= 2 ? 't-rojo' : o.n === 3 ? 't-naranja' : 't-verde'}" style="font-size:20px">${CARAS[o.n - 1]}</div><div class="tx"><b>${esc(o.negocio)}</b><small>${'★'.repeat(o.n)}${'☆'.repeat(5 - o.n)} · ${o.t === 'mes' ? '1 mes de licencia' : 'prueba'} · ${esc(cuandoP(o.f))}</small>${o.b ? `<small style="white-space:normal;margin-top:4px;color:var(--ink)">«${esc(o.b)}»</small>` : ''}${o.c ? `<small style="white-space:normal;margin-top:4px"><b style="display:inline">Mejoraría:</b> «${esc(o.c)}»</small>` : ''}${opPerm(o)}</div>${ic('right', 16)}</div>`).join('')}</div>`
         : `<div class="empty">${l.length ? 'Nada con ese filtro' : 'Todavía nadie ha respondido. La pregunta les sale solos en el día 5 de la prueba y al mes de su primer pago.'}</div>`}`;
   };
@@ -8013,7 +8036,7 @@ R.vender = () => {
   $('#main').innerHTML = `<button class="btn pri big" style="width:100%;justify-content:center;margin-bottom:12px" data-a="nuevaFactura">${ic('doc', 20)} ${S.ticket.items.length ? 'Seguir la factura · ' + money(calcTotales(S.ticket).total) : 'Nueva factura'}</button><div class="pos-top"><div class="srch grow">${ic('search', 18)}<input id="v-q" placeholder="Buscar producto o código…" value="${esc(f.vq || '')}" autocomplete="off" enterkeyhint="search"></div>
     <button class="btn icon" data-a="escanear" title="Escanear código de barras">${ic('barcode')}</button><button class="btn icon" data-a="itemLibre" title="Artículo sin registrar">${ic('plus')}</button></div>
     ${vehOn() ? '<div id="v-veh"></div>' : ''}
-    <div class="chips" id="v-cats"><button class="chip ${!f.vcat ? 'on' : ''}" data-a="vcat" data-c="">Todo <span class="c">${S.productos.filter(p => p.activo && enTiendaP(p)).length}</span></button>${cats.map(c => `<button class="chip ${f.vcat === c ? 'on' : ''}" data-a="vcat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div class="chips muchos" id="v-cats"><button class="chip ${!f.vcat ? 'on' : ''}" data-a="vcat" data-c="">Todo <span class="c">${S.productos.filter(p => p.activo && enTiendaP(p)).length}</span></button>${cats.map(c => `<button class="chip ${f.vcat === c ? 'on' : ''}" data-a="vcat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <div class="pgrid" id="v-grid"></div>
     ${S.ticket.pedidoId ? `<div class="aviso info" style="margin-top:12px">${ic('inbox', 20)}<div><b>Cobrando un pedido en línea</b><small>Al cobrar, el pedido queda como entregado.</small></div><button class="btn sm" data-a="limpiarTicket">Quitar</button></div>` : ''}
     <div id="v-bar"></div>`;
@@ -9821,7 +9844,7 @@ R.productos = () => {
 
     <div class="p-bus"><div class="srch">${ic('search', 18)}<input id="p-q" placeholder="${puede('admin', 'bodega') ? 'Buscar producto…' : 'Buscar por nombre, código o categoría…'}" aria-label="Buscar por nombre, código o categoría" value="${esc(f.pq || '')}"></div>${puede('admin', 'bodega') ? `<button class="btn" data-a="etiquetas">${ic('barcode', 20)} Etiquetas</button>` : ''}</div>
     <div class="chips">${fil.map(x => `<button class="chip ${(f.pfil || '') === x[0] ? 'on' : ''}" data-a="pfil" data-k="${x[0]}">${x[1]}</button>`).join('')}</div>
-    <div class="chips" style="margin:6px 0 12px"><button class="chip ${!f.pcat ? 'on' : ''}" data-a="pcat" data-c="">Todas las categorías</button>${cats.map(c => `<button class="chip ${f.pcat === c ? 'on' : ''}" data-a="pcat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div class="chips muchos" id="p-cats" style="margin:6px 0 12px"><button class="chip ${!f.pcat ? 'on' : ''}" data-a="pcat" data-c="">Todas las categorías</button>${cats.map(c => `<button class="chip ${f.pcat === c ? 'on' : ''}" data-a="pcat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <div class="list" id="p-list"></div>
     ${puede('admin') && !SOPORTE ? `<div class="imp-pie"><button class="btn ghost sm" data-a="importarExcel">${ic('doc', 16)} Cargar productos desde Excel</button><p class="imp-hint">Plantilla, tu propia lista o el Excel de Treinta</p></div>` : ''}`;
   $('#p-q').addEventListener('input', debounce(e => { S.f.pq = e.target.value; listaProductos(); }, 150));
@@ -13001,7 +13024,7 @@ ACC.lbVer = async el => {
 // Solo aparece (menú «Más», mosaico de Inicio, vista) cuando el negocio tiene Contabilidad activada desde el Panel.
 VISTAS.contabilidad = { t: 'Contabilidad', c: 'Contab.', i: 'chart', roles: ['admin'], si: () => !!S.contab && !tiendaFija() };
 LIBS.xlsx = ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'];
-document.head.insertAdjacentHTML('beforeend', '<style>.cb-lin .tr{grid-template-columns:minmax(0,2fr) 1fr 1fr}.cb2 .tr{grid-template-columns:minmax(0,2fr) 1fr}.seg.tabs.cbt{display:flex;overflow-x:auto;white-space:nowrap;scrollbar-width:none}.seg.tabs.cbt button{flex:0 0 auto}</style>');
+document.head.insertAdjacentHTML('beforeend', '<style>.cb-lin .tr{grid-template-columns:minmax(0,2fr) 1fr 1fr}.cb2 .tr{grid-template-columns:minmax(0,2fr) 1fr}.seg.tabs.cbt button{flex:1 0 auto}</style>');
 S.cb = null;  // datos del período cargado { desde, hasta, plan, mapeo, config, asientos, saldosIniciales, cobrar, pagar, concil, cerrado }
 const CB_TIPOS = { activo: 'Activo', pasivo: 'Pasivo', capital: 'Capital', ingreso: 'Ingresos', costo: 'Costos', gasto: 'Gastos' };
 const CB_TABS = [['inicio', 'Inicio'], ['diario', 'Diario'], ['mayor', 'Mayor'], ['balanza', 'Balanza'], ['resultados', 'Resultados'], ['balance', 'Balance'], ['auxiliares', 'Auxiliares'], ['concil', 'Banco'], ['plan', 'Cuentas'], ['paquete', 'Paquete']];
@@ -13790,7 +13813,7 @@ function pedirPlatos(id) {
   const prods = S.productos.filter(p => p.activo && enTiendaP(p) && !esInsumo(p)).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const cats = [...new Set(prods.map(p => p.categoria).filter(Boolean))].sort();
   const h = hoja({ titulo: c0.tipo === 'llevar' || c0.tipo === 'domicilio' ? 'Agregar a ' + esc(c0.mesa) + ' · ' + esc(c0.cliente || '') : 'Agregar a la mesa ' + esc(c0.mesa), ancho: 1, html: `<div id="pp-sel"></div><div class="ms-pq"><small>¿Para quién es?</small><div class="chips" id="pp-p"></div></div><div class="srch" style="margin-bottom:10px">${ic('search', 18)}<input id="pp-q" placeholder="Buscar plato o bebida…" autocomplete="off"></div>
-    <div class="chips" id="pp-c"><button class="chip on" data-c="">Todo</button>${cats.map(x => `<button class="chip" data-c="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="list" id="pp-l"></div>` });
+    <div class="chips muchos" id="pp-c"><button class="chip on" data-c="">Todo</button>${cats.map(x => `<button class="chip" data-c="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="list" id="pp-l"></div>` });
   const enSel = pid => sel.filter(s => s.p.id === pid).reduce((a, s) => a + s.cantidad, 0);
   const pintaP = () => { const nom = [...new Set(nombresMesa(cuentaDe(id)).concat(nuevos))];
     $('#pp-p', h.el).innerHTML = [''].concat(nom).map(q => `<button type="button" class="chip ${q === quien ? 'on' : ''}" data-pq="${esc(q)}">${esc(quienTxt(q))}</button>`).join('') + `<button type="button" class="chip ms-nuevo" data-pnuevo="1">${ic('plus', 15)} Nombre</button>`; };
@@ -17237,7 +17260,7 @@ function etqHoja(pre) {
       ${st.todos ? `<div class="fld"><span>¿Cuántas de cada uno?</span><div class="chips et-ch">${chip('cu', '1', '1 de cada uno', st.cu === '1')}${chip('cu', 'ex', 'Según existencia', st.cu === 'ex')}${chip('cu', 'n', 'Otra cantidad', st.cu === 'n')}</div></div>
         ${st.cu === 'n' ? `<label class="fld"><span>Etiquetas de cada producto</span><input id="et-nn" type="number" inputmode="numeric" min="1" max="${ETQ_MAX}" value="${st.n}"></label>` : ''}<div class="et-r">${ic('barcode', 24)}<div id="et-r"></div></div>`
       : `<div class="input-row"><div class="srch grow">${ic('search', 18)}<input id="et-q" placeholder="Buscar o escanear producto…" autocomplete="off" enterkeyhint="search" value="${esc(st.q)}"></div><button class="btn icon" type="button" data-x="cam" aria-label="Escanear">${ic('barcode')}</button></div>
-        <div class="chips" id="et-c" style="margin:10px 0 0">${chip('cat', '*', 'Marcados', st.cat === '*')}${chip('cat', '', 'Todas', !st.cat)}${cats.map(x => chip('cat', x, esc(x), st.cat === x)).join('')}</div>
+        <div class="chips muchos" id="et-c" style="margin:10px 0 0">${chip('cat', '*', 'Marcados', st.cat === '*')}${chip('cat', '', 'Todas', !st.cat)}${cats.map(x => chip('cat', x, esc(x), st.cat === x)).join('')}</div>
         <div class="et-m"><span><b id="et-n">0</b> marcados</span><a data-x="marcar" id="et-t"></a></div><div class="list et-l" id="et-l"></div><div id="et-mas"></div>`}`;
     lst();
   };
@@ -17679,8 +17702,8 @@ function pintarTienda() {
       ${n.personal && !portada ? `<button type="button" class="ramo-b pers" data-pers="1"><span class="e">✨</span><span style="flex:1"><b>Pide tu diseño personalizado</b><small>Cuéntanos qué quieres, mándanos fotos de ejemplo y te mandamos el precio.</small></span><span class="go">Pedir</span></button>` : ''}${n.ramo && ramoFlores().length && !portada ? `<button type="button" class="ramo-b" data-ramo="1"><span class="e">💐</span><span style="flex:1"><b>Arma tu ramo a tu gusto</b><small>Elige las flores, dinos tu presupuesto y te mandamos el precio.</small></span><span class="go">Armar</span></button>` : ''}${entradaR ? rMods : mods}${modH}${rModo}${enl}
       ${!portada && tVehOn(giroAct) ? '<div class="rp-find" id="t-veh"></div>' : ''}
       <div class="shop-srch" ${portada || (conEnlace && !ps.length) ? 'hidden' : ''}><div class="srch">${ic('search', 18)}<input id="t-q" placeholder="¿Qué estás buscando?" value="${esc(T.q)}"></div>
-      ${cat ? '' : cats.length > 1 ? `<div class="chips" style="margin-top:10px" id="t-cats"><button class="chip ${!T.cat ? 'on' : ''}" data-c="">Todo</button>${cats.map(c => `<button class="chip ${T.cat === c ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}${cat ? '' : filtroTienda()}</div>
-      ${portada ? '' : (secs ? '<div class="t-expl" id="t-expl" hidden>O explora por categoría</div>' : '') + secs + banda}${subs.length > 1 ? `<div class="chips" style="margin:0 0 12px" id="t-subs"><button class="chip ${!T.sub ? 'on' : ''}" data-sub="">Todo</button>${subs.map(c => `<button class="chip ${T.sub === c ? 'on' : ''}" data-sub="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}${cat && !portada ? `<div style="margin:-2px 0 12px">${filtroTienda()}</div>` : ''}
+      ${cat ? '' : cats.length > 1 ? `<div class="chips muchos" style="margin-top:10px" id="t-cats"><button class="chip ${!T.cat ? 'on' : ''}" data-c="">Todo</button>${cats.map(c => `<button class="chip ${T.cat === c ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}${cat ? '' : filtroTienda()}</div>
+      ${portada ? '' : (secs ? '<div class="t-expl" id="t-expl" hidden>O explora por categoría</div>' : '') + secs + banda}${subs.length > 1 ? `<div class="chips muchos" style="margin:0 0 12px" id="t-subs"><button class="chip ${!T.sub ? 'on' : ''}" data-sub="">Todo</button>${subs.map(c => `<button class="chip ${T.sub === c ? 'on' : ''}" data-sub="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}${cat && !portada ? `<div style="margin:-2px 0 12px">${filtroTienda()}</div>` : ''}
       <div class="pgrid shop-grid" id="t-grid" ${portada ? 'hidden' : ''}></div>
       <div class="shop-foot" id="t-contacto"><div class="fcol fbrand"><div class="fl">${logoChico}</div><div class="fn">${esc(n.nombre)}</div>${n.eslogan ? `<div class="fs">${esc(n.eslogan)}</div>` : ''}<div class="fs">Pedidos en línea · Gracias por preferirnos</div></div>
         <div class="fcol fdesk"><div class="ft">Contacto</div>${n.direccion ? `<div>${ic('map', 15)} ${esc(n.direccion)}</div>` : ''}${n.telefono ? `<div>${ic('wa', 15)} <a href="${waLink(n.telefono, 'Hola, tengo una consulta')}" target="_blank" rel="noopener">${esc(n.telefono)}</a></div>` : ''}${n.horario ? `<div>${ic('clock', 15)} ${esc(n.horario)}</div>` : ''}</div>
@@ -17730,7 +17753,7 @@ function filtroTienda() {
   const ORD = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL', '4XL'], pos = v => { const i = ORD.indexOf(String(v).toUpperCase()); return i >= 0 ? i : isNaN(parseFloat(v)) ? 900 : 100 + parseFloat(v); };
   vals.sort((a, b) => pos(a) - pos(b));
   if (T.f && !vals.includes(T.f)) T.f = '';
-  return `<div class="op-f"><b>${esc(fn)}</b><div class="chips" id="t-f">${vals.map(v => `<button class="chip ${T.f === v ? 'on' : ''}" data-f="${esc(v)}">${esc(v)}</button>`).join('')}</div></div>`;
+  return `<div class="op-f"><b>${esc(fn)}</b><div class="chips muchos" id="t-f">${vals.map(v => `<button class="chip ${T.f === v ? 'on' : ''}" data-f="${esc(v)}">${esc(v)}</button>`).join('')}</div></div>`;
 }
 const tieneValor = (p, n, v) => p.ops.some(o => norm(o.n) === norm(n) && o.v.includes(v));
 // Lista vacía: la tienda aún no tiene productos, la búsqueda no encontró nada o la categoría está vacía
