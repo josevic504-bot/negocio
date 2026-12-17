@@ -5255,7 +5255,7 @@ function ponerPrecios_(items, pm, suma, O) {
     delete i._vk;
   });
 }
-// d: { op: 'guardar', id, pct | precio, desde, hasta } · { op: 'quitar', id } · { op: 'titulo', t }
+// d: { op: 'guardar', id, pct | precio, desde, hasta, t (nombre, opcional) } · { op: 'quitar', id } · { op: 'titulo', t }
 function oferta_(u, d) {
   req_(u, ['admin']);
   if (!ofertasOn_()) throw new Error('La función de ofertas no está activada en tu negocio');
@@ -5290,6 +5290,7 @@ function oferta_(u, d) {
         x.p = pct;
       }
       l[id] = x;
+      if (d.t !== undefined && !enc) o.t = txt_(d.t, 40) || 'Ofertas'; // nombre de la promoción: es uno para todo el bloque
     } else throw new Error('Acción no válida');
   }
   const lim = diasAtras_(30); Object.keys(l).forEach(k => { if (!pm[k] || l[k].h < lim) delete l[k]; }); // las terminadas se recuerdan 30 días

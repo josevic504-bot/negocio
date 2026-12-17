@@ -970,7 +970,7 @@ body.en-tienda{padding-bottom:110px}
 .of-r{margin-left:auto;display:flex;gap:5px}.of-r span{background:var(--ona);color:#fff;border-radius:9px;padding:4px 8px;font-size:12px;font-weight:500}.of-r b{font-size:15.5px;font-weight:700;font-variant-numeric:tabular-nums}
 .of-l{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 16px 18px;scrollbar-width:none}.of-l::-webkit-scrollbar{display:none}
 .of-c{flex:0 0 62%;scroll-snap-align:start;scroll-margin-left:16px;background:var(--card);color:var(--ink);border-radius:18px;overflow:hidden;position:relative}
-.of-c .ph{aspect-ratio:1/1;position:relative;display:grid;place-items:center;font-size:56px;background:var(--pri2);color:var(--pri);overflow:hidden}.of-c .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.of-c .ph .ilu svg{width:40%;height:40%;stroke:var(--pri);stroke-width:1.4}.of-l.uno .of-c{flex-basis:100%}.of-l.uno .ph{aspect-ratio:4/3}.of-c{cursor:pointer}.of-d{font-size:12.5px;color:var(--mut);margin:-7px 0 9px}.of-pr small,.of-caja small{font-size:13px;font-weight:500;color:var(--mut)}
+.of-c .ph{aspect-ratio:1/1;position:relative;display:grid;place-items:center;font-size:56px;background:var(--pri2);color:var(--pri);overflow:hidden}.of-c .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.of-c .ph .ilu svg{width:40%;height:40%;stroke:var(--pri);stroke-width:1.4}.of-l.uno .of-c{flex:1 1 100%;display:flex}.of-l.uno .ph{flex:0 0 42%;aspect-ratio:auto;min-height:168px}.of-l.uno .of-c .b{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:13px 14px}.of-l.uno .of-pr{flex-wrap:wrap;gap:0 8px}.of-c{cursor:pointer}.of-d{font-size:12.5px;color:var(--mut);margin:-7px 0 9px}.of-pr small,.of-caja small{font-size:13px;font-weight:500;color:var(--mut)}
 .of-p{position:absolute;top:10px;left:10px;background:var(--pri);color:#fff;font-weight:700;font-size:16px;border-radius:10px;padding:4px 10px;overflow:hidden;z-index:3}
 .of-c .b{padding:11px 13px 13px}.of-c .nm{font-weight:500;font-size:15.5px}
 .of-pr{display:flex;align-items:baseline;gap:8px;margin-top:4px;font-variant-numeric:tabular-nums}.of-pr b{font-size:22px;font-weight:700;color:var(--pri)}.of-pr s{font-size:14px;color:var(--mut)}
@@ -987,7 +987,7 @@ body.en-tienda{padding-bottom:110px}
 .of-res{background:color-mix(in srgb,var(--pri) 7%,var(--card));border-radius:16px;padding:12px 15px;margin:4px 0 14px}.of-res div{display:flex;justify-content:space-between;padding:3px 0;font-size:14.5px}.of-res .g{border-top:1px solid var(--line);margin-top:5px;padding-top:8px;font-weight:600;color:var(--ok)}
 
 .of-res .g.mal{color:var(--bad)}.of-res{border:0}
-@media (min-width:900px){.of-h{padding:22px 26px 18px}.of-h h2{font-size:42px}.of-t{padding:14px 26px 4px}.of-l{padding:14px 26px 24px}.of-c{flex-basis:232px}.of-l.uno .of-c{flex-basis:320px}}
+@media (min-width:900px){.of-h{padding:22px 26px 18px}.of-h h2{font-size:42px}.of-t{padding:14px 26px 4px}.of-l{padding:14px 26px 24px}.of-c{flex-basis:232px}.of-l.uno .of-c{flex:0 0 480px}.of-l.uno .ph{min-height:200px}}
 @media (prefers-reduced-motion:no-preference){.of-hasta{animation:ofh 5s ease-in-out infinite}@keyframes ofh{0%,86%,100%{transform:rotate(-8deg)}90%{transform:rotate(-14deg) scale(1.06)}95%{transform:rotate(-4deg) scale(1.03)}}}
 .shop-h2{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 10px;border-top:1px solid var(--line);padding-top:16px}
 .shop-h2 span{font:600 25px var(--serif)}
@@ -2043,7 +2043,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.151';
+const APP_VER = '1.9.152';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -12296,13 +12296,13 @@ R.ofertas = () => {
   const enLinea = S.plus && S.config.tienda === 'si';
   $('#main').innerHTML = !l.length ? `<div class="empty-big">${ic('percent', 40)}<h3>Crea tu primera oferta</h3><p>Elige un producto, cuánto lo rebajas y hasta qué día. ${enLinea ? 'Sale de primero en tu tienda en línea, con el precio anterior tachado y cuenta regresiva, y' : 'Al cobrar en Vender'} se cobra ese mismo precio${enLinea ? ' en Vender' : ''}. Al terminar, el precio normal vuelve solo.</p><button class="btn acc" data-a="ofertaNueva">${ic('plus', 18)} Nueva oferta</button></div>`
     : `<section class="panel"><h3 style="margin:0 0 10px">${enLinea ? 'En tu tienda ahora' : 'Activas ahora'}</h3>
-      ${dueno() ? `<label class="fld"><span>Título que ven tus clientes</span><input id="of-t" maxlength="40" value="${esc(c.t)}" placeholder="Ofertas"></label>` : ''}
+      ${dueno() ? `<label class="fld"><span>Nombre de la promoción</span><input id="of-t" maxlength="40" value="${c.t === 'Ofertas' ? '' : esc(c.t)}" placeholder="Ej. Ofertas de Navidad"><small class="hint">Es el título que ven tus clientes. Vacío sale «Ofertas».</small></label>` : ''}
       ${ya.map(o => fila(o, 'hasta el ' + fCorta(o.x.h))).join('') || '<p class="sm mut" style="margin:6px 0 0">Hoy no tienes productos en oferta.</p>'}</section>
       ${prog.length ? `<section class="panel"><h3 style="margin:0 0 4px">Programadas</h3>${prog.map(o => fila(o, 'empieza el ' + fCorta(o.x.d))).join('')}</section>` : ''}
       <button class="btn pri big" style="width:100%;justify-content:center;margin-bottom:14px" data-a="ofertaNueva">${ic('plus', 18)} Nueva oferta</button>
       ${ya.length && enLinea ? `<button class="btn" style="width:100%;justify-content:center;margin-bottom:14px" data-a="compartirTienda">${ic('share', 17)} Compartir mi tienda</button>` : ''}
       ${fin.length ? `<section class="panel"><h3 style="margin:0 0 2px">Terminadas</h3><p class="xs mut" style="margin:0 0 4px">Toca una para repetirla. Se borran solas a los 30 días.</p>${fin.map(o => fila(o, 'terminó el ' + fCorta(o.x.h))).join('')}</section>` : ''}`;
-  const t = $('#of-t'); if (t) t.addEventListener('change', async () => { try { ofertaTomar(await api('oferta', { op: 'titulo', t: t.value })); toast('Título guardado', 'ok', 1500); t.value = ofertasCfg().t; } catch (e) { err(e); } });
+  const t = $('#of-t'); if (t) t.addEventListener('change', async () => { try { ofertaTomar(await api('oferta', { op: 'titulo', t: t.value })); toast('Nombre guardado', 'ok', 1500); t.value = ofertasCfg().t === 'Ofertas' ? '' : ofertasCfg().t; } catch (e) { err(e); } });
 };
 const ofertaTomar = r => { S.config.ofertas = r.ofertas; guardarCache(); };
 ACC.ofertaVer = el => { const p = byId(S.productos, el.dataset.id); if (p) hojaOferta(p); };
@@ -12312,6 +12312,7 @@ function hojaOferta(p) {
   const st = { pct: ant ? num(ant.p) : 0, m: ant && num(ant.m) > 0 ? String(ant.m) : '', d: ant && !vieja ? ant.d : h0, h: ant && !vieja ? ant.h : addDias(h0, 7) };
   const precio = () => st.m !== '' ? num(st.m) : st.pct ? r2(base * (1 - st.pct / 100)) : 0;
   const h = hoja({ titulo: ant && !vieja ? 'Cambiar oferta' : 'Nueva oferta', html: `<div class="ofn" style="padding-top:0">${p.foto ? `<img src="${esc(fotoSrc(p.foto))}" alt="">` : avatarProd(p)}<span class="tx"><b>${esc(p.nombre)}</b><small>Precio normal ${money(base)}</small></span>${ant && !vieja ? '' : '<button type="button" class="btn sm" id="of-c">Cambiar</button>'}</div>
+    ${dueno() ? `<label class="fld"><span>Nombre de la promoción</span><input id="of-n" maxlength="40" value="${ofertasCfg().t === 'Ofertas' ? '' : esc(ofertasCfg().t)}" placeholder="Ej. Ofertas de Navidad"><small class="hint">Sale de título en tu tienda, para todas tus ofertas.</small></label>` : ''}
     <div class="fld"><span>¿Cuánto rebajas?</span><div class="chips" id="of-p" style="flex-wrap:wrap">${[10, 15, 20, 25, 30, 50].map(x => `<button type="button" class="chip" data-v="${x}">${x}%</button>`).join('')}</div></div>
     ${conP.length ? `<label class="fld"><span>O escribe otro porcentaje</span><input id="of-o" inputmode="decimal" placeholder="Ej. 12"></label>` : `<label class="fld"><span>O escribe el precio de oferta</span><input id="of-m" inputmode="decimal" placeholder="Ej. ${fmtN(r2(base * 0.8), 0)}"></label>`}
     <div class="of-res" id="of-r"></div>
@@ -12338,7 +12339,7 @@ function hojaOferta(p) {
       if (!(n < base - 0.004)) throw new Error('El precio de oferta debe ser menor que el precio normal');
       const g = conP.length ? (p.costo > 0 ? ofPeor() : 0) : (margenInfo(n, p.costo, tasaDe(p)) || { g: 0 }).g;
       if (g < 0 && !(await confirmar(`Con esta oferta <b>pierdes ${money(-g)}</b> en cada venta de ${esc(p.nombre)}. ¿La publicas igual?`, { si: 'Sí, publicarla' }))) return;
-      ofertaTomar(await api('oferta', Object.assign({ op: 'guardar', id: p.id, desde: d, hasta: f }, st.m !== '' ? { precio: n } : { pct: st.pct })));
+      ofertaTomar(await api('oferta', Object.assign({ op: 'guardar', id: p.id, desde: d, hasta: f }, $('#of-n', h.el) ? { t: $('#of-n', h.el).value } : {}, st.m !== '' ? { precio: n } : { pct: st.pct })));
       h.cerrar(); toast(d > hoy() ? 'Oferta programada' : 'Oferta publicada', 'ok'); if (S.vista === 'ofertas') render(); else ir('ofertas');
     } }]);
 }
@@ -16441,7 +16442,7 @@ const AYUDA = {
     p: ['Enciende «Tienda abierta» y comparte el enlace o el QR.', 'Elige la <b>letra</b> que más va con tu negocio; se aplica al instante.', 'Llena la información y el propietario: lo que dejes vacío no se muestra.'],
     t: ['Los colores de la tienda son los mismos de la app: cámbialos en Ajustes › Apariencia.'] },
   ofertas: { d: 'Productos rebajados por unos días. El precio de oferta vale en tu tienda en línea y al cobrar en Vender.',
-    p: ['Toca <b>Nueva oferta</b> y elige el producto.', 'Marca el porcentaje o escribe el precio de oferta: abajo ves cuánto te queda de ganancia.', 'Pon el día en que empieza y el día en que termina.'],
+    p: ['Toca <b>Nueva oferta</b>, elige el producto y ponle nombre a la promoción (p. ej. «Ofertas de Navidad»).', 'Marca el porcentaje o escribe el precio de oferta: abajo ves cuánto te queda de ganancia.', 'Pon el día en que empieza y el día en que termina.'],
     t: ['En tu tienda salen de primero, con el precio anterior tachado y una cuenta regresiva.', 'Al terminar, el precio normal vuelve solo.', 'Si el producto también tiene precio por cantidad, tu cliente paga el menor de los dos.'] },
   mensajes: { d: 'Los mensajes que tus clientes te escriben desde tu tienda en línea (plan Plus).',
     p: ['Toca una conversación para leerla y responder.', 'Usa las <b>respuestas rápidas</b> para contestar con un toque.', 'Desde el chat puedes <b>crear un pedido</b> o avisarle al cliente por WhatsApp.'],
