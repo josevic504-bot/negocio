@@ -4338,9 +4338,12 @@ const ETIQUETAS_LIC = ['Interesado', 'Precio alto', 'Ya tiene otro sistema', 'Pe
 function panelAccion_(d) {
   const l = licDe_(d.id), f = ahora_().replace('T', ' ');
   const upd = {}; let nota = '';
-  const pago = (concepto, idNeg) => { if (Number(d.monto) > 0) mAppend_('PagosLic', { id: mId_('G'), negocioId: idNeg || l.id, fecha: f, monto: r2_(Number(d.monto)), concepto: txt_(d.concepto, 60) || concepto, metodo: txt_(d.metodo, 20) || 'Efectivo', nota: '' }); };
+  let cuotasPagadas = 0; // pagos programados que el pago de la licencia o del Plus dejó saldados
+  const pago = (concepto, idNeg, aCuotas) => { if (!(Number(d.monto) > 0)) return; const pid = mId_('G');
+    mAppend_('PagosLic', { id: pid, negocioId: idNeg || l.id, fecha: f, monto: r2_(Number(d.monto)), concepto: txt_(d.concepto, 60) || concepto, metodo: txt_(d.metodo, 20) || 'Efectivo', nota: '' });
+    if (aCuotas && !idNeg) cuotasPagadas += aplicarPagoACuotas_(l.id, d.monto, pid); };
   switch (d.accion) {
-    case 'activar':    upd.estado = 'Activa'; nota = 'Licencia activada'; pago('Licencia'); break;
+    case 'activar':    upd.estado = 'Activa'; nota = 'Licencia activada'; pago('Licencia', '', true); break;
     case 'recuperar': { // cuenta que el cliente eliminó: vuelve al estado que tenía y sus usuarios entran de nuevo
       if (!esEliminada_(l) || !l.eliminadoEl) throw new Error('Esta cuenta no la eliminó el cliente');
       if (l.purgado === 'si') throw new Error('Sus datos ya se borraron definitivamente');
@@ -4352,7 +4355,7 @@ function panelAccion_(d) {
     }
     case 'colaborador': upd.estado = 'Colaborador'; upd.cobro = ''; nota = 'Marcado como colaborador · todo activo sin cobro' + (d.nota ? ' · ' + txt_(d.nota, 120) : ''); break;
     case 'quitarColab': upd.estado = (msDeLocal_(String(l.vencePrueba).slice(0, 10) + 'T23:59') || 0) > Date.now() ? 'Prueba' : 'Vencida'; nota = 'Ya no es colaborador'; break;
-    case 'plus':       upd.plus = 'Sí'; nota = 'Plus activado'; pago('Plus'); break;
+    case 'plus':       upd.plus = 'Sí'; nota = 'Plus activado'; pago('Plus', '', true); break;
     case 'quitarPlus': upd.plus = ''; nota = 'Plus desactivado'; break;
     case 'contab':     upd.contab = 'Sí'; nota = 'Contabilidad activada'; pago('Contabilidad'); break;
     case 'quitarContab': upd.contab = ''; nota = 'Contabilidad desactivada'; break;
@@ -4393,9 +4396,9 @@ function panelAccion_(d) {
   }
   mSet_('Licencias', l, upd);
   CacheService.getScriptCache().remove('L_' + l.id);
-  mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: f, nota: nota + (d.nota ? ' · ' + txt_(d.nota, 120) : '') });
+  mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: f, nota: nota + (d.nota ? ' · ' + txt_(d.nota, 120) : '') + cuotasNota_(cuotasPagadas) });
   if (d.accion === 'eliminar') return { eliminado: true, negocio: l.negocio };
-  return panelNegocio_({ id: l.id });
+  const res = panelNegocio_({ id: l.id }); res.cuotasPagadas = cuotasPagadas; return res;
 }
 function panelContacto_(d) {
   const l = licDe_(d.id), tipo = String(d.tipo || 'manual').replace(/[^a-z0-9]/gi, '').slice(0, 20);
@@ -4405,9 +4408,29 @@ function panelContacto_(d) {
 function panelPago_(d) {
   const l = licDe_(d.id), monto = r2_(Number(d.monto) || 0);
   if (!(monto > 0)) throw new Error('Escribe el monto');
-  mAppend_('PagosLic', { id: mId_('G'), negocioId: l.id, fecha: ahora_().replace('T', ' '), monto: monto, concepto: txt_(d.concepto, 60) || 'Pago', metodo: txt_(d.metodo, 20) || 'Efectivo', nota: txt_(d.nota, 120) });
-  return panelNegocio_({ id: l.id });
+  const pid = mId_('G');
+  mAppend_('PagosLic', { id: pid, negocioId: l.id, fecha: ahora_().replace('T', ' '), monto: monto, concepto: txt_(d.concepto, 60) || 'Pago', metodo: txt_(d.metodo, 20) || 'Efectivo', nota: txt_(d.nota, 120) });
+  const n = aplicarPagoACuotas_(l.id, monto, pid);
+  if (n) mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Pago anotado: ' + money_(monto, { moneda: 'L' }) + cuotasNota_(n) });
+  const res = panelNegocio_({ id: l.id }); res.cuotasPagadas = n; return res;
 }
+// Un pago anotado (al activar la licencia o el Plus, o con «Anotar pago») salda los pagos programados pendientes que alcanza
+// a cubrir completos, del más viejo al más nuevo. Así no se pide marcarlos «Recibido» otra vez ni se pausa la app del cliente.
+// Si lo que queda no cubre la siguiente cuota completa, esa cuota se queda pendiente.
+function aplicarPagoACuotas_(id, monto, pagoId) {
+  let resto = r2_(Number(monto) || 0), n = 0;
+  if (!(resto > 0)) return 0;
+  const pend = cuotasDe_(id).filter(c => c.estado === 'pendiente');
+  for (let i = 0; i < pend.length; i++) {
+    const c = pend[i], m = r2_(Number(c.monto) || 0);
+    if (!(m > 0) || resto + 0.004 < m) break;
+    mSet_('CuotasLic', c, { estado: 'pagada', pagoId: pagoId, pagadaEl: ahora_().replace('T', ' '), compEstado: c.comprobante ? 'ok' : c.compEstado });
+    resto = r2_(resto - m); n++;
+  }
+  if (n) cobroResumen_(id);
+  return n;
+}
+function cuotasNota_(n) { return n ? ' · ' + (n === 1 ? '1 pago programado quedó marcado' : n + ' pagos programados quedaron marcados') + ' como recibido' + (n === 1 ? '' : 's') : ''; }
 /* ===================== PAGOS PROGRAMADOS (Panel Molina) =====================
  * En la ficha del cliente, Vic programa las fechas y montos que debe pagarle (cuotas del programa, Plus, giros extra…).
  * Desde la fecha de pago, la app del cliente le muestra un recordatorio cada vez que la abre. Si pasan los días de

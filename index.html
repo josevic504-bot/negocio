@@ -6003,10 +6003,35 @@ async function panelEjecutar(id, accion, extra) {
   const n0 = (P.d && P.d.negocios.find(x => x.id === id)) || { negocio: '' }, n = { negocio: esc(n0.negocio) }; // el nombre lo escribe el cliente: va escapado
   const preg = { activar: '¿Activar la licencia de ' + n.negocio + '?', plus: '¿Activar Plus (tienda en línea) para ' + n.negocio + '?', quitarPlus: '¿Quitar Plus a ' + n.negocio + '?', quitarContab: '¿Quitar el módulo de Contabilidad a ' + n.negocio + '? (sus asientos manuales se conservan)', quitarColab: '¿' + n.negocio + ' deja de ser colaborador? Vuelve a prueba (o vencida si ya pasó su fecha).', extender: '¿Dar 7 días más de prueba a ' + n.negocio + '?', pausar: '¿Pausar el acceso de ' + n.negocio + '? No podrán entrar hasta reanudar.', recuperar: '¿Recuperar la cuenta de ' + n.negocio + '? Sus usuarios vuelven a entrar con todo lo que tenían.', reanudar: '¿Reanudar el acceso de ' + n.negocio + '?' }[accion];
   let datos = { id, accion, dias: 7 };
-  if (accion === 'activar' || accion === 'plus' || accion === 'contab') {
-    const r = await panelFormPago(accion === 'activar' ? 'Activar licencia' : accion === 'contab' ? 'Activar Contabilidad' : 'Activar Plus', accion === 'activar' ? 'Licencia' : accion === 'contab' ? 'Contabilidad' : 'Plus'); if (!r) return null; Object.assign(datos, r);
+  if (accion === 'activar' || accion === 'plus') {
+    // Lo que ya abonó cuenta: si ya pagó todo no se pide otro pago; si pagó una parte, se sugiere solo lo que falta
+    let det = extra && extra.pagos ? extra : null;
+    if (!det) try { det = await api('panelNegocio', { id }, true); } catch (e) { det = null; }
+    const titulo = accion === 'activar' ? 'Activar licencia' : 'Activar Plus', concepto = accion === 'activar' ? 'Licencia' : 'Plus';
+    const e = det ? panelPagado(det, accion) : null;
+    if (e && e.ab > 0 && e.falta <= 0.004) { if (!(await panelConfirmarPagado(titulo, n.negocio, e))) return null; }
+    else { const r = await panelFormPago(titulo, concepto, e && e.ab > 0 ? fmtN(e.falta) : '', e && e.ab > 0 ? panelAvisoAbonado(e) : ''); if (!r) return null; Object.assign(datos, r); }
+  } else if (accion === 'contab') {
+    const r = await panelFormPago('Activar Contabilidad', 'Contabilidad'); if (!r) return null; Object.assign(datos, r);
   } else if (!(await confirmar(preg, { si: 'Sí', peligro: accion === 'pausar' }))) return null;
-  const f = await api('panelAccion', datos); toast('Listo', 'ok'); return f;
+  const f = await api('panelAccion', datos); toast(f && f.cuotasPagadas ? 'Listo · ' + panelCuotasTxt(f.cuotasPagadas) : 'Listo', 'ok', f && f.cuotasPagadas ? 5000 : undefined); return f;
+}
+// Cuánto ha abonado el cliente y cuánto le falta: contra su precio acordado o, si no tiene, contra el precio normal
+function panelPagado(n, accion) {
+  const ab = r2((n.pagos || []).reduce((a, p) => a + Math.max(0, num(p.monto)), 0)), pr = num(n.precio);
+  const meta = accion === 'plus' && !n.plus ? (pr > PRECIO_NEGOCIO ? pr : (pr || PRECIO_NEGOCIO) + 500) : (pr || PRECIO_NEGOCIO + (n.plus ? 500 : 0));
+  return { ab, meta, falta: r2(Math.max(0, meta - ab)) };
+}
+const panelCuotasTxt = k => k === 1 ? '1 pago programado marcado como recibido' : k + ' pagos programados marcados como recibidos';
+const panelAvisoAbonado = e => `<div class="aviso info sm" style="margin:0 0 10px">${ic('info', 18)}<div>Ya abonó <b>${money(e.ab)}</b> de ${money(e.meta)}. <b>Falta ${money(e.falta)}.</b> Si no te ha pagado el resto, deja el monto vacío.</div></div>`;
+function panelConfirmarPagado(titulo, negocio, e) {
+  return new Promise(ok => {
+    let si = false;
+    const h = hoja({ titulo, cls: 'chica', onClose: () => ok(si), html: `<div class="aviso ok sm" style="margin:0 0 10px">${ic('check', 18)}<div><b>Ya está pagado completo.</b> Abonado ${money(e.ab)} de ${money(e.meta)}. No hace falta anotar otro pago.</div></div>
+      <div class="pc-card"><div class="pc-f sm"><span>Abonado <b class="n">${money(e.ab)}</b></span><span style="color:var(--ok);font-weight:600;display:inline-flex;align-items:center;gap:4px">${ic('check', 14)} Pagado completo</span></div><div class="pn-cobro" style="height:7px;margin:9px 0 2px"><span style="width:100%;background:var(--ok)"></span></div></div>
+      <p class="sm mut" style="margin:10px 2px 0">¿${esc(titulo)} de <b style="color:var(--ink)">${negocio}</b>?</p>` });
+    h.botones([{ t: 'Cancelar', fn: () => h.cerrar() }, { t: '✓ ' + titulo, cls: 'pri', fn: () => { si = true; h.cerrar(); } }]);
+  });
 }
 /* ---- Pagos programados (cuotas, mensualidades, Plus, giros extra) ---- */
 const CONCEPTOS_CUOTA = ['Cuota del programa', 'Mensualidad', 'Plan Plus', 'Giro extra', 'Tienda en línea'];
@@ -6129,9 +6154,9 @@ async function panelCuotaAccion(n, x, cid) {
 }
 // Suma meses a una fecha (si el día no existe en ese mes, toma el último día)
 function mesesSumarDia_(f, m) { const d = parseLocal(f), dia = d.getDate(); d.setMonth(d.getMonth() + m); if (d.getDate() !== dia) d.setDate(0); return toLocal(d).slice(0, 10); }
-function panelFormPago(titulo, concepto, sugerido) {
+function panelFormPago(titulo, concepto, sugerido, aviso) {
   return new Promise(ok => {
-    const h = hoja({ titulo, cls: 'chica', html: `<p class="sm mut" style="margin-bottom:10px">Si ya te pagó, anota el monto para que cuente en tus ingresos. Si no, deja el monto vacío.</p><div class="f2"><label class="fld"><span>Monto recibido</span><input id="pp-m" inputmode="decimal" placeholder="${sugerido ? esc(String(sugerido)) : '0.00'}"></label><label class="fld"><span>Forma de pago</span><select id="pp-f"><option>Efectivo</option><option>Transferencia</option><option>Tigo Money</option><option>Otro</option></select></label></div><label class="fld"><span>Concepto</span><input id="pp-c" value="${esc(concepto)}"></label>`, onClose: () => ok(null) });
+    const h = hoja({ titulo, cls: 'chica', html: `${aviso || '<p class="sm mut" style="margin-bottom:10px">Si ya te pagó, anota el monto para que cuente en tus ingresos. Si no, deja el monto vacío.</p>'}<div class="f2"><label class="fld"><span>Monto recibido</span><input id="pp-m" inputmode="decimal" placeholder="${sugerido ? esc(String(sugerido)) : '0.00'}"></label><label class="fld"><span>Forma de pago</span><select id="pp-f"><option>Efectivo</option><option>Transferencia</option><option>Tigo Money</option><option>Otro</option></select></label></div><label class="fld"><span>Concepto</span><input id="pp-c" value="${esc(concepto)}"></label>`, onClose: () => ok(null) });
     h.botones([{ t: '✓ ' + titulo, cls: 'pri', fn: () => { const r = { monto: num($('#pp-m', h.el).value), metodo: $('#pp-f', h.el).value, concepto: $('#pp-c', h.el).value.trim() }; h.onClose = null; h.cerrar(); ok(r); } }]);
   });
 }
@@ -7106,7 +7131,7 @@ async function panelFicha(id) {
         if (x === 'resp') { const r = (h.resp || []).find(k => k.id === b.dataset.r); if (r) panelRespAbrir(id, n, r, h); return; }
         if (x === 'mensaje') return panelMensajeA(id, n);
         if (x === 'verApp') { const r = await api('panelVerApp', { id }); window.open(new URL('./?soporte=' + r.token, document.baseURI).href, '_blank'); toast('Se abrió su app en modo soporte (solo ver, 2 horas)', 'ok', 4000); return; }
-        if (x === 'pago') { const r = await panelFormPago('Anotar pago', 'Licencia'); if (!r) return; if (!(r.monto > 0)) throw new Error('Escribe el monto'); await api('panelPago', Object.assign({ id }, r)); toast('Pago anotado', 'ok'); }
+        if (x === 'pago') { const e = panelPagado(n, 'activar'), r = await panelFormPago('Anotar pago', 'Licencia', e.ab > 0 && e.falta > 0 ? fmtN(e.falta) : '', e.ab > 0 ? (e.falta > 0 ? panelAvisoAbonado(e).replace(' Si no te ha pagado el resto, deja el monto vacío.', '') : `<div class="aviso ok sm" style="margin:0 0 10px">${ic('check', 18)}<div>Ya tiene pagado completo ${money(e.ab)} de ${money(e.meta)}. Anota solo si te pagó algo más.</div></div>`) : ''); if (!r) return; if (!(r.monto > 0)) throw new Error('Escribe el monto'); const f = await api('panelPago', Object.assign({ id }, r)); toast(f && f.cuotasPagadas ? 'Pago anotado · ' + panelCuotasTxt(f.cuotasPagadas) : 'Pago anotado', 'ok', f && f.cuotasPagadas ? 5000 : undefined); }
         else if (x === 'nota') { await api('panelNota', { id, notas: $('#pn-notas', h.el).value }); toast('Notas guardadas', 'ok'); }
         else if (x === 'precio') { if (!(await panelPrecioForm(n))) return; }
         else if (x === 'cuotaNueva') { if (!(await panelProgramarPagos(n))) return; }
@@ -7127,7 +7152,7 @@ async function panelFicha(id) {
         else if (x === 'grupoNuevo') { if (!(await panelAgregarNegocio(n))) return; }
         else if (x === 'grupoVincular') { if (!(await panelVincularNegocio(n))) return; }
         else if (x === 'etiqueta') { await api('panelAccion', { id, accion: 'etiqueta', etiqueta: b.dataset.e === n.etiqueta ? '' : b.dataset.e }); toast('Etiqueta guardada', 'ok'); }
-        else { if (!(await panelEjecutar(id, x))) return; }
+        else { if (!(await panelEjecutar(id, x, n))) return; }
         await pinta();
       } catch (er) { err(er); }
     };
