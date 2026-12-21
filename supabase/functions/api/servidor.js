@@ -205,11 +205,15 @@ export function crearServidor(SRC, db, opciones = {}) {
     }
   };
   // Fotos y archivos: se suben a Supabase Storage después de guardar; el «id» del archivo es su dirección pública
+  const rutaMini = r => r.replace(/\.(jpe?g|png|webp)$/i, '') + '_m.jpg';
   const carpeta = nombre => ({
     getName: () => nombre,
     createFile: blob => {
       const ruta = (C.negActual() || 'general') + '/' + crypto.randomUUID() + (/png/.test(blob.mime) ? '.png' : /webp/.test(blob.mime) ? '.webp' : /pdf/.test(blob.mime) ? '.pdf' : '.jpg');
       C.efectos.push({ subir: { ruta, mime: blob.mime, b64: blob.html ? '' : blob.data, html: blob.html || '' } });
+      // Miniatura de la foto (dic-2026): se guarda al lado como «…_m.jpg» para que las listas y el catálogo bajen menos datos
+      if (typeof blob.mini === 'string' && blob.mini.length < 120000 && /^[A-Za-z0-9+/]+=*$/.test(blob.mini) && /^image\//.test(blob.mime || ''))
+        C.efectos.push({ subir: { ruta: rutaMini(ruta), mime: 'image/jpeg', b64: blob.mini, html: '' } });
       const url = opciones.urlArchivo(ruta);
       return { getId: () => url, getUrl: () => url, setSharing: () => {}, setName: () => {}, moveTo: () => {} };
     },
@@ -226,7 +230,7 @@ export function crearServidor(SRC, db, opciones = {}) {
       const neg = ruta ? ruta.split('/')[0] : '';
       return {
         getId: () => id, moveTo: () => {}, setSharing: () => {},
-        setTrashed: v => { if (v && ruta) C.efectos.push({ borrar: ruta }); },
+        setTrashed: v => { if (v && ruta) { C.efectos.push({ borrar: ruta }); if (/\.(jpe?g|png|webp)$/i.test(ruta) && !/_m\.jpg$/i.test(ruta)) C.efectos.push({ borrar: rutaMini(ruta) }); } },
         // La carpeta de fotos de un negocio termina en «(ID)»: así fotoPropia_ reconoce las fotos de cada negocio
         getParents: () => { let x = !!ruta; return { hasNext: () => x, next: () => { x = false; return carpeta('Fotos (' + neg + ')'); } }; }
       };
