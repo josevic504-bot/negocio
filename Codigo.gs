@@ -4045,7 +4045,7 @@ function productoUno_(l, d) {
       const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(String(d.foto));
       if (!m) throw new Error('La foto no es válida');
       if (m[2].length > 900000) throw new Error('La foto es muy pesada');
-      const f = carpetaFotos_().createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], 'producto-' + Date.now() + '.jpg'));
+      const f = carpetaFotos_().createFile(conMini_(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], 'producto-' + Date.now() + '.jpg'), d.mini));
       try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
       reg.foto = f.getId();
     }
@@ -4992,9 +4992,17 @@ function subirFoto_(u, d) {
   if (!m) throw new Error('La foto no es válida');
   if (m[2].length > 900000) throw new Error('La foto es muy pesada');
   const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], 'producto-' + Date.now() + '.jpg');
+  conMini_(blob, d.mini);
   const f = carpetaFotos_().createFile(blob);
   try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
   return { foto: f.getId() };
+}
+// Miniatura (dic-2026): el programa manda además una copia chica de la foto; el servidor la guarda al lado como «…_m.jpg»
+// y las listas y el catálogo la usan en vez de la foto grande (menos datos en Supabase). Sin miniatura todo sigue igual.
+function conMini_(blob, mini) {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+\/]+=*)$/.exec(String(mini || ''));
+  if (m && m[1].length < 120000) blob.mini = m[1];
+  return blob;
 }
 
 function enCarpetaFotos_(f) {
@@ -8127,6 +8135,12 @@ function tiendaInfo_(d) {
   if (d.res && resenasOn_()) R.resenas = resenasPub_(); // solo las pide el generador de Tiendas Catrachas
   // Vic le quitó desde el Panel el enlace «Descubre más tiendas hondureñas» al pie de su tienda (Licencias.catrachas.s)
   if (MULTI_NEGOCIO && NEG && NEG.lic && (parseJ_(NEG.lic.catrachas, {}) || {}).s === 1) R.negocio.sinTC = true;
+  // Ahorro de datos (dic-2026): el teléfono del comprador guarda la tienda con su huella («ver»). Si la vuelve a pedir
+  // y nada cambió (productos, precios, existencias, ofertas, mesas, citas…), solo se responde «igual»: menos de 1 KB.
+  const huellaT = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(Object.assign({}, R, { hoy: '' })), Utilities.Charset.UTF_8)
+    .slice(0, 12).map(b => ('0' + ((b + 256) % 256).toString(16)).slice(-2)).join('');
+  if (d.ver && String(d.ver) === huellaT) return { igual: 1, ver: huellaT, hoy: R.hoy };
+  R.ver = huellaT;
   return R;
 }
 
