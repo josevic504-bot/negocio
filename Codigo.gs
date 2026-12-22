@@ -4506,7 +4506,9 @@ function fechaCorta_(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso
 function fechaLetras_(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? Number(m[3]) + ' de ' + MESES_L[Number(m[2]) - 1] + ' de ' + m[1] : String(iso || ''); }
 function escH_(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
 function waBonito_(w) { const d = String(w || '').replace(/\D/g, ''); return d.length === 11 && d.indexOf('504') === 0 ? '+504 ' + d.slice(3, 7) + '-' + d.slice(7) : d ? '+' + d : ''; }
-function contratosDe_(id) { return mRows_('Contratos').filter(c => c.negocioId === id).sort((a, b) => a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0); }
+// Filas de una hoja maestra que son de un negocio (el servidor en la nube las lee solas, sin bajar las de todos)
+function mDeNeg_(name, id) { return mRows_(name).filter(x => x.negocioId === id); }
+function contratosDe_(id) { return mDeNeg_('Contratos', id).sort((a, b) => a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0); }
 function contratoPublico_(c) {
   return { id: c.id, fecha: String(c.fecha).slice(0, 10), titulo: c.titulo, monto: Number(c.monto) || 0, desde: c.desde, hasta: c.hasta, estado: c.estado, firmadoEl: c.firmadoEl, firmadoPor: c.firmadoPor, huella: c.huella ? String(c.huella).slice(0, 12) : '', pdf: c.pdfId ? (/^https?:\/\//.test(String(c.pdfId)) ? String(c.pdfId) : 'https://drive.google.com/file/d/' + c.pdfId + '/view') : '' };
 }
