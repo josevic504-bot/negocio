@@ -283,9 +283,22 @@ function RECORDATORIOS_(ids) {
   });
   return out;
 }`;
-  const B = new Function('SpreadsheetApp', 'Utilities', 'CacheService', 'LockService', 'Logger', 'ContentService', 'PropertiesService', 'DriveApp', 'MailApp', 'Session', 'ScriptApp', 'UrlFetchApp',
-    SRC + RECORD_SRC + '\nfunction NEG_(){return NEG;}\nfunction LIMPIAR_(){Object.keys(MEMO).forEach(function(k){delete MEMO[k];});NEG=null;if(typeof LOC!=="undefined"){LOC="";LOC_STOCK="";LOC_CLI="";SUC_REQ=false;}if(typeof LOC_VER!=="undefined")LOC_VER="";}\nreturn {' + EXP.map(n => n + ':' + n).concat(OPC.map(n => n + ':(typeof ' + n + "==='function'?" + n + ':null)')).join(',') + '};')(
-    SpreadsheetApp, Utilities, CacheService, LockService, Logger, ContentService, PropertiesService, DriveApp, MailApp, Session, ScriptApp, UrlFetchApp);
+  /* Ficha del negocio sola (dic-2026): en las acciones de un negocio, Licencias y Accesos llegan solo con sus filas.
+     Buscar una fila (find/some) funciona igual; cualquier otro uso de la tabla (recorrerla, contarla, filtrarla) la pide completa (Falta). */
+  const esParcial = t => !!(R && R.parcial && R.parcial[t]);
+  const completa = t => falta({ m: t, completa: 1 });
+  const envolver = (t, filas) => new Proxy(filas, { get(o, k) {
+    if (k === 'find') return f => { const x = o.find(f); return x !== undefined ? x : completa(t); };
+    if (k === 'some') return f => o.some(f) || completa(t);
+    return completa(t);
+  } });
+  // Filas de un negocio (mDeNeg_ de Codigo.gs, p. ej. sus contratos): si la tabla llegó con las filas de ese mismo negocio, se usan tal cual
+  const deNegOk = (t, id) => esParcial(t) && R.negIds.indexOf(String(id)) >= 0;
+  const ENVOLVER_SRC = '\nvar __mRows_ = mRows_; mRows_ = function (name) { var r = __mRows_(name); return __PARCIAL(name) ? __ENVOLVER(name, r) : r; };' +
+    '\nif (typeof mDeNeg_ === "function") { var __mDeNeg_ = mDeNeg_; mDeNeg_ = function (name, id) { return __DENEG(name, id) ? __mRows_(name).filter(function (x) { return x.negocioId === id; }) : __mDeNeg_(name, id); }; }';
+  const B = new Function('SpreadsheetApp', 'Utilities', 'CacheService', 'LockService', 'Logger', 'ContentService', 'PropertiesService', 'DriveApp', 'MailApp', 'Session', 'ScriptApp', 'UrlFetchApp', '__PARCIAL', '__ENVOLVER', '__DENEG',
+    SRC + RECORD_SRC + ENVOLVER_SRC + '\nfunction NEG_(){return NEG;}\nfunction LIMPIAR_(){Object.keys(MEMO).forEach(function(k){delete MEMO[k];});NEG=null;if(typeof LOC!=="undefined"){LOC="";LOC_STOCK="";LOC_CLI="";SUC_REQ=false;}if(typeof LOC_VER!=="undefined")LOC_VER="";}\nreturn {' + EXP.map(n => n + ':' + n).concat(OPC.map(n => n + ':(typeof ' + n + "==='function'?" + n + ':null)')).join(',') + '};')(
+    SpreadsheetApp, Utilities, CacheService, LockService, Logger, ContentService, PropertiesService, DriveApp, MailApp, Session, ScriptApp, UrlFetchApp, esParcial, envolver, deNegOk);
   SCHEMA = B.SCHEMA; SCHEMA_M = B.SCHEMA_M; NUMS = B.NUMS; BOOLS = B.BOOLS; SOLO_FECHA = B.SOLO_FECHA;
 
   /* ---------- Normalizar valores para guardar (igual que obj_ y mRows_ al leer) ---------- */
@@ -338,6 +351,7 @@ function RECORDATORIOS_(ids) {
   const QUITAR = {
     bootstrap: d => ({ m: ['Visitas'], n: d.inicio ? SIN_INICIO : SIN_INICIO.concat(['VentaDetalle', 'Traslados', 'AbonosSuc', 'MesaCuentas', 'Cotizaciones', 'Ordenes', 'Cuentas', 'Suscripciones', 'Cierres', 'Abonos', 'Pagos', 'ProyectoGastos', 'Distribuciones', 'Proyectos']) }),
     inicio: () => ({ n: SIN_INICIO.concat(['Proveedores']) }),
+    visita: () => ({ m: ['Visitas'] }), // solo agrega una fila al final: no necesita leer las 7,000 visitas
     pendientes: () => ({ n: SIN_NEG.concat(['Ventas', 'Gastos', 'Distribuciones', 'Abonos', 'Mensajes']) }),
     login: () => ({ n: SIN_NEG }), subirFoto: () => ({ n: SIN_NEG }), ventas: () => ({ n: SIN_NEG }), traslados: () => ({ n: SIN_NEG }), cuentasSuc: () => ({ n: SIN_NEG }),
     cuentaCliente: () => ({ n: ['Productos', 'Proveedores'] }),
@@ -348,6 +362,11 @@ function RECORDATORIOS_(ids) {
     panelVisitas: () => ({ soloM: ['Visitas'] }), panelGastos: () => ({ soloM: ['GastosPanel', 'PagosLic'] }), panelSolicitudes: () => ({ soloM: ['Solicitudes'] }),
     panelErrores: () => ({ soloM: ['ErroresApp'] }), panelEspacio: () => ({ soloM: [] }), panelUso: () => ({ soloM: [] })
   };
+  // Tablas maestras que pueden llegar solo con las filas del negocio. El Panel, el vendedor, las tareas y la importación siempre las leen completas.
+  // Licencias y Accesos también completas al entrar, registrarse y al abrir la app («Cambiar de negocio» usa los accesos por WhatsApp).
+  const PARCIAL_M = ['Licencias', 'Accesos', 'Contratos'];
+  const parcialesDe = (a, body) => /^(panel|vend)/.test(a) || !!(body && (body.tarea || body.importar)) ? [] :
+    ['login', 'registrar', 'muestraEntrar', 'solicitudDir', 'bootstrap'].indexOf(a) >= 0 ? ['Contratos'] : PARCIAL_M;
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const HIZO_FALTA = new Map(); // acción|equipo → tablas quitadas que sí le hicieron falta
 
@@ -356,7 +375,8 @@ function RECORDATORIOS_(ids) {
     const t = Date.now();
     const r = await db.cargar(p);
     R.tLeer = (R.tLeer || 0) + (Date.now() - t);
-    Object.keys(r.m || {}).forEach(t => { R.m[t] = aCuadricula(t, r.m[t], true); R.mFilas[t] = r.m[t]; });
+    Object.keys(r.m || {}).forEach(t => { R.m[t] = aCuadricula(t, r.m[t], true); R.mFilas[t] = r.m[t]; if ((r.mParcial || []).indexOf(t) >= 0) R.parcial[t] = 1; else delete R.parcial[t]; });
+    if (r.mNegIds) R.negIds = r.mNegIds.map(String);
     Object.keys(r.n || {}).forEach(neg => {
       const N = R.n[neg] || (R.n[neg] = { v: r.n[neg]._v, t: {} });
       Object.keys(r.n[neg]).forEach(t => { if (t !== '_v') N.t[t] = aCuadricula(t, r.n[neg][t], false); });
@@ -801,7 +821,7 @@ function RECORDATORIOS_(ids) {
     };
     const anotaFalta = t => { if (!qt) return; let f = HIZO_FALTA.get(kFalta); if (!f) { if (HIZO_FALTA.size > 500) HIZO_FALTA.clear(); HIZO_FALTA.set(kFalta, f = new Set()); } f.add(t); };
     let intento = 0;
-    const nuevoR = () => ({ m: {}, mFilas: {}, n: {}, c: {}, props: {}, web: {}, viajes: 0, sesionNeg: null, pedidosNeg: {} });
+    const nuevoR = () => ({ m: {}, mFilas: {}, n: {}, c: {}, props: {}, web: {}, viajes: 0, sesionNeg: null, pedidosNeg: {}, parcial: {}, negIds: [] });
     let Rq = nuevoR();
     const primeraCarga = async () => {
       const c = [];
@@ -815,9 +835,12 @@ function RECORDATORIOS_(ids) {
       if (accion === 'panelResumen') c.push('VPURGA'); // casi siempre tiene valor: sin pedirla, el Panel se calculaba dos veces
       const cSesion = accion === 'venta' && d.clave ? ['VK_{neg}_' + String(d.clave).trim().replace(/\s+/g, ' ').slice(0, 60)] : [];
       // Tienda en línea y chat del cliente: llegan sin sesión pero dicen de qué negocio son
+      // Licencias, Accesos y Contratos: solo las filas del negocio de la sesión o de la tienda (si a este equipo ya le hizo falta la tabla completa, completa)
+      const fue = HIZO_FALTA.get(kFalta), mNeg = parcialesDe(accion, body).filter(t => !(fue && fue.has('*' + t)));
+      const negPub = body.token ? '' : typeof d.negocio === 'string' && /^[A-Za-z0-9-]{3,30}$/.test(d.negocio) ? d.negocio : accion === 'visita' && /^t-[a-z0-9]{4,24}$/.test(String(d.p || '')) ? String(d.p).slice(2).toUpperCase() : '';
       const n = {};
       if (!body.token && typeof d.negocio === 'string' && /^N[0-9A-Z]{4,20}$/.test(d.negocio)) n[d.negocio] = BASE_N.concat(primero('n'));
-      await cargar(Rq, { m: BASE_M.concat(primero('m')), n, sesion: body.token || '', nSesion: BASE_N.concat(primero('n')), c, cSesion, props: true,
+      await cargar(Rq, { m: BASE_M.concat(primero('m')), mNeg: mNeg.length ? mNeg : undefined, negPub: mNeg.length ? negPub : undefined, n, sesion: body.token || '', nSesion: BASE_N.concat(primero('n')), c, cSesion, props: true,
         nWa: accion === 'login' && wa2 ? { wa: wa2, t: BASE_N.concat(primero('n')) } : undefined });
     };
     await primeraCarga();
@@ -873,7 +896,8 @@ function RECORDATORIOS_(ids) {
         // Cargar lo que faltó (y, si el negocio ya pidió varias tablas, todas las suyas de una vez)
         const p = { m: [], n: {}, c: [] };
         Cq.faltan.forEach(q => {
-          if (q.m) { p.m.push(q.m); ap.m.add(q.m); anotaFalta(q.m); }
+          if (q.m && q.completa) { p.m.push(q.m); let f = HIZO_FALTA.get(kFalta); if (!f) { if (HIZO_FALTA.size > 500) HIZO_FALTA.clear(); HIZO_FALTA.set(kFalta, f = new Set()); } f.add('*' + q.m); }
+          else if (q.m) { p.m.push(q.m); ap.m.add(q.m); anotaFalta(q.m); }
           if (q.n) {
             const pedidas = (Rq.pedidosNeg[q.n] = (Rq.pedidosNeg[q.n] || 0) + 1);
             const ya = Rq.n[q.n] ? Object.keys(Rq.n[q.n].t) : [];

@@ -16,9 +16,15 @@ export function dbFalsa(SCHEMA, SCHEMA_M, NUMS, BOOLS) {
       await new Promise(r => setTimeout(r, Math.random() * 15));
       this.lecturas++;
       const r = { m: {}, n: {}, c: {} };
-      (p.m || []).forEach(t => { r.m[t] = j(tabla(t).map(x => { const o = Object.assign({}, x); delete o.negocio_id; return o; })); });
       const n = Object.assign({}, p.n || {});
       if (p.sesion) { const x = cache['S_' + p.sesion]; if (x && x.e > Date.now()) { const neg = x.v.split('|')[0]; if (tabla('Licencias').some(l => l.id === neg)) { n[neg] = (n[neg] || []).concat(p.nSesion || []); r.sesionNeg = neg; } } }
+      // Licencias y Accesos solo del negocio (mNeg): el de la sesión o el de la tienda (código o enlace con nombre)
+      const ids = [r.sesionNeg, p.negPub].filter(Boolean), mNeg = p.mNeg || [];
+      const licIds = tabla('Licencias').filter(l => ids.indexOf(l.id) >= 0 || (l.enlace && ids.indexOf(l.enlace) >= 0)).map(l => l.id);
+      const deNeg = (t, x) => t === 'Licencias' ? licIds.indexOf(x.id) >= 0 : licIds.indexOf(x.negocioId) >= 0;
+      (p.m || []).forEach(t => { const parcial = mNeg.indexOf(t) >= 0 && ['Licencias', 'Accesos', 'Contratos'].indexOf(t) >= 0; r.m[t] = j(tabla(t).filter(x => !parcial || deNeg(t, x)).map(x => { const o = Object.assign({}, x); delete o.negocio_id; return o; })); });
+      const mp = (p.m || []).filter(t => mNeg.indexOf(t) >= 0 && ['Licencias', 'Accesos', 'Contratos'].indexOf(t) >= 0); if (mp.length) { r.mParcial = [...new Set(mp)]; r.mNegIds = licIds; }
+      this.lecM = this.lecM || {}; (p.m || []).forEach(t => { const k = t + (mNeg.indexOf(t) >= 0 ? '·neg' : ''); this.lecM[k] = (this.lecM[k] || 0) + 1; });
       if (r.sesionNeg) (p.cSesion || []).forEach(k => { p.c = (p.c || []).concat([k.replace('{neg}', r.sesionNeg)]); });
       if (p.nWa) tabla('Accesos').filter(a => String(a.whatsapp) === p.nWa.wa).forEach(a => { n[a.negocioId] = (n[a.negocioId] || []).concat(p.nWa.t); });
       Object.keys(n).forEach(neg => { const o = { _v: vers[neg] || 0 }; [...new Set(n[neg])].forEach(t => { o[t] = j(tabla(t).filter(x => x.negocio_id === neg).map(x => { const y = Object.assign({}, x); delete y.negocio_id; return y; })); }); r.n[neg] = o; });
