@@ -662,6 +662,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .pf-img span{width:100%;height:100%;display:grid;place-items:center;color:#fff;font-size:44px;background:linear-gradient(135deg,var(--t1),var(--t2));font-family:var(--serif)}
 .pf-fotos{display:flex;gap:10px;flex:none}.pf-img{position:relative}.pf-img .tg{position:absolute;left:6px;bottom:6px;width:auto;height:auto;display:block;background:rgba(0,0,0,.6);color:#fff;font:700 10px var(--font,system-ui);padding:2px 7px;border-radius:999px}
 .pf-img .q{position:absolute;top:5px;right:5px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:12px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0}
+.pf-img .q.st{right:auto;left:5px}.pf-fotos.mas{display:grid;grid-template-columns:repeat(3,96px)}@media (max-width:560px){.pf-top:has(.pf-fotos.mas){flex-wrap:wrap}.pf-fotos.mas{grid-template-columns:repeat(3,1fr);width:100%}.pf-fotos.mas .pf-img{width:100%;height:auto;aspect-ratio:1}}
 .pf-img.vac{border:2px dashed color-mix(in srgb,var(--pri) 35%,transparent);background:var(--card);display:grid;place-items:center;text-align:center;color:var(--pri);font-size:11.5px;font-weight:700;cursor:pointer}.pf-img.vac i{display:block;font-style:normal;font-size:24px;line-height:1}.pf-img.vac small{display:block;font-weight:400;color:var(--mut);font-size:10.5px}
 @media (max-width:560px){.pf-top:has(.pf-fotos .pf-img+.pf-img){flex-wrap:wrap}.pf-top:has(.pf-fotos .pf-img+.pf-img)>.grow{flex-basis:100%}}
 .emojis{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;max-height:84px;overflow-y:auto}
@@ -2297,6 +2298,7 @@ const iluProd = p => { const n = norm(p.nombre), t = norm((p.categoria || '') + 
   // Primero por el nombre con los dibujos del giro, luego con la categoría, luego los dibujos generales y al final el del giro
   const x = gl.find(x => x[0].test(n)) || gl.find(x => x[0].test(t)) || gen.find(x => x[0].test(t)), d = x ? x[1] : ILU_DEF[g] || ILUS[ILUS.length - 1][1];
   return `<span class="ilu"><svg viewBox="0 0 48 48"><path d="${d}"/></svg></span>`; };
+const fotosDe = p => [p.foto, p.foto2].concat(String(p.fotosMas || '').split('|')).filter(Boolean); // principal, 2.ª y las demás
 const fotoSrc = f => !f ? '' : String(f).indexOf('data:') === 0 || String(f).indexOf('http') === 0 || String(f).indexOf('iconos/') === 0 || String(f).indexOf('muestra/') === 0 ? f : 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f) + '&sz=w600';
 const fotoAncha = f => fotoSrc(f).replace('sz=w600', 'sz=w1400');
 // Miniaturas (dic-2026): cada foto de Supabase tiene al lado una copia chica «…_m.jpg» para listas y catálogo.
@@ -3320,6 +3322,7 @@ function aplicarDatos(d) {
   if (d.beta) S.beta = d.beta; // funciones en prueba encendidas para este negocio (Panel › Funciones en prueba)
   if (d.beta) { S.gAparte = d.gAparte || null; if (S.gAparte && S.user && !SOPORTE && dueno() && !S.gAparte.sem.includes(S.config.giro)) setTimeout(gaPreparar, 300); } // productos por giro
   if (d.sucursales) S.sucursales = d.sucursales; // locales (función en prueba «sucursales»)
+  if (d.maxFotos !== undefined) S.maxFotos = d.maxFotos; // fotos por producto (lo decide el Panel)
   if (d.maxSuc !== undefined) S.maxSuc = d.maxSuc; // cuántas sucursales puede tener (lo decide el Panel)
   if (S.user) prepararTienda();
   if (d.sar) S.sar = d.sar;
@@ -4502,7 +4505,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 45; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 46; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -6747,10 +6750,24 @@ function pasosAro(n) {
 /* ---- Panel › Funciones en prueba ---- */
 const betaTodosP = () => (P.d && P.d.betaTodos) || [];
 const betaNegs = k => ((P.d && P.d.negocios) || []).filter(n => (n.beta || []).indexOf(k) >= 0);
+// Ficha › Su negocio: cuántas fotos puede llevar cada producto (1 a 6). Los negocios nuevos empiezan con 1
+const maxFotosT = v => v === 1 ? 'Solo la foto principal' : 'La principal y ' + (v - 1) + ' más';
+function panelFotosFicha(n) {
+  const v = n.maxFotos || 1;
+  return `<div class="sec-t"><h3>Fotos de sus productos</h3></div><div class="list"><div class="li"><div class="av t-morado" style="font-size:18px">📷</div><div class="tx"><b>Fotos por producto</b><small id="pmf-t-${esc(n.id)}">${maxFotosT(v)}</small></div><div class="qty"><button type="button" data-a="pMaxFotos" data-neg="${esc(n.id)}" data-d="-1" aria-label="Menos">−</button><b class="n" id="pmf-${esc(n.id)}">${v}</b><button type="button" data-a="pMaxFotos" data-neg="${esc(n.id)}" data-d="1" aria-label="Más">+</button></div></div></div><small class="hint">De 1 a 6. Los clientes nuevos empiezan con 1. Si lo bajas, las fotos que ya subió se quedan; solo no puede agregar más.</small>`;
+}
+ACC.pMaxFotos = async el => {
+  const n = P.fichaN && P.fichaN.id === el.dataset.neg ? P.fichaN : (((P.d && P.d.negocios) || []).find(x => x.id === el.dataset.neg) || {}), v = Math.max(1, Math.min(6, (n.maxFotos || 1) + Number(el.dataset.d)));
+  if (v === (n.maxFotos || 1)) return;
+  try { const r = await api('panelMaxFotos', { id: el.dataset.neg, n: v }); n.maxFotos = r.maxFotos; ((P.d && P.d.negocios) || []).forEach(x => { if (x.id === el.dataset.neg) x.maxFotos = r.maxFotos; });
+    const b = document.getElementById('pmf-' + el.dataset.neg), t = document.getElementById('pmf-t-' + el.dataset.neg); if (b) b.textContent = r.maxFotos; if (t) t.textContent = maxFotosT(r.maxFotos);
+    toast('Puede poner ' + r.maxFotos + (r.maxFotos === 1 ? ' foto' : ' fotos') + ' por producto', 'ok'); } catch (x) { err(x); }
+};
+const betaIco = x => /^[a-z]/.test(x) ? ic(x, 20) : x; // unas funciones llevan ícono de la app y otras, emoji
 function panelBetaFicha(n) {
   const ks = Object.keys(BETA); if (!ks.length) return '';
   return `<div class="sec-t"><h3>Funciones en prueba</h3></div><div class="list">${ks.map(k => { const [ico, nom] = BETA[k], todos = betaTodosP().indexOf(k) >= 0, on = todos || (n.beta || []).indexOf(k) >= 0;
-    return `<label class="li" style="cursor:pointer"><div class="av t-morado" style="font-size:18px">${ico}</div><div class="tx"><b>${esc(nom)}</b><small>${todos ? 'publicada para todos' : on ? 'encendida' : 'apagada'}</small></div><input type="checkbox" data-beta="${k}" data-neg="${esc(n.id)}" ${on ? 'checked' : ''} ${todos ? 'disabled' : ''} style="width:22px;height:22px;accent-color:var(--pri)"></label>${k === 'sucursales' ? `<div class="li"><div class="av t-morado" style="font-size:18px">🔢</div><div class="tx"><b>Máx. sucursales</b><small>Sin decidir: 1</small></div><div class="qty"><button type="button" data-a="pMaxSuc" data-neg="${esc(n.id)}" data-d="-1" aria-label="Menos">−</button><b class="n" id="pmx-${esc(n.id)}">${n.maxSuc === undefined ? 1 : n.maxSuc}</b><button type="button" data-a="pMaxSuc" data-neg="${esc(n.id)}" data-d="1" aria-label="Más">+</button></div></div>` : ''}`; }).join('')}</div><small class="hint">También se encienden desde Marketing › Funciones en prueba.</small>`;
+    return `<label class="li" style="cursor:pointer"><div class="av t-morado" style="font-size:18px">${betaIco(ico)}</div><div class="tx"><b>${esc(nom)}</b><small>${todos ? 'publicada para todos' : on ? 'encendida' : 'apagada'}</small></div><input type="checkbox" data-beta="${k}" data-neg="${esc(n.id)}" ${on ? 'checked' : ''} ${todos ? 'disabled' : ''} style="width:22px;height:22px;accent-color:var(--pri)"></label>${k === 'sucursales' ? `<div class="li"><div class="av t-morado" style="font-size:18px">🔢</div><div class="tx"><b>Máx. sucursales</b><small>Sin decidir: 1</small></div><div class="qty"><button type="button" data-a="pMaxSuc" data-neg="${esc(n.id)}" data-d="-1" aria-label="Menos">−</button><b class="n" id="pmx-${esc(n.id)}">${n.maxSuc === undefined ? 1 : n.maxSuc}</b><button type="button" data-a="pMaxSuc" data-neg="${esc(n.id)}" data-d="1" aria-label="Más">+</button></div></div>` : ''}`; }).join('')}</div><small class="hint">También se encienden desde Marketing › Funciones en prueba.</small>`;
 }
 document.addEventListener('change', async e => {
   const c = e.target.closest && e.target.closest('[data-beta][data-neg]'); if (!c) return;
@@ -6777,7 +6794,7 @@ ACC.panelBetaLista = () => {
     const ks = Object.keys(BETA);
     h.b.innerHTML = `<div class="aviso">${ic('info', 20)}<div><b>Prueba primero con pocos</b><small>Lo nuevo que te construya sale apagado para todos. Lo enciendes en tu negocio de prueba o en 1 o 2 clientes de confianza; si funciona bien, lo publicas para todos con un toque. Si algo sale mal, lo apagas sin tocar el código.</small></div></div>
       ${ks.length ? `<div class="list" style="margin-top:10px">${ks.map(k => { const [ico, nom, des] = BETA[k], todos = betaTodosP().indexOf(k) >= 0, ns = betaNegs(k);
-        return `<div class="li" style="align-items:flex-start"><div class="av t-morado" style="font-size:18px">${ico}</div><div class="tx"><b>${esc(nom)} <span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:${todos ? 'var(--okb, #e6f7ef)' : '#f1eafe'};color:${todos ? 'var(--ok)' : '#7c3aed'}">${todos ? 'PARA TODOS' : 'EN PRUEBA'}</span></b><small style="white-space:normal">${esc(des || '')}</small><small style="white-space:normal;margin-top:4px">${todos ? 'Publicada para todos' : ns.length ? 'Encendida en: ' + ns.map(n => esc(n.negocio)).join(', ') : 'Apagada para todos'}</small>
+        return `<div class="li" style="align-items:flex-start"><div class="av t-morado" style="font-size:18px">${betaIco(ico)}</div><div class="tx"><b>${esc(nom)} <span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:${todos ? 'var(--okb, #e6f7ef)' : '#f1eafe'};color:${todos ? 'var(--ok)' : '#7c3aed'}">${todos ? 'PARA TODOS' : 'EN PRUEBA'}</span></b><small style="white-space:normal">${esc(des || '')}</small><small style="white-space:normal;margin-top:4px">${todos ? 'Publicada para todos' : ns.length ? 'Encendida en: ' + ns.map(n => esc(n.negocio)).join(', ') : 'Apagada para todos'}</small>
           <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">${todos ? `<button class="btn sm" data-todos="${k}" data-on="0">Volver a prueba</button>` : `<button class="btn sm" data-elegir="${k}">Elegir negocios</button><button class="btn sm pri" data-todos="${k}" data-on="1">🚀 Publicar para todos</button>`}</div></div></div>`; }).join('')}</div>`
         : '<div class="empty" style="margin-top:10px">Todavía no hay funciones en prueba. Lo próximo que construyamos va a salir aquí apagado, listo para que lo enciendas donde quieras.</div>'}`;
   };
@@ -7119,6 +7136,7 @@ async function panelFicha(id) {
       </div></div>
       <div class="fx-g${ab[3] ? '' : ' cerrado'}"><button type="button" class="fx-gh" data-gf="3"><span class="fx-n">3</span><b>Su negocio</b><small>${'Giros, productos y respaldos'}</small>${ic('right', 16)}</button><div class="fx-gb">
       ${panelSecGiros(n)}${panelSecGrupo(n)}
+      ${panelFotosFicha(n)}
       ${panelBetaFicha(n)}
       <div class="sec-t"><h3>Productos</h3></div>
       <div class="row"><button class="btn pri" data-x="prodUno">${ic('plus', 16)} Agregar un producto</button><button class="btn" data-x="importar">${ic('doc', 16)} Cargar productos desde Excel</button><button class="btn" data-x="plantilla">${ic('down', 16)} Plantilla de Excel</button><button class="btn" data-x="copiar">${ic('copy', 16)} Copiar de otro negocio</button><button class="btn" data-x="deudas">${ic('doc', 16)} Cargar deudas de clientes</button></div>
@@ -8173,18 +8191,19 @@ function prodFoto(p, extra, grande) {
   const src = fotoSrc(p.foto);
   return `<div class="ph ${colorDe(p.categoria)}">${iluProd(p)}${src ? grande ? `<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">` : imgMini(p.foto) : ''}${extra || ''}</div>`;
 }
-// Tienda en línea (1.9.134): con 2 fotos, el producto abierto se desliza (o se tocan las miniaturas)
+// Tienda en línea (1.9.134): con 2 fotos o más, el producto abierto se desliza (o se tocan las miniaturas)
 function prodGaleria(p) {
-  const fs = [p.foto, p.foto2].map(fotoSrc).filter(Boolean);
+  const fs = fotosDe(p).map(fotoSrc).filter(Boolean);
   if (fs.length < 2) return prodFoto(p, '', true); // producto abierto: la foto grande
-  const un = src => `<div class="ph ${colorDe(p.categoria)}"><img src="${esc(src)}" alt="${esc(p.nombre)}" loading="lazy" onerror="this.remove()"></div>`;
+  const un = (src, i) => `<div class="ph ${colorDe(p.categoria)}"><img src="${esc(i ? fotoMini(src) : src)}" ${i ? `data-gr="${esc(src)}"` : ''} alt="${esc(p.nombre)}" loading="lazy" onerror="if(this.dataset.gr){this.src=this.dataset.gr;delete this.dataset.gr}else this.remove()"></div>`; // de la 2.ª en adelante: primero la miniatura; la grande baja al llegar a ella
   return `<div class="pg"><div class="pg-tr">${fs.map(un).join('')}</div><span class="pg-n">1 / ${fs.length}</span><button type="button" class="pg-ar a" aria-label="Foto anterior" hidden>‹</button><button type="button" class="pg-ar b" aria-label="Foto siguiente">›</button><div class="pg-dt">${fs.map((x, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div></div>
-    <div class="pg-mi">${[p.foto, p.foto2].filter(f => fotoSrc(f)).map((x, i) => `<button type="button" class="${i ? '' : 'on'}" data-pg="${i}" aria-label="Ver foto ${i + 1}">${imgMini(x)}</button>`).join('')}</div>`;
+    <div class="pg-mi">${fotosDe(p).filter(f => fotoSrc(f)).map((x, i) => `<button type="button" class="${i ? '' : 'on'}" data-pg="${i}" aria-label="Ver foto ${i + 1}">${imgMini(x)}</button>`).join('')}</div>`;
 }
 function galeriaEventos(el) {
   const tr = $('.pg-tr', el); if (!tr) return;
   const n = tr.children.length, ir = i => tr.scrollTo({ left: Math.max(0, Math.min(n - 1, i)) * tr.clientWidth, behavior: 'smooth' });
   const marca = () => { const i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)); $('.pg-n', el).textContent = (i + 1) + ' / ' + n;
+    const im = $('img[data-gr]', tr.children[i]); if (im) { const g = im.dataset.gr; delete im.dataset.gr; const q = new Image(); q.onload = () => { im.src = g; }; q.src = g; }
     $$('.pg-dt i', el).forEach((d, k) => d.classList.toggle('on', k === i)); $$('.pg-mi button', el).forEach((b, k) => b.classList.toggle('on', k === i));
     $('.pg-ar.a', el).hidden = i === 0; $('.pg-ar.b', el).hidden = i === n - 1; };
   tr.addEventListener('scroll', () => requestAnimationFrame(marca), { passive: true });
@@ -10113,7 +10132,7 @@ function restForm(el, p, ctrl, costo, precio, actMg) {
 function formProducto(p, onSave, pre) {
   const nuevo = !p;
   p = p || Object.assign({ tipo: 'producto', unidad: 'unidad', tienda: true, activo: true, tasaIsv: '', icono: '', categoria: S.f.pcat || '' }, pre || {});
-  const st = { fotos: [p.foto, p.foto2].filter(Boolean).map(f => ({ f: f, n: null })), icono: p.icono || '' }; // hasta 2 fotos (1.9.134): la primera es la principal
+  const st = { fotos: fotosDe(p).map(f => ({ f: f, n: null })), icono: p.icono || '' }; // la primera es la principal; cuántas puede llevar lo decide el Panel (S.maxFotos)
   // Repuestos (1.9.94): ficha con «Es para», marca, nº de parte, para qué sirve y a qué vehículos le queda
   const esRep = girosOn().includes('repuestos') && (girosOn().length === 1 || giroDeP(p) === 'repuestos' || (nuevo && S.tienda === 'repuestos'));
   if (esRep) { const c0 = compatDe(p); st.vt = p.compat ? c0.t : 'carro'; st.veh = c0.v.map(x => x.slice()); if (!st.veh.length && nuevo) st.veh.push(['', '', '', '']); }
@@ -10176,12 +10195,13 @@ function formProducto(p, onSave, pre) {
   $('#pf-isv', h.el).value = p.tasaIsv || '';
   if (!nuevo && (p.tasaIsv || (p.unidad && p.unidad !== 'unidad') || !p.activo || (S.plus && !p.tienda))) $('#pf-more', h.el).open = true;
   const img = () => {
-    const fs = st.fotos, dos = fs.length > 1, tile = (x, i) => `<div class="pf-img"><img src="${esc(x.n || fotoSrc(x.f))}" alt="">${S.plus || x.n ? `<span class="tg">${i ? 'Foto 2' : dos ? 'Principal' : 'Foto'}</span><button type="button" class="q" data-a="pfQuitarFoto" data-i="${i}" aria-label="Quitar foto">✕</button>` : ''}</div>`;
+    const fs = st.fotos, max = S.maxFotos || 2, dos = fs.length > 1, lleno = fs.length >= max, tile = (x, i) => `<div class="pf-img"><img src="${esc(x.n || fotoSrc(x.f))}" alt="">${S.plus || x.n ? `<span class="tg">${i ? 'Foto ' + (i + 1) : dos ? 'Principal' : 'Foto'}</span>${i && max !== 2 ? `<button type="button" class="q st" data-a="pfPrincipal" data-i="${i}" aria-label="Hacer principal">★</button>` : ''}<button type="button" class="q" data-a="pfQuitarFoto" data-i="${i}" aria-label="Quitar foto">✕</button>` : ''}</div>`;
+    $('#pf-img', h.el).classList.toggle('mas', max > 2 && fs.length > 0);
     $('#pf-img', h.el).innerHTML = (fs.length ? fs.map(tile).join('') : `<div class="pf-img"><span class="${colorDe($('#pf-cat', h.el).value || p.categoria)}">${st.icono ? esc(st.icono) : esc(iniciales($('#pf-nom', h.el).value || '?'))}</span></div>`)
-      + (S.plus && fs.length === 1 ? `<label class="pf-img vac"><div><i>＋</i>Foto 2<small>opcional</small></div><input type="file" accept="image/*" id="pf-f2" hidden></label>` : '');
-    const sb = $('#pf-subir', h.el); if (sb) sb.hidden = dos, sb.style.display = dos ? 'none' : 'contents';
-    const pr = $('#pf-prin', h.el); if (pr) pr.hidden = !dos;
-    const fh = $('#pf-fh', h.el); if (fh) fh.textContent = dos ? 'Ya tienes las 2 fotos. Para cambiar una, quítala con ✕ y sube otra.' : 'Puedes poner hasta 2 fotos. La principal es la que sale en el catálogo; en el producto tu cliente desliza para ver la otra.';
+      + (S.plus && fs.length && !lleno ? `<label class="pf-img vac"><div><i>＋</i>Foto ${fs.length + 1}<small>opcional</small></div><input type="file" accept="image/*" id="pf-f2" hidden></label>` : '');
+    const sb = $('#pf-subir', h.el); if (sb) sb.hidden = lleno, sb.style.display = lleno ? 'none' : 'contents';
+    const pr = $('#pf-prin', h.el); if (pr) pr.hidden = !(dos && max === 2);
+    const fh = $('#pf-fh', h.el); if (fh) fh.textContent = max === 1 ? (dos ? 'Las fotos que ya tiene se quedan. ' : fs.length ? 'Para cambiar la foto, quítala con ✕ y sube otra. ' : 'Puedes poner 1 foto por producto. ') + 'Para tener más fotos por producto, escríbenos a Molina Soluciones Digitales por WhatsApp (3313-0265).' : max > 2 ? (fs.length ? fs.length + ' de ' + max + ' fotos. ' : 'Puedes poner hasta ' + max + ' fotos. ') + (dos ? 'Toca ★ para hacerla la principal, que es la que sale en el catálogo.' : 'La principal es la que sale en el catálogo; en el producto tu cliente desliza para ver las demás.') : dos ? 'Ya tienes las 2 fotos. Para cambiar una, quítala con ✕ y sube otra.' : 'Puedes poner hasta 2 fotos. La principal es la que sale en el catálogo; en el producto tu cliente desliza para ver la otra.';
     const f2 = $('#pf-f2', h.el); if (f2) f2.addEventListener('change', () => ponerFoto(f2));
   };
   img();
@@ -10196,11 +10216,11 @@ function formProducto(p, onSave, pre) {
   $('#pf-cat', h.el).addEventListener('input', codPh); codPh();
   const pg = $('#pf-giro', h.el); if (pg) pg.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; $$('.chip', pg).forEach(c => c.classList.toggle('on', c === b)); codPh(); });
   // Foto del producto: «Tomar foto» abre la cámara directo (celular); «Galería» elige una guardada
-  // Cada foto nueva llena el primer espacio libre (hasta 2)
-  async function ponerFoto(file) { if (!file.files[0]) return; try { const d = await comprimirImagen(file.files[0], DEMO.on ? 360 : 800); if (st.fotos.length < 2) st.fotos.push({ f: '', n: d }); img(); } catch (e) { err(e); } file.value = ''; }
+  // Cada foto nueva llena el siguiente espacio libre
+  async function ponerFoto(file) { if (!file.files[0]) return; try { const d = await comprimirImagen(file.files[0], DEMO.on ? 360 : 800); if (st.fotos.length < (S.maxFotos || 2)) st.fotos.push({ f: '', n: d }); img(); } catch (e) { err(e); } file.value = ''; }
   ['#pf-file', '#pf-cam'].forEach(sel => { const file = $(sel, h.el); if (file) file.addEventListener('change', () => ponerFoto(file)); });
   ACC.pfQuitarFoto = b => { st.fotos.splice(+(b && b.dataset.i) || 0, 1); img(); };
-  ACC.pfPrincipal = () => { st.fotos.reverse(); img(); };
+  ACC.pfPrincipal = b => { st.fotos.unshift(st.fotos.splice(+(b && b.dataset.i) || 1, 1)[0]); img(); };
   if (esRep) repFormEventos(h.el, st);
   ACC.pfScan = () => escanearCodigo(c => { $('#pf-cod', h.el).value = c; }, true);
   ACC.pfAjuste = () => ajusteStock(byId(S.productos, p.id), np => { $('.stk-now b', h.el).textContent = cant(np.stock); });
@@ -10304,7 +10324,8 @@ function formProducto(p, onSave, pre) {
     if (leerSus) { const sv = leerSus(); if (sv.plataforma || sv.incluye || p.plataforma || p.incluye) Object.assign(reg, sv); }
     { const fs = []; for (const x of st.fotos) fs.push(x.n ? (await api('subirFoto', { data: x.n, mini: await miniDe(x.n) })).foto : x.f); // solo se mandan las fotos que cambiaron
       if ((fs[0] || '') !== (p.foto || '')) reg.foto = fs[0] || '';
-      if ((fs[1] || '') !== (p.foto2 || '')) reg.foto2 = fs[1] || ''; }
+      if ((fs[1] || '') !== (p.foto2 || '')) reg.foto2 = fs[1] || '';
+      { const mas = fs.slice(2).join('|'); if (mas !== String(p.fotosMas || '')) reg.fotosMas = mas; } }
     if (!reg.id) delete reg.id;
     if (enSucP) { const v = $('#pf-psuc', h.el).value.trim(); reg.precioSuc = v && num(v) > 0 ? r2(num(v)) : ''; }
     const g = await api('guardar', { entidad: 'Productos', registro: reg });
@@ -17849,7 +17870,7 @@ function gridTienda() {
   const vr = $('#t-vres'); if (vr) vr.remove();
   if (veh && veh.marca && !g.hidden) g.insertAdjacentHTML('beforebegin', `<div class="rp-res" id="t-vres"><b>Para tu ${esc(vehNom(veh))}</b> · ${l.length} ${l.length === 1 ? 'repuesto' : 'repuestos'}</div>`);
   const bq = p => { if (!veh || !veh.marca || p.g !== 'repuestos') return ''; const x = leQueda(p, veh); return x === 'si' ? '<span class="rp-ok">✓ Le queda</span>' : x === 'univ' ? '<span class="rp-ok u">Universal</span>' : ''; };
-  g.innerHTML = l.map(p => `<div class="pc sp-card ${p.agotado ? 'dis' : ''}" data-p="${p.id}">${prodFoto(p, (p.agotado ? '' : ofTag(p)) + (p.foto2 && p.foto ? '<span class="f2n">📷 2</span>' : '') + (p.nuevo && !p.agotado && !p.of ? '<span class="nw">Nuevo</span>' : '') + bq(p) + (enCarrito(p.id) ? `<span class="qn">${enCarrito(p.id)}</span>` : '') + (p.agotado ? '<span class="st out">Agotado</span>' : p.stock !== undefined ? `<span class="st">${cant(p.stock)} disp.</span>` : ''))}
+  g.innerHTML = l.map(p => `<div class="pc sp-card ${p.agotado ? 'dis' : ''}" data-p="${p.id}">${prodFoto(p, (p.agotado ? '' : ofTag(p)) + (p.foto2 && p.foto ? '<span class="f2n">📷 ' + fotosDe(p).length + '</span>' : '') + (p.nuevo && !p.agotado && !p.of ? '<span class="nw">Nuevo</span>' : '') + bq(p) + (enCarrito(p.id) ? `<span class="qn">${enCarrito(p.id)}</span>` : '') + (p.agotado ? '<span class="st out">Agotado</span>' : p.stock !== undefined ? `<span class="st">${cant(p.stock)} disp.</span>` : ''))}
     <div class="bd">${p.sub || p.categoria ? `<div class="cat">${esc(p.sub || p.categoria)}</div>` : ''}<div class="nm">${esc(p.nombre)}</div>${p.g === 'repuestos' && (p.parte || p.marcaRep) ? `<div class="rp-np">${esc([p.marcaRep, p.parte ? 'Nº ' + p.parte : ''].filter(Boolean).join(' · '))}</div>` : ''}${comprasOn() && p.g === 'compras' && !p.agotado && !p.serv ? '<div class="sp-ya">● Entrega inmediata</div>' : ''}${p.ops.find(tieneHex) ? tonos(p) : p.ops.length ? `<div class="sp-op">${esc(p.ops[0].v.join(' · '))}</div>` : ''}<div class="row"><div class="pr n">${desdeA(p) ? `<s class="of-s b">${money(desdeA(p))}</s>` : ''}${p.vars && desdeT(p) < Math.max(...Object.values(p.vars).map(x => x.p || p.precio), p.precio) ? '<small style="font-weight:500;opacity:.7">desde </small>' : ''}${money(p.vars ? desdeT(p) : p.precio)}</div>${p.agotado ? '' : `<button class="sp-add" data-add="${p.id}" aria-label="Agregar">${ic('plus', 16)}</button>`}</div>${p.precioEsp ? `<div class="sp-esp">${money(p.precioEsp)} desde ${p.minEsp} piezas</div>` : ''}</div></div>`).join('') || (oculto ? '' : vacioTienda(q));
   barTienda();
 }
