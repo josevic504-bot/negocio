@@ -4,6 +4,7 @@ import { nuevaPagina, ok, cerrar, esperar, api, db, OUT } from './base.mjs';
 import fs from 'node:fs';
 const r = await api('registrar', { ciudad: 'San Pedro Sula', negocio: 'Carwash Brillo Total', nombre: 'Kevin', giro: 'variedades', whatsapp: '98761299', pin: '1234' });
 const tok = r.data.token, nid = db.T.Licencias[0].id;
+await db.aplicar({ ops: [{ t: 'Licencias', op: 'upd', k: { id: nid }, row: { maxFotos: 2 } }] }); // los negocios nuevos empiezan con 1 (22-dic-2026)
 await api('guardar', { entidad: 'Productos', registro: { nombre: 'Lavado completo', categoria: 'Lavados', precio: 350, costo: 100, tipo: 'servicio', activo: true, tienda: true } }, tok);
 const M = new URL('../../../muestra/', import.meta.url);
 fs.copyFileSync(new URL('lavado-y-aspirado.webp', M), '/tmp/f1.webp'); fs.copyFileSync(new URL('lavado-completo-motor-incluido.webp', M), '/tmp/f2.webp');

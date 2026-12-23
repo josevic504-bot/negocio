@@ -1,0 +1,43 @@
+// 22-dic-2026: el Panel decide cuántas fotos lleva cada producto (nuevos: 1). Ejecutar: OUT=/ruta node ui/90-fotos-panel.mjs
+import { nuevaPagina, ok, cerrar, esperar, api, db, OUT } from './base.mjs';
+import fs from 'node:fs';
+await db.aplicar({ props: { PANEL_CLAVE: 'clave123' } });
+const tok = (await api('registrar', { ciudad: 'San Pedro Sula', negocio: 'Carwash Brillo Total', nombre: 'Kevin', giro: 'variedades', whatsapp: '98761299', pin: '1234' })).data.token, nid = db.T.Licencias[0].id;
+await api('guardar', { entidad: 'Productos', registro: { nombre: 'Detallado completo', categoria: 'Detallado', precio: 1200, costo: 450, tipo: 'servicio', activo: true, tienda: true, descripcion: 'Lavado, aspirado, tapicería y pulido.' } }, tok);
+const M = ['pulido-y-encerado', 'lavado-y-aspirado', 'limpieza-de-tapiceria', 'lavado-completo-motor-incluido'].map(n => new URL('../../../muestra/' + n + '.webp', import.meta.url).pathname);
+const prod = () => db.T.Productos.find(p => p.nombre === 'Detallado completo'), css = { content: '#toasts{display:none!important}' };
+const app = async () => { const g = await nuevaPagina({ token: tok, tactil: true }); await g.goto('http://localhost:8765/'); await esperar(g, 8000); await g.waitForTimeout(800); await g.addStyleTag(css); return g; };
+const abrir = async g => { await g.evaluate(() => { cerrarHojas(); formProducto(S.productos.find(p => p.nombre === 'Detallado completo')); }); await g.waitForTimeout(900); };
+const guardar = async g => { await g.locator('button', { hasText: 'Guardar cambios' }).last().click(); await g.waitForTimeout(1800); };
+let g = await app(); await abrir(g);
+await g.locator('#pf-cam').setInputFiles(M[0]); await g.waitForTimeout(800);
+ok('Cliente nuevo: con 1 foto ya no sale otro espacio ni los botones', (await g.locator('#pf-img img').count()) === 1 && (await g.locator('#pf-f2').count()) === 0 && !(await g.locator('label', { has: g.locator('#pf-cam') }).isVisible()));
+ok('Le dice cómo pedir más', /3313-0265/.test(await g.locator('#pf-fh').innerText()));
+await g.screenshot({ path: OUT + '/90-1-cliente-nuevo.png' }); await guardar(g); ok('Se guarda su foto', !!prod().foto && !prod().foto2);
+const p = await nuevaPagina({ tactil: true }); await p.goto('http://localhost:8765/?panel'); await p.waitForTimeout(1500);
+const inp = p.locator('input[type=password]').first(); await inp.fill('clave123'); await inp.press('Enter'); await p.waitForTimeout(2500); await p.addStyleTag(css);
+await p.evaluate(id => panelFicha(id), nid); await p.waitForTimeout(1800); await p.evaluate(() => document.querySelector('[data-gf="3"]').click()); await p.waitForTimeout(500);
+ok('Panel: empieza en 1', (await p.locator('#pmf-' + nid).innerText()) === '1');
+await p.evaluate(() => document.querySelector('[data-a="pMaxFotos"]').closest('.li').scrollIntoView({ block: 'center' }));
+for (let i = 0; i < 3; i++) { await p.locator('[data-a="pMaxFotos"][data-d="1"]').click(); await p.waitForTimeout(500); }
+ok('Panel: lo sube a 4 y queda guardado', (await p.locator('#pmf-' + nid).innerText()) === '4' && Number(db.T.Licencias[0].maxFotos) === 4);
+ok('Los íconos de «Funciones en prueba» ya no salen como texto', !/^(store|lock|star|percent|refresh)$/m.test(await p.evaluate(() => [...document.querySelectorAll('.av')].map(x => x.textContent.trim()).join('\n'))));
+await p.screenshot({ path: OUT + '/90-2-panel.png' });
+g = await app(); await abrir(g);
+for (let i = 1; i < 4; i++) { await g.locator('#pf-f2').setInputFiles(M[i]); await g.waitForTimeout(700); if (i === 2) await g.screenshot({ path: OUT + '/90-3-cliente-con-4.png' }); }
+ok('Cliente con 4: pone las 4 y se llena', (await g.locator('#pf-img img').count()) === 4 && (await g.locator('#pf-f2').count()) === 0);
+await g.locator('[data-a="pfPrincipal"][data-i="3"]').click(); await g.waitForTimeout(200); await guardar(g);
+const fs4 = [prod().foto, prod().foto2, ...String(prod().fotosMas).split('|')]; ok('Se guardan las 4 distintas', fs4.filter(Boolean).length === 4 && new Set(fs4).size === 4, fs4.join(' '));
+await abrir(g); ok('Al volver a abrir están las 4', (await g.locator('#pf-img .pf-img').count()) === 4);
+const pub = x => 'https://qvhtlezxjklhwlnvexje.supabase.co/storage/v1/object/public/archivos/' + x;
+Object.assign(prod(), { foto: pub('a.jpg'), foto2: pub('b.jpg'), fotosMas: pub('c.jpg') + '|' + pub('d.jpg') });
+const t = await nuevaPagina({ tactil: true }), pedidas = [];
+await t.route(/archivos\/[a-d](_m)?\.jpg/, rt => { const n = rt.request().url().split('/').pop(); pedidas.push(n); rt.fulfill({ status: 200, contentType: 'image/webp', body: fs.readFileSync(M['abcd'.indexOf(n[0])]) }); });
+await t.goto('http://localhost:8765/?tienda=' + nid); await t.waitForTimeout(2500); await t.addStyleTag(css);
+ok('Catálogo: marca «📷 4»', (await t.locator('.pc .f2n').innerText()) === '📷 4');
+await t.evaluate(id => document.querySelector(`[data-p="${id}"]`).click(), prod().id); await t.waitForTimeout(1200);
+ok('Al abrir solo baja grande la principal', pedidas.includes('a.jpg') && !pedidas.some(x => /^[bcd]\.jpg$/.test(x)), pedidas.join(' '));
+await t.locator('.pg-ar.b').click(); await t.waitForTimeout(900); ok('Al deslizar baja la 2.ª y nada más', pedidas.includes('b.jpg') && !pedidas.includes('c.jpg') && !pedidas.includes('d.jpg'), pedidas.join(' '));
+await t.locator('.pg-mi button[data-pg="2"]').click(); await t.waitForTimeout(1000); ok('Miniatura 3: «3 / 4» con su foto grande', (await t.locator('.pg-n').innerText()) === '3 / 4' && pedidas.includes('c.jpg') && /c\.jpg/.test(await t.locator('.pg-tr img').nth(2).getAttribute('src')));
+await t.screenshot({ path: OUT + '/90-4-tienda.png' });
+await cerrar(); process.exit(0);

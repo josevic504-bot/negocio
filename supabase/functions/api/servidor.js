@@ -564,6 +564,7 @@ function RECORDATORIOS_(ids) {
           if (V && typeof V === 'object') { Object.keys(V).forEach(k => { if (V[k] && typeof V[k] === 'object') V[k].s = 0; }); o.variantes = typeof p.variantes === 'string' ? JSON.stringify(V) : V; }
         }
         if (d.fotos && p.foto) { o.foto = await copiarFoto(p.foto, a); o.fotoFecha = o.foto ? hoy : ''; } else { o.foto = ''; o.fotoFecha = ''; }
+        o.foto2 = ''; o.fotosMas = ''; // se copia solo la principal: las demás apuntarían a los archivos del negocio de origen
         filas.push(o);
       }));
     }
