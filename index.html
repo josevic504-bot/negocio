@@ -2066,7 +2066,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.154';
+const APP_VER = '1.9.155';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -2388,6 +2388,7 @@ const BETA = {
   iconos3d: ['🏅', 'Íconos 3D (medalla dorada)', 'Íconos del menú, Inicio, accesos rápidos y tipos de negocio en medalla con aro dorado y silueta blanca. En Ajustes › Apariencia se escoge «Color del tema» o «Color por módulo» (solo en ese equipo).'],
   giroaparte: ['refresh', 'Productos por giro', 'Para quien cambia de tipo de negocio para enseñar el programa: cada giro guarda sus productos y sus categorías, abre con 3 artículos de prueba y al volver todo sigue como estaba.'],
   ofertas: ['percent', 'Ofertas', 'Pestaña Ofertas junto a Mi tienda: rebaja por porcentaje o precio fijo, con fecha de inicio y fin. Salen en un bloque llamativo con cuenta regresiva en la tienda en línea y el mismo precio vale en Vender, pedidos, Mesas y Patio.'],
+  ofertaprod: ['tag', 'Oferta al crear el producto', 'En el formulario del producto (nuevo o ya creado) sale «Poner en oferta»: rebaja y fechas ahí mismo, sin ir a la pestaña Ofertas. Solo la ve el administrador. Necesita «Ofertas» encendida en ese negocio.'],
   resenas: ['star', 'Reseñas de compradores', 'Pestaña Reseñas junto a Mi tienda y botón «Pedir reseña» en cada venta. Solo opina quien compró; salen con estrellas en Tiendas Catrachas y el negocio puede responder. Necesita la tienda en línea y Tiendas Catrachas encendidas.'],
   respcorreo: ['send', 'Respaldo por correo quincenal', 'El día 1 y el 15 el administrador recibe en su correo un resumen y el Excel completo del negocio. Se enciende en Ajustes › Respaldo de mi negocio.']
 };
@@ -6874,7 +6875,7 @@ function betaElegir(k, listo) {
   const pinta = () => { const nq = norm(q);
     h.b.innerHTML = `<p class="h" style="margin:0 0 10px">Elige en qué negocios se enciende. A ellos les sale la función al abrir el programa; a los demás no les cambia nada.</p>
       <div class="srch" style="margin-bottom:10px">${ic('search', 18)}<input id="bt-q" placeholder="Buscar negocio…" value="${esc(q)}"></div>
-      <div class="list">${negs.filter(n => !nq || norm(n.negocio + ' ' + n.dueno).includes(nq)).map(n => `<label class="li" style="cursor:pointer"><div class="av ${colorDe(n.negocio)}">${esc(iniciales(n.negocio))}</div><div class="tx"><b>${esc(n.negocio)}</b><small>${esc(n.giro || '')} · ${esc((EST_L[n.estado] || ['', n.estado])[1])}</small></div><input type="checkbox" data-n="${esc(n.id)}" ${sel.has(n.id) ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--pri)"></label>`).join('')}</div>`;
+      <div class="list">${negs.filter(n => !nq || norm(n.negocio + ' ' + n.dueno).includes(nq)).map(n => `<label class="li" style="cursor:pointer"><div class="av ${colorDe(n.negocio)}">${esc(iniciales(n.negocio))}</div><div class="tx"><b>${esc(n.negocio)}</b><small>${esc(n.giro || '')} · ${esc((EST_L[n.estado] || ['', n.estado])[1])}${k === 'ofertaprod' && betaTodosP().indexOf('ofertas') < 0 && !betaNegs('ofertas').some(x => x.id === n.id) ? '</small><small class="neg">le falta «Ofertas»' : ''}</small></div><input type="checkbox" data-n="${esc(n.id)}" ${sel.has(n.id) ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--pri)"></label>`).join('')}</div>`;
     const i = $('#bt-q', h.el); i.addEventListener('input', () => { q = i.value; const p = i.selectionStart; pinta(); const j = $('#bt-q', h.el); j.focus(); j.setSelectionRange(p, p); });
     h.botones([{ t: `Guardar · ${sel.size} negocio${sel.size === 1 ? '' : 's'}`, cls: 'pri big', fn: async () => { betaAplicar(k, await api('panelBeta', { clave: k, ids: [...sel] })); toast('Listo', 'ok'); h.cerrar(); if (listo) listo(); } }]);
   };
@@ -10198,6 +10199,59 @@ function restForm(el, p, ctrl, costo, precio, actMg) {
     return o;
   } };
 }
+/* Oferta desde el formulario del producto (función en prueba «ofertaprod»): la misma oferta de la pestaña Ofertas, puesta al crear o editar.
+ * Se guarda después del producto; apagarla en un producto que ya la tenía la quita. */
+const ofProdOn = () => beta('ofertaprod') && ofertasOn() && puede('admin') && !sucUser();
+function ofProdForm(h, p, f) {
+  const h0 = hoy(), x = p.id && ofertasCfg().l[p.id], ant = x && x.h >= h0 ? x : null, CH = [10, 15, 20, 25, 30, 50];
+  const st = { on: !!ant, pct: ant ? num(ant.p) : 0, m: ant && num(ant.m) > 0 ? String(ant.m) : '' }, w = $('#pf-of', h.el);
+  w.innerHTML = `<h4>${ic('percent', 18)} Oferta</h4><label class="sw-row" style="margin:0"><input type="checkbox" id="po-on" ${st.on ? 'checked' : ''}><span class="sw"></span><div><b>Poner en oferta</b><small>Sale rebajado en tu tienda en línea y al cobrar, hasta la fecha que elijas</small></div></label>
+    <div id="po-c" hidden style="margin-top:10px"><div class="fld"><span>¿Cuánto rebajas?</span><div class="chips" id="po-p">${CH.map(v => `<button type="button" class="chip" data-v="${v}">${v}%</button>`).join('')}</div></div>
+    <label class="fld" id="po-mw"><span>O escribe el precio de oferta</span><input id="po-m" inputmode="decimal"></label><label class="fld" id="po-ow"><span>O escribe otro porcentaje</span><input id="po-o" inputmode="decimal" placeholder="Ej. 12"></label>
+    <div class="f2"><label class="fld"><span>Empieza</span><input type="date" id="po-d" value="${ant ? ant.d : h0}" min="${ant && ant.d < h0 ? ant.d : h0}"></label><label class="fld"><span>Termina (ese día incluido)</span><input type="date" id="po-h" value="${ant ? ant.h : addDias(h0, 7)}" min="${h0}"></label></div>
+    <div class="of-res" id="po-r" style="margin-bottom:0"></div></div>`;
+  const q = i => $('#po-' + i, h.el);
+  // Base = precio normal; con tallas de precio propio la oferta es solo por porcentaje y la ganancia se mira en la más barata
+  const calc = () => {
+    const pr = f.propios(), porc = pr.length > 0, b = num(f.precio.value), l = pr.concat(b > 0 && f.normal() ? [b] : []), min = l.length ? Math.min(...l) : 0;
+    const fijo = !porc && st.m !== '', n = fijo ? r2(num(st.m)) : st.pct > 0 ? r2(min * (1 - st.pct / 100)) : 0;
+    return { porc, base: min, fijo, n, bien: n > 0 && n < min - 0.004 && (fijo || st.pct <= 90), g: margenInfo(n, num(f.costo.value), f.tasa()) };
+  };
+  const pinta = salvo => {
+    q('c').hidden = !st.on; if (!st.on) return;
+    const c = calc(); q('mw').hidden = c.porc; q('ow').hidden = !c.porc;
+    $$('#po-p .chip', h.el).forEach(b => b.classList.toggle('on', !c.fijo && Number(b.dataset.v) === st.pct));
+    if (salvo !== 'm') q('m').value = c.fijo ? st.m : c.n ? String(c.n) : ''; if (salvo !== 'o') q('o').value = st.pct && !CH.includes(st.pct) ? String(st.pct) : '';
+    q('m').placeholder = c.base ? 'Ej. ' + fmtN(r2(c.base * 0.8), 0) : '0.00';
+    q('r').innerHTML = !(c.base > 0) ? '<div><span>Primero escribe el precio de venta.</span></div>' : !c.bien ? `<div><span>${!c.fijo && st.pct > 90 ? 'La rebaja máxima es de 90 %.' : c.n ? 'El precio de oferta debe ser menor que ' + money(c.base) + '.' : 'Elige cuánto rebajas para ver cómo queda.'}</span></div>`
+      : `<div><span>${c.porc ? 'La opción más barata' : 'Tu cliente paga'}</span><b class="n" style="white-space:nowrap"><s class="of-s">${money(c.base)}</s> ${money(c.n)}</b></div>${c.g ? `<div class="g ${c.g.g < 0 ? 'mal' : ''}"><span>${c.g.g < 0 ? 'Pierdes en cada uno' : 'Todavía ganas'}</span><b class="n">${money(Math.abs(c.g.g))}</b></div>` : ''}`;
+  };
+  q('on').addEventListener('change', e => { st.on = e.target.checked; pinta(); if (st.on) w.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+  q('p').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { st.pct = Number(b.dataset.v); st.m = ''; pinta(); } });
+  q('m').addEventListener('input', e => { st.m = e.target.value.trim(); if (st.m === '') st.pct = 0; pinta('m'); });
+  q('o').addEventListener('input', e => { st.pct = r2(num(e.target.value)); pinta('o'); });
+  // Lo que cambia arriba (precio, costo, ISV, opciones) mueve la oferta; un poco después, para leer la tabla de opciones ya al día
+  const otra = debounce(e => { if (!e.target.closest('#pf-of')) pinta(); }, 400); h.el.addEventListener('input', otra); h.el.addEventListener('change', otra); h.el.addEventListener('click', otra);
+  pinta();
+  return {
+    revisar: async () => {
+      if (!st.on) return true;
+      const c = calc(), d = q('d').value, z = q('h').value, mal = t => { w.scrollIntoView({ block: 'start' }); throw new Error(t); };
+      if (!(c.n > 0)) mal('Elige cuánto rebajas o apaga «Poner en oferta»');
+      if (!c.fijo && st.pct > 90) mal('La rebaja máxima es de 90 %');
+      if (!c.bien) mal('El precio de oferta debe ser menor que el precio normal');
+      if (!d || !z) mal('Elige la fecha en que empieza y la fecha en que termina la oferta');
+      if (z < d) mal('La oferta no puede terminar antes de empezar'); if (z < h0) mal('La fecha en que termina la oferta ya pasó');
+      return !(c.g && c.g.g < 0) || confirmar(`Con esta oferta <b>pierdes ${money(-c.g.g)}</b> en cada venta. ¿Guardar igual?`, { si: 'Sí, guardar' });
+    },
+    guardar: async id => {
+      if (!st.on) { if (!ant) return ''; ofertaTomar(await api('oferta', { op: 'quitar', id })); return ' · oferta quitada'; }
+      const c = calc(), d = q('d').value, z = q('h').value, v = c.fijo ? { precio: c.n } : { pct: st.pct };
+      if (ant && ant.d === d && ant.h === z && (c.fijo ? num(ant.m) === c.n : !(num(ant.m) > 0) && num(ant.p) === st.pct)) return '';
+      ofertaTomar(await api('oferta', Object.assign({ op: 'guardar', id, desde: d, hasta: z }, v))); return d > h0 ? ' · oferta programada' : ' · ya está en oferta';
+    }
+  };
+}
 function formProducto(p, onSave, pre) {
   const nuevo = !p;
   p = p || Object.assign({ tipo: 'producto', unidad: 'unidad', tienda: true, activo: true, tasaIsv: '', icono: '', categoria: S.f.pcat || '' }, pre || {});
@@ -10247,6 +10301,7 @@ function formProducto(p, onSave, pre) {
     ${S.plus || modOn('variantes') ? `<div class="precio-box" id="pf-varbox"><h4>${ic('layers', 18)} Existencia y precio por opción</h4>
       <label class="sw-row" style="margin:0"><input type="checkbox" id="pf-var" ${varsDe(p) ? 'checked' : ''}><span class="sw"></span><div><b>Llevar cada opción por separado</b><small>Cada tono, talla o presentación con su propia existencia y, si quieres, su propio precio</small></div></label>
       <div id="pf-vg"></div></div>` : ''}
+    ${ofProdOn() ? '<div class="precio-box" id="pf-of"></div>' : ''}
     <div id="pf-paqw" ${p.tipo === 'producto' || nuevo ? '' : 'hidden'}><label class="sw-row" style="margin-bottom:6px"><input type="checkbox" id="pf-paq" ${num(p.paquete) > 1 ? 'checked' : ''}><span class="sw"></span><div><b>📦 Se compra por paquete</b><small>Vasos, platos, cubiertos, cajas… En la compra pones los paquetes y entra por unidad</small></div></label>
       <label class="fld" id="pf-paqn" ${num(p.paquete) > 1 ? '' : 'hidden'}><span>Normalmente trae (unidades)</span><input id="pf-paqv" inputmode="numeric" value="${num(p.paquete) > 1 ? p.paquete : ''}" placeholder="Ej. 50"><small class="hint">Si un día compras otro tamaño, lo cambias en la compra y el costo por unidad sale solo.</small></label></div>
     ${esComida() ? '<div id="pf-rest"></div>' : ''}
@@ -10341,6 +10396,7 @@ function formProducto(p, onSave, pre) {
   ACC.pfCalc = () => { const c = $('#pf-calc', h.el); c.hidden = !c.hidden; if (!c.hidden && !num(costo.value)) costo.focus(); };
   if (p.margen) $('#pf-calc', h.el).hidden = false;
   actMg();
+  const ofp = ofProdOn() ? ofProdForm(h, p, { precio, costo, tasa, propios: () => varOn() ? combosDe(opsForm()).map(k => num((vAct[k] || {}).p)).filter(x => x > 0) : [], normal: () => !varOn() || combosDe(opsForm()).some(k => !(num((vAct[k] || {}).p) > 0)) }) : null;
   const bs = [];
   if (!nuevo && puede('admin')) bs.push({ t: ic('trash', 18), cls: 'bad icon', fn: async () => {
     if (!(await confirmar(`¿Eliminar «${esc(p.nombre)}»? Si ya tiene ventas o compras, solo se desactiva.`, { si: 'Eliminar', peligro: 1 }))) return;
@@ -10390,6 +10446,7 @@ function formProducto(p, onSave, pre) {
     if ($('#pf-cad', h.el)) reg.caduca = $('#pf-cad', h.el).value;
     if ($('#pf-rinde', h.el)) reg.rinde = parseInt($('#pf-rinde', h.el).value, 10) || 0;
     if ($('#pf-gar', h.el)) reg.garantia = parseInt($('#pf-gar', h.el).value, 10) || 0;
+    if (ofp && !(await ofp.revisar())) return; // la oferta se revisa antes de guardar nada
     if (leerSus) { const sv = leerSus(); if (sv.plataforma || sv.incluye || p.plataforma || p.incluye) Object.assign(reg, sv); }
     { const fs = []; for (const x of st.fotos) fs.push(x.n ? (await api('subirFoto', { data: x.n, mini: await miniDe(x.n) })).foto : x.f); // solo se mandan las fotos que cambiaron
       if ((fs[0] || '') !== (p.foto || '')) reg.foto = fs[0] || '';
@@ -10400,7 +10457,8 @@ function formProducto(p, onSave, pre) {
     const g = await api('guardar', { entidad: 'Productos', registro: reg });
     const i = S.productos.findIndex(x => x.id === g.id);
     if (i >= 0) S.productos[i] = g; else S.productos.push(g);
-    guardarCache(); h.cerrar(); toast(nuevo ? 'Producto agregado' : 'Cambios guardados', 'ok');
+    let ofT = ''; if (ofp) { try { ofT = await ofp.guardar(g.id); } catch (e) { ofT = '!'; setTimeout(() => toast('El producto sí se guardó, pero la oferta no: ' + e.message, 'error', 6000), 400); } }
+    guardarCache(); h.cerrar(); if (ofT !== '!') toast((nuevo ? 'Producto agregado' : 'Cambios guardados') + ofT, 'ok');
     if (nuevo) setTimeout(pasoTrasProducto, 350);
     if (onSave) onSave(g); else if (S.vista === 'productos') listaProductos(); else if (S.vista === 'precios') R.precios(); else if (S.vista === 'inicio') R.inicio();
   } });
