@@ -1,0 +1,43 @@
+// 22-dic-2026: licencia mensual en la ficha del Panel. OUT=/ruta node ui/91-licencia-mensual.mjs
+import { nuevaPagina, ok, cerrar, esperar, api, db, OUT, fallas } from './base.mjs';
+await db.aplicar({ props: { PANEL_CLAVE: 'clave123' } });
+const reg = async (n, w) => (await api('registrar', { ciudad: 'San Pedro Sula', negocio: n, nombre: 'Karla Mejía', giro: 'variedades', whatsapp: w, pin: '1234' })).data.token;
+const tok = await reg('Boutique Karla', '98761299'), nid = db.T.Licencias[0].id; await reg('Tienda Luna', '98761298');
+const css = { content: '#toasts{display:none!important}' }, L = () => db.T.Licencias[0], M = () => JSON.parse(L().mensual || 'null');
+const p = await nuevaPagina({ tactil: true }); await p.goto('http://localhost:8765/?panel'); await p.waitForTimeout(1500);
+const inp = p.locator('input[type=password]').first(); await inp.fill('clave123'); await inp.press('Enter'); await p.waitForTimeout(2500); await p.addStyleTag(css);
+await p.evaluate(id => panelFicha(id), nid); await p.waitForTimeout(1800);
+const ver = () => p.evaluate(() => { const e = [...document.querySelectorAll('.sec-t h3')].find(x => x.textContent === 'Forma de pago'); const s = e.closest('.sheet-b') || e.closest('.sheet'); e.scrollIntoView({ block: 'start' }); s && s.scrollBy && s.scrollBy(0, -70); });
+const bt = t => p.locator('button', { hasText: t }).last();
+await ver(); ok('Empieza en pago único, con su precio acordado', (await p.locator('[data-x="mesQuitar"].on').count()) === 1 && /Precio acordado/.test(await p.locator('.fx-g').nth(1).innerText()));
+await p.screenshot({ path: OUT + '/91-0.png' });
+await p.locator('[data-x="mesPoner"]').click(); await p.waitForTimeout(600);
+await p.fill('#mq-m', '300'); await p.selectOption('#mq-p', '1'); await p.waitForTimeout(200);
+ok('Vista de cómo queda', /Mes siguiente/.test(await p.locator('#mq-v').innerText()) && /se pausa el/.test(await p.locator('#mq-v').innerText()));
+await p.screenshot({ path: OUT + '/91-1-form.png' });
+await bt('Activar licencia mensual').click(); await p.waitForTimeout(1800); await ver();
+ok('Queda activa y mensual', L().estado === 'Activa' && M().m === 300 && /300\.00 al mes/.test(await p.locator('.pc-card').first().innerText()) && !(await p.locator('h3', { hasText: 'Precio acordado' }).count()));
+await p.locator('[data-x="mesPago"]').click(); await p.waitForTimeout(600); await p.locator('#mp-k [data-k="2"]').click();
+ok('2 meses sugiere L 600', (await p.inputValue('#mp-m')) === '600.00'); const dice = await p.locator('#mp-v b').innerText();
+await p.screenshot({ path: OUT + '/91-2-pago.png' });
+await bt('Guardar pago').click(); await p.waitForTimeout(1800); await ver();
+const tx = await p.locator('.pc-card').first().innerText();
+ok('Pagado hasta la fecha que decía', M().n === 2 && tx.includes(dice) && /Al día/.test(tx), dice + ' / ' + tx);
+ok('Un solo cobro pendiente y no se repite en «Pagos programados»', db.T.CuotasLic.filter(c => c.estado === 'pendiente').length === 1 && !(await p.locator('[data-x="cuotaQuitar"]').count()));
+await p.screenshot({ path: OUT + '/91-3-ficha.png' });
+await p.locator('[data-x="mesCambiar"]').click(); await p.waitForTimeout(500); ok('Cambiar trae sus datos', (await p.inputValue('#mq-m')) === '300.00'); await p.fill('#mq-m', '350'); await bt('Guardar cambios').click(); await p.waitForTimeout(1500);
+ok('Cambia el monto sin mover la fecha', M().m === 350 && M().n === 2);
+await p.evaluate(() => cerrarHojas()); await p.waitForTimeout(1500);
+ok('Dashboard: entra fijo cada mes', /Entra fijo cada mes\s*L\s350\.00/i.test(await p.locator('body').innerText())); await p.screenshot({ path: OUT + '/91-4-dash.png' });
+await p.evaluate(async id => { const n = await api('panelNegocio', { id }); await api('panelCuotas', { id, accion: 'mover', cuotaId: n.mensual.q, fecha: addDias(hoy(), 10) }); P.d = await api('panelResumen', {}, true); ACC.panelCartera(); }, nid); await p.waitForTimeout(500); await p.locator('[data-t="prox"]').click(); await p.waitForTimeout(400);
+if (await p.locator('[data-pagar]').count()) { await p.locator('[data-pagar]').first().click(); await p.waitForTimeout(500); ok('Desde la cartera sale el mismo «Recibí un pago»', (await p.locator('#mp-k').count()) === 1); await bt('Guardar pago').click(); await p.waitForTimeout(1500); ok('y suma un mes', M().n === 3); } else ok('Cartera: próximo cobro listado', false);
+// App del cliente
+const g = await nuevaPagina({ token: tok, tactil: true }); await g.goto('http://localhost:8765/'); await esperar(g, 8000); await g.waitForTimeout(1200); await g.addStyleTag(css);
+await g.evaluate(() => { cerrarHojas(); ir('ajustes'); }); await g.waitForTimeout(1200);
+const c = await g.evaluate(() => document.querySelector('#main').textContent); ok('El cliente ve hasta cuándo pagó', /Licencia mensual activa ✓ · pagada hasta el/.test(c) && !/de por vida/.test(c));
+await g.evaluate(() => { const e = [...document.querySelectorAll('#main p')].find(x => /Licencia mensual/.test(x.textContent)); let q = e; while (q = q.parentElement) if (q.tagName === 'DETAILS') q.open = true; else if (q.classList.contains('cerrado')) q.classList.remove('cerrado'); e.scrollIntoView({ block: 'center' }); }); await g.waitForTimeout(400); await g.screenshot({ path: OUT + '/91-5-cliente.png' });
+// Pago único otra vez
+await p.evaluate(id => { cerrarHojas(); panelFicha(id); }, nid); await p.waitForTimeout(1800); await ver(); await p.locator('[data-x="mesQuitar"]').click(); await p.waitForTimeout(500); await bt('Pasar a pago único').click(); await p.waitForTimeout(1500);
+ok('Vuelve a pago único y sigue activa', !M() && L().estado === 'Activa' && !db.T.CuotasLic.some(c => c.estado === 'pendiente'));
+ok('Sin errores en pantalla', !fallas.filter(f => /pageerror|servidor|dialog/.test(f.t)).length, JSON.stringify(fallas.slice(0, 3)));
+await cerrar(); process.exit(0);
