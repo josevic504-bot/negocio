@@ -38,7 +38,7 @@ const DIAS_FOTO = 90;               // las fotos de productos agotados y sin mov
  */
 
 const SCHEMA_M = {
-  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta','sesiones','respCorreo','respUltimo','maxSuc','maxEquipos','maxFotos'],
+  Licencias:   ['id','negocio','giro','dueno','whatsapp','registro','vencePrueba','estado','usuarios','ultimaConexion','hojaId','plus','notas','ultimaVenta','ventas7','version','etiqueta','contab','llegoPor','giros','persona','cobro','origen','vid','nProductos','nClientes','respaldo','eliminadoEl','purgado','pasos','enlace','precio','equipos','encuesta','catrachas','beta','sesiones','respCorreo','respUltimo','maxSuc','maxEquipos','maxFotos','mensual'],
   Accesos:     ['whatsapp','negocioId','usuarioId','activo'],
   // Panel Molina (súper admin): soporte, seguimiento y pagos de licencias
   Soporte:     ['id','negocioId','negocio','dueno','whatsapp','motivo','modulo','estado','version','diaPrueba','ultimo','ultimoTexto','deCliente','sinLeerAdm','sinLeerCli','creado'],
@@ -1526,6 +1526,7 @@ function bootstrap_(u, d) {
   if (u.rol === 'admin' && !encargado_(u)) { try { const lz = limpiezaEstado_(r.licencia); if (lz) r.limpieza = lz; } catch (e) {} }
   if (d && d.inicio) r.inicio = inicio_(u, d);
   if (MULTI_NEGOCIO && NEG && u.rol === 'admin' && !encargado_(u)) { const cb = cobroDe_(NEG.lic); if (cb && (cb.vencidas.length || (cb.proxima && cb.proxima.f <= addDiasIso_(hoy_(), 5)))) r.cobroVM = cb; try { r.contratoVM = contratosResumen_(NEG.id); } catch (e) {} }
+  if (MULTI_NEGOCIO && NEG && u.rol === 'admin' && !encargado_(u)) { const me = mensualDe_(NEG.lic); if (me) r.licMes = { m: me.m, hasta: me.n ? me.hasta : '' }; } // licencia mensual: hasta cuándo tiene pagado
   if (r.cobroVM) r.cobroVM.datosPago = PropertiesService.getScriptProperties().getProperty('DATOS_PAGO_LIC') || '';
   if (MULTI_NEGOCIO && NEG && ['admin', 'cajero'].indexOf(u.rol) >= 0) { const an = anuncioPara_(); if (an) r.anuncio = an; }
   if (SOLO_VER) r.soporte = { negocio: NEG ? NEG.lic.negocio : '' };
@@ -3354,6 +3355,7 @@ function rutaPanel_(a, d) {
     case 'panelContacto':          return panelContacto_(d);
     case 'panelPago':              return panelPago_(d);
     case 'panelCuotas':            return panelCuotas_(d);
+    case 'panelMensual':           return panelMensual_(d);
     case 'panelNota':              return panelNota_(d);
     case 'panelPrecio':            return panelPrecio_(d);
     case 'panelContrato':          return panelContrato_(d);
@@ -3399,7 +3401,7 @@ function rutaPanel_(a, d) {
 }
 const PLANTILLAS_DEF = {
   dia3: 'Hola {dueno}, ¿qué tal te ha parecido Gestión de Negocio VM en {negocio}? Si algo no te cuadra, me decís y lo vemos 🙂',
-  vence: 'Hola {dueno}, mañana termina tu prueba gratis de Gestión de Negocio VM. Si querés seguir usándolo en {negocio}, activamos tu licencia hoy mismo: es pago único, sin mensualidades.',
+  vence: 'Hola {dueno}, mañana termina tu prueba gratis de Gestión de Negocio VM. Si querés seguir usándolo en {negocio}, activamos tu licencia hoy mismo.',
   inactivo: 'Hola {dueno}, vi que no has vuelto a entrar a Gestión de Negocio VM. ¿Te trabó algo? Te ayudo por acá.',
   vencida: 'Hola {dueno}, tu prueba de Gestión de Negocio VM ya terminó, pero tus datos de {negocio} siguen guardados. Cuando querás, activamos tu licencia y seguís donde lo dejaste.',
   activada: '¡Listo {dueno}! Tu licencia de Gestión de Negocio VM para {negocio} ya está activa. Gracias por confiar 🙌 Cualquier duda, me escribís.',
@@ -3690,6 +3692,7 @@ function panelFicha_(l, segs) {
   o.pasos = pasosDe_(l); // primeros pasos guardados la última vez que entró (1.9.83)
   o.beta = betaLista_(l.beta); // funciones en prueba encendidas solo para este negocio
   o.maxFotos = maxFotosDe_(l); // fotos por producto
+  o.mensual = mensualFicha_(l); // licencia mensual (null = pago único)
   o.maxSuc = maxSucDe_(l); // cuántas sucursales puede tener
   // Equipos a la vez: el límite y qué equipos están abiertos o se cerraron solos (códigos de equipo, como en «Dónde lo usa»)
   { const js = parseJ_(l.sesiones, {}) || {}; o.maxEquipos = maxEquiposDe_(l); o.eqAbiertos = js.e && typeof js.e === 'object' ? Object.keys(js.e) : []; o.eqCerrados = js.x && typeof js.x === 'object' ? Object.keys(js.x) : []; }
@@ -3753,6 +3756,11 @@ function panelResumen_() {
     const abonado = abonadoDe[x.id] || 0, pend = parseJ_((licPorId[x.id] || {}).cobro, []), cu = Array.isArray(pend) ? pend : [];
     if (!abonado && !cu.length) { if (activo) sinPago.push({ id: x.id, negocio: x.negocio, dueno: x.dueno, que: x.estado === 'activa' ? (x.plus ? 'Licencia y Plus' : 'Licencia') : 'Plus' }); return; }
     // Con precio acordado, lo que falta es el precio menos lo abonado; sin él, la suma de los pagos programados
+    // Licencia mensual: solo debe lo que ya venció (el mes que viene todavía no es deuda) y no cuenta el precio de pago único
+    if (x.mensual) {
+      const v = cu.filter(c => c.id !== x.mensual.q || c.f <= hoyP); if (!v.length) return;
+      porCobrar.push({ id: x.id, negocio: x.negocio, abonado: 0, falta: r2_(v.reduce((a, c) => a + (Number(c.m) || 0), 0)), precio: 0, cuotas: v.length, prox: v[0].f, monto: Number(v[0].m) || 0, atrasado: v[0].f < hoyP }); return;
+    }
     const precio = x.precio || 0, falta = precio > 0 ? r2_(Math.max(0, precio - abonado)) : r2_(cu.reduce((a, c) => a + (Number(c.m) || 0), 0));
     if (precio > 0 ? !(falta > 0) : !cu.length) return; // ya pagó todo
     porCobrar.push({ id: x.id, negocio: x.negocio, abonado: abonado, falta: falta, precio: precio, cuotas: cu.length, prox: cu.length ? cu[0].f : '', monto: cu.length ? Number(cu[0].m) || 0 : falta, atrasado: !!cu.length && cu[0].f < hoyP });
@@ -3769,10 +3777,10 @@ function panelResumen_() {
   const n = k => lics.filter(x => x.estado === k).length;
   const gastos = mRows_('GastosPanel').filter(g => !esSi_(g.anulado) && esGastoNeg_(g)), gastosMes = r2_(gastos.filter(g => fecha10_(g.fecha).slice(0, 7) === mes).reduce((a, g) => a + (Number(g.monto) || 0), 0));
   const ingresosMes = r2_(pagos.reduce((a, p) => a + (Number(p.monto) || 0), 0));
-  const rc = resumenCampanas_();
+  const rc = resumenCampanas_(), mens = lics.filter(x => x.estado === 'activa' && x.mensual);
   const orden = { dia3: 0, vence: 1, inactivo: 2, vencida: 3 };
   return { kpis: { activos: n('activa'), prueba: n('prueba'), vencidos: n('vencida'), bloqueados: n('bloqueada'), plus: lics.filter(x => x.plus).length, venceManana: lics.filter(x => x.estado === 'prueba' && x.diasRestantes <= 1).length,
-      ingresosMes: ingresosMes, pagosMes: pagos.length, gastosMes: gastosMes, gastosMesN: gastos.filter(g => fecha10_(g.fecha).slice(0, 7) === mes).length, resultadoMes: r2_(ingresosMes - gastosMes),
+      mensualN: mens.length, mensualMes: r2_(mens.reduce((a, x) => a + x.mensual.m, 0)), ingresosMes: ingresosMes, pagosMes: pagos.length, gastosMes: gastosMes, gastosMesN: gastos.filter(g => fecha10_(g.fecha).slice(0, 7) === mes).length, resultadoMes: r2_(ingresosMes - gastosMes),
       invertidoPub: rc.invertido, recuperadoPub: rc.recuperado, registrosSemana: lics.filter(x => diasDesde_(x.registro) <= 7).length,
       terminadas: terminadas.length, compraron: compraron.length, conversion: terminadas.length ? Math.round(compraron.length * 100 / terminadas.length) : 0, ingresosTotal: r2_(todosPagos.reduce((a, p) => a + (Number(p.monto) || 0), 0)), sinVender7: lics.filter(x => x.estado !== 'vencida' && x.estado !== 'bloqueada' && x.sinVender >= 7).length },
     porMes: Object.keys(porMes).sort().slice(-6).map(k => porMes[k]), sinPago: sinPago, porCobrar: porCobrar, etiquetas: ETIQUETAS_LIC, appVer: VERSION, colaboradores: colabs.length,
@@ -4353,7 +4361,7 @@ function panelAccion_(d) {
   let cuotasPagadas = 0; // pagos programados que el pago de la licencia o del Plus dejó saldados
   const pago = (concepto, idNeg, aCuotas) => { if (!(Number(d.monto) > 0)) return; const pid = mId_('G');
     mAppend_('PagosLic', { id: pid, negocioId: idNeg || l.id, fecha: f, monto: r2_(Number(d.monto)), concepto: txt_(d.concepto, 60) || concepto, metodo: txt_(d.metodo, 20) || 'Efectivo', nota: '' });
-    if (aCuotas && !idNeg) cuotasPagadas += aplicarPagoACuotas_(l.id, d.monto, pid); };
+    if (aCuotas && !idNeg) cuotasPagadas += aplicarPagoACuotas_(l.id, d.monto, pid, txt_(d.concepto, 60) || concepto); };
   switch (d.accion) {
     case 'activar':    upd.estado = 'Activa'; nota = 'Licencia activada'; pago('Licencia', '', true); break;
     case 'recuperar': { // cuenta que el cliente eliminó: vuelve al estado que tenía y sus usuarios entran de nuevo
@@ -4365,7 +4373,7 @@ function panelAccion_(d) {
       delete MEMO._m_Accesos;
       upd.estado = antes === 'Eliminada' ? 'Prueba' : antes; upd.eliminadoEl = ''; nota = /\|inactividad$/.test(String(l.eliminadoEl)) ? 'Cuenta recuperada (se había eliminado por inactividad)' : 'Cuenta recuperada (el cliente la había eliminado)'; break;
     }
-    case 'colaborador': upd.estado = 'Colaborador'; upd.cobro = ''; nota = 'Marcado como colaborador · todo activo sin cobro' + (d.nota ? ' · ' + txt_(d.nota, 120) : ''); break;
+    case 'colaborador': mensualQuitar_(l); upd.estado = 'Colaborador'; upd.cobro = ''; nota = 'Marcado como colaborador · todo activo sin cobro' + (d.nota ? ' · ' + txt_(d.nota, 120) : ''); break;
     case 'quitarColab': upd.estado = (msDeLocal_(String(l.vencePrueba).slice(0, 10) + 'T23:59') || 0) > Date.now() ? 'Prueba' : 'Vencida'; nota = 'Ya no es colaborador'; break;
     case 'plus':       upd.plus = 'Sí'; nota = 'Plus activado'; pago('Plus', '', true); break;
     case 'quitarPlus': upd.plus = ''; nota = 'Plus desactivado'; break;
@@ -4422,23 +4430,26 @@ function panelPago_(d) {
   if (!(monto > 0)) throw new Error('Escribe el monto');
   const pid = mId_('G');
   mAppend_('PagosLic', { id: pid, negocioId: l.id, fecha: ahora_().replace('T', ' '), monto: monto, concepto: txt_(d.concepto, 60) || 'Pago', metodo: txt_(d.metodo, 20) || 'Efectivo', nota: txt_(d.nota, 120) });
-  const n = aplicarPagoACuotas_(l.id, monto, pid);
+  const n = aplicarPagoACuotas_(l.id, monto, pid, txt_(d.concepto, 60) || 'Pago');
   if (n) mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Pago anotado: ' + money_(monto, { moneda: 'L' }) + cuotasNota_(n) });
   const res = panelNegocio_({ id: l.id }); res.cuotasPagadas = n; return res;
 }
 // Un pago anotado (al activar la licencia o el Plus, o con «Anotar pago») salda los pagos programados pendientes que alcanza
 // a cubrir completos, del más viejo al más nuevo. Así no se pide marcarlos «Recibido» otra vez ni se pausa la app del cliente.
 // Si lo que queda no cubre la siguiente cuota completa, esa cuota se queda pendiente.
-function aplicarPagoACuotas_(id, monto, pagoId) {
+// El cobro de la licencia mensual solo lo salda un pago de licencia o mensualidad (uno de Plus o de un giro no adelanta meses).
+function aplicarPagoACuotas_(id, monto, pagoId, concepto) {
   let resto = r2_(Number(monto) || 0), n = 0;
   if (!(resto > 0)) return 0;
-  const pend = cuotasDe_(id).filter(c => c.estado === 'pendiente');
+  const me = mensualDe_(licDe_(id)), pend = cuotasDe_(id).filter(c => c.estado === 'pendiente' && !(me && c.id === me.q));
   for (let i = 0; i < pend.length; i++) {
     const c = pend[i], m = r2_(Number(c.monto) || 0);
     if (!(m > 0) || resto + 0.004 < m) break;
     mSet_('CuotasLic', c, { estado: 'pagada', pagoId: pagoId, pagadaEl: ahora_().replace('T', ' '), compEstado: c.comprobante ? 'ok' : c.compEstado });
     resto = r2_(resto - m); n++;
   }
+  const cm = me && /licencia|mensual/i.test(String(concepto || '')) ? cuotasDe_(id).find(c => c.id === me.q && c.estado === 'pendiente') : null, mm = cm ? r2_(cm.monto) : 0;
+  if (mm > 0 && resto + 0.004 >= mm) { const meses = Math.min(24, Math.floor((resto + 0.004) / mm)); mensualAvanzar_(id, cm, meses, r2_(mm * meses), pagoId); n++; }
   if (n) cobroResumen_(id);
   return n;
 }
@@ -4466,6 +4477,74 @@ function cobroDe_(l) {
   return { vencidas: venc, total: r2_(venc.reduce((a, c) => a + c.m, 0)), desde: venc[0].f, atraso: Math.round((new Date(h + 'T12:00:00') - new Date(venc[0].f + 'T12:00:00')) / 86400000),
     pausaEl: pausaEl, pausado: h >= pausaEl, proxima: prox };
 }
+/* ===================== LICENCIA MENSUAL (Panel Molina) =====================
+ * En vez del pago único, el cliente paga cada mes. Siempre hay un solo cobro pendiente (en CuotasLic, así el recordatorio, el comprobante,
+ * la cartera y la pausa funcionan igual); al recibirlo se crea solo el del mes siguiente. Licencias.mensual guarda (JSON):
+ * m monto, g días de gracia, dia día de cobro, desde, hasta (hasta cuándo tiene pagado), q id del cobro pendiente, n meses ya pagados. */
+const CONC_MES = 'Licencia mensual';
+function mensualDe_(l) { const x = parseJ_(l && l.mensual, null); return x && Number(x.m) > 0 ? x : null; }
+function mensualFicha_(l) {
+  const x = mensualDe_(l); if (!x) return null;
+  const c = (parseJ_(l.cobro, []) || []).find(k => k.id === x.q), prox = c ? c.f : x.hasta;
+  return { m: Number(x.m), g: Number(x.g) || 0, dia: x.dia, desde: x.desde, hasta: x.hasta, n: Number(x.n) || 0, q: x.q, prox: prox, pausaEl: addDiasIso_(prox, (Number(x.g) || 0) + 1), r: c ? c.r : '' };
+}
+// Suma meses conservando el día de cobro: si cobra los 31, en febrero cae el 28 y en marzo vuelve al 31
+function mesesAncla_(iso, n, dia) {
+  const t = Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1 + n, y = Math.floor(t / 12), m = t % 12;
+  const ult = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), p2 = v => ('0' + v).slice(-2);
+  return y + '-' + p2(m + 1) + '-' + p2(Math.min(dia, ult));
+}
+function mensualCobro_(l, x, fecha) {
+  const id = mId_('Q');
+  mAppend_('CuotasLic', { id: id, negocioId: l.id, fecha: fecha, monto: x.m, concepto: CONC_MES, gracia: x.g, estado: 'pendiente', pagoId: '', pagadaEl: '', nota: '', creado: ahora_().replace('T', ' ') });
+  return id;
+}
+// Marca recibido el cobro pendiente por esos meses y programa el siguiente. Si estuvo en pausa y el mes que paga ya habría pasado
+// completo, no se le cobra lo que no usó: su mes empieza hoy.
+function mensualAvanzar_(id, c, meses, monto, pagoId) {
+  const l = licDe_(id), x = mensualDe_(l), h = hoy_();
+  const enPausa = h >= addDiasIso_(String(c.fecha).slice(0, 10), (Number(c.gracia) || 0) + 1);
+  if (enPausa && mesesAncla_(x.hasta, 1, x.dia) <= h) { x.hasta = h; x.dia = Number(h.slice(8, 10)); }
+  x.hasta = mesesAncla_(x.hasta, meses, x.dia); x.n = (Number(x.n) || 0) + meses;
+  mSet_('CuotasLic', c, { estado: 'pagada', monto: monto, concepto: CONC_MES + (meses > 1 ? ' · ' + meses + ' meses' : ''), pagoId: pagoId, pagadaEl: ahora_().replace('T', ' '), compEstado: c.comprobante ? 'ok' : c.compEstado });
+  x.q = mensualCobro_(l, x, x.hasta);
+  mSet_('Licencias', l, { mensual: JSON.stringify(x) });
+  cobroResumen_(id);
+  mAppend_('Seguimiento', { id: mId_('S'), negocioId: id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Licencia mensual: recibido ' + money_(monto, { moneda: 'L' }) + (meses > 1 ? ' por ' + meses + ' meses' : '') + ' · pagada hasta el ' + x.hasta });
+}
+// Vuelve a pago único: quita el cobro pendiente. No toca el estado de la licencia ni los pagos recibidos.
+function mensualQuitar_(l) {
+  const x = mensualDe_(l); if (!x) return false;
+  const c = mRows_('CuotasLic').find(k => k.id === x.q && k.negocioId === l.id && k.estado === 'pendiente');
+  if (c) mSet_('CuotasLic', c, { estado: 'anulada' });
+  mSet_('Licencias', l, { mensual: '' });
+  return true;
+}
+function panelMensual_(d) {
+  const l = licDe_(d.id), L = v => money_(v, { moneda: 'L' }), anota = t => mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: t });
+  if (esEliminada_(l)) throw new Error('Esa cuenta está eliminada');
+  if (d.accion === 'quitar') {
+    if (!mensualQuitar_(l)) throw new Error('Este cliente no tiene licencia mensual');
+    cobroResumen_(l.id); anota('Licencia mensual quitada: pasa a pago único');
+    return panelNegocio_({ id: l.id });
+  }
+  if (d.accion !== 'guardar') throw new Error('Acción no válida');
+  if (esColab_(l)) throw new Error('Los colaboradores no pagan. Quítalo primero como colaborador.');
+  const monto = r2_(Number(d.monto) || 0); if (!(monto > 0)) throw new Error('Escribe cuánto paga al mes');
+  const f = String(d.fecha || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || isNaN(new Date(f + 'T12:00:00'))) throw new Error('Elige la fecha de cobro');
+  const g = parseInt(d.gracia, 10), gracia = Math.max(0, Math.min(60, isNaN(g) ? GRACIA_DEF : g));
+  const x0 = mensualDe_(l), c0 = x0 ? cuotasDe_(l.id).find(c => c.id === x0.q && c.estado === 'pendiente') : null, igual = !!c0 && String(c0.fecha).slice(0, 10) === f;
+  if (!igual && f < hoy_()) throw new Error('La fecha de cobro no puede ser antes de hoy');
+  const x = Object.assign({ desde: f, n: 0 }, x0 || {}, { m: monto, g: gracia });
+  if (!igual) { x.hasta = f; x.dia = Number(f.slice(8, 10)); }
+  if (c0) mSet_('CuotasLic', c0, { monto: monto, gracia: gracia, fecha: f }); else x.q = mensualCobro_(l, x, f);
+  const upd = { mensual: JSON.stringify(x), plus: d.plus ? 'Sí' : '' }, activa = String(l.estado).toLowerCase() === 'activa';
+  if (!x0) upd.estado = 'Activa';
+  mSet_('Licencias', l, upd);
+  cobroResumen_(l.id);
+  anota((x0 ? 'Licencia mensual cambiada: ' : activa ? 'Pasa a licencia mensual: ' : 'Licencia activada · mensual: ') + L(monto) + ' al mes · ' + (x0 ? 'próximo' : 'primer') + ' cobro ' + f + (d.plus ? ' · con Plus' : ''));
+  return panelNegocio_({ id: l.id });
+}
 function panelCuotas_(d) {
   const l = licDe_(d.id), acc = d.accion;
   if (acc === 'programar') {
@@ -4479,17 +4558,21 @@ function panelCuotas_(d) {
   } else {
     const c = mRows_('CuotasLic').find(x => x.id === d.cuotaId && x.negocioId === l.id);
     if (!c || c.estado === 'anulada') throw new Error('Ese pago programado ya no existe');
+    const me = mensualDe_(l), esMes = !!me && me.q === c.id;
     if (acc === 'pagar') {
       if (c.estado === 'pagada') throw new Error('Ese pago ya está marcado como recibido');
       const monto = r2_(Number(d.monto) || Number(c.monto) || 0), pid = mId_('G');
-      mAppend_('PagosLic', { id: pid, negocioId: l.id, fecha: ahora_().replace('T', ' '), monto: monto, concepto: c.concepto, metodo: txt_(d.metodo, 20) || 'Transferencia', nota: txt_(d.nota, 120) });
-      mSet_('CuotasLic', c, { estado: 'pagada', pagoId: pid, pagadaEl: ahora_().replace('T', ' '), compEstado: c.comprobante ? 'ok' : c.compEstado });
+      const meses = !esMes ? 0 : Math.max(1, Math.min(24, parseInt(d.meses, 10) || Math.floor((monto + 0.004) / Number(c.monto)) || 1));
+      mAppend_('PagosLic', { id: pid, negocioId: l.id, fecha: ahora_().replace('T', ' '), monto: monto, concepto: c.concepto + (meses > 1 ? ' · ' + meses + ' meses' : ''), metodo: txt_(d.metodo, 20) || 'Transferencia', nota: txt_(d.nota, 120) });
+      if (esMes) mensualAvanzar_(l.id, c, meses, monto, pid);
+      else mSet_('CuotasLic', c, { estado: 'pagada', pagoId: pid, pagadaEl: ahora_().replace('T', ' '), compEstado: c.comprobante ? 'ok' : c.compEstado });
     } else if (acc === 'rechazar') {
       if (c.estado === 'pagada') throw new Error('Ese pago ya está marcado como recibido');
       mSet_('CuotasLic', c, { compEstado: 'no' });
       mAppend_('Seguimiento', { id: mId_('S'), negocioId: l.id, tipo: 'accion', fecha: ahora_().replace('T', ' '), nota: 'Comprobante rechazado: ' + c.concepto + (d.nota ? ' · ' + txt_(d.nota, 120) : '') });
     } else if (acc === 'quitar') {
       if (c.estado === 'pagada') throw new Error('Ese pago ya se recibió; para quitarlo, borra el pago anotado');
+      if (esMes) throw new Error('Es su licencia mensual: cámbiala en «Forma de pago» de su ficha');
       mSet_('CuotasLic', c, { estado: 'anulada' });
     } else if (acc === 'mover') {
       const f = String(d.fecha || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) throw new Error('Elige la nueva fecha');
@@ -4534,11 +4617,12 @@ function contratosResumen_(negocioId) {
 // Rellena los {campos} del texto con los datos del negocio
 function contratoTexto_(txt, l, d) {
   const cfg = d.datos || {}, monto = r2_(Number(d.monto) || 0), cu = cuotasDe_(l.id).filter(c => c.estado === 'pendiente');
+  const me = mensualDe_(l);
   const plan = ['Licencia del programa'].concat(esSi_(l.plus) ? ['Plus'] : [], esSi_(l.contab) ? ['Contabilidad'] : []).join(' + ');
-  const cuotas = cu.length ? 'Se paga en ' + cu.length + (cu.length === 1 ? ' pago' : ' pagos') + ': ' + cu.map(c => money_(Number(c.monto) || 0, { moneda: 'L' }) + ' el ' + fechaLetras_(String(c.fecha).slice(0, 10))).join(', ') + '.' : 'Se paga en un solo pago.';
+  const cuotas = me ? 'Se paga cada mes, el día ' + me.dia + (me.dia > 28 ? ' (o el último día del mes si no lo tiene)' : '') + '.' : cu.length ? 'Se paga en ' + cu.length + (cu.length === 1 ? ' pago' : ' pagos') + ': ' + cu.map(c => money_(Number(c.monto) || 0, { moneda: 'L' }) + ' el ' + fechaLetras_(String(c.fecha).slice(0, 10))).join(', ') + '.' : 'Se paga en un solo pago.';
   const campos = { negocio: l.negocio, dueno: l.dueno, whatsapp: waBonito_(l.whatsapp), rtn: cfg.rtn ? ', RTN ' + cfg.rtn : '', direccion: cfg.direccion ? ', con domicilio en ' + cfg.direccion : '',
-    monto: monto > 0 ? money_(monto, { moneda: 'L' }) + ' (lempiras)' : 'el acordado entre las partes', fecha: fechaLetras_(d.fecha || hoy_()), desde: fechaLetras_(d.desde || hoy_()), hasta: d.hasta ? fechaLetras_(d.hasta) : '',
-    vigencia: d.hasta ? 'vence el ' + fechaLetras_(d.hasta) : 'es de por vida (pago único, sin mensualidades)', plan: plan, cuotas: cuotas };
+    monto: monto > 0 ? money_(monto, { moneda: 'L' }) + ' (lempiras)' + (me ? ' al mes' : '') : 'el acordado entre las partes', fecha: fechaLetras_(d.fecha || hoy_()), desde: fechaLetras_(d.desde || hoy_()), hasta: d.hasta ? fechaLetras_(d.hasta) : '',
+    vigencia: d.hasta ? 'vence el ' + fechaLetras_(d.hasta) : me ? 'se renueva cada mes mientras el Cliente esté al día con su pago mensual' : 'es de por vida (pago único, sin mensualidades)', plan: plan, cuotas: cuotas };
   return String(txt || '').replace(/\{(\w+)\}/g, (m, k) => own_(campos, k) ? campos[k] : m);
 }
 // El documento completo: contrato, firma (si ya firmó) y al final el recibo de los pagos recibidos
@@ -7359,8 +7443,8 @@ function recordatorioPrueba_(l) {
   if (r.clientes) hay.push(pl(r.clientes, 'cliente', 'clientes'));
   const ya = hay.length ? 'Ya llevas ' + (hay.length > 1 ? hay.slice(0, -1).join(', ') + ' y ' + hay[hay.length - 1] : hay[0]) + '. ' : '';
   return lic.diasRestantes <= 1
-    ? { titulo: '⏰ Mañana termina tu prueba', cuerpo: ya + 'Activa tu licencia hoy y sigues con todo lo que registraste. Pago único, sin mensualidades.' }
-    : { titulo: '⏳ Tu prueba termina en 2 días', cuerpo: ya + 'Activa tu licencia y no pierdes nada de lo que registraste. Pago único, sin mensualidades.' };
+    ? { titulo: '⏰ Mañana termina tu prueba', cuerpo: ya + 'Activa tu licencia hoy y sigues con todo lo que registraste.' }
+    : { titulo: '⏳ Tu prueba termina en 2 días', cuerpo: ya + 'Activa tu licencia y no pierdes nada de lo que registraste.' };
 }
 function pasoMarca_(u, d) {
   req_(u, ['admin']);

@@ -109,7 +109,7 @@ html.en-play .compra{display:none!important}
 .pn-ico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;color:var(--ink)}
 .pn-n{background:var(--pri);color:#fff;border-radius:10px;font-size:12px;font-weight:700;padding:2px 8px}
 .pn-cobro{display:block;height:5px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}.pn-cobro>span{display:block;height:100%;border-radius:4px}
-.pc-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:6px}.pc-f{display:flex;justify-content:space-between;align-items:center;gap:8px}.pc-f>b{font-size:20px}.pc-f.sm{font-size:13px;color:var(--mut)}.pc-f.sm b{color:var(--ink)}.pc-av{display:flex;align-items:center;gap:5px;margin-top:8px;color:var(--warn);font-size:12px}
+.pc-f.mq{margin-top:7px}.pc-f.mq>b{font-size:14px;font-weight:600}.pc-f b small{font-size:13px;font-weight:500;color:var(--mut)}.mq-bt{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.mq-bt .btn{flex:1 0 auto;padding-left:10px;padding-right:10px}.pc-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:6px}.pc-f{display:flex;justify-content:space-between;align-items:center;gap:8px}.pc-f>b{font-size:20px}.pc-f.sm{font-size:13px;color:var(--mut)}.pc-f.sm b{color:var(--ink)}.pc-av{display:flex;align-items:center;gap:5px;margin-top:8px;color:var(--warn);font-size:12px}
 .pn-vacio{display:flex;align-items:center;gap:8px;padding:14px;color:var(--mut);font-size:13.5px;cursor:default}button.pn-vacio{cursor:pointer}
 .pn-bars{display:flex;align-items:flex-end;gap:8px;padding:12px 14px 10px}
 .pn-bars>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--mut)}.pn-bars em{font-style:normal;font-size:11px}
@@ -3317,7 +3317,7 @@ function aplicarDatos(d) {
   if (d.enlace !== undefined) S.enlace = d.enlace || '';
   if (d.negocioId !== undefined) { S.negocioId = d.negocioId; if (!DEMO.on) mvMiNegocio(d.negocioId); }
   if (d.multi !== undefined) { S.multi = !!d.multi; LS.set('multi', S.multi ? '1' : '0'); }
-  if (d.usuario) { S.user = d.usuario; S.cobroVM = d.cobroVM || null; S.contratoVM = d.contratoVM || null; S.anuncio = d.anuncio || null; S.limpieza = d.limpieza || null; }
+  if (d.usuario) { S.user = d.usuario; S.cobroVM = d.cobroVM || null; S.contratoVM = d.contratoVM || null; S.licMes = d.licMes || null; S.anuncio = d.anuncio || null; S.limpieza = d.limpieza || null; }
   if (d.version) S.version = d.version;
   if (d.beta) S.beta = d.beta; // funciones en prueba encendidas para este negocio (Panel › Funciones en prueba)
   if (d.beta) { S.gAparte = d.gAparte || null; if (S.gAparte && S.user && !SOPORTE && dueno() && !S.gAparte.sem.includes(S.config.giro)) setTimeout(gaPreparar, 300); } // productos por giro
@@ -3394,7 +3394,7 @@ function limpiarSesion() {
   S.hProv = null;
   S.tienda = undefined; S.elegirTienda = false;
   S.pedidosNuevos = 0; S.chatsNuevos = 0; S.chatsL = null; S.pedidosL = null; S.cajaD = null; S.proyL = null; S.hProy = null; S.f = {}; S.yaReviso = false; S.ventasL = null; S.gastosL = null; S.comprasL = null; S.hist = null; S.inicioT = 0;
-  S.inicio = null; S.cb = null; S.cuentasL = null; S.susL = null; S.ordenesL = null; S.mascotasL = null; S.vacL = null; S.ag_cita = null; S.ag_encargo = null; S.ag_citax = null; S.ag_encargox = null; S.repCSV = null; S.cobroVisto = false; S.cobroVM = null; S.contratoVM = null; S.contratoVisto = false; // nada del negocio o usuario anterior
+  S.inicio = null; S.cb = null; S.cuentasL = null; S.susL = null; S.ordenesL = null; S.mascotasL = null; S.vacL = null; S.ag_cita = null; S.ag_encargo = null; S.ag_citax = null; S.ag_encargox = null; S.repCSV = null; S.cobroVisto = false; S.cobroVM = null; S.contratoVM = null; S.licMes = null; S.contratoVisto = false; // nada del negocio o usuario anterior
   try { history.replaceState(null, '', '#inicio'); } catch (e) {}
 }
 function mostrarVencida(info) {
@@ -4165,7 +4165,7 @@ function tarjetaPrueba(d) {
   const dia = Number(L.dia) || 0;
   if (L.diasRestantes <= 2) {
     const k = 'encFin_' + hoy() + '_'; if (LS.get(k + S.negocioId, '')) return '';
-    return `<div class="aviso fin-pr" style="margin-bottom:12px">${ic('clock', 20)}<div><b>${L.diasRestantes <= 1 ? 'Mañana termina tu prueba' : 'Tu prueba termina en ' + L.diasRestantes + ' días'}</b><small>${esc(resumenPruebaTxt(d))}${siCompra('Activa tu licencia y sigues con todo lo que ya registraste. Es pago único, sin mensualidades.', 'Tu información queda guardada.')}</small></div><button class="btn sm pri compra" data-a="encPrueba" data-k="${k}" data-t="activar">Activar</button><button class="btn icon ghost sm" data-a="encCerrar" data-k="${k}" aria-label="Cerrar">${ic('x', 16)}</button></div>`;
+    return `<div class="aviso fin-pr" style="margin-bottom:12px">${ic('clock', 20)}<div><b>${L.diasRestantes <= 1 ? 'Mañana termina tu prueba' : 'Tu prueba termina en ' + L.diasRestantes + ' días'}</b><small>${esc(resumenPruebaTxt(d))}${siCompra('Activa tu licencia y sigues con todo lo que ya registraste.', 'Tu información queda guardada.')}</small></div><button class="btn sm pri compra" data-a="encPrueba" data-k="${k}" data-t="activar">Activar</button><button class="btn icon ghost sm" data-a="encCerrar" data-k="${k}" aria-label="Cerrar">${ic('x', 16)}</button></div>`;
   }
   const k = dia >= 3 ? 'enc3_' : '';
   if (!k || LS.get(k + S.negocioId, '')) return '';
@@ -4179,7 +4179,7 @@ function finPruebaModal(d) {
   const h = hoja({ titulo: 'Tu prueba termina mañana', html: `<div class="fp-m"><div class="fp-i">${ic('clock', 30)}</div>
     <p>Mañana termina tu prueba gratis de <b>Gestión de Negocio VM</b> en <b>${esc(S.config.nombre || 'tu negocio')}</b>.</p>
     ${r.ventas || r.productos || r.clientes ? `<div class="fp-cs">${cifra(r.ventas, 'ventas')}${cifra(r.productos, 'productos')}${cifra(r.clientes, 'clientes')}</div>` : ''}
-    <p>Activa tu licencia y sigues trabajando igual, con todo lo que ya registraste. <b>Pago único, sin mensualidades.</b></p></div>` });
+    <p>Activa tu licencia y sigues trabajando igual, con todo lo que ya registraste.</p></div>` });
   h.botones([{ t: 'Ahora no', cls: 'ghost', fn: () => h.cerrar() }, { t: `${ic('sparkle', 18)} Quiero activar`, cls: 'pri', fn: () => { h.cerrar(); soporteDetalle('prueba', '', 'Hola, mi prueba está por terminar y quiero activar la licencia de ' + (S.config.nombre || 'mi negocio') + '.'); } }]);
 }
 ACC.encCerrar = el => { LS.set(el.dataset.k + S.negocioId, '1'); if (S.vista === 'inicio') R.inicio(); };
@@ -4505,7 +4505,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 46; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 47; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -4872,6 +4872,7 @@ function pnDashboard(d) {
   const pm = d.porMes || [], mx = Math.max(1, ...pm.map(m => m.registros));
   return `<div class="pn-hero"><div><small>Ingresos de ${pnMes(d)}</small><b>${money(k.ingresosMes)}</b><i>${k.pagosMes} pago${k.pagosMes === 1 ? '' : 's'} · resultado ${res < 0 ? '−' : '+'}${money(Math.abs(res))}</i></div><button class="pn-hero-r" data-a="panelGastosLista"><small>Gastos</small><b>${money(k.gastosMes || 0)}</b><i>ver ›</i></button></div>
     ${panelAvisosHTML()}
+    ${k.mensualN ? `<button class="pn-k" data-a="panelCartera" style="width:100%;margin-top:12px"><small><span class="pn-dot" style="background:var(--ok)"></span>Entra fijo cada mes</small><b>${money(k.mensualMes)}</b><i>${k.mensualN} licencia${k.mensualN === 1 ? '' : 's'} mensual${k.mensualN === 1 ? '' : 'es'}</i></button>` : ''}
     ${pnCarteraHTML(d)}
     <div class="pn-h">Negocios</div>
     <div class="pn-g2">
@@ -6064,7 +6065,7 @@ function panelConfirmarPagado(titulo, negocio, e) {
   });
 }
 /* ---- Pagos programados (cuotas, mensualidades, Plus, giros extra) ---- */
-const CONCEPTOS_CUOTA = ['Cuota del programa', 'Mensualidad', 'Plan Plus', 'Giro extra', 'Tienda en línea'];
+const CONCEPTOS_CUOTA = ['Cuota del programa', 'Plan Plus', 'Giro extra', 'Tienda en línea'];
 function cuotaEstado(c) {
   const h = hoy();
   if (c.estado === 'pagada') return ['t-verde', 'b-ok', 'Pagada' + (c.pagadaEl ? ' el ' + fCorta(String(c.pagadaEl).slice(0, 10)) : '')];
@@ -6072,6 +6073,65 @@ function cuotaEstado(c) {
   if (c.fecha > h) return ['t-azul', 'b-info', 'Programada'];
   if (h >= pausa) return ['t-rojo', 'b-bad', 'En pausa desde el ' + fCorta(pausa)];
   return ['t-naranja', 'b-warn', (dias === 0 ? 'Vence hoy' : 'Atrasada ' + dias + (dias === 1 ? ' día' : ' días')) + ' · se pausa el ' + fCorta(pausa)];
+}
+/* ---- Forma de pago: pago único o licencia mensual (el siguiente cobro se programa solo al recibir el anterior) ---- */
+const mesAncla = (iso, n, dia) => { const t = Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1 + n, y = Math.floor(t / 12), m = t % 12, p2 = v => String(v).padStart(2, '0'); return y + '-' + p2(m + 1) + '-' + p2(Math.min(dia, new Date(y, m + 1, 0).getDate())); }; // igual que mesesAncla_ del servidor
+function panelSecForma(n) {
+  const m = n.mensual, h = hoy(), fila = (a, b) => `<div class="pc-f sm mq"><span>${a}</span><b>${b}</b></div>`;
+  const seg = `<div class="sec-t"><h3>Forma de pago</h3></div><div class="seg full" style="margin-bottom:10px"><button type="button" class="${m ? '' : 'on'}" data-x="mesQuitar">Pago único</button><button type="button" class="${m ? 'on' : ''}" data-x="mesPoner">Mensual</button></div>`;
+  if (!m) return seg;
+  const d = Math.round((parseLocal(h) - parseLocal(m.prox)) / 86400000);
+  const e = m.r === 'revisar' ? ['b-info', 'Comprobante por revisar'] : h >= m.pausaEl ? ['b-bad', 'En pausa'] : d > 0 ? ['b-warn', 'Atrasado ' + d + (d === 1 ? ' día' : ' días')] : d === 0 ? ['b-warn', 'Cobro hoy'] : m.n ? ['b-ok', 'Al día'] : ['b-info', 'Sin cobrar aún'];
+  return seg + `<div class="pc-card"><div class="pc-f"><b class="n">${money(m.m)} <small>al mes</small></b><span class="badge ${e[0]}">${e[1]}</span></div>
+    ${m.n ? fila('Pagado hasta', esc(fFechaC(m.hasta))) : ''}${fila(m.n ? 'Próximo cobro' : 'Primer cobro', esc(fFechaC(m.prox)))}${fila(h >= m.pausaEl ? 'En pausa desde' : 'Si no paga, se pausa', esc(fFechaC(m.pausaEl)))}${fila('Tienda en línea (Plus)', n.plus ? 'Incluida' : 'No incluida')}
+    <div class="mq-bt"><button class="btn sm pri" data-x="mesPago">${ic('check', 15)} Recibí un pago</button><button class="btn sm" data-x="cuotaMover" data-id="${esc(m.q)}">Prórroga</button><button class="btn sm" data-x="mesCambiar">Cambiar</button></div></div>
+    <p class="h" style="margin:4px 2px 0">Al marcar un pago como recibido, el siguiente mes se programa solo.</p>`;
+}
+function panelMensualForm(n) {
+  return new Promise(ok => {
+    const m = n.mensual, otras = (n.cuotas || []).filter(c => c.estado === 'pendiente' && !(m && c.id === m.q));
+    const h = hoja({ titulo: 'Licencia mensual', html: `<p class="sm mut" style="margin-top:0">${esc(n.negocio)} · ${esc(n.dueno)}</p>
+      ${otras.length ? `<div class="aviso warn sm" style="margin-bottom:10px">${ic('alert', 18)}<div>Tiene ${otras.length} pago${otras.length === 1 ? '' : 's'} programado${otras.length === 1 ? '' : 's'} pendiente${otras.length === 1 ? '' : 's'}. Se le sigue${otras.length === 1 ? '' : 'n'} cobrando aparte; si ya no va${otras.length === 1 ? '' : 'n'}, quítalo${otras.length === 1 ? '' : 's'} en su ficha.</div></div>` : ''}
+      <div class="f2"><label class="fld"><span>Cuánto paga al mes</span><input id="mq-m" inputmode="decimal" placeholder="0.00" value="${m ? fmtN(m.m) : ''}"></label><label class="fld"><span>${m && m.n ? 'Próximo cobro' : 'Primer cobro'}</span><input id="mq-f" type="date" value="${m ? m.prox : hoy()}"></label></div>
+      <div class="f2"><label class="fld"><span>Días de gracia</span><input id="mq-g" inputmode="numeric" value="${m ? m.g : 5}"></label><label class="fld"><span>Tienda en línea (Plus)</span><select id="mq-p"><option value="1" ${n.plus ? 'selected' : ''}>Incluida</option><option value="" ${n.plus ? '' : 'selected'}>No incluida</option></select></label></div>
+      <div class="cq-prev" id="mq-v"></div>` });
+    const leer = () => ({ monto: num($('#mq-m', h.el).value), fecha: $('#mq-f', h.el).value, gracia: Math.max(0, parseInt($('#mq-g', h.el).value, 10) || 0), plus: !!$('#mq-p', h.el).value });
+    const prev = () => { const x = leer(), v = $('#mq-v', h.el); if (!(x.monto > 0) || !x.fecha) { v.innerHTML = ''; return; }
+      const igual = m && x.fecha === m.prox, dia = igual ? m.dia : Number(x.fecha.slice(8, 10)), sig = mesAncla(igual ? m.hasta : x.fecha, 1, dia), f = (a, b) => `<div class="cq-f"><span>${a}</span><span>${b}</span><b class="n">${money(x.monto)}</b></div>`;
+      v.innerHTML = `<span class="op-l">Así queda</span>${f(m && m.n ? 'Próximo cobro' : 'Primer mes', esc(fFechaC(x.fecha)))}${f('Mes siguiente', esc(fFechaC(sig)))}${f('Después', 'cada día ' + dia)}<p class="xs mut" style="margin:8px 0 0">Sigue cada mes hasta que lo cambies. Si no marcas ${m && m.n ? 'el próximo' : 'el primer'} pago, la app se pausa el ${esc(fFechaC(addDias(x.fecha, x.gracia + 1)))}.${dia > 28 ? ' En los meses más cortos se cobra el último día.' : ''}</p>`; };
+    ['#mq-m', '#mq-f', '#mq-g'].forEach(q => $(q, h.el).addEventListener('input', prev));
+    h.onClose = () => ok(false);
+    h.botones([{ t: 'Cancelar', fn: () => h.cerrar() }, { t: m ? '✓ Guardar cambios' : '✓ Activar licencia mensual', cls: 'pri', fn: async () => {
+      const x = leer(); if (!(x.monto > 0)) throw new Error('Escribe cuánto paga al mes'); if (!x.fecha) throw new Error('Elige la fecha de cobro');
+      await api('panelMensual', Object.assign({ id: n.id, accion: 'guardar' }, x));
+      h.onClose = null; h.cerrar(); toast(m ? 'Licencia mensual actualizada' : 'Licencia mensual activada', 'ok'); ok(true);
+    } }]);
+    prev();
+  });
+}
+function panelMensualPago(n, cuotaId) {
+  return new Promise(ok => {
+    const m = n.mensual; let k = 1, tocado = false;
+    const h = hoja({ titulo: 'Recibí un pago', html: `<p class="sm mut" style="margin-top:0">${esc(n.negocio)} · ${money(m.m)} al mes</p>
+      <div class="fld"><span>¿Cuántos meses te pagó?</span><div class="chips wrap" id="mp-k">${[1, 2, 3, 6, 12].map(x => `<button type="button" class="chip ${x === 1 ? 'on' : ''}" data-k="${x}">${x} mes${x === 1 ? '' : 'es'}</button>`).join('')}</div></div>
+      <div class="f2"><label class="fld"><span>Monto recibido</span><input id="mp-m" inputmode="decimal" value="${fmtN(m.m)}"></label><label class="fld"><span>Forma de pago</span><select id="mp-f"><option>Transferencia</option><option>Efectivo</option><option>Tigo Money</option><option>Otro</option></select></label></div>
+      <div class="aviso ok sm">${ic('check', 18)}<div id="mp-v"></div></div>` });
+    const prev = () => { const hy = hoy(), nuevo = hy >= m.pausaEl && mesAncla(m.hasta, 1, m.dia) <= hy, hasta = nuevo ? mesAncla(hy, k, Number(hy.slice(8, 10))) : mesAncla(m.hasta, k, m.dia);
+      $('#mp-v', h.el).innerHTML = `Queda pagado hasta el <b>${esc(fFechaC(hasta))}</b>. Ese día se le cobra el siguiente mes.${nuevo ? ' Estuvo en pausa, así que su mes empieza hoy.' : ''}`; };
+    $('#mp-m', h.el).addEventListener('input', () => { tocado = true; });
+    $('#mp-k', h.el).addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; k = Number(b.dataset.k); $$('#mp-k .chip', h.el).forEach(z => z.classList.toggle('on', z === b)); if (!tocado) $('#mp-m', h.el).value = fmtN(r2(m.m * k)); prev(); });
+    h.onClose = () => ok(false);
+    h.botones([{ t: 'Cancelar', fn: () => h.cerrar() }, { t: '✓ Guardar pago', cls: 'pri', fn: async () => {
+      const monto = num($('#mp-m', h.el).value); if (!(monto > 0)) throw new Error('Escribe el monto recibido');
+      await api('panelCuotas', { id: n.id, accion: 'pagar', cuotaId, meses: k, monto, metodo: $('#mp-f', h.el).value });
+      h.onClose = null; h.cerrar(); toast('Pago recibido · el siguiente cobro quedó programado', 'ok', 4000); ok(true);
+    } }]);
+    prev();
+  });
+}
+async function panelMensualQuitar(n) {
+  if (!(await confirmar(`¿Pasar a <b>${esc(n.negocio)}</b> a pago único? Se quita su cobro mensual, ya no se le recuerda ni se pausa por eso, y su licencia queda como está. Los pagos recibidos se conservan.`, { si: 'Pasar a pago único' }))) return false;
+  await api('panelMensual', { id: n.id, accion: 'quitar' }); toast('Quedó en pago único', 'ok'); return true;
 }
 // Precio acordado con el cliente: lo que va a pagar en total (a veces se le baja al costo del programa) y cuánto le falta
 function panelSecPrecio(n) {
@@ -6103,12 +6163,12 @@ function panelPrecioForm(n) {
   });
 }
 function panelSecCuotas(n) {
-  const l = n.cuotas || [], pend = l.filter(c => c.estado === 'pendiente'), tot = pend.reduce((a, c) => a + c.monto, 0);
+  const l = (n.cuotas || []).filter(c => !(n.mensual && c.id === n.mensual.q) && !(c.estado === 'pagada' && /^Licencia mensual/.test(c.concepto))), pend = l.filter(c => c.estado === 'pendiente'), tot = pend.reduce((a, c) => a + c.monto, 0);
   return `<div class="sec-t"><h3>Pagos programados</h3><a data-x="cuotaNueva">+ Programar</a></div>
     ${l.length ? `<p class="h" style="margin:-4px 2px 8px">${pend.length ? `${pend.length} pendiente${pend.length === 1 ? '' : 's'} · ${money(tot)}` : 'Todo pagado'}</p>
     <div class="list">${l.map(c => { const e = cuotaEstado(c); return `<div class="li cu ${c.estado}"><div class="av ${e[0]}">${ic(c.estado === 'pagada' ? 'check' : e[1] === 'b-bad' ? 'lock' : 'cal', 18)}</div><div class="tx"><b>${esc(c.concepto)}</b><small>${esc(fFechaC(c.fecha))}</small><span class="badge ${e[1]} cu-e">${esc(e[2])}</span></div><div class="am n">${money(c.monto)}</div>
       ${c.estado === 'pendiente' ? `<div class="cu-bt"><button class="btn sm pri" data-x="cuotaPagar" data-id="${c.id}">${ic('check', 15)} Recibido</button><button class="btn sm" data-x="cuotaMover" data-id="${c.id}">Prórroga</button><button class="btn sm ghost" data-x="cuotaQuitar" data-id="${c.id}">Quitar</button></div>` : ''}</div>`; }).join('')}</div>`
-    : `<p class="h" style="margin:-4px 2px 0">Programa aquí sus cuotas o mensualidades. Desde la fecha de pago, su app le recuerda pagar cada vez que la abre; si pasan los días de gracia sin que lo marques como recibido, el programa se pausa hasta que lo marques.</p>`}`;
+    : `<p class="h" style="margin:-4px 2px 0">Programa aquí sus cuotas u otros pagos. Desde la fecha de pago, su app le recuerda pagar cada vez que la abre; si pasan los días de gracia sin que lo marques como recibido, el programa se pausa hasta que lo marques.</p>`}`;
 }
 // Contratos de licencia del cliente (se firman desde su app)
 const CONTR_E = { pendiente: ['t-naranja', 'b-warn', 'Pendiente de firma'], firmado: ['t-verde', 'b-ok', 'Firmado'], anulado: ['t-gris', 'b-mut', 'Anulado'] };
@@ -6121,11 +6181,11 @@ function panelSecContratos(n) {
 }
 function panelNuevoContrato(n) {
   return new Promise(ok => {
-    const sug = Number(n.precio) || (n.cuotas || []).filter(c => c.estado === 'pendiente').reduce((a, c) => a + c.monto, 0) + (n.pagos || []).reduce((a, p) => a + (Number(p.monto) || 0), 0); // el precio acordado, o lo pagado más lo programado
+    const sug = n.mensual ? n.mensual.m : Number(n.precio) || (n.cuotas || []).filter(c => c.estado === 'pendiente').reduce((a, c) => a + c.monto, 0) + (n.pagos || []).reduce((a, p) => a + (Number(p.monto) || 0), 0); // el precio acordado, o lo pagado más lo programado
     const h = hoja({ titulo: 'Nuevo contrato', ancho: 1, html: `<p class="sm mut" style="margin-top:0">${esc(n.negocio)} · ${esc(n.dueno)} · ${esc(fmtWA(n.whatsapp))}${n.datos && n.datos.rtn ? ' · RTN ' + esc(n.datos.rtn) : ''}</p>
       <label class="fld"><span>Título</span><input id="ct-t" maxlength="120" value="Contrato de licencia de uso · Gestión de Negocio VM"></label>
-      <div class="f2"><label class="fld"><span>Valor de la licencia</span><input id="ct-m" inputmode="decimal" value="${sug ? fmtN(sug) : ''}" placeholder="0.00"></label><label class="fld"><span>Rige desde</span><input id="ct-d" type="date" value="${hoy()}"></label></div>
-      <label class="fld"><span>Vence (vacío = de por vida)</span><input id="ct-h" type="date"></label>
+      <div class="f2"><label class="fld"><span>${n.mensual ? 'Valor al mes' : 'Valor de la licencia'}</span><input id="ct-m" inputmode="decimal" value="${sug ? fmtN(sug) : ''}" placeholder="0.00"></label><label class="fld"><span>Rige desde</span><input id="ct-d" type="date" value="${hoy()}"></label></div>
+      <label class="fld"><span>Vence (vacío = ${n.mensual ? 'se renueva cada mes' : 'de por vida'})</span><input id="ct-h" type="date"></label>
       <label class="fld"><span>Texto del contrato</span><textarea id="ct-x" rows="14" style="font-size:13px;line-height:1.45">${esc(P.pl.contrato || '')}</textarea></label>
       <small class="hint" style="display:block;margin:-6px 0 8px">Los campos entre llaves se rellenan solos con los datos del cliente: {negocio}, {dueno}, {whatsapp}, {rtn}, {direccion}, {monto}, {cuotas} (sus pagos programados), {plan}, {desde}, {hasta}, {vigencia} y {fecha}. Para cambiar el texto base de todos los contratos, usa «Mensajes» en el Panel.</small>` });
     const leer = () => ({ titulo: $('#ct-t', h.el).value, monto: num($('#ct-m', h.el).value), desde: $('#ct-d', h.el).value, hasta: $('#ct-h', h.el).value, texto: $('#ct-x', h.el).value, datos: n.datos || {} });
@@ -6942,6 +7002,8 @@ ACC.panelCartera = () => {
     const b = e.target.closest('[data-pagar]'); if (!b) return;
     const c = (P.d.cartera || []).find(z => z.id === b.dataset.pagar); if (!c) return;
     try {
+      const nm = ((P.d && P.d.negocios) || []).find(z => z.id === c.negocioId);
+      if (nm && nm.mensual && nm.mensual.q === c.id) { if (await panelMensualPago(nm, c.id)) { P.d = await api('panelResumen', {}, true); pinta(); } return; }
       const r = await panelFormPago('Pago recibido', c.concepto, c.monto); if (!r) return;
       await api('panelCuotas', { id: c.negocioId, accion: 'pagar', cuotaId: c.id, monto: r.monto || c.monto, metodo: r.metodo });
       toast('Pago marcado como recibido', 'ok');
@@ -7130,7 +7192,7 @@ async function panelFicha(id) {
       </div></div>
       <div class="fx-g${ab[2] ? '' : ' cerrado'}"><button type="button" class="fx-gh" data-gf="2"><span class="fx-n">2</span><b>Licencia y pagos</b><small>${n.pagos.length ? n.pagos.length + ' pago' + (n.pagos.length === 1 ? '' : 's') + ' recibido' + (n.pagos.length === 1 ? '' : 's') : 'Sin pagos todavía'}</small>${ic('right', 16)}</button><div class="fx-gb">
       <div class="acciones">${n.colab ? `<button class="btn bad" data-x="quitarColab">${ic('x', 16)} Quitar colaborador</button>` : `${n.estado === 'bloqueada' ? `<button class="btn pri" data-x="reanudar">▶ Reanudar acceso</button>` : n.estado === 'activa' ? '' : `<button class="btn pri" data-x="activar">✓ Activar licencia</button>`}${n.plus ? `<button class="btn ghost" data-x="quitarPlus">Quitar Plus</button>` : `<button class="btn acc" data-x="plus">Activar Plus</button>`}${n.contab ? `<button class="btn ghost" data-x="quitarContab">Quitar Contabilidad</button>` : `<button class="btn" data-x="contab">${ic('chart', 16)} Activar Contabilidad</button>`}${n.estado === 'activa' ? '' : `<button class="btn" data-x="extender">+7 días de prueba</button>`}${n.estado === 'bloqueada' ? '' : `<button class="btn ghost" data-x="pausar">⏸ Pausar</button>`}<button class="btn ghost" data-x="colaborador" style="color:#6a3df0">${ic('star', 16)} Marcar colaborador</button>`}</div>
-      ${panelSecPrecio(n)}${panelSecCuotas(n)}${panelSecContratos(n)}
+      ${n.colab ? '' : panelSecForma(n)}${n.mensual ? '' : panelSecPrecio(n)}${panelSecCuotas(n)}${panelSecContratos(n)}
       <div class="sec-t"><h3>Pagos recibidos</h3><a data-x="pago">+ Anotar pago</a></div>
       <div class="list">${n.pagos.map(p => `<div class="li"><div class="av t-verde">${ic('coin', 20)}</div><div class="tx"><b>${esc(p.concepto)}</b><small>${esc(fFechaC(String(p.fecha).slice(0, 10)))} · ${esc(p.metodo)}${p.nota ? ' · ' + esc(p.nota) : ''}</small>${n.llego && n.llego.id ? `<small style="color:var(--pri)">${ic('sparkle', 12)} Llegó por ${esc(n.llego.nombre)}</small>` : ''}</div><div class="am n">${money(p.monto)}</div></div>`).join('') || '<div class="empty">Sin pagos todavía</div>'}</div>
       </div></div>
@@ -7176,9 +7238,13 @@ async function panelFicha(id) {
         if (x === 'resp') { const r = (h.resp || []).find(k => k.id === b.dataset.r); if (r) panelRespAbrir(id, n, r, h); return; }
         if (x === 'mensaje') return panelMensajeA(id, n);
         if (x === 'verApp') { const r = await api('panelVerApp', { id }); window.open(new URL('./?soporte=' + r.token, document.baseURI).href, '_blank'); toast('Se abrió su app en modo soporte (solo ver, 2 horas)', 'ok', 4000); return; }
-        if (x === 'pago') { const e = panelPagado(n, 'activar'), r = await panelFormPago('Anotar pago', 'Licencia', e.ab > 0 && e.falta > 0 ? fmtN(e.falta) : '', e.ab > 0 ? (e.falta > 0 ? panelAvisoAbonado(e).replace(' Si no te ha pagado el resto, deja el monto vacío.', '') : `<div class="aviso ok sm" style="margin:0 0 10px">${ic('check', 18)}<div>Ya tiene pagado completo ${money(e.ab)} de ${money(e.meta)}. Anota solo si te pagó algo más.</div></div>`) : ''); if (!r) return; if (!(r.monto > 0)) throw new Error('Escribe el monto'); const f = await api('panelPago', Object.assign({ id }, r)); toast(f && f.cuotasPagadas ? 'Pago anotado · ' + panelCuotasTxt(f.cuotasPagadas) : 'Pago anotado', 'ok', f && f.cuotasPagadas ? 5000 : undefined); }
+        if (x === 'pago' && n.mensual) { const r = await panelFormPago('Anotar pago', 'Otro pago', '', `<div class="aviso info sm" style="margin:0 0 10px">${ic('info', 18)}<div>Para su mensualidad usa <b>Recibí un pago</b>. Aquí anota otros pagos (un giro extra, por ejemplo).</div></div>`); if (!r) return; if (!(r.monto > 0)) throw new Error('Escribe el monto'); await api('panelPago', Object.assign({ id }, r)); toast('Pago anotado', 'ok'); }
+        else if (x === 'pago') { const e = panelPagado(n, 'activar'), r = await panelFormPago('Anotar pago', 'Licencia', e.ab > 0 && e.falta > 0 ? fmtN(e.falta) : '', e.ab > 0 ? (e.falta > 0 ? panelAvisoAbonado(e).replace(' Si no te ha pagado el resto, deja el monto vacío.', '') : `<div class="aviso ok sm" style="margin:0 0 10px">${ic('check', 18)}<div>Ya tiene pagado completo ${money(e.ab)} de ${money(e.meta)}. Anota solo si te pagó algo más.</div></div>`) : ''); if (!r) return; if (!(r.monto > 0)) throw new Error('Escribe el monto'); const f = await api('panelPago', Object.assign({ id }, r)); toast(f && f.cuotasPagadas ? 'Pago anotado · ' + panelCuotasTxt(f.cuotasPagadas) : 'Pago anotado', 'ok', f && f.cuotasPagadas ? 5000 : undefined); }
         else if (x === 'nota') { await api('panelNota', { id, notas: $('#pn-notas', h.el).value }); toast('Notas guardadas', 'ok'); }
         else if (x === 'precio') { if (!(await panelPrecioForm(n))) return; }
+        else if (x === 'mesPoner' || x === 'mesCambiar') { if (x === 'mesPoner' && n.mensual) return; if (!(await panelMensualForm(n))) return; }
+        else if (x === 'mesPago') { if (!(await panelMensualPago(n, n.mensual.q))) return; }
+        else if (x === 'mesQuitar') { if (!n.mensual || !(await panelMensualQuitar(n))) return; }
         else if (x === 'cuotaNueva') { if (!(await panelProgramarPagos(n))) return; }
         else if (x === 'cuotaPagar' || x === 'cuotaMover' || x === 'cuotaQuitar') { if (!(await panelCuotaAccion(n, x, b.dataset.id))) return; }
         else if (x === 'bienv') { panelBienvenida(n); return; }
@@ -12213,7 +12279,7 @@ R.ajustes = () => {
     <div class="row" style="gap:8px;flex-wrap:wrap">${esAndroid() ? `<button class="btn pri" data-a="apkVer">${ic('save', 18)} Descargar APK</button>` : ''}<button class="btn" data-a="apkCopiar">${ic('copy', 18)} Copiar enlace</button></div>
     <small class="hint">${esAndroid() ? 'Si no se descarga, copia el enlace y ábrelo en Chrome.' : 'Copia el enlace y ábrelo en Chrome desde la tablet o el teléfono Android.'}</small>`);
   h += sec('cuenta', 'user', 'Mi cuenta', `<div class="me-row"><div class="av t-pri">${esc(iniciales(S.user.nombre))}</div><div class="tx"><b>${esc(S.user.nombre)}</b><small>${rolTxt()} · ${esc(S.multi ? fmtWA(S.user.usuario) : S.user.usuario)}</small></div></div>
-    ${adm && L.estado ? `<p class="sm">${L.estado === 'prueba' ? `Prueba gratis: ${L.diasRestantes === 1 ? 'queda 1 día' : 'quedan ' + L.diasRestantes + ' días'} (vence ${esc(fFechaC(L.vence))}).` : 'Licencia activa de por vida ✓'}</p>` : ''}
+    ${adm && L.estado ? `<p class="sm">${L.estado === 'prueba' ? `Prueba gratis: ${L.diasRestantes === 1 ? 'queda 1 día' : 'quedan ' + L.diasRestantes + ' días'} (vence ${esc(fFechaC(L.vence))}).` : S.licMes ? 'Licencia mensual activa ✓' + (S.licMes.hasta && !enPlay() ? ' · pagada hasta el ' + esc(fFechaC(S.licMes.hasta)) : '') : 'Licencia activa de por vida ✓'}</p>` : ''}
     ${adm && S.contratoVM ? `<p class="sm" style="margin:6px 0 4px"><b>Mi contrato</b> <span class="mut">· con Molina Soluciones Digitales</span></p><div class="list" style="margin:2px 0 10px">${[S.contratoVM.pendiente].concat(S.contratoVM.firmados || []).filter(Boolean).map(k => `<div class="li" data-a="verContrato" data-id="${esc(k.id)}"><div class="av ${k.estado === 'firmado' ? 't-verde' : 't-naranja'}">${ic('doc', 18)}</div><div class="tx"><b>${esc(k.titulo)}</b><small>${k.estado === 'firmado' ? 'Firmado el ' + esc(fFechaC(String(k.firmadoEl).slice(0, 10))) : 'Pendiente de firma · ' + esc(fFechaC(k.fecha))}</small></div><span class="badge ${k.estado === 'firmado' ? 'b-ok' : 'b-warn'}">${k.estado === 'firmado' ? 'Firmado' : 'Firmar'}</span></div>`).join('')}</div>` : ''}
     <div class="row"><button class="btn" data-a="cambiarClave">${ic('key', 18)} Cambiar ${S.multi ? 'PIN' : 'contraseña'}</button><button class="btn bad" data-a="logout">${ic('logout', 18)} Cerrar sesión</button></div>${adm ? limpiezaAjustesHTML() + respaldoHTML() + zonaPeligroHTML() : ''}`);
   h += `<p class="credit" style="opacity:.8">Gestión de Negocio VM · versión ${APP_VER}<br>Software creado por José Vicdonio Molina · WhatsApp <a href="https://wa.me/${CONTACTO_WA}" target="_blank" rel="noopener">+504 3313-0265</a></p>`;
