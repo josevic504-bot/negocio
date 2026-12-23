@@ -2066,7 +2066,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.153';
+const APP_VER = '1.9.154';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -9118,9 +9118,12 @@ function editarVenta(v) {
 function elegirParaVenta(cb, titulo, filtro) {
   const l = S.productos.filter(p => p.activo && enTiendaP(p) && (!filtro || filtro(p))).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const h = hoja({ titulo: titulo || 'Agregar producto', html: `<div class="srch" style="margin-bottom:10px">${ic('search', 18)}<input id="ea-q" placeholder="Buscar producto o código…"></div><div class="list" id="ea-l"></div>`, foco: '#ea-q' });
-  const R = rsvMapa(), pinta = () => { const q = norm($('#ea-q', h.el).value); $('#ea-l', h.el).innerHTML = l.filter(p => !q || norm(p.nombre).includes(q) || norm(p.codigo).includes(q)).slice(0, 80).map(p => `<div class="li ch" data-p="${p.id}">${avatarProd(p)}<div class="tx"><b>${esc(p.nombre)}</b><small>${precioTxt(p)}${p.tipo === 'producto' ? ' · hay ' + cant(p.stock) + (R[p.id] ? ' (' + cant(R[p.id]) + ' reserv.)' : '') : ''}</small></div></div>`).join('') || '<div class="empty sm">No hay productos con ese nombre</div>'; };
-  $('#ea-q', h.el).addEventListener('input', pinta); pinta();
-  $('#ea-l', h.el).addEventListener('click', e => { const x = e.target.closest('[data-p]'); if (!x) return; h.cerrar(); cb(byId(S.productos, x.dataset.p)); });
+  let lim = 80; // de 80 en 80: al llegar abajo se cargan los que siguen, hasta el último
+  const R = rsvMapa(), pinta = () => { const q = norm($('#ea-q', h.el).value), r = l.filter(p => !q || norm(p.nombre).includes(q) || norm(p.codigo).includes(q)); $('#ea-l', h.el).innerHTML = r.slice(0, lim).map(p => `<div class="li ch" data-p="${p.id}">${avatarProd(p)}<div class="tx"><b>${esc(p.nombre)}</b><small>${precioTxt(p)}${p.tipo === 'producto' ? ' · hay ' + cant(p.stock) + (R[p.id] ? ' (' + cant(R[p.id]) + ' reserv.)' : '') : ''}</small></div></div>`).join('') || '<div class="empty sm">No hay productos con ese nombre</div>';
+    if (r.length > lim) { $('#ea-l', h.el).insertAdjacentHTML('beforeend', `<button type="button" class="btn" id="ea-mas" style="width:100%;justify-content:center">Ver más (faltan ${r.length - lim})</button>`); if (ojo) { ojo.disconnect(); ojo.observe($('#ea-mas', h.el)); } } };
+  const ojo = window.IntersectionObserver ? new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { lim += 80; pinta(); } }, { rootMargin: '300px' }) : null;
+  $('#ea-q', h.el).addEventListener('input', () => { lim = 80; pinta(); }); pinta();
+  $('#ea-l', h.el).addEventListener('click', e => { if (e.target.closest('#ea-mas')) { lim += 80; return pinta(); } const x = e.target.closest('[data-p]'); if (!x) return; if (ojo) ojo.disconnect(); h.cerrar(); cb(byId(S.productos, x.dataset.p)); });
 }
 
 /* ===================== PEDIDOS EN LÍNEA ===================== */
@@ -12481,14 +12484,16 @@ R.ofertas = () => {
   const fila = ({ p, x }, sub) => { const V = varsDe(p), k = V && !precioOf(x, p.precio) ? Object.keys(V).find(k => num(V[k].p) > 0) : '', b = num(precioVar(p, k)), n = precioOf(x, b, !!k), src = fotoSrc(p.foto);
     return `<button type="button" class="ofn" data-a="ofertaVer" data-id="${esc(p.id)}">${src ? imgMini(p.foto) : avatarProd(p)}<span class="tx"><b>${esc(p.nombre)}</b><small><span class="d">−${fmtN(ofPct(p, x), 0)}%</span> ${sub}${!p.tienda ? ' · solo en caja' : ''}</small></span><span class="p n">${n ? `<b>${money(n)}</b><s>${money(b)}</s>` : `<b>${money(b)}</b><small class="neg">no rebaja</small>`}</span></button>`; };
   const enLinea = S.plus && S.config.tienda === 'si';
-  $('#main').innerHTML = !l.length ? `<div class="empty-big">${ic('percent', 40)}<h3>Crea tu primera oferta</h3><p>Elige un producto, cuánto lo rebajas y hasta qué día. ${enLinea ? 'Sale de primero en tu tienda en línea, con el precio anterior tachado y cuenta regresiva, y' : 'Al cobrar en Vender'} se cobra ese mismo precio${enLinea ? ' en Vender' : ''}. Al terminar, el precio normal vuelve solo.</p><button class="btn acc" data-a="ofertaNueva">${ic('plus', 18)} Nueva oferta</button></div>`
-    : `<section class="panel"><h3 style="margin:0 0 10px">${enLinea ? 'En tu tienda ahora' : 'Activas ahora'}</h3>
+  $('#main').innerHTML = !l.length ? `<div class="empty-big">${ic('percent', 40)}<h3>Crea tu primera oferta</h3><p>Elige un producto, cuánto lo rebajas y hasta qué día. ${enLinea ? 'Sale de primero en tu tienda en línea, con el precio anterior tachado y cuenta regresiva, y' : 'Al cobrar en Vender'} se cobra ese mismo precio${enLinea ? ' en Vender' : ''}. Al terminar, el precio normal vuelve solo.</p><button class="btn acc" data-a="ofertaNueva">${ic('plus', 18)} Nueva oferta</button><button class="btn" style="margin-top:10px" data-a="ofertaVarios">${ic('percent', 18)} Rebajar todo de una vez</button></div>`
+    : `<button class="btn pri big" style="width:100%;justify-content:center;margin-bottom:10px" data-a="ofertaNueva">${ic('plus', 18)} Nueva oferta</button>
+      <button class="btn big" style="width:100%;justify-content:center;margin-bottom:14px" data-a="ofertaVarios">${ic('percent', 18)} Rebajar todo de una vez</button>
+      <section class="panel"><h3 style="margin:0 0 10px">${enLinea ? 'En tu tienda ahora' : 'Activas ahora'}</h3>
       ${dueno() ? `<label class="fld"><span>Nombre de la promoción</span><input id="of-t" maxlength="40" value="${c.t === 'Ofertas' ? '' : esc(c.t)}" placeholder="Ej. Ofertas de Navidad"><small class="hint">Es el título que ven tus clientes. Vacío sale «Ofertas».</small></label>` : ''}
       ${ya.map(o => fila(o, 'hasta el ' + fCorta(o.x.h))).join('') || '<p class="sm mut" style="margin:6px 0 0">Hoy no tienes productos en oferta.</p>'}</section>
       ${prog.length ? `<section class="panel"><h3 style="margin:0 0 4px">Programadas</h3>${prog.map(o => fila(o, 'empieza el ' + fCorta(o.x.d))).join('')}</section>` : ''}
-      <button class="btn pri big" style="width:100%;justify-content:center;margin-bottom:14px" data-a="ofertaNueva">${ic('plus', 18)} Nueva oferta</button>
       ${ya.length && enLinea ? `<button class="btn" style="width:100%;justify-content:center;margin-bottom:14px" data-a="compartirTienda">${ic('share', 17)} Compartir mi tienda</button>` : ''}
-      ${fin.length ? `<section class="panel"><h3 style="margin:0 0 2px">Terminadas</h3><p class="xs mut" style="margin:0 0 4px">Toca una para repetirla. Se borran solas a los 30 días.</p>${fin.map(o => fila(o, 'terminó el ' + fCorta(o.x.h))).join('')}</section>` : ''}`;
+      ${fin.length ? `<section class="panel"><h3 style="margin:0 0 2px">Terminadas</h3><p class="xs mut" style="margin:0 0 4px">Toca una para repetirla. Se borran solas a los 30 días.</p>${fin.map(o => fila(o, 'terminó el ' + fCorta(o.x.h))).join('')}</section>` : ''}
+      ${ya.length + prog.length > 1 ? `<button class="btn bad" style="width:100%;justify-content:center;margin-bottom:14px" data-a="ofertaQuitarTodas">Quitar todas las ofertas (${ya.length + prog.length})</button>` : ''}`;
   const t = $('#of-t'); if (t) t.addEventListener('change', async () => { try { ofertaTomar(await api('oferta', { op: 'titulo', t: t.value })); toast('Nombre guardado', 'ok', 1500); t.value = ofertasCfg().t === 'Ofertas' ? '' : ofertasCfg().t; } catch (e) { err(e); } });
 };
 /* ===================== RESEÑAS DE COMPRADORES (función en prueba «resenas») ===================== */
@@ -12529,6 +12534,76 @@ ACC.resenaPedir = async el => {
 const ofertaTomar = r => { S.config.ofertas = r.ofertas; guardarCache(); };
 ACC.ofertaVer = el => { const p = byId(S.productos, el.dataset.id); if (p) hojaOferta(p); };
 ACC.ofertaNueva = () => elegirParaVenta(p => hojaOferta(p), '¿Qué producto vas a rebajar?', p => num(p.precio) > 0 || Object.values(varsDe(p) || {}).some(x => num(x.p) > 0));
+/* Rebajar todo de una vez (1.9.154): el mismo porcentaje, o la misma cantidad en lempiras, a todos los productos o a unas categorías.
+ * Por defecto respeta las ofertas que ya están puestas y deja fuera lo que se vendería con pérdida. */
+const ofConPrecio = p => p.activo && enTiendaP(p) && (num(p.precio) > 0 || Object.values(varsDe(p) || {}).some(x => num(x.p) > 0));
+const ofPrecios = p => { const V = varsDe(p) || {}, ks = Object.keys(V), pr = ks.filter(k => num(V[k].p) > 0).map(k => num(V[k].p)); return { propios: pr.length > 0, l: pr.concat(num(p.precio) > 0 && (!pr.length || pr.length < combosDe(leerOpc(p.opciones)).length) ? [num(p.precio)] : []) }; };
+ACC.ofertaQuitarTodas = async () => {
+  const c = ofertasCfg(), ids = Object.keys(c.l).filter(id => { const p = byId(S.productos, id); return c.l[id].h >= hoy() && p && p.activo && enTiendaP(p); });
+  if (!ids.length || !(await confirmar(`¿Quitar las <b>${ids.length}</b> ofertas activas y programadas? Todos esos productos vuelven a su precio normal.`, { si: 'Quitar todas', peligro: true }))) return;
+  ofertaTomar(await api('oferta', { op: 'quitarVarios', ids })); toast('Ofertas quitadas', 'ok'); if (S.vista === 'ofertas') render();
+};
+ACC.ofertaVarios = () => {
+  const h0 = hoy(), O = ofertasCfg().l, todos = S.productos.filter(ofConPrecio), SIN = 'Sin categoría', catDe = p => String(p.categoria || '').trim() || SIN;
+  if (!todos.length) return toast('Todavía no tienes productos con precio', 'error');
+  const nCat = {}; todos.forEach(p => { nCat[catDe(p)] = (nCat[catDe(p)] || 0) + 1; });
+  const cats = Object.keys(nCat).sort((a, b) => a.localeCompare(b)), conOf = p => !!O[p.id] && O[p.id].h >= h0;
+  const st = { cats: new Set(), modo: 'p', v: 0, respeta: true, sinPerder: true }, OP = { p: [5, 10, 15, 20, 25, 30, 50], m: [10, 15, 20, 25, 30, 50, 100] };
+  const baja = b => st.modo === 'p' ? r2(b * (1 - st.v / 100)) : r2(b - st.v);
+  // Reparte los productos según lo elegido: los que se rebajan y por qué quedan fuera los demás
+  const cuenta = () => {
+    const el = todos.filter(p => !st.cats.size || st.cats.has(catDe(p))), k = { el, ya: 0, pierde: 0, no: 0, van: [], sinCosto: 0 };
+    if (!(st.v > 0)) { k.ya = el.filter(conOf).length; return k; }
+    el.forEach(p => {
+      const x = ofPrecios(p), n = baja(Math.min(...x.l));
+      if (conOf(p)) { k.ya++; if (st.respeta) return; }
+      if (!(n > 0) || (st.modo === 'm' && x.propios)) { k.no++; return; }
+      const g = margenInfo(n, p.costo, tasaDe(p)); if (g && g.g < 0) { k.pierde++; if (st.sinPerder) return; } if (!g) k.sinCosto++;
+      k.van.push(p);
+    });
+    return k;
+  };
+  const h = hoja({ titulo: 'Rebajar todo de una vez', html: `<div class="fld"><span>¿Qué productos?</span><div class="chips muchos" id="ov-c"><button type="button" class="chip on" data-c="">Todos (${todos.length})</button>${cats.length > 1 ? cats.map((c, i) => `<button type="button" class="chip" data-c="${i}">${esc(c)} (${nCat[c]})</button>`).join('') : ''}</div></div>
+    <div class="fld"><span>¿Cuánto rebajas a cada uno?</span><div class="seg" id="ov-m" style="margin-bottom:8px"><button type="button" class="on" data-m="p">Porcentaje</button><button type="button" data-m="m">Lempiras</button></div><div class="chips" id="ov-p"></div></div>
+    <label class="fld"><span id="ov-ot"></span><input id="ov-o" inputmode="decimal"></label>
+    ${dueno() ? `<label class="fld"><span>Nombre de la promoción</span><input id="ov-n" maxlength="40" value="${ofertasCfg().t === 'Ofertas' ? '' : esc(ofertasCfg().t)}" placeholder="Ej. Ofertas de Navidad"></label>` : ''}
+    <div class="f2"><label class="fld"><span>Empieza</span><input type="date" id="ov-d" value="${h0}" min="${h0}"></label><label class="fld"><span>Termina (ese día incluido)</span><input type="date" id="ov-h" value="${addDias(h0, 7)}" min="${h0}"></label></div>
+    <div id="ov-x"></div><div class="of-res" id="ov-r"></div>
+    <p class="xs mut" style="margin:0 2px">El precio de tus productos no cambia: al terminar la oferta, el precio normal vuelve solo.</p>` });
+  let K;
+  const sw = (id, on, t, s) => `<label class="sw-row"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span class="sw"></span><div><b>${t}</b><small>${s}</small></div></label>`;
+  const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+  const pinta = salvo => {
+    K = cuenta(); const n = K.van.length, P = st.modo === 'p', ej = K.van.find(p => !ofPrecios(p).propios);
+    $$('#ov-c .chip', h.el).forEach(b => b.classList.toggle('on', b.dataset.c === '' ? !st.cats.size : st.cats.has(cats[b.dataset.c])));
+    $$('#ov-m button', h.el).forEach(b => b.classList.toggle('on', b.dataset.m === st.modo));
+    $('#ov-p', h.el).innerHTML = OP[st.modo].map(x => `<button type="button" class="chip ${x === st.v ? 'on' : ''}" data-v="${x}">${P ? x + '%' : money(x).replace(/\.00$/, '')}</button>`).join('');
+    $('#ov-ot', h.el).textContent = P ? 'O escribe otro porcentaje' : 'O escribe otra cantidad'; $('#ov-o', h.el).placeholder = P ? 'Ej. 12' : 'Ej. 35';
+    if (salvo !== 'o') $('#ov-o', h.el).value = st.v && !OP[st.modo].includes(st.v) ? String(st.v) : '';
+    $('#ov-x', h.el).innerHTML = (K.ya ? sw('ov-ya', st.respeta, K.ya === 1 ? 'No tocar el que ya tiene oferta' : `No tocar los ${K.ya} que ya tienen oferta`, 'Conservan su precio de oferta y su fecha.') : '') + (K.pierde ? sw('ov-pe', st.sinPerder, K.pierde === 1 ? 'No incluir 1 que se vendería con pérdida' : `No incluir ${K.pierde} que se venderían con pérdida`, 'Con esta rebaja quedarían por debajo de lo que te costaron.') : '');
+    $('#ov-r', h.el).innerHTML = !(st.v > 0) ? '<div><span>Elige cuánto rebajas para ver cómo queda.</span></div>' : P && st.v > 90 ? '<div><span>La rebaja máxima es de 90 %.</span></div>'
+      : `<div><span>Se rebajan</span><b class="n">${pl(n, 'producto', 'productos')}</b></div>${ej ? `<div><span>Ej. ${esc(ej.nombre)}</span><b class="n" style="white-space:nowrap"><s class="of-s">${money(ej.precio)}</s> ${money(baja(num(ej.precio)))}</b></div>` : ''}${K.no ? `<div class="xs mut"><span>${K.no === 1 ? '1 queda fuera' : K.no + ' quedan fuera'}: ${P ? 'su precio es muy bajo' : 'cuestan menos que la rebaja o tienen precios distintos por talla (usa porcentaje)'}.</span></div>` : ''}${K.pierde && !st.sinPerder ? `<div class="g mal"><span>${K.pierde === 1 ? '1 se vendería' : K.pierde + ' se venderían'} con pérdida</span></div>` : ''}${K.sinCosto ? `<div class="xs mut"><span>${pl(K.sinCosto, 'no tiene', 'no tienen')} costo registrado: no se puede ver si ganas.</span></div>` : ''}`;
+    if (!h.ocupado) h.botones([{ t: n ? `Rebajar ${pl(n, 'producto', 'productos')}` : 'Rebajar productos', cls: 'acc big', fn: publicar }]);
+  };
+  const publicar = async () => {
+    const d = $('#ov-d', h.el).value, f = $('#ov-h', h.el).value, P = st.modo === 'p';
+    if (!(st.v > 0)) throw new Error('Elige cuánto rebajas');
+    if (P && st.v > 90) throw new Error('La rebaja máxima es de 90 %');
+    if (!K.van.length) throw new Error('Con lo que elegiste no queda ningún producto por rebajar');
+    if (!d || !f) throw new Error('Elige la fecha en que empieza y la fecha en que termina');
+    if (K.pierde && !st.sinPerder && !(await confirmar(`${K.pierde === 1 ? '<b>1 producto</b> se vendería' : `<b>${K.pierde} productos</b> se venderían`} con pérdida. ¿Publicar igual?`, { si: 'Sí, publicar' }))) return;
+    const r = await api('oferta', Object.assign({ op: 'varios', ids: K.van.map(p => p.id), desde: d, hasta: f }, $('#ov-n', h.el) ? { t: $('#ov-n', h.el).value } : {}, P ? { pct: st.v } : { rebaja: st.v }));
+    ofertaTomar(r); h.cerrar(); toast(`${pl(r.n, 'producto', 'productos')} ${d > hoy() ? 'con oferta programada' : 'en oferta'}${r.fuera ? ` · ${r.fuera} no se pudieron` : ''}`, 'ok', 3500); if (S.vista === 'ofertas') render(); else ir('ofertas');
+  };
+  h.b.addEventListener('click', e => {
+    const c = e.target.closest('#ov-c [data-c]'), v = e.target.closest('#ov-p [data-v]'), m = e.target.closest('#ov-m [data-m]');
+    if (c) { if (c.dataset.c === '') st.cats.clear(); else { const k = cats[c.dataset.c]; if (!st.cats.delete(k)) st.cats.add(k); } pinta(); }
+    else if (v) { st.v = Number(v.dataset.v); pinta(); } else if (m && m.dataset.m !== st.modo) { st.modo = m.dataset.m; st.v = 0; pinta(); }
+  });
+  h.b.addEventListener('change', e => { if (e.target.id === 'ov-ya') { st.respeta = e.target.checked; pinta(); } if (e.target.id === 'ov-pe') { st.sinPerder = e.target.checked; pinta(); } });
+  $('#ov-o', h.el).addEventListener('input', e => { st.v = r2(num(e.target.value)); pinta('o'); });
+  pinta();
+};
 function hojaOferta(p) {
   const ant = ofertasCfg().l[p.id], h0 = hoy(), vieja = !!ant && ant.h < h0, V = varsDe(p), conP = V ? Object.keys(V).filter(k => num(V[k].p) > 0) : [], base = num(p.precio) || num(V && conP[0] ? V[conP[0]].p : 0);
   const st = { pct: ant ? num(ant.p) : 0, m: ant && num(ant.m) > 0 ? String(ant.m) : '', d: ant && !vieja ? ant.d : h0, h: ant && !vieja ? ant.h : addDias(h0, 7) };
@@ -16664,7 +16739,7 @@ const AYUDA = {
     p: ['Enciende «Tienda abierta» y comparte el enlace o el QR.', 'Elige la <b>letra</b> que más va con tu negocio; se aplica al instante.', 'Llena la información y el propietario: lo que dejes vacío no se muestra.'],
     t: ['Los colores de la tienda son los mismos de la app: cámbialos en Ajustes › Apariencia.'] },
   ofertas: { d: 'Productos rebajados por unos días. El precio de oferta vale en tu tienda en línea y al cobrar en Vender.',
-    p: ['Toca <b>Nueva oferta</b>, elige el producto y ponle nombre a la promoción (p. ej. «Ofertas de Navidad»).', 'Marca el porcentaje o escribe el precio de oferta: abajo ves cuánto te queda de ganancia.', 'Pon el día en que empieza y el día en que termina.'],
+    p: ['Toca <b>Nueva oferta</b>, elige el producto y ponle nombre a la promoción (p. ej. «Ofertas de Navidad»).', 'Marca el porcentaje o escribe el precio de oferta: abajo ves cuánto te queda de ganancia.', 'Pon el día en que empieza y el día en que termina.', 'Para rebajar todo, o una categoría completa, toca <b>Rebajar todo de una vez</b>.'],
     t: ['En tu tienda salen de primero, con el precio anterior tachado y una cuenta regresiva.', 'Al terminar, el precio normal vuelve solo.', 'Si el producto también tiene precio por cantidad, tu cliente paga el menor de los dos.'] },
   resenas: { d: 'Lo que opinan tus clientes de su compra. Salen con estrellas en tu página de Tiendas Catrachas.',
     p: ['Después de vender, abre la venta y toca <b>Pedir reseña</b>: mándale el enlace a tu cliente por WhatsApp.', 'A quien te compra en tu tienda en línea se le pide sola en «Tus pedidos», cuando marcas el pedido como entregado.', 'Toca <b>Responder</b> para agradecer o aclarar: tu respuesta también sale en la página.'],

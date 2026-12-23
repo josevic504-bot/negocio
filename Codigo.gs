@@ -5406,7 +5406,7 @@ const tienePrecioVar_ = (p, vk) => { const V = varsDe_(p), x = V && vk ? V[vk] :
  * El precio normal del producto nunca se cambia: la rebaja se calcula al mostrar, pedir o cobrar, y por eso termina sola.
  * Vale en la tienda en línea, Vender, pedidos anotados, Mesas y Patio. Con precio por cantidad, el cliente paga el menor de los dos.
  * No aplica en la existencia de una sucursal (tiene sus propios precios). */
-const OFERTAS_MAX = 100;
+const OFERTAS_MAX = 600; // 1.9.154: antes 100
 const ofertasOn_ = () => !!(MULTI_NEGOCIO && NEG && betaDe_(NEG.lic).indexOf('ofertas') >= 0);
 function ofertasCfg_() { const o = parseJ_(config_().ofertas, null) || {}; return { t: txt_(o.t, 40) || 'Ofertas', l: o.l && typeof o.l === 'object' && !Array.isArray(o.l) ? o.l : {} }; }
 function ofertas_() { return ofertasOn_() && !LOC_STOCK ? ofertasCfg_().l : {}; }
@@ -5433,27 +5433,50 @@ function ponerPrecios_(items, pm, suma, O) {
     delete i._vk;
   });
 }
-// d: { op: 'guardar', id, pct | precio, desde, hasta, t (nombre, opcional) } · { op: 'quitar', id } · { op: 'titulo', t }
+// Fechas de la oferta, revisadas
+function ofFechas_(d, h) {
+  const esDia = f => /^\d{4}-\d{2}-\d{2}$/.test(String(f || '')) && !isNaN(new Date(f + 'T12:00:00Z').getTime()), desde = d.desde ? String(d.desde) : h, hasta = String(d.hasta || '');
+  if (!esDia(desde) || !esDia(hasta)) throw new Error('Elige la fecha en que empieza y la fecha en que termina');
+  if (hasta < desde) throw new Error('La oferta no puede terminar antes de empezar');
+  if (hasta < h) throw new Error('La fecha en que termina ya pasó');
+  if (hasta > diasAtras_(-366)) throw new Error('La oferta puede durar hasta un año');
+  return { desde, hasta };
+}
+// d: { op: 'guardar', id, pct | precio, desde, hasta, t (nombre, opcional) } · { op: 'varios', ids, pct | rebaja (lempiras), desde, hasta, t } · { op: 'quitar', id } · { op: 'quitarVarios', ids } · { op: 'titulo', t }
 function oferta_(u, d) {
   req_(u, ['admin']);
   if (!ofertasOn_()) throw new Error('La función de ofertas no está activada en tu negocio');
   if (LOC_STOCK) throw new Error('Las ofertas se manejan desde la principal');
-  const o = ofertasCfg_(), l = o.l, enc = encargado_(u), h = hoy_(), pm = porId_(rows_('Productos'));
+  const o = ofertasCfg_(), l = o.l, enc = encargado_(u), h = hoy_(), pm = porId_(rows_('Productos')); let n = 0, fuera = 0;
   if (d.op === 'titulo') {
     if (enc) throw new Error('Esto solo lo puede cambiar el dueño del negocio');
     o.t = txt_(d.t, 40) || 'Ofertas';
+  } else if (d.op === 'varios' || d.op === 'quitarVarios') { // la misma rebaja a muchos productos de una vez
+    const ids = Array.isArray(d.ids) ? d.ids.map(String).filter((x, i, a) => a.indexOf(x) === i) : [], act = enc ? girosActivos_() : null, mio = p => !enc || giroDeProd_(p, act) === enc;
+    if (!ids.length) throw new Error('Elige al menos un producto');
+    if (d.op === 'quitarVarios') ids.forEach(id => { if (own_(l, id) && (!pm[id] || mio(pm[id]))) { delete l[id]; n++; } });
+    else {
+      const f = ofFechas_(d, h), pct = r2_(Number(d.pct) || 0), rb = r2_(Number(d.rebaja) || 0);
+      if (!(pct > 0) && !(rb > 0)) throw new Error('Elige cuánto rebajas');
+      if (pct > 90) throw new Error('La rebaja máxima es de 90 %');
+      ids.forEach(id => {
+        const p = own_(pm, id) ? pm[id] : null; if (!p || !p.activo || !mio(p)) return;
+        const V = varsDe_(p), propios = !!V && Object.keys(V).some(k => Number(V[k].p) > 0), b = Number(p.precio) || 0, x = { d: f.desde, h: f.hasta };
+        if (pct > 0) { if (!(b > 0) && !propios) return; x.p = pct; } else { if (propios || !(r2_(b - rb) > 0)) return; x.m = r2_(b - rb); }
+        l[id] = x; n++;
+      });
+      if (!n) throw new Error('Ninguno de esos productos se puede rebajar así');
+      if (d.t !== undefined && !enc) o.t = txt_(d.t, 40) || 'Ofertas';
+    }
+    fuera = ids.length - n;
   } else {
     const id = String(d.id || ''), p = pm[id];
     if (!p) throw new Error('El producto ya no existe');
     if (enc && giroDeProd_(p, girosActivos_()) !== enc) throw new Error('«' + p.nombre + '» es de otra tienda');
     if (d.op === 'quitar') delete l[id];
     else if (d.op === 'guardar') {
-      const esDia = f => /^\d{4}-\d{2}-\d{2}$/.test(String(f || '')) && !isNaN(new Date(f + 'T12:00:00Z').getTime()), desde = d.desde ? String(d.desde) : h, hasta = String(d.hasta || '');
       if (!p.activo) throw new Error('«' + p.nombre + '» está desactivado');
-      if (!esDia(desde) || !esDia(hasta)) throw new Error('Elige la fecha en que empieza y la fecha en que termina');
-      if (hasta < desde) throw new Error('La oferta no puede terminar antes de empezar');
-      if (hasta < h) throw new Error('La fecha en que termina ya pasó');
-      if (hasta > diasAtras_(-366)) throw new Error('La oferta puede durar hasta un año');
+      const { desde, hasta } = ofFechas_(d, h);
       const V = varsDe_(p), propios = !!V && Object.keys(V).some(k => Number(V[k].p) > 0), x = { d: desde, h: hasta };
       if (d.precio !== undefined && d.precio !== '' && d.precio !== null) {
         if (propios) throw new Error('«' + p.nombre + '» tiene precios distintos por opción: ponle un porcentaje de rebaja');
@@ -5472,9 +5495,9 @@ function oferta_(u, d) {
     } else throw new Error('Acción no válida');
   }
   const lim = diasAtras_(30); Object.keys(l).forEach(k => { if (!pm[k] || l[k].h < lim) delete l[k]; }); // las terminadas se recuerdan 30 días
-  if (Object.keys(l).filter(k => l[k].h >= h).length > OFERTAS_MAX) throw new Error('Son máximo ' + OFERTAS_MAX + ' ofertas a la vez');
+  if (Object.keys(l).filter(k => l[k].h >= h).length > OFERTAS_MAX) throw new Error('Son máximo ' + OFERTAS_MAX + ' ofertas a la vez' + (d.op === 'varios' ? ': rebaja por categoría' : ''));
   const v = JSON.stringify(o); guardarConfig_({ ofertas: v });
-  return { ofertas: v };
+  return { ofertas: v, n, fuera };
 }
 
 /* ===================== RESEÑAS DE COMPRADORES (1.9.153 · función en prueba «resenas») =====================
