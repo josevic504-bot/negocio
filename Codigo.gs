@@ -4637,11 +4637,21 @@ function contratoHtml_(c, l) {
     <h1>${escH_(c.titulo)}</h1>${parr}
     <div class="cdoc-firmas"><div class="cdoc-f"><div class="cdoc-img"><span style="font-family:cursive;font-size:20px">José Vicdonio Molina Izaguirre</span></div><b>José Vicdonio Molina Izaguirre</b><small>Molina Soluciones Digitales · El Licenciante</small></div>
     <div class="cdoc-f ${firmado ? 'ok' : 'pend'}"><div class="cdoc-img">${firmado && c.firma ? `<img src="${escH_(c.firma)}" alt="Firma">` : '<span class="cdoc-pend">Pendiente de firma</span>'}</div><b>${escH_(firmado ? c.firmadoPor || l.dueno : l.dueno)}</b><small>${escH_(l.negocio)} · El Cliente</small>${firmado ? `<small>Firmado el ${escH_(fechaLetras_(String(c.firmadoEl).slice(0, 10)))} a las ${escH_(String(c.firmadoEl).slice(11, 16))}</small>` : ''}</div></div>
-    <div class="cdoc-rec"><h2>Recibo de pago</h2><small>Pagos recibidos de ${escH_(l.negocio)} por su licencia de Gestión de Negocio VM</small>
-    ${pagos.length ? `<table><thead><tr><th>Fecha</th><th>Concepto</th><th>Forma de pago</th><th class="n">Monto</th></tr></thead><tbody>${pagos.map(p => `<tr><td>${escH_(fechaCorta_(String(p.fecha).slice(0, 10)))}</td><td>${escH_(p.concepto)}${p.nota ? '<br><small>' + escH_(p.nota) + '</small>' : ''}</td><td>${escH_(p.metodo)}</td><td class="n">${escH_(M(Number(p.monto) || 0))}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3">Total recibido</td><td class="n">${escH_(M(tot))}</td></tr>${Number(c.monto) > tot ? `<tr class="sal"><td colspan="3">Saldo pendiente</td><td class="n">${escH_(M(r2_(Number(c.monto) - tot)))}</td></tr>` : ''}</tfoot></table>`
+    ${contratoRecibo_(c, l, pagos, tot)}</div>`;
+}
+// El recibo al pie del contrato: quién pagó, cuánto (en números y letras), detalle, y si queda saldo
+function contratoRecibo_(c, l, pagos, tot) {
+  const M = n => money_(n, { moneda: 'L' }), me = mensualDe_(l), saldo = me ? 0 : Math.max(0, r2_((Number(c.monto) || 0) - tot)), ult = pagos[pagos.length - 1];
+  const est = !pagos.length ? ['pend', 'Sin pagos'] : saldo > 0 ? ['pend', 'Saldo pendiente'] : ['ok', me || !(Number(c.monto) > 0) ? 'Pago recibido' : 'Pagado'];
+  const dato = (t, v) => v ? `<div><small>${t}</small><b>${escH_(v)}</b></div>` : '';
+  return `<div class="cdoc-rec"><div class="lr-h"><img src="iconos/molina-sello.png" alt="" width="44" height="44"><div class="lr-m"><b>Molina</b><small>SOLUCIONES DIGITALES</small></div><div class="lr-e ${est[0]}">${est[1]}</div></div>
+    <h2>Recibo de pago</h2>
+    ${pagos.length ? `<div class="lr-tot"><small>Total recibido</small><b>${escH_(M(tot))}</b><i>${escH_(letras_(tot))}</i></div>
+    <div class="lr-d">${dato('Recibido de', l.dueno)}${dato('Negocio', l.negocio)}${dato('Por', 'Licencia de uso · Gestión de Negocio VM')}${dato('Último pago', fechaLetras_(String(ult.fecha).slice(0, 10)))}</div>
+    <table><thead><tr><th>Fecha</th><th>Concepto</th><th>Forma de pago</th><th class="n">Monto</th></tr></thead><tbody>${pagos.map(p => `<tr><td>${escH_(fechaCorta_(String(p.fecha).slice(0, 10)))}</td><td>${escH_(p.concepto)}${p.nota ? '<br><small>' + escH_(p.nota) + '</small>' : ''}</td><td>${escH_(p.metodo)}</td><td class="n">${escH_(M(Number(p.monto) || 0))}</td></tr>`).join('')}</tbody><tfoot>${saldo > 0 ? `<tr><td colspan="3">Valor de la licencia</td><td class="n">${escH_(M(Number(c.monto)))}</td></tr>` : ''}<tr><td colspan="3">Total recibido</td><td class="n">${escH_(M(tot))}</td></tr>${saldo > 0 ? `<tr class="sal"><td colspan="3">Saldo pendiente</td><td class="n">${escH_(M(saldo))}</td></tr>` : ''}</tfoot></table>`
       : '<p class="cdoc-np">Aún no hay pagos registrados.</p>'}
-    ${String(c.texto || '').indexOf('compra el derecho de usar el programa') >= 0 ? '<small class="cdoc-pie">Estos pagos corresponden a la licencia de uso del programa. No incluyen la compra ni la propiedad del programa.</small>' : ''}
-    <small class="cdoc-pie">Este recibo se genera con los pagos anotados por Molina Soluciones Digitales al ${escH_(fechaLetras_(hoy_()))}. Molina Soluciones Digitales · Honduras</small></div></div>`;
+    ${String(c.texto || '').indexOf('compra el derecho de usar el programa') >= 0 ? '<div class="lr-n"><small>Estos pagos corresponden a la licencia de uso del programa. No incluyen la compra ni la propiedad del programa.</small></div>' : ''}
+    <small class="cdoc-pie">Contrato Nº ${escH_(c.id)} · Generado el ${escH_(fechaLetras_(hoy_()))} con los pagos anotados por Molina Soluciones Digitales · WhatsApp +504 3313-0265 · Honduras</small></div>`;
 }
 function contratoPdf_(c, l) {
   try {
