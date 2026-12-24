@@ -116,7 +116,9 @@ const db = {
     }
     if (e.subir) {
       const r = await fetch(`${URL_SB}/storage/v1/object/${BUCKET}/${e.subir.ruta}`, {
-        method: 'POST', headers: { apikey: CLAVE, Authorization: 'Bearer ' + CLAVE, 'Content-Type': e.subir.mime || 'image/jpeg', 'x-upsert': 'true' },
+        method: 'POST', headers: { apikey: CLAVE, Authorization: 'Bearer ' + CLAVE, 'Content-Type': e.subir.mime || 'image/jpeg', 'x-upsert': 'true',
+          // Las fotos llevan nombre único y nunca cambian: el teléfono las guarda un año y no las vuelve a bajar (dic-2026). Los PDF no.
+          ...(/^image\//.test(e.subir.mime || 'image/jpeg') ? { 'Cache-Control': 'max-age=31536000' } : {}) },
         body: e.subir.html ? htmlAPdf(jsPDF, e.subir.html) : Buffer.from(e.subir.b64, 'base64')
       });
       if (!r.ok) console.log('No se subió el archivo', e.subir.ruta, r.status, await r.text());
