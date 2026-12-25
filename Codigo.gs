@@ -150,7 +150,7 @@ const CONFIG_DEF = {
   tienda: 'no', tiendaMensaje: '', tiendaEntrega: 'ambos', tiendaEnvio: '0', tiendaMinimo: '0', tiendaHorario: '',
   tiendaPagos: 'Efectivo,Transferencia', tiendaDatosPago: '', tiendaEnlacePago: '', tiendaTigo: '', tiendaMostrarStock: 'no', tiendaSinStock: 'no',
   // Información del negocio en la tienda y sección del propietario
-  tiendaSobre: '', tiendaInstagram: '', tiendaFacebook: '', tiendaMapa: '', tiendaAbre: '', tiendaCierra: '', tiendaDias: '1,2,3,4,5,6', citaCupo: '3', salonCupo: '1', salonPersonal: '', lavPago: 'Sedán=40;Camioneta=50;Microbús=60', lavPagoBase: '40', lavExtra: '', lavBonos: 'carros=40:200;asistencia=150;puntual=100', lavCierre: '0', lavTarde: '10', citaMin: 'Sedán=30;Camioneta=40;Microbús=60;Moto=20', citaAdelanta: 'si', citaLlegar: '10', sinOrdenes: '', ramoPrecios: 'si', tiendaChat: 'si', tiendaFuente: 'elegante', tiendaModo: 'auto', tiendaPortada: '', dirOn: 'no', dirCiudad: '', dirFrase: '', tiendaSecciones: '', catalogo: '', secciones: '', venderInicio: 'catalogo', suscripciones: '', plataformas: '', susAviso: '7', msjSusPorVencer: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} vence el *{vence}*. ¿La renovamos? Son {precio} por mes. — {negocio}', msjSusVencida: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} venció el {vence}. Si quieres seguir disfrutándola, renuévala por {precio} al mes. — {negocio}', caducidad: '', lotes: '', recompra: '', recAviso: '7', recompraAv: '', msjRecompra: 'Hola {cliente} 👋 Tu *{producto}* ya casi se termina. ¿Te apartamos otro? — {negocio}', comanda: '', mesas: '', mesasZonas: '', tiempoPrep: '', ordenes: '', series: '', variantes: '', encargos: '', agenda: '', mascotas: '', proyectos: '',
+  tiendaSobre: '', tiendaInstagram: '', tiendaFacebook: '', tiendaMapa: '', tiendaAbre: '', tiendaCierra: '', tiendaDias: '1,2,3,4,5,6', citaCupo: '3', salonCupo: '1', salonPersonal: '', lavPago: 'Sedán=40;Camioneta=50;Microbús=60', lavPagoBase: '40', lavExtra: '', lavBonos: 'carros=40:200;asistencia=150;puntual=100', lavCierre: '0', lavTarde: '10', citaMin: 'Sedán=30;Camioneta=40;Microbús=60;Moto=20', citaAdelanta: 'si', citaLlegar: '10', sinOrdenes: '', ramoPrecios: 'si', tiendaChat: 'si', tiendaFuente: 'elegante', tiendaModo: 'auto', tiendaPortada: '', tiendaDiseno: '', dirOn: 'no', dirCiudad: '', dirFrase: '', tiendaSecciones: '', catalogo: '', secciones: '', venderInicio: 'catalogo', suscripciones: '', plataformas: '', susAviso: '7', msjSusPorVencer: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} vence el *{vence}*. ¿La renovamos? Son {precio} por mes. — {negocio}', msjSusVencida: 'Hola {cliente} 👋 Tu suscripción de *{plataforma}*{perfil} venció el {vence}. Si quieres seguir disfrutándola, renuévala por {precio} al mes. — {negocio}', caducidad: '', lotes: '', recompra: '', recAviso: '7', recompraAv: '', msjRecompra: 'Hola {cliente} 👋 Tu *{producto}* ya casi se termina. ¿Te apartamos otro? — {negocio}', comanda: '', mesas: '', mesasZonas: '', tiempoPrep: '', ordenes: '', series: '', variantes: '', encargos: '', agenda: '', mascotas: '', proyectos: '',
   // Veterinaria: quién firma las recetas, si llevan diagnóstico y los recordatorios de vacunas
   vetNombre: '', vetRegistro: '', vetFirma: '', recetaDx: 'si', vacAviso: '7',
   // Cotizaciones y contratos (servicios)
@@ -4872,6 +4872,7 @@ function guardar_(u, d) {
     if (reg.isv !== undefined && !(Number(reg.isv) >= 0 && Number(reg.isv) < 1)) throw new Error('ISV no válido');
     if (reg.tienda === 'si' && !plus_()) throw new Error('La tienda en línea es parte del plan Plus');
     if (reg.tiendaFuente !== undefined && ['elegante', 'moderna', 'clasica', 'amigable', 'urbana', 'manuscrita'].indexOf(reg.tiendaFuente) < 0) reg.tiendaFuente = 'elegante';
+    if (reg.tiendaDiseno !== undefined && DISENOS_T.indexOf(reg.tiendaDiseno) < 0) reg.tiendaDiseno = '';
     if (reg.tiendaModo !== undefined && ['auto', 'claro', 'oscuro'].indexOf(reg.tiendaModo) < 0) reg.tiendaModo = 'auto';
     const c = guardarConfig_(reg);
     if (MULTI_NEGOCIO && NEG && reg.nombre) { try { mSet_('Licencias', NEG.lic, { negocio: txt_(reg.nombre, 60) }); CacheService.getScriptCache().remove('L_' + NEG.id); } catch (e) {} }
@@ -5420,6 +5421,11 @@ const tienePrecioVar_ = (p, vk) => { const V = varsDe_(p), x = V && vk ? V[vk] :
  * Vale en la tienda en línea, Vender, pedidos anotados, Mesas y Patio. Con precio por cantidad, el cliente paga el menor de los dos.
  * No aplica en la existencia de una sucursal (tiene sus propios precios). */
 const OFERTAS_MAX = 600; // 1.9.154: antes 100
+// Diseños de la tienda en línea (función en prueba «disenos»). Vacío = Clásico: el negocio que ya tenía su tienda no cambia
+const DISENOS_T = ['clasico', 'mercado', 'menu', 'vitrina'], DISENO_GIRO = { tienda: 'mercado', variedades: 'mercado', comida: 'menu', boutique: 'vitrina' };
+const disenosOn_ = () => !!(MULTI_NEGOCIO && NEG && betaDe_(NEG.lic).indexOf('disenos') >= 0);
+// Un negocio nuevo empieza con el diseño de su giro solo cuando la función ya está publicada para todos
+function disenoNuevo_(giro) { return betaLista_(PropertiesService.getScriptProperties().getProperty('BETA_TODOS')).indexOf('disenos') >= 0 && own_(DISENO_GIRO, giro) ? DISENO_GIRO[giro] : ''; }
 const ofertasOn_ = () => !!(MULTI_NEGOCIO && NEG && betaDe_(NEG.lic).indexOf('ofertas') >= 0);
 function ofertasCfg_() { const o = parseJ_(config_().ofertas, null) || {}; return { t: txt_(o.t, 40) || 'Ofertas', l: o.l && typeof o.l === 'object' && !Array.isArray(o.l) ? o.l : {} }; }
 function ofertas_() { return ofertasOn_() && !LOC_STOCK ? ofertasCfg_().l : {}; }
@@ -8264,6 +8270,7 @@ function tiendaInfo_(d) {
     hoy: hoy_()
   };
   if (hayOf) R.negocio.ofertas = { t: ofertasCfg_().t };
+  if (disenosOn_()) R.negocio.diseno = cfg.tiendaDiseno || 'clasico';
   // Tiendas Catrachas (directorio público): el negocio lo encendió, tiene Plus (pagado o incluido en la prueba gratis) y ya creó productos propios (o les puso foto a los de ejemplo)
   R.negocio.dir = cfg.dirOn === 'si' && plus_() && rows_('Productos').some(p => p.activo && p.tienda && (!/^EJ\d/.test(String(p.codigo || '')) || p.foto))
     ? { ciudad: cfg.dirCiudad || '', frase: cfg.dirFrase || '' } : null;
@@ -8917,7 +8924,7 @@ function instalarNegocio_(op) {
     const actual = sh.getRange(1, 1, 1, h.length).getValues()[0];
     if (h.some((k, i) => actual[i] !== k)) sh.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold').setBackground('#d10f6f').setFontColor('#ffffff');
   });
-  if (rows_('Config').length === 0) guardarConfig_(op.nombre ? { nombre: op.nombre, giro: op.giro || 'otro', telefono: op.telefono || '', tienda: 'si', dirOn: 'si', dirCiudad: op.ciudad || '', sinOrdenes: op.sinOrdenes ? 'si' : '' } : {}); // los negocios nuevos empiezan con Tiendas Catrachas encendido (aparecen desde la prueba gratis, al crear productos propios)
+  if (rows_('Config').length === 0) guardarConfig_(op.nombre ? { nombre: op.nombre, giro: op.giro || 'otro', telefono: op.telefono || '', tienda: 'si', tiendaDiseno: disenoNuevo_(op.giro), dirOn: 'si', dirCiudad: op.ciudad || '', sinOrdenes: op.sinOrdenes ? 'si' : '' } : {}); // los negocios nuevos empiezan con Tiendas Catrachas encendido (aparecen desde la prueba gratis, al crear productos propios)
   if (rows_('Usuarios').length === 0) {
     const salt = Utilities.getUuid(), a = op.admin || { usuario: 'admin', nombre: 'Administrador', pin: 'admin123' };
     upsert_('Usuarios', { usuario: a.usuario, nombre: a.nombre, rol: 'admin', color: '#d10f6f',
