@@ -1,0 +1,34 @@
+// Enlace personal de la bienvenida (?src=b-código): volvió a entrar, lo compartió, registros
+import { api, db } from './prueba.mjs';
+let ok = 0, mal = 0; const t = (n, c, x) => { c ? ok++ : (mal++, console.log('✗', n, x === undefined ? '' : JSON.stringify(x))); };
+await db.aplicar({ props: { PANEL_CLAVE: 'clave-panel' } });
+const PT = (await api('panelLogin', { clave: 'clave-panel' })).data.token, pan = (a, d) => api(a, d, undefined, { panel: PT });
+const reg = async (neg, wa, o) => { const r = await api('registrar', { ciudad: 'SPS', negocio: neg, nombre: 'Lupita Reyes', giro: 'tienda', whatsapp: wa, pin: '1234', origen: o }); if (!r.ok) throw new Error(r.error); return r.data.token; };
+const A = await reg('Variedades Lupita', '33445577', { o: 'tiktok', v: 'vidregistro1' });
+const boot = v => api('bootstrap', { inicio: true, vid: v, disp: 'cel' }, A), id = (await boot('vidregistro1')).data.negocioId, cod = 'b-' + id.toLowerCase();
+let f = (await pan('panelNegocio', { id })).data;
+t('sin enviar', f.bienv && f.bienv.enviado === '' && f.bienv.dias === 0 && f.bienv.personas === 0, f.bienv);
+await pan('panelContacto', { id, tipo: 'bienvenida', nota: 'WhatsApp · Bienvenida con su enlace' });
+await api('visita', { p: 'negocio', o: cod, d: 'cel', v: 'vidregistro1' });
+await api('visita', { p: 'negocio', o: cod, d: 'pc', v: 'vidamigo0001' });
+await api('visita', { p: 'negocio', o: cod, d: 'cel', v: 'vidtelefono2' });
+await api('visita', { p: 'negocio', o: 'tiktok', d: 'cel', v: 'vidajeno0001' });
+f = (await pan('panelNegocio', { id })).data;
+t('dos personas; el navegador del registro no cuenta', f.bienv.personas === 2, f.bienv);
+t('enviado con fecha', /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(f.bienv.enviado), f.bienv.enviado);
+const M = await reg('Pulpería El Centro', '99887766', { o: cod, v: 'vidamigo0001' });
+f = (await pan('panelNegocio', { id })).data;
+t('registro por el enlace', f.bienv.nReg === 1 && f.bienv.registros[0].n === 'Pulpería El Centro', f.bienv);
+const id2 = (await api('bootstrap', { inicio: true, vid: 'vidamigo0001' }, M)).data.negocioId, f2 = (await pan('panelNegocio', { id: id2 })).data;
+t('canal del nuevo', f2.origen.canal === cod, f2.origen); t('el nuevo no hereda', f2.bienv.personas === 0 && f2.bienv.nReg === 0, f2.bienv);
+// Entra desde su segundo teléfono después (35 minutos después: pasa el freno de 30)
+const real = Date.now, RD = Date; globalThis.Date = class extends RD { constructor(...a) { a.length ? super(...a) : super(real() + 2100000); } static now() { return real() + 2100000; } };
+await boot('vidtelefono2'); f = (await pan('panelNegocio', { id })).data; globalThis.Date = RD;
+t('volvió a entrar 1 día', f.bienv.dias === 1 && f.bienv.volvio[0].q === 'Lupita', f.bienv);
+t('su segundo teléfono ya no cuenta como otro', f.bienv.personas === 1, f.bienv);
+const v = (await pan('panelVisitas', { dias: 7 })).data; t('visitas del Panel siguen', v && v.origen.some(o => o.k === cod), v && v.origen);
+const cl = v.clientes; t('entradas de clientes siguen', Array.isArray(cl) && cl.length >= 1, cl);
+const pl = (await pan('panelPlantillas', {})).data; t('plantilla con {enlace}', pl.bienvenida.includes('{enlace}') && pl.bienvenida.length < 1200, pl.bienvenida.length);
+const ver = (await pan('panelVerApp', { id })).data, n0 = db.maestra ? 0 : 0; t('modo soporte abre', !!ver.token);
+await api('bootstrap', { inicio: true, vid: 'vidvic000001' }, ver.token); 
+console.log(ok + ' bien · ' + mal + ' mal'); process.exit(mal ? 1 : 0);
