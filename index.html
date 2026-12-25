@@ -4253,7 +4253,10 @@ ACC.encPrueba = el => { LS.set(el.dataset.k + S.negocioId, '1'); soporteDetalle(
 const P = { tok: LS.get('panelTok', ''), d: null, f: {}, pl: {}, orden: LS.get('panelOrden', ''), inv: LS.get('panelInv', '') === '1' };
 const CONTACTAR_T = { dia3: ['¿Qué tal la prueba?', 'b-warn', 'Día 3 de prueba'], vence: ['Vence mañana', 'b-bad', 'Última oportunidad en prueba'], inactivo: ['Sin entrar', 'b-mut', 'No entra hace días'], vencida: ['Seguimiento', 'b-mut', 'Prueba vencida, no activó'] };
 const EST_L = { activa: ['b-ok', 'Activa'], prueba: ['b-warn', 'Prueba'], vencida: ['b-bad', 'Vencida'], bloqueada: ['b-mut', 'Pausada'], colaborador: ['b-colab', 'Colaborador'], eliminada: ['b-bad', 'Eliminada'] };
-const waPlantilla = (n, k, texto) => waLink(n.whatsapp, (texto || P.pl[k] || '').replace(/\{dueno\}/g, String(n.dueno || '').split(' ')[0]).replace(/\{negocio\}/g, n.negocio));
+// Enlace personal de cada cliente (?src=b-<código>): la ficha dice si volvió a entrar y si lo compartió
+const enlaceBienv = n => 'https://app.molinasoluciones.com/?src=b-' + String(n.id || '').toLowerCase();
+const llenaPl = (n, t) => String(t || '').split('{dueno}').join(String(n.dueno || '').split(' ')[0]).split('{negocio}').join(n.negocio).split('{enlace}').join(enlaceBienv(n));
+const waPlantilla = (n, k, texto) => waLink(n.whatsapp, llenaPl(n, texto || P.pl[k]));
 const cuandoP = f => f ? hace(String(f).replace(' ', 'T')) : 'nunca';
 // Marca este navegador para el contador de visitas (mv_yo = Vic, no se cuenta; mv_cliente = ya usa el programa)
 const mvMarca = k => { try { localStorage.setItem(k, '1'); } catch (e) {} };
@@ -4569,7 +4572,7 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 50; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 51; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
 const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
@@ -5804,7 +5807,8 @@ const VIS_PAG = { negocio: 'Negocio VM', demo: 'Demo Negocio VM', catalogo: 'Cat
 const VIS_ORI = { tiktok: ['TikTok', 'tv'], wa: ['WhatsApp', 'wa'], whatsapp: ['WhatsApp', 'wa'], facebook: ['Facebook', 'fb'], fb: ['Facebook', 'fb'], instagram: ['Instagram', 'insta'], ig: ['Instagram', 'insta'], google: ['Google', 'search'], youtube: ['YouTube', 'tv'], estado: ['Estado de WhatsApp', 'wa'], 'mis-paginas': ['Desde tus páginas', 'layers'], 'otro-sitio': ['Otro sitio web', 'globe'], directo: ['Directo (sin etiqueta)', 'right'] };
 const VIS_LINKS = [['negocio', 'https://app.molinasoluciones.com/'], ['demo', 'https://app.molinasoluciones.com/?demo'], ['salon', 'https://josevic504-bot.github.io/salonlicencias/'], ['eventos', 'https://josevic504-bot.github.io/eventos/']];
 const tiene = (o, k) => Object.prototype.hasOwnProperty.call(o, k); // la clave viene de afuera: «constructor» no es un canal
-const visOri = k => /^v-/.test(String(k || '')) ? ['Vendedor: ' + nombreVend(String(k)), 'user'] : tiene(VIS_ORI, k) ? VIS_ORI[k] : [String(k || '').charAt(0).toUpperCase() + String(k || '').slice(1), 'tag'];
+const nombreBienv = k => { const c = String(k).slice(2), x = ((P.d && P.d.negocios) || []).find(n => String(n.id).toLowerCase() === c); return x ? x.negocio : c; };
+const visOri = k => /^b-/.test(String(k || '')) ? ['Enlace de ' + nombreBienv(k), 'link'] : /^v-/.test(String(k || '')) ? ['Vendedor: ' + nombreVend(String(k)), 'user'] : tiene(VIS_ORI, k) ? VIS_ORI[k] : [String(k || '').charAt(0).toUpperCase() + String(k || '').slice(1), 'tag'];
 const visPag = k => tiene(VIS_PAG, k) ? VIS_PAG[k] : k;
 const visLink = (u, src) => u + (src ? (u.includes('?') ? '&' : '?') + 'src=' + src : '');
 const h12 = hhmm => { const h = Number(String(hhmm).slice(0, 2)), m = String(hhmm).slice(3, 5); return (h % 12 || 12) + (m ? ':' + m : '') + (h < 12 ? ' a. m.' : ' p. m.'); };
@@ -6037,15 +6041,31 @@ function panelGastoForm(x, pre) {
 }
 // Bienvenida: imagen con los módulos y tipos de negocio + mensaje de la plantilla «Bienvenida»
 function panelBienvenida(n) {
-  const IMG = 'bienvenida.png?v=3'; // ?v= salta la copia guardada en el teléfono: al cambiar la imagen, sube el número
+  const IMG = 'bienvenida.png?v=4'; // ?v= salta la copia guardada en el teléfono: al cambiar la imagen, sube el número
+  const texto = llenaPl(n, P.pl.bienvenida), lleva = texto.includes(enlaceBienv(n));
   const h = hoja({ titulo: 'Bienvenida para ' + esc(n.negocio), html: `<img src="${IMG}" alt="Imagen de bienvenida" style="width:100%;border-radius:14px;display:block;margin-bottom:12px">
-    <div class="msg-prev" style="white-space:pre-line;max-height:180px;overflow:auto">${esc((P.pl.bienvenida || '').replace(/\{dueno\}/g, String(n.dueno || '').split(' ')[0]).replace(/\{negocio\}/g, n.negocio))}</div>
+    <div class="msg-prev" style="white-space:pre-line;overflow-wrap:anywhere">${esc(texto)}</div>
+    ${lleva ? `<div class="aviso info sm" style="margin:10px 0 0">${ic('link', 18)}<div>El enlace es solo de <b>${esc(n.negocio)}</b>: en su ficha › Seguimiento verás si volvió a entrar y si lo compartió.</div></div>` : `<div class="aviso warn sm" style="margin:10px 0 0">${ic('alert', 18)}<div>El mensaje no lleva <b>{enlace}</b>, así que no se podrá dar seguimiento. Agrégalo en «Mensajes y contrato».</div></div>`}
     <p class="h" style="font-size:12px;margin:10px 0 0">Se abre WhatsApp: elige el chat de <b>${esc(String(n.dueno || '').split(' ')[0])}</b> (${esc(n.whatsapp || '')}) y la imagen se va con el mensaje abajo, en un solo envío.</p>
-    <button type="button" class="btn sm ghost" id="pb-solo" style="margin-top:6px">${ic('wa', 15)} ¿No lo tienes guardado? Abrir su chat solo con el mensaje</button>` });
-  const texto = (P.pl.bienvenida || '').replace(/\{dueno\}/g, String(n.dueno || '').split(' ')[0]).replace(/\{negocio\}/g, n.negocio);
-  const anota = () => api('panelContacto', { id: n.id, tipo: 'bienvenida', nota: 'WhatsApp · Bienvenida + imagen' }, true).catch(() => {});
+    <button type="button" class="btn sm ghost" id="pb-solo" style="margin-top:6px;white-space:normal;height:auto;text-align:left">${ic('wa', 15)} ¿No lo tienes guardado? Abrir su chat solo con el mensaje</button>` });
+  const anota = () => api('panelContacto', { id: n.id, tipo: 'bienvenida', nota: 'WhatsApp · Bienvenida' + (lleva ? ' con su enlace' : '') }, true).catch(() => {});
   $('#pb-solo', h.el).onclick = () => { window.open(waPlantilla(n, 'bienvenida'), '_blank', 'noopener'); anota(); };
   h.botones([{ t: `${ic('wa', 18)} Enviar imagen + mensaje`, cls: 'pri', fn: async () => { const b = await (await fetch(IMG)).blob(); await compartirArchivo(b, 'Bienvenida-Gestion-de-Negocio-VM.png', texto); anota(); } }]);
+}
+// Ficha › Seguimiento › «Su enlace de bienvenida»
+function bienvHTML(n) {
+  const b = n.bienv; if (!b) return '';
+  const fh = f => fCorta(String(f).slice(0, 10)) + ' · ' + h12(String(f).slice(11, 16)), eq = d => d === 'pc' ? 'computadora' : 'celular';
+  const li = (t, i, a, c, x) => `<div class="li"${x || ''}><div class="av ${t}">${ic(i, 18)}</div><div class="tx"><b>${a}</b><small style="white-space:normal">${c}</small></div></div>`;
+  const cab = `<div class="sec-t"><h3>Su enlace de bienvenida</h3><a data-a="panelCopiarLink" data-u="${esc(enlaceBienv(n))}">Copiar</a></div>`;
+  if (!b.enviado && !b.personas && !b.nReg) return cab + '<div class="list"><div class="empty">Todavía no le envías la bienvenida con su enlace.<br>Tócala en WhatsApp › «Bienvenida + imagen».</div></div>';
+  const l = b.registros.map(x => [x.f, li('t-pri', 'sparkle', 'Se registró «' + esc(x.n) + '»', esc(fh(x.f)) + ' · llegó por este enlace', ` data-a="panelVer" data-id="${esc(x.id)}"`)])
+    .concat(b.otros.map(x => [x.f, li('t-naranja', 'user', 'Otra persona abrió su enlace', esc(fh(x.f)) + ' · ' + eq(x.d) + (x.n > 1 ? ' · ' + x.n + ' veces' : ''))]))
+    .concat(b.volvio.map(x => [x.f, li('t-verde', 'check', esc(x.q || 'El cliente') + ' volvió a entrar', esc(fh(x.f)) + ' · ' + eq(x.d))]))
+    .concat(b.enviado ? [[b.enviado, li('t-wa', 'wa', 'Le enviaste la bienvenida', esc(fh(b.enviado)) + (b.veces > 1 ? ' · ' + b.veces + ' veces' : ''))]] : []).sort((x, y) => x[0] < y[0] ? 1 : -1);
+  return `${cab}<div class="kpis"><div class="kpi" style="--k:${b.dias ? '#00b56e' : 'var(--warn)'}"><small>¿Volvió a entrar?</small><b>${!b.enviado ? '—' : b.dias ? 'Sí, ' + b.dias + (b.dias === 1 ? ' día' : ' días') : 'Todavía no'}</b><i>${b.dias ? 'última: ' + esc(fh(b.volvio[0].f)) : b.enviado ? 'desde la bienvenida' : 'falta enviarle la bienvenida'}</i></div>
+    <div class="kpi" style="--k:${b.personas || b.nReg ? '#00b56e' : 'var(--mut)'}"><small>¿Lo compartió?</small><b>${b.personas ? b.personas + (b.personas === 1 ? ' persona' : ' personas') : b.nReg ? 'Sí' : 'No se ha visto'}</b><i>${b.nReg ? b.nReg + (b.nReg === 1 ? ' se registró' : ' se registraron') : b.personas ? 'abrió desde otro equipo' : 'nadie más lo ha abierto'}</i></div></div>
+    <div class="list">${l.map(x => x[1]).join('')}</div><small class="hint">«Otra persona» es un equipo donde este cliente no ha ingresado. Si es él mismo con otro teléfono, deja de contar cuando ingrese ahí.</small>`;
 }
 /* ---- ¿Cómo llegó? Canal (WhatsApp, Facebook, TikTok…) y publicidad ---- */
 const CANAL_TX = { wa: 'Por WhatsApp', whatsapp: 'Por WhatsApp', estado: 'Por tu estado de WhatsApp', facebook: 'Por Facebook', fb: 'Por Facebook', instagram: 'Por Instagram', ig: 'Por Instagram', tiktok: 'Por TikTok', google: 'Por Google', youtube: 'Por YouTube', directo: 'Entró directo', 'mis-paginas': 'Desde tus páginas', 'otro-sitio': 'Desde otro sitio web' };
@@ -7274,6 +7294,7 @@ async function panelFicha(id) {
       <div class="fx-g${ab[4] ? '' : ' cerrado'}"><button type="button" class="fx-gh" data-gf="4"><span class="fx-n">4</span><b>Seguimiento</b><small>${n.etiqueta ? esc(n.etiqueta) : 'Etiqueta, historial y notas'}</small>${ic('right', 16)}</button><div class="fx-gb">
       <div class="sec-t"><h3>Etiqueta</h3></div>
       <div class="chips" style="flex-wrap:wrap">${(P.d && P.d.etiquetas || ['Interesado', 'Precio alto', 'Ya tiene otro sistema', 'Perdido']).map(e => `<button class="chip ${n.etiqueta === e ? 'on' : ''}" data-x="etiqueta" data-e="${esc(e)}">${esc(e)}</button>`).join('')}${n.etiqueta ? `<button class="chip" data-x="etiqueta" data-e="">Quitar</button>` : ''}</div>
+      ${bienvHTML(n)}
       <div class="sec-t"><h3>¿Cómo llegó?</h3>${(n.campanas || []).length ? '<a data-x="llego">Cambiar</a>' : ''}</div>
       ${llegoHTML(n)}
       ${n.soporte.length ? `<div class="sec-t"><h3>Soporte</h3></div><div class="list">${n.soporte.slice(0, 5).map(c => `<div class="li ch ${c.sinLeer ? 'nv' : ''}" data-a="panelSoporteVer" data-id="${c.id}"><div class="av t-pri">${ic('chat', 18)}</div><div class="tx"><div class="row sp"><b>${esc(motivoTxt(c.motivo))}${c.modulo ? ' · ' + esc(c.modulo) : ''}</b><span class="h">${cuandoP(c.ultimo)}</span></div><small>${esc(avLimpia(c.ultimoTexto))}</small></div>${c.estado === 'resuelto' ? '<span class="badge b-ok">Resuelto</span>' : c.sinLeer ? `<span class="badge b-warn">${c.sinLeer}</span>` : ''}</div>`).join('')}</div>` : ''}
@@ -7785,7 +7806,7 @@ function avOnda(x, y) {
 ACC.panelPlantillas = async () => {
   const pl = await api('panelPlantillas', {}); P.pl = pl;
   const N = { dia3: 'Día 3 · ¿qué tal la prueba?', vence: 'Vence mañana', inactivo: 'Sin entrar hace días', vencida: 'Prueba vencida', activada: 'Licencia activada', bienvenida: 'Bienvenida' };
-  const h = hoja({ titulo: 'Mensajes y contrato', ancho: 1, html: `<p class="sm mut" style="margin-bottom:10px">Usa <b>{dueno}</b> y <b>{negocio}</b> y se rellenan solos.</p>${Object.keys(N).map(k => `<label class="fld"><span>${N[k]}</span><textarea data-k="${k}" rows="${k === 'bienvenida' ? 8 : 3}" maxlength="1200">${esc(pl[k] || '')}</textarea></label>`).join('')}
+  const h = hoja({ titulo: 'Mensajes y contrato', ancho: 1, html: `<p class="sm mut" style="margin-bottom:10px">Usa <b>{dueno}</b>, <b>{negocio}</b> y <b>{enlace}</b> (el enlace personal del cliente, para darle seguimiento) y se rellenan solos.</p>${Object.keys(N).map(k => `<label class="fld"><span>${N[k]}</span><textarea data-k="${k}" rows="${k === 'bienvenida' ? 8 : 3}" maxlength="1200">${esc(pl[k] || '')}</textarea></label>`).join('')}
     <div class="sec-t" style="margin-top:14px"><h3>Texto base del contrato de licencia</h3></div><p class="xs mut" style="margin:-4px 2px 8px">Se usa al crear el contrato de cada cliente (en su ficha). Campos: {negocio}, {dueno}, {whatsapp}, {rtn}, {direccion}, {monto}, {cuotas}, {plan}, {desde}, {hasta}, {vigencia}, {fecha}. Si lo dejas vacío, vuelve al texto original.</p>
     <textarea data-k="contrato" rows="16" maxlength="9000" style="font-size:13px;line-height:1.45">${esc(pl.contrato || '')}</textarea>` });
   h.botones([{ t: 'Guardar', cls: 'pri', fn: async () => { const p = {}; $$('[data-k]', h.el).forEach(t => { p[t.dataset.k] = t.value; }); P.pl = await api('panelPlantillasGuardar', { plantillas: p }); h.cerrar(); toast('Mensajes guardados', 'ok'); if ($('#pn-list')) panelResumen(); } }]);

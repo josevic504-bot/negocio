@@ -1522,7 +1522,7 @@ function bootstrap_(u, d) {
   r.maxFotos = maxFotosDe_(NEG && NEG.lic); // cuántas fotos puede llevar cada producto (lo decide el Panel)
   if (sucOn_()) r.maxSuc = maxSucDe_(NEG && NEG.lic); // cuántas sucursales puede tener (lo decide el Panel)
   if (MULTI_NEGOCIO && NEG && !SOLO_VER && u.rol === 'admin' && !encargado_(u)) { try { const en = encuestaToca_(NEG.lic); if (en) r.encuesta = en; } catch (e) {} }
-  if (MULTI_NEGOCIO && NEG && d && d.inicio) { try { ingresoCliente_(u, d); } catch (e) {} }
+  if (MULTI_NEGOCIO && NEG && !SOLO_VER && d && d.inicio) { try { ingresoCliente_(u, d); } catch (e) {} }
   if (u.rol === 'admin' && !encargado_(u)) { try { const lz = limpiezaEstado_(r.licencia); if (lz) r.limpieza = lz; } catch (e) {} }
   if (d && d.inicio) r.inicio = inicio_(u, d);
   if (MULTI_NEGOCIO && NEG && u.rol === 'admin' && !encargado_(u)) { const cb = cobroDe_(NEG.lic); if (cb && (cb.vencidas.length || (cb.proxima && cb.proxima.f <= addDiasIso_(hoy_(), 5)))) r.cobroVM = cb; try { r.contratoVM = contratosResumen_(NEG.id); } catch (e) {} }
@@ -1705,7 +1705,7 @@ function ingresoCliente_(u, d) {
   if (c.get(k)) return;
   c.put(k, '1', 1800);
   mAppend_('Visitas', { id: mId_('VI'), fecha: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'), pagina: 'c-' + String(NEG.id).toLowerCase(), origen: 'cliente',
-    disp: d && d.disp === 'pc' ? 'pc' : 'cel', vid: String(u.id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24), ref: txt_(String(u.nombre || '').split(' ')[0], 20).replace(/\|/g, '') + '|' + String(u.rol || '') });
+    disp: d && d.disp === 'pc' ? 'pc' : 'cel', vid: String(u.id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24), ref: txt_(String(u.nombre || '').split(' ')[0], 20).replace(/\|/g, '') + '|' + String(u.rol || '') + '|' + String(d && d.vid || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24) }); // el navegador: así su propio enlace de bienvenida no cuenta como compartido
 }
 // Panel: entradas de clientes entre dos días (la más antigua primero)
 function ingresosClientes_(desde, hasta) {
@@ -3405,7 +3405,7 @@ const PLANTILLAS_DEF = {
   inactivo: 'Hola {dueno}, vi que no has vuelto a entrar a Gestión de Negocio VM. ¿Te trabó algo? Te ayudo por acá.',
   vencida: 'Hola {dueno}, tu prueba de Gestión de Negocio VM ya terminó, pero tus datos de {negocio} siguen guardados. Cuando querás, activamos tu licencia y seguís donde lo dejaste.',
   activada: '¡Listo {dueno}! Tu licencia de Gestión de Negocio VM para {negocio} ya está activa. Con ella tenés el derecho de usar el programa; el programa sigue siendo propiedad de Molina Soluciones Digitales y tus datos son tuyos. Gracias por confiar 🙌 Cualquier duda, me escribís.',
-  bienvenida: '¡Hola {dueno}! 👋 Bienvenido a *Gestión de Negocio VM* 🎉\n\nGracias por confiar en nosotros para llevar el control de *{negocio}*. Desde hoy tenés en un solo lugar tus ventas, inventario, clientes, compras, gastos, caja y reportes, desde el teléfono o la computadora.\n\n🔗 Tu enlace de acceso:\nhttps://app.molinasoluciones.com/\nEntrá con tu número de WhatsApp y tu PIN. Guardalo en favoritos o instalalo en tu teléfono.\n\nPara empezar te recomiendo:\n1️⃣ Cargá tus productos con su costo y precio.\n2️⃣ Registrá tus ventas del día.\n3️⃣ Al cerrar, revisá tu caja y tus reportes.\n\nTe dejo la imagen con todo lo que incluye. Si tenés cualquier duda, escribime por aquí o desde *Ayuda* dentro de la app; con gusto te acompaño.\n\n_Molina Soluciones Digitales_'
+  bienvenida: '¡Hola {dueno}! 👋 Te damos la bienvenida a *Gestión de Negocio VM*.\n\n¿Todavía llevas las cuentas de *{negocio}* en papel? Las hojas se pierden, se manchan y no te dicen cuánto ganaste. Es hora de pasarlas a tu celular: ventas, inventario, gastos y hasta tu tienda en línea, todo en un solo lugar.\n\nEmpieza hoy con tu primer producto:\n👉 {enlace}\n\nEntra con tu WhatsApp y tu PIN. Luego registra una venta y mira cómo el programa saca las cuentas por ti.\n\nTienes *7 días gratis* para probarlo. Si algo no te queda claro, escríbeme por aquí y te ayudo.\n\n_Molina Soluciones Digitales_'
 };
 // Texto del contrato de licencia. Se edita desde Panel › Mensajes; los {campos} se rellenan al crear cada contrato.
 const CONTRATO_DEF = `Entre MOLINA SOLUCIONES DIGITALES, representada por José Vicdonio Molina Izaguirre, en adelante «el Licenciante», y {dueno}, en representación del negocio {negocio}{rtn}{direccion}, con WhatsApp {whatsapp}, en adelante «el Cliente», se celebra el presente contrato bajo las siguientes cláusulas:
@@ -4241,6 +4241,7 @@ function panelNegocio_(d) {
   if (f.otraPub) f.otraPub = { nombre: f.otraPub.plataforma + ' · «' + f.otraPub.nombre + '»' };
   f.campanas = camps.map(x => ({ id: x.id, nombre: x.plataforma + ' · «' + x.nombre + '»', desde: x.desde, hasta: x.hasta }));
   f.seguimiento = mRows_('Seguimiento').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
+  try { f.bienv = bienvenidaDe_(l, mRows_('Seguimiento')); } catch (e) { f.bienv = null; }
   f.opiniones = encuestaDe_(l).r.map(x => ({ t: x.t, n: x.n, c: x.c, f: x.f, b: x.b || '' }));
   f.equipos = equiposVivos_(l).map(e => ({ d: e.d, o: e.o, so: e.so, u: e.u, n: e.n, r: e.r, t: e.t })); // «Dónde lo usa»
   f.pagos = mRows_('PagosLic').filter(x => x.negocioId === l.id).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
@@ -4277,6 +4278,25 @@ function panelNegocio_(d) {
   NEG = null; delete MEMO._ss;
   try { const lim = diaMenos_(7), er = mRows_('ErroresApp').filter(x => x.negocioId === l.id); f.errores = { veces7: er.filter(x => String(x.ultimo).slice(0, 10) >= lim).reduce((a, x) => a + (Number(x.veces) || 0), 0), nuevos: er.filter(x => x.estado === 'nuevo').length, total: er.length }; } catch (e) { f.errores = null; }
   return f;
+}
+/* ---- Enlace personal de la bienvenida (dic-2026) ----
+ * Cada cliente recibe …/?src=b-<código de su negocio>. Con eso la ficha dice, desde que se le envió:
+ *  · si volvió a entrar: las entradas de sus usuarios (página «c-código»), use o no ese enlace;
+ *  · si lo compartió: navegadores que lo abrieron y que no son de ese negocio (ni el del registro ni uno donde ya ingresó);
+ *  · quién se registró con él (Licencias.origen). */
+function bienvCod_(l) { return 'b-' + String(l.id).toLowerCase(); }
+function bienvenidaDe_(l, segs) {
+  const cod = bienvCod_(l), env = segs.filter(x => x.negocioId === l.id && x.tipo === 'bienvenida' && String(x.nota).indexOf('su enlace') >= 0).map(x => String(x.fecha).replace('T', ' ').slice(0, 16)).sort();
+  const desde = env[0] || '', pag = 'c-' + String(l.id).toLowerCase(), mios = {};
+  if (l.vid) mios[l.vid] = 1;
+  const ent = visitasFilas_(60000, 'cli').filter(x => x.pagina === pag);
+  ent.forEach(x => { const v = String(x.ref || '').split('|')[2]; if (v) mios[v] = 1; });
+  const dias = {}; if (desde) ent.filter(x => x.fecha > desde).forEach(x => { const k = x.fecha.slice(0, 10), y = dias[k] = dias[k] || { f: x.fecha, q: '', d: x.disp }; if (x.fecha >= y.f) { y.f = x.fecha; y.q = String(x.ref || '').split('|')[0]; y.d = x.disp; } });
+  const per = {}; visitasFilas_(60000).filter(x => x.origen === cod && !mios[x.vid]).forEach(x => { const k = x.vid || x.fecha, y = per[k] = per[k] || { f: x.fecha, d: x.disp, n: 0 }; y.n++; if (x.fecha < y.f) y.f = x.fecha; });
+  const nuevo = (a, b) => a.f < b.f ? 1 : -1, lista = o => Object.keys(o).map(k => o[k]).sort(nuevo);
+  const dup = licsDuplicadas_(), regs = mRows_('Licencias').filter(x => x.origen === cod && x.id !== l.id && dup.indexOf(x) < 0 && !esEliminada_(x)).map(x => ({ id: x.id, n: x.negocio, f: String(x.registro).replace('T', ' ').slice(0, 16) })).sort(nuevo);
+  const vol = lista(dias), otros = lista(per);
+  return { enviado: desde, veces: env.length, dias: vol.length, volvio: vol.slice(0, 5), personas: otros.length, otros: otros.slice(0, 8), registros: regs.slice(0, 8), nReg: regs.length };
 }
 // Licencias de la misma persona: la principal (persona vacía) y las que la tienen anotada en «persona»
 function grupoDe_(l) {
