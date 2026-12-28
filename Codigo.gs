@@ -62,7 +62,10 @@ const SCHEMA_M = {
   Buscadores:  ['id','fecha','motor','consulta','impresiones','clics','posicion'],
   // Errores de la app: la app de cada negocio manda aquí lo que se le traba (Panel › Errores de la app). id = grupo|negocio.
   // grupo = huella del mensaje y la pantalla (el mismo error en varios negocios se junta). estado: nuevo, visto, resuelto
-  ErroresApp:  ['id','grupo','negocioId','negocio','contexto','donde','mensaje','detalle','pasos','version','equipo','veces','primero','ultimo','estado','verResuelto']
+  ErroresApp:  ['id','grupo','negocioId','negocio','contexto','donde','mensaje','detalle','pasos','version','equipo','veces','primero','ultimo','estado','verResuelto'],
+  // Contratos por enlace (Panel › Contratos): proyectos a medida de personas que no usan el programa. Se abren y firman en /contrato/#token, sin cuenta.
+  // opciones: JSON [{t,d}] (formas de pago a escoger al firmar); opcion: número de la escogida. estado: borrador, pendiente, firmado, anulado
+  ContratosEnlace: ['id','token','estado','fecha','cliente','whatsapp','titulo','subtitulo','miIdentidad','texto','opciones','opcion','firma','firmadoPor','identidad','domicilio','firmadoEl','huella','visto','creado']
 };
 const PANEL_SEG = 7776000; // 90 días sin usarlo (se renueva al entrar); en Supabase ya no aplica el límite de 6 horas de Google
 const GRACIA_DEF = 5; // días después de la fecha de pago antes de pausar el programa
@@ -359,6 +362,9 @@ function route_(req) {
   if (a === 'muestraEntrar') return muestraEntrar_(d, ipDe_(req));
   // Tiendas Catrachas: formulario público «Aparece aquí» (molinasoluciones.com/aparecer/)
   if (a === 'solicitudDir') return solicitudDir_(d, ipDe_(req));
+  // Contratos por enlace: el cliente lo lee y lo firma con el enlace que le manda Vic (público, con frenos por conexión)
+  if (a === 'contratoEnlaceVer') return contratoEnlaceVer_(d, ipDe_(req));
+  if (a === 'contratoEnlaceFirmar') return lock_(() => contratoEnlaceFirmar_(d, ipDe_(req)));
   // Tienda en línea (página pública, sin usuario)
   if (a === 'tiendaInfo') return tiendaInfo_(d);
   if (a === 'pedir') { pedirLimites_(d); return lock_(() => pedir_(d)); }
@@ -1672,7 +1678,7 @@ function negocioPorId_(id) {
 }
 /* Enlace con nombre de la tienda (1.9.88): app.molinasoluciones.com/nombre-del-negocio. Sale del nombre del negocio la primera vez
  * que alguien del negocio abre la app y el dueño puede cambiarlo. El enlace con código (?tienda=CÓDIGO) sigue funcionando siempre. */
-const ENLACE_RES = ['panel', 'tiendas', 'tienda', 'app', 'guia', 'iconos', 'catrachas', 'demo', 'index', 'admin', 'api', 'soporte', 'molina', 'negocio', 'ayuda', 'login', 'registro', 'www', 'visitas', 'codigo'];
+const ENLACE_RES = ['panel', 'tiendas', 'tienda', 'app', 'guia', 'iconos', 'catrachas', 'demo', 'index', 'admin', 'api', 'soporte', 'molina', 'negocio', 'ayuda', 'login', 'registro', 'www', 'visitas', 'codigo', 'contrato', 'contratos'];
 function enlaceLimpio_(t) { return norm_(t).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/-+$/, ''); }
 function enlaceLibre_(e, propioId) { return e.length >= 3 && ENLACE_RES.indexOf(e) < 0 && !mRows_('Licencias').some(l => l.id !== propioId && !esEliminada_(l) && (String(l.enlace || '') === e || String(l.id).toLowerCase() === e)); }
 function enlaceAsegurar_(lic) {
@@ -3359,6 +3365,8 @@ function rutaPanel_(a, d) {
     case 'panelNota':              return panelNota_(d);
     case 'panelPrecio':            return panelPrecio_(d);
     case 'panelContrato':          return panelContrato_(d);
+    case 'panelContratosEnl':      return panelContratosEnl_(d);
+    case 'panelContratoEnl':       return panelContratoEnl_(d);
     case 'panelPlantillas':        return plantillas_();
     case 'panelPlantillasGuardar': return plantillasGuardar_(d);
     case 'panelSoporte':           return panelSoporte_();
@@ -3792,7 +3800,7 @@ function panelResumen_() {
     avisosCli: segs.filter(x => x.tipo === 'cliente' && diasDesde_(x.fecha) <= 7).sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 10).map(x => { const l = vivas.concat(mRows_('Licencias').filter(esEliminada_)).find(k => k.id === x.negocioId) || {}; return { id: x.negocioId, negocio: l.negocio || '', fecha: x.fecha, nota: x.nota }; }),
     contactar: lics.filter(x => x.contactar).sort((a, b) => orden[a.contactar] - orden[b.contactar]),
     negocios: lics.concat(colabs), duplicados: dup.map(l => ({ id: l.id, negocio: l.negocio, dueno: l.dueno, whatsapp: l.whatsapp, registro: l.registro, estado: l.estado, limpiada: String(l.estado).toLowerCase() === 'duplicada' })),
-    comprobantes: panelComprobantes_(), datosPagoLic: PropertiesService.getScriptProperties().getProperty('DATOS_PAGO_LIC') || '', muestraClave: !!PropertiesService.getScriptProperties().getProperty('MUESTRA_CLAVE'), soporteSin: sop.filter(c => Number(c.sinLeerAdm) > 0).length, erroresAbiertos: sop.filter(c => c.motivo === 'error' && c.estado !== 'resuelto').length, plantillas: plantillas_(), hoy: hoy_() };
+    comprobantes: panelComprobantes_(), datosPagoLic: PropertiesService.getScriptProperties().getProperty('DATOS_PAGO_LIC') || '', muestraClave: !!PropertiesService.getScriptProperties().getProperty('MUESTRA_CLAVE'), contratosNuevos: Number(PropertiesService.getScriptProperties().getProperty('CONTR_ENL_NUEVOS') || 0), soporteSin: sop.filter(c => Number(c.sinLeerAdm) > 0).length, erroresAbiertos: sop.filter(c => c.motivo === 'error' && c.estado !== 'resuelto').length, plantillas: plantillas_(), hoy: hoy_() };
 }
 /* ---- Panel: entrar a ver la app de un negocio (modo soporte, solo ver, 2 horas) ---- */
 function panelVerApp_(d) {
@@ -4744,6 +4752,150 @@ function contratoFirmar_(u, d) {
   const pdfId = contratoPdf_(c, NEG.lic); if (pdfId) { mSet_('Contratos', c, { pdfId: pdfId }); c.pdfId = pdfId; }
   mAppend_('Seguimiento', { id: mId_('S'), negocioId: NEG.id, tipo: 'accion', fecha: el, nota: 'Contrato firmado por ' + nombre + ': ' + c.titulo });
   return { contrato: contratoPublico_(c), html: contratoHtml_(c, NEG.lic), resumen: contratosResumen_(NEG.id) };
+}
+
+/* ===================== CONTRATOS POR ENLACE (Panel › Contratos) =====================
+ * Para proyectos a medida: el cliente no usa el programa ni tiene cuenta. Vic crea el contrato en el Panel, manda el enlace
+ * (…/contrato/#código de 64 letras) y el cliente escoge su forma de pago y firma con el dedo. Al firmar queda cerrado: con sus datos dentro del texto,
+ * fecha, hora y huella digital. Los textos y precios de cada proyecto viven en la base de datos, nunca en este código (es público). */
+const URL_CONTRATO = 'https://app.molinasoluciones.com/contrato/#';
+const CENL_RAYA = '____________________';
+function cenlHex_(t) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t, Utilities.Charset.UTF_8).map(b => ('0' + ((b + 256) % 256).toString(16)).slice(-2)).join(''); }
+function cenlOps_(c) { try { const l = JSON.parse(c.opciones || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+function cenlPide_(c) { const t = String(c.texto || ''); return { identidad: t.indexOf('{identidad}') >= 0, domicilio: t.indexOf('{domicilio}') >= 0 }; }
+// Lo que el cliente está leyendo: si Vic lo corrige mientras tanto, la firma no pasa y se le muestra el nuevo
+function cenlRev_(c) { return cenlHex_([c.titulo, c.subtitulo, c.miIdentidad, c.texto, c.opciones].join('\n|\n')).slice(0, 16); }
+function cenlTexto_(c) {
+  const v = { cliente: c.firmadoPor || c.cliente, identidad: c.identidad, domicilio: c.domicilio, miidentidad: c.miIdentidad };
+  return String(c.texto || '').replace(/\{(cliente|identidad|domicilio|miidentidad)\}/g, (_m, k) => v[k] || CENL_RAYA);
+}
+// Texto sencillo → documento: «PRIMERA · Objeto.» en negrita, renglones con «- » en lista, «| a | b |» en tabla, **negrita** y {opciones}
+function cenlHtml_(c) {
+  const neg = t => escH_(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'), firmado = !!c.firma, ops = cenlOps_(c);
+  const opsHtml = ops.length ? '<div class="cx-ops">' + ops.map((o, i) => { const si = firmado && String(c.opcion) === String(i); return `<div class="cx-op${si ? ' si' : ''}"><i>${si ? '✓' : ''}</i><div><b>${escH_(o.t)}</b><span>${neg(o.d)}</span></div></div>`; }).join('') + '</div>' : '';
+  const cuerpo = cenlTexto_(c).split(/\n\s*\n/).map(x => {
+    x = x.trim(); if (!x) return ''; if (x === '{opciones}') return opsHtml;
+    const ls = x.split('\n').map(z => z.trim());
+    if (ls.every(z => /^- /.test(z))) return '<ul>' + ls.map(z => '<li>' + neg(z.slice(2)) + '</li>').join('') + '</ul>';
+    if (ls.length > 1 && ls.every(z => /^\|.*\|$/.test(z))) { const f = ls.filter(z => !/^[|\s:-]+$/.test(z)).map(z => z.slice(1, -1).split('|').map(y => neg(y.trim()))); return '<div class="cx-tw"><table class="cx-t"><thead><tr>' + f[0].map(y => '<th>' + y + '</th>').join('') + '</tr></thead><tbody>' + f.slice(1).map(r => '<tr>' + r.map(y => '<td>' + y + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'; }
+    const m = /^([A-ZÁÉÍÓÚÑ]+ · [^.\n]+\.)\s*/.exec(x);
+    return m ? '<h2>' + escH_(m[1]) + '</h2>' + (x.length > m[0].length ? '<p>' + neg(x.slice(m[0].length)).replace(/\n/g, '<br>') + '</p>' : '') : '<p>' + neg(x).replace(/\n/g, '<br>') + '</p>';
+  }).join('');
+  return `<div class="cdoc cx"><div class="cdoc-h"><div><b>Molina Soluciones Digitales</b><small>WhatsApp +504 3313-0265 · molinasoluciones.com</small></div><div class="cdoc-ref"><small>Contrato Nº ${escH_(c.id)}</small><small>${escH_(fechaLetras_(String(c.fecha).slice(0, 10)))}</small></div></div>
+    <h1>${escH_(c.titulo)}</h1>${c.subtitulo ? '<p class="cx-sub">' + escH_(c.subtitulo) + '</p>' : ''}${cuerpo}
+    <div class="cdoc-firmas"><div class="cdoc-f"><div class="cdoc-img"><span style="font-family:cursive;font-size:17px">José Vicdonio Molina Izaguirre</span></div><b>José Vicdonio Molina Izaguirre</b><small>Molina Soluciones Digitales</small></div>
+    <div class="cdoc-f ${firmado ? 'ok' : 'pend'}"><div class="cdoc-img">${firmado ? `<img src="${escH_(c.firma)}" alt="Firma">` : '<span class="cdoc-pend">Pendiente de firma</span>'}</div><b>${escH_(c.firmadoPor || c.cliente)}</b>${firmado ? `${c.identidad ? '<small>Identidad ' + escH_(c.identidad) + '</small>' : ''}<small>Firmado el ${escH_(fechaLetras_(String(c.firmadoEl).slice(0, 10)))} a las ${escH_(String(c.firmadoEl).slice(11, 16))}</small>` : ''}</div></div>
+    ${firmado ? `<small class="cdoc-pie">Firmado por medio electrónico · Huella digital del documento: ${escH_(c.huella)}</small>` : ''}</div>`;
+}
+function cenlFila_(c) { const o = cenlOps_(c)[Number(c.opcion)]; return { id: c.id, estado: c.estado, fecha: c.fecha, cliente: c.cliente, whatsapp: c.whatsapp, titulo: c.titulo, subtitulo: c.subtitulo, firmadoPor: c.firmadoPor, firmadoEl: c.firmadoEl, visto: c.visto, opcion: c.estado !== 'borrador' && c.opcion !== '' && o ? o.t : '', url: c.estado === 'borrador' ? '' : URL_CONTRATO + c.token }; }
+const CENL_BASE = `Entre MOLINA SOLUCIONES DIGITALES, representada por José Vicdonio Molina Izaguirre, con identidad {miidentidad}, en adelante «el Desarrollador», y {cliente}, con identidad {identidad} y domicilio en {domicilio}, en adelante «el Cliente», se celebra este contrato bajo las siguientes cláusulas.
+
+PRIMERA · Objeto. El Desarrollador hará para el Cliente lo siguiente:
+
+- Escriba aquí qué incluye el proyecto
+
+SEGUNDA · Precio y forma de pago. El Cliente escoge una opción al firmar:
+
+{opciones}
+
+TERCERA · Entregas. Escriba aquí las fechas y qué incluye cada entrega.
+
+CUARTA · Soporte. El soporte es la ayuda para que lo entregado siga funcionando. Incluye:
+
+- Corregir fallas
+- Responder dudas de uso por WhatsApp, en días y horas hábiles
+
+QUINTA · Desarrollos nuevos. Todo lo que no esté en este contrato es un desarrollo nuevo y se cotiza aparte. El trabajo empieza solo cuando el Cliente acepta la cotización por escrito, que puede ser por WhatsApp.
+
+SEXTA · Propiedad y licencia. El Cliente recibe el derecho de usar el programa, no la propiedad del programa. Su marca y su información son del Cliente.
+
+SÉPTIMA · Acuerdos finales. Cualquier cambio a este contrato se hace por escrito y lo aceptan las dos partes. Ambas partes aceptan firmar por medio electrónico. La firma queda guardada con el nombre, la fecha, la hora y una huella digital del documento.`;
+function panelContratosEnl_(d) {
+  const l = mRows_('ContratosEnlace').slice().reverse(), ps = PropertiesService.getScriptProperties();
+  if (Number(ps.getProperty('CONTR_ENL_NUEVOS') || 0)) ps.setProperty('CONTR_ENL_NUEVOS', '0');
+  const mio = l.find(c => c.miIdentidad);
+  return { lista: l.map(cenlFila_), base: CENL_BASE, miIdentidad: mio ? mio.miIdentidad : '' };
+}
+function cenlDe_(id) { const c = mRows_('ContratosEnlace').find(x => x.id === String(id || '')); if (!c) throw new Error('Ese contrato no existe'); return c; }
+// Para usar de base un contrato firmado: se le quitan los datos de quien lo firmó
+function cenlBase_(c) {
+  let t = String(c.texto || ''); if (!c.firma) return t;
+  [['domicilio', c.domicilio], ['identidad', c.identidad], ['cliente', c.firmadoPor], ['miidentidad', c.miIdentidad]].forEach(p => { if (p[1]) t = t.split(p[1]).join('{' + p[0] + '}'); });
+  return t;
+}
+function cenlLeer_(d) {
+  const ops = (Array.isArray(d.opciones) ? d.opciones : []).slice(0, 6).map(o => ({ t: txt_(o && o.t, 120), d: textoLargo_(o && o.d, 700) })).filter(o => o.t);
+  const r = { cliente: txt_(d.cliente, 80), whatsapp: waNorm_(d.whatsapp).slice(0, 15), titulo: txt_(d.titulo, 120) || 'Contrato de desarrollo y licencia de uso', subtitulo: txt_(d.subtitulo, 160), miIdentidad: txt_(d.miIdentidad, 25), texto: textoLargo_(d.texto, 20000), opciones: ops.length ? JSON.stringify(ops) : '' };
+  if (r.cliente.length < 2) throw new Error('Escribe el nombre del cliente');
+  if (r.texto.length < 50) throw new Error('Escribe el texto del contrato');
+  if (ops.length === 1) throw new Error('Escribe por lo menos dos formas de pago, o quítalas todas y ponla en el texto');
+  if (ops.length && r.texto.indexOf('{opciones}') < 0) throw new Error('Deja {opciones} en el texto, en un renglón aparte: ahí salen las formas de pago');
+  if (!ops.length && r.texto.indexOf('{opciones}') >= 0) throw new Error('El texto dice {opciones} pero no hay formas de pago. Agrégalas o quita esa palabra del texto.');
+  return r;
+}
+function panelContratoEnl_(d) {
+  const acc = String(d.accion || '');
+  if (acc === 'previa') { const p = Object.assign({ id: 'borrador', fecha: hoy_(), estado: 'borrador' }, cenlLeer_(d)); return { html: cenlHtml_(p) }; }
+  if (acc === 'guardar') {
+    const r = cenlLeer_(d);
+    if (d.enviar && r.texto.indexOf('{miidentidad}') >= 0 && !r.miIdentidad) throw new Error('Escribe tu número de identidad: sale en el contrato');
+    let c;
+    if (d.id) {
+      c = cenlDe_(d.id);
+      if (c.estado === 'firmado') throw new Error('Este contrato ya está firmado y no se puede cambiar');
+      if (c.estado === 'anulado') throw new Error('Este contrato está anulado. Crea uno nuevo a partir de él.');
+      if (d.enviar && c.estado === 'borrador') { r.estado = 'pendiente'; r.fecha = hoy_(); }
+      if (c.estado === 'pendiente' && cenlRev_(Object.assign({}, c, r)) !== cenlRev_(c)) r.visto = '';
+      mSet_('ContratosEnlace', c, r);
+    } else {
+      c = Object.assign({ id: mId_('CE'), token: (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''), estado: d.enviar ? 'pendiente' : 'borrador', fecha: hoy_(), creado: ahora_() }, r);
+      mAppend_('ContratosEnlace', c);
+    }
+    c = cenlDe_(c.id); return { fila: cenlFila_(c) };
+  }
+  const c = cenlDe_(d.id);
+  if (acc === 'ver') return { fila: cenlFila_(c), html: cenlHtml_(c), datos: { cliente: c.cliente, whatsapp: c.whatsapp, titulo: c.titulo, subtitulo: c.subtitulo, miIdentidad: c.miIdentidad, texto: cenlBase_(c), opciones: cenlOps_(c) } };
+  if (acc === 'anular') { if (c.estado !== 'anulado') mSet_('ContratosEnlace', c, { estado: 'anulado' }); return { fila: cenlFila_(cenlDe_(c.id)) }; }
+  throw new Error('Acción no válida');
+}
+/* ---- Lado del cliente (público) ---- */
+function cenlPorToken_(d, ip) {
+  const c = CacheService.getScriptCache(), k = 'CEI_' + (ip || 'x') + '_' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd'), n = Number(c.get(k) || 0);
+  if (n >= 40) throw new Error('Demasiados intentos. Prueba mañana o escríbenos por WhatsApp.');
+  const t = String(d && d.t || ''), r = /^[a-f0-9]{64}$/.test(t) ? mRows_('ContratosEnlace').find(x => x.token === t) : null;
+  if (!r || r.estado === 'borrador') { c.put(k, String(n + 1), 90000); return null; }
+  return r;
+}
+function cenlPublico_(c) {
+  if (c.estado === 'anulado') return { estado: 'anulado' };
+  const p = cenlPide_(c), f = c.estado === 'firmado';
+  return { estado: c.estado, id: c.id, titulo: c.titulo, cliente: c.cliente, html: cenlHtml_(c), rev: cenlRev_(c), pide: f ? {} : p, opciones: f ? [] : cenlOps_(c), firmadoEl: c.firmadoEl };
+}
+function contratoEnlaceVer_(d, ip) {
+  const c = cenlPorToken_(d, ip); if (!c) return { estado: 'no' };
+  if (c.estado === 'pendiente' && !c.visto && !d.yo) mSet_('ContratosEnlace', c, { visto: ahora_().replace('T', ' ') });
+  return cenlPublico_(c);
+}
+function contratoEnlaceFirmar_(d, ip) {
+  const c = cenlPorToken_(d, ip); if (!c || c.estado === 'anulado') throw new Error('Este contrato ya no está vigente. Escríbenos por WhatsApp.');
+  if (c.estado === 'firmado') throw new Error('Este contrato ya está firmado');
+  if (String(d.rev || '') !== cenlRev_(c)) throw new Error('CAMBIO|El contrato tuvo un cambio mientras lo leías. Revísalo otra vez antes de firmar.');
+  const ops = cenlOps_(c), p = cenlPide_(c), op = String(d.opcion === undefined || d.opcion === null ? '' : d.opcion);
+  if (ops.length && !(/^\d$/.test(op) && ops[Number(op)])) throw new Error('Escoge tu forma de pago');
+  const nombre = txt_(d.nombre, 80), ident = txt_(d.identidad, 25), dom = txt_(d.domicilio, 160);
+  if (nombre.length < 5 || nombre.indexOf(' ') < 0) throw new Error('Escribe tu nombre completo');
+  if (p.identidad && (ident.replace(/[^0-9A-Za-z]/g, '').length < 6 || !/^[0-9A-Za-z -]+$/.test(ident))) throw new Error('Escribe tu número de identidad completo');
+  if (p.domicilio && dom.length < 5) throw new Error('Escribe tu domicilio');
+  if (d.leido !== true || d.acepto !== true) throw new Error('Marca las dos casillas para poder firmar');
+  const firma = String(d.firma || '');
+  if (!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(firma) || firma.length < 200) throw new Error('Dibuja tu firma en el recuadro');
+  if (firma.length > 48000) throw new Error('La firma quedó muy grande. Bórrala y fírmala de nuevo con trazos más simples.');
+  const el = ahora_().replace('T', ' '), upd = { estado: 'firmado', opcion: ops.length ? op : '', firma: firma, firmadoPor: nombre, identidad: p.identidad ? ident : '', domicilio: p.domicilio ? dom : '', firmadoEl: el, visto: c.visto || el };
+  const f = Object.assign({}, c, upd); upd.texto = f.texto = cenlTexto_(f); // el texto queda con los datos puestos
+  upd.huella = f.huella = cenlHex_([f.id, f.titulo, f.subtitulo, f.texto, f.opciones, f.opcion, nombre, f.identidad, f.domicilio, firma, el].join('|'));
+  mSet_('ContratosEnlace', c, upd);
+  const ps = PropertiesService.getScriptProperties(); ps.setProperty('CONTR_ENL_NUEVOS', String(Number(ps.getProperty('CONTR_ENL_NUEVOS') || 0) + 1));
+  return cenlPublico_(f);
 }
 
 /* ---- Soporte: chat del negocio con el administrador ---- */

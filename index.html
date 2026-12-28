@@ -78,8 +78,8 @@ body.panel #bnav,body.panel #tnav{display:none!important}body.panel #main{paddin
 .vd-ln{display:block;border:1.5px solid var(--pri);border-radius:12px;background:var(--pri2);margin-top:6px;overflow:hidden}.vd-ln span{display:block;font:12px ui-monospace,Menlo,monospace;color:var(--mut);padding:8px 11px 3px;word-break:break-all}.vd-ln input{display:block;width:calc(100% - 8px);box-sizing:border-box;margin:0 4px 4px;border:0;border-radius:9px;background:var(--card);padding:9px 8px;font:600 14px ui-monospace,Menlo,monospace;color:var(--ink)}.vd-ln input:focus{outline:2px solid color-mix(in srgb,var(--pri) 35%,transparent)}.vd-ant{background:#fff6dd;color:#4a3b12;border-radius:10px;padding:9px 11px;font-size:13px;line-height:1.4;margin-top:8px}
 html.en-play .compra{display:none!important}
 .zp{border:1.5px solid var(--bad);background:var(--badb);border-radius:16px;padding:13px 15px;margin-top:10px}.zp b{display:block;margin-bottom:3px}.zp small{display:block;color:var(--mut);line-height:1.5;margin-bottom:10px}.zp .btn{width:100%}.sheet-f .btn.bad{background:var(--bad);color:#fff;border-color:var(--bad)}.btn.bad.ghost{background:var(--card);color:var(--bad);border:1.5px solid var(--bad)}
-.pn-tabs{display:flex;max-width:1100px;margin:-4px auto 0;padding:0 8px}
-.pn-tabs button{flex:1 1 0;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:rgba(255,255,255,.72);font:600 11.5px var(--font);padding:7px 2px 9px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.pn-tabs{display:flex;max-width:1100px;margin:-4px auto 0;padding:0 4px}
+.pn-tabs button{flex:1 1 0;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:rgba(255,255,255,.72);font:600 clamp(9px,2.7vw,11.5px) var(--font);padding:7px 1px 9px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
 .pn-tabs button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .pn-tabs button.on{color:#fff;border-bottom-color:#fff}
 .pn-tabs i{position:absolute;top:2px;left:calc(50% + 7px);font-style:normal;background:#fff;color:var(--pri);font-size:10px;font-weight:700;border-radius:9px;padding:0 5px;line-height:16px;box-shadow:0 1px 4px rgba(0,0,0,.2)}
@@ -857,6 +857,9 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .lr-n{margin:12px 16px 0;padding:9px 12px;background:#fbf6ef;border-left:3px solid #c99a2e;border-radius:8px}.lr-n small{font-size:12px;line-height:1.45;display:block;color:#2a1d24}.cdoc-rec .cdoc-pie{margin:12px 16px 0;text-align:center;color:#6d5e66}.cdoc-rec .cdoc-np{margin:0 16px;text-align:center;color:#6d5e66}
 .cdoc-m{display:flex;align-items:center;gap:10px}.cdoc-m img{width:46px;height:46px;border-radius:50%;flex:none}.cdoc-m b{display:block;font-size:19px;font-family:Georgia,'Times New Roman',serif;color:#6b1d3a;line-height:1.1}.cdoc-m small{display:block;font-size:9.5px;letter-spacing:2px;color:#9a7a2a}.cdoc-v .cdoc-h{flex-wrap:wrap;align-items:flex-end}.cdoc-v .cdoc-ref{text-align:right;margin-left:auto;min-width:0}.cdoc-v .cdoc-ref small{display:block;color:var(--mut);font-size:11px;white-space:normal}.cdoc-v .cdoc-pie{overflow-wrap:anywhere}.cdoc-v h1{text-transform:uppercase}.cdoc-v p b{color:#6b1d3a}
 .sheet.contr .sheet-b{padding-top:6px}
+.cx h2{font-size:15px;margin:18px 0 5px;color:#6b1d3a}.cx-sub{text-align:center;color:var(--mut)}.cx ul{margin:0 0 10px;padding-left:20px}.cx-tw{overflow-x:auto;margin-bottom:12px}.cx-t{overflow-wrap:normal;width:100%;border-collapse:collapse;font-size:13px}.cx-t th,.cx-t td{text-align:left;vertical-align:top;padding:7px 8px 7px 0;border-bottom:1px solid var(--line)}
+.cx-op{display:flex;gap:10px;border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:8px}.cx-op i{flex:none;width:19px;height:19px;border:2px solid var(--mut);border-radius:5px;font:700 13px/15px Arial;text-align:center;margin-top:2px}.cx-op>div>b{display:block}.cx-op.si{border-color:#5a1230}.cx-op.si i{background:#5a1230;border-color:#5a1230;color:#fff}.cx .cdoc-h{flex-wrap:wrap}.cx .cdoc-ref{text-align:left}.cx{overflow-wrap:anywhere}
+.ce-op{border:1px solid var(--line);border-radius:14px;padding:12px 12px 2px;margin-bottom:10px}.ce-op .row{justify-content:space-between;align-items:center;margin-bottom:6px}
 .firma-pad{position:relative;height:190px;border:2px dashed var(--pri);border-radius:16px;background:#fff;margin:4px 0 14px;overflow:hidden;touch-action:none}
 .firma-pad canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 .firma-l{position:absolute;left:0;right:0;bottom:30px;text-align:center;color:#b9bfcc;font-size:15px;pointer-events:none;border-top:1px solid #dfe3ea;margin:0 24px;padding-top:6px}.con-firma .firma-l{color:transparent}
@@ -4552,14 +4555,14 @@ ACC.panelMensajes = async () => {
   } }]);
 };
 /* ---- Panel por módulos: Dashboard (números y pendientes), Clientes (lista) y Marketing (visitas, publicidad, mensajes) ---- */
-const PN_TABS = [['dash', 'Dashboard', 'chart'], ['cli', 'Clientes', 'users'], ['mkt', 'Marketing', 'trend'], ['resp', 'Respaldos', 'save'], ['sf', 'SarFact', 'receipt']];
+const PN_TABS = [['dash', 'Dashboard', 'chart'], ['cli', 'Clientes', 'users'], ['mkt', 'Marketing', 'trend'], ['contr', 'Contratos', 'doc'], ['resp', 'Respaldos', 'save'], ['sf', 'SarFact', 'receipt']];
 const diasDesdeF = f => { const t = Date.parse(String(f || '').slice(0, 10) + 'T00:00:00'); return isFinite(t) ? Math.floor((Date.now() - t) / 86400000) : 999; };
 const pnInact7 = d => (d.eliminadas || []).filter(x => x.inactivo && !x.purgado && diasDesdeF(x.fecha) <= 7);
-const pnPendN = d => opBajas(d).length + ((d.errores && d.errores.nuevos) || 0) + (d.comprobantes || []).length + (d.soporteSin || 0) + (d.sinPago || []).length + (d.porCobrar || []).filter(x => x.atrasado).length + (d.eliminadas || []).filter(x => !x.purgado && !x.inactivo).length + (pnInact7(d).length ? 1 : 0) + (d.avisosCli || []).filter(x => !/eliminó su cuenta/.test(x.nota)).length;
+const pnPendN = d => (d.contratosNuevos || 0) + opBajas(d).length + ((d.errores && d.errores.nuevos) || 0) + (d.comprobantes || []).length + (d.soporteSin || 0) + (d.sinPago || []).length + (d.porCobrar || []).filter(x => x.atrasado).length + (d.eliminadas || []).filter(x => !x.purgado && !x.inactivo).length + (pnInact7(d).length ? 1 : 0) + (d.avisosCli || []).filter(x => !/eliminó su cuenta/.test(x.nota)).length;
 function pnTabsHTML() {
   const t = P.tab || 'dash', n = P.d ? pnPendN(P.d) : 0;
   // Ícono arriba y nombre abajo: las 5 pestañas caben en el teléfono sin montarse (en computadora van en una línea)
-  return `<div class="pn-tabs" id="pn-tabs">${PN_TABS.map(([k, x, icn]) => `<button class="${k === t ? 'on' : ''}" data-a="panelTab" data-k="${k}">${ic(icn, 20)}<span>${x}</span>${k === 'dash' && n ? `<i>${n}</i>` : ''}</button>`).join('')}</div>`;
+  return `<div class="pn-tabs" id="pn-tabs">${PN_TABS.map(([k, x, icn]) => `<button class="${k === t ? 'on' : ''}" data-a="panelTab" data-k="${k}">${ic(icn, 20)}<span>${x}</span>${k === 'dash' && n ? `<i>${n}</i>` : k === 'contr' && P.d && P.d.contratosNuevos ? `<i>${P.d.contratosNuevos}</i>` : ''}</button>`).join('')}</div>`;
 }
 async function panelResumen() {
   P.tab = P.tab || LS.get('panelTab', 'dash');
@@ -4572,10 +4575,10 @@ async function panelResumen() {
 // El Panel abierto se actualiza solo: cada minuto y al volver a esta pantalla. Solo en las pestañas principales, sin una hoja abierta y sin estar escribiendo;
 // si nada cambió no se toca la pantalla, y si cambió se vuelve a pintar en el mismo lugar donde estabas. También la pantalla de Visitas.
 // «Escribiendo» = tecleó en los últimos 15 segundos (en el teléfono el buscador se queda con el foco aunque ya no se escriba, y eso frenaba la actualización)
-const PANEL_REV = 51; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
+const PANEL_REV = 52; // sube cuando cambia el código del Panel: el Panel abierto se recarga solo para tomarlo
 let pnTecleo = 0, pnAutoDesde = 0;
 document.addEventListener('input', () => { pnTecleo = Date.now(); }, true);
-const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
+const pnOcupado = () => PILA.length > 0 || !$('#main .pn') || P.tab === 'resp' || P.tab === 'contr' || P.tab === 'sf' || Date.now() - pnTecleo < 15000;
 async function panelAuto() {
   if (P.auto && Date.now() - pnAutoDesde > 45000) P.auto = false; // una consulta que nunca respondió no deja trabada la actualización
   const vis = !!$('#vis-dia'); // pantalla de Visitas (varios días o un día): también se actualiza sola
@@ -4598,14 +4601,99 @@ function panelPinta() {
   const d = P.d; if (!d) return;
   panelCab('Panel Molina', false, true);
   const t = P.tab || 'dash';
-  $('#main').innerHTML = avisoServidor(d.appVer) + `<div class="pn">${t === 'cli' ? pnClientes(d) : t === 'mkt' ? pnMarketing(d) : t === 'resp' ? pnRespaldos() : t === 'sf' ? pnSarfact() : pnDashboard(d)}</div>`;
+  $('#main').innerHTML = avisoServidor(d.appVer) + `<div class="pn">${t === 'cli' ? pnClientes(d) : t === 'mkt' ? pnMarketing(d) : t === 'contr' ? pnContratos() : t === 'resp' ? pnRespaldos() : t === 'sf' ? pnSarfact() : pnDashboard(d)}</div>`;
   if (t === 'cli') pnClientesListo(d);
   if (t === 'sf') { if (SFM.d && SFM.tok) sfListaListo(); sfCargar(); }
   if (t === 'resp') pnRespLista();
+  if (t === 'contr') ceCargar();
   if (t === 'mkt') api('panelSolicitudes', {}, true).then(l => { const n = l.filter(s => s.estado === 'nueva').length, b = $('#pn-sol-n'); if (b) { b.textContent = n; b.hidden = !n; } }).catch(() => {});
   window.scrollTo(0, 0);
 }
 ACC.panelTab = el => { P.tab = el.dataset.k; LS.set('panelTab', P.tab); if (el.dataset.f !== undefined) P.f.est = el.dataset.f; panelPinta(); };
+/* ===================== PANEL · CONTRATOS POR ENLACE =====================
+   Proyectos a medida: el cliente no usa el programa. Se crea aquí, se manda el enlace por WhatsApp y el cliente lo firma en /contrato/#código.
+   (El contrato de licencia de quienes sí usan el programa sigue en la ficha de cada cliente.) */
+const CE = { d: null, f: '' };
+const CE_E = { borrador: ['t-gris', 'b-mut', 'Borrador'], pendiente: ['t-naranja', 'b-warn', 'Pendiente de firma'], firmado: ['t-verde', 'b-ok', 'Firmado'], anulado: ['t-gris', 'b-mut', 'Anulado'] };
+const ceNom = c => String(c.cliente || '').split(' ')[0];
+const ceMsj = c => c.estado === 'firmado' ? `Hola ${ceNom(c)}, gracias por firmar. Aquí puede ver y guardar su copia del contrato: ${c.url}` : `Hola ${ceNom(c)}, le comparto el contrato para que lo lea con calma y lo firme desde su teléfono: ${c.url}\n\nSi tiene alguna duda, me escribe por aquí.`;
+function pnContratos() {
+  return `<button class="btn pri big" data-a="ceNuevo" style="width:100%">${ic('plus', 20)} Agregar contrato</button>
+    <p class="h" style="margin:10px 2px 12px">Para proyectos a medida. Le mandas el enlace a tu cliente y firma desde su teléfono, sin crear cuenta.</p><div id="ce-l">${CE.d ? ceLista() : '<div class="empty">Cargando…</div>'}</div>`;
+}
+async function ceCargar() {
+  try { CE.d = await api('panelContratosEnl', {}, true); } catch (e) { const b = $('#ce-l'); if (b && !CE.d) b.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const b = $('#ce-l'); if (b) b.innerHTML = ceLista();
+  if (P.d && P.d.contratosNuevos) { P.d.contratosNuevos = 0; if (P.tab === 'contr' && $('#pn-tabs')) $('#pn-tabs').outerHTML = pnTabsHTML(); }
+}
+function ceLista() {
+  const todos = CE.d.lista, n = k => todos.filter(c => c.estado === k).length;
+  if (!todos.length) return `<div class="empty-big">${ic('doc', 40)}<h3>Todavía no hay contratos</h3><p>Toca «Agregar contrato» para crear el primero.</p></div>`;
+  const F = [['', 'Vigentes', todos.length - n('anulado')], ['pendiente', 'Por firmar', n('pendiente')], ['firmado', 'Firmados', n('firmado')], ['borrador', 'Borradores', n('borrador')], ['anulado', 'Anulados', n('anulado')]].filter(x => !x[0] || x[2]);
+  if (CE.f && !F.some(x => x[0] === CE.f)) CE.f = '';
+  const l = todos.filter(c => CE.f ? c.estado === CE.f : c.estado !== 'anulado');
+  return `<div class="chips wrap" style="margin-bottom:12px">${F.map(x => `<button class="chip ${x[0] === CE.f ? 'on' : ''}" data-a="ceFiltro" data-k="${x[0]}">${x[1]} ${x[2]}</button>`).join('')}</div>
+    <div class="list">${l.map(c => { const e = CE_E[c.estado] || CE_E.anulado;
+      const det = c.estado === 'firmado' ? `Firmado el ${esc(fFechaC(String(c.firmadoEl).slice(0, 10)))}${c.opcion ? ' · ' + esc(c.opcion) : ''}` : c.estado === 'pendiente' ? (c.visto ? 'Lo abrió el ' + esc(fFechaC(String(c.visto).slice(0, 10))) + ' a las ' + esc(h12(String(c.visto).slice(11, 16))) : 'Todavía no lo ha abierto') : esc(fFechaC(c.fecha));
+      return `<div class="li cu"><div class="av ${e[0]}">${ic(c.estado === 'firmado' ? 'check' : 'doc', 18)}</div><div class="tx"><b>${esc(c.cliente)}</b><small>${esc(c.subtitulo || c.titulo)}</small><small>${det}</small><span class="badge ${e[1]} cu-e">${e[2]}</span></div>
+      <div class="cu-bt"><button class="btn sm ${c.estado === 'borrador' ? 'pri' : ''}" data-a="${c.estado === 'borrador' ? 'ceEditar' : 'ceVer'}" data-id="${esc(c.id)}">${ic(c.estado === 'borrador' ? 'edit' : 'eye', 15)} ${c.estado === 'borrador' ? 'Continuar' : 'Ver'}</button>${c.url && c.estado !== 'anulado' ? `<a class="btn sm wa" href="${esc(waLink(c.whatsapp, ceMsj(c)))}" target="_blank" rel="noopener">${ic('wa', 15)} ${c.estado === 'firmado' ? 'Enviar copia' : 'Enviar enlace'}</a>` : ''}</div></div>`; }).join('') || '<div class="empty">Nada por aquí</div>'}</div>`;
+}
+ACC.ceFiltro = el => { CE.f = el.dataset.k; $('#ce-l').innerHTML = ceLista(); };
+ACC.ceNuevo = async () => { if (!CE.d) CE.d = await api('panelContratosEnl', {}); ceForm({ texto: CE.d.base, titulo: 'Contrato de desarrollo y licencia de uso', miIdentidad: CE.d.miIdentidad, opciones: [] }); };
+ACC.ceEditar = async el => { const r = await api('panelContratoEnl', { accion: 'ver', id: el.dataset.id }); ceForm(Object.assign({ id: el.dataset.id, estado: r.fila.estado }, r.datos)); };
+ACC.ceVer = el => ceVer(el.dataset.id);
+async function ceVer(id, recien) {
+  const r = await api('panelContratoEnl', { accion: 'ver', id }), c = r.fila;
+  const aviso = c.estado === 'firmado' ? `<div class="aviso ok sm">${ic('check', 18)}<div>Firmado por <b>${esc(c.firmadoPor)}</b> el ${esc(fFechaC(String(c.firmadoEl).slice(0, 10)))} a las ${esc(h12(String(c.firmadoEl).slice(11, 16)))}${c.opcion ? `<br>Escogió: <b>${esc(c.opcion)}</b>` : ''}</div></div>` : c.estado === 'anulado' ? `<div class="aviso bad sm">${ic('x', 18)}<div>Contrato anulado. El enlace ya no lo muestra.</div></div>` : `<div class="aviso ${recien ? 'ok' : 'warn'} sm">${ic(recien ? 'check' : 'alert', 18)}<div>${recien ? '<b>Enlace listo.</b> Envíaselo a ' + esc(ceNom(c)) + ' por WhatsApp.' : 'Pendiente de firma. ' + (c.visto ? 'Ya lo abrió.' : 'Todavía no lo ha abierto.')}</div></div>`;
+  const h = hoja({ titulo: 'Contrato de ' + esc(ceNom(c)), ancho: 1, cls: 'contr', html: `${aviso}
+    <div class="cu-bt" style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px">${c.estado === 'pendiente' ? '<button class="btn sm" data-x="edi">' + ic('edit', 15) + ' Corregir</button>' : ''}${c.estado !== 'anulado' ? '<button class="btn sm" data-x="cop">' + ic('copy', 15) + ' Copiar enlace</button>' : ''}<button class="btn sm" data-x="dup">${ic('doc', 15)} Usar como base</button>${c.estado !== 'anulado' ? '<button class="btn sm bad" data-x="anu">Anular</button>' : ''}</div>${r.html}` });
+  h.b.addEventListener('click', async e => {
+    const b = e.target.closest('[data-x]'); if (!b) return; const x = b.dataset.x;
+    try {
+      if (x === 'cop') return ACC.panelCopiarLink({ dataset: { u: c.url } });
+      if (x === 'edi') { h.cerrar(); return ceForm(Object.assign({ id, estado: c.estado }, r.datos)); }
+      if (x === 'dup') { h.cerrar(); return ceForm(Object.assign({}, r.datos, { cliente: '', whatsapp: '' })); }
+      if (x === 'anu') { if (!(await confirmar(c.estado === 'firmado' ? `Este contrato <b>ya está firmado</b>. Si lo anulas, ${esc(ceNom(c))} ya no podrá verlo con su enlace. ¿Anularlo?` : '¿Anular este contrato? El enlace dejará de servir.', { si: 'Anular', peligro: 1 }))) return; await api('panelContratoEnl', { accion: 'anular', id }); h.cerrar(); toast('Contrato anulado', 'ok'); ceCargar(); }
+    } catch (er) { err(er); }
+  });
+  const bs = [{ t: `${ic('print', 18)} Imprimir o PDF`, fn: () => imprimirContrato(r.html) }];
+  if (c.estado === 'pendiente' || c.estado === 'firmado') bs.push({ t: `${ic('wa', 18)} ${c.estado === 'firmado' ? 'Enviar copia' : 'Enviar enlace'}`, cls: 'wa', fn: () => { window.open(waLink(c.whatsapp, ceMsj(c)), '_blank', 'noopener'); } });
+  h.botones(bs);
+}
+function ceForm(v) {
+  let ops = (v.opciones || []).map(o => ({ t: o.t, d: o.d }));
+  const pend = v.estado === 'pendiente';
+  const h = hoja({ titulo: v.id ? 'Editar contrato' : 'Agregar contrato', ancho: 1, fijo: true, html: `${pend ? `<div class="aviso warn sm" style="margin-bottom:12px">${ic('alert', 18)}<div>El enlace ya se creó. Al guardar, tu cliente verá el texto corregido.</div></div>` : ''}
+    <div class="f2"><label class="fld"><span>Nombre del cliente</span><input id="ce-c" maxlength="80" value="${esc(v.cliente || '')}"></label><label class="fld"><span>WhatsApp del cliente</span><input id="ce-w" inputmode="tel" maxlength="20" value="${esc(v.whatsapp || '')}" placeholder="0000-0000"></label></div>
+    <p class="h" style="margin:-4px 2px 12px">Su identidad, domicilio y firma los escribe el cliente al firmar.</p>
+    <label class="fld"><span>Título</span><input id="ce-t" maxlength="120" value="${esc(v.titulo || '')}"></label>
+    <label class="fld"><span>Proyecto</span><input id="ce-s" maxlength="160" value="${esc(v.subtitulo || '')}" placeholder="Ej.: Programa y página web para su negocio"></label>
+    <label class="fld"><span>Tu número de identidad (sale en el contrato)</span><input id="ce-i" maxlength="25" inputmode="numeric" autocomplete="off" value="${esc(v.miIdentidad || '')}"></label>
+    <div class="sec-t"><h3>Formas de pago</h3><a data-x="mas">+ Agregar</a></div><p class="h" style="margin:-4px 2px 8px">Tu cliente escoge una al firmar.</p><div id="ce-o"></div>
+    <details ${v.id ? '' : 'open'} style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;padding:8px 2px">Texto y cláusulas</summary>
+      <label class="fld" style="margin-top:6px"><span class="sr" hidden>Texto del contrato</span><textarea id="ce-x" rows="18" maxlength="20000" aria-label="Texto del contrato" style="font-size:14px;line-height:1.5">${esc(v.texto || '')}</textarea></label>
+      <small class="hint" style="display:block;margin:-6px 0 8px">Se rellenan solos: {cliente}, {identidad}, {domicilio}, {miidentidad} y {opciones} (las formas de pago). Deja un renglón vacío entre párrafos y empieza con «- » cada punto de una lista.</small></details>` });
+  const pinta = () => { $('#ce-o', h.el).innerHTML = ops.length ? ops.map((o, i) => `<div class="ce-op"><div class="row"><b>Opción ${i + 1}</b><button type="button" class="btn sm ghost" data-q="${i}">Quitar</button></div><label class="fld"><span>Nombre</span><input data-i="${i}" data-k="t" maxlength="120" value="${esc(o.t)}" placeholder="Ej.: Pago único: L 0,000"></label><label class="fld"><span>Detalle</span><textarea data-i="${i}" data-k="d" rows="4" maxlength="700">${esc(o.d)}</textarea></label></div>`).join('') : '<div class="pn-card pn-vacio">Sin formas de pago para escoger</div>'; };
+  h.b.addEventListener('input', e => { const x = e.target; if (x.dataset.i !== undefined) ops[x.dataset.i][x.dataset.k] = x.value; });
+  h.b.addEventListener('click', e => { if (e.target.closest('[data-x="mas"]')) { if (ops.length < 6) ops.push({ t: '', d: '' }); pinta(); } const q = e.target.closest('[data-q]'); if (q) { ops.splice(Number(q.dataset.q), 1); pinta(); } });
+  pinta();
+  const val = q => $(q, h.el).value;
+  const leer = () => {
+    let texto = val('#ce-x'); const con = ops.filter(o => o.t.trim());
+    if (!con.length) texto = texto.split('{opciones}').join('').replace(/\n{3,}/g, '\n\n'); // sin formas de pago para escoger, el renglón sobra
+    return { id: v.id || '', cliente: val('#ce-c'), whatsapp: val('#ce-w'), titulo: val('#ce-t'), subtitulo: val('#ce-s'), miIdentidad: val('#ce-i').trim(), texto, opciones: con };
+  };
+  const guardar = async enviar => {
+    const d = leer(); if (enviar && d.whatsapp.replace(/\D/g, '').length < 8) throw new Error('Escribe el WhatsApp del cliente para mandarle el enlace');
+    const r = await api('panelContratoEnl', Object.assign({ accion: 'guardar', enviar }, d)); h.cerrar(); ceCargar();
+    if (enviar && !pend) return ceVer(r.fila.id, true);
+    toast(pend ? 'Cambios guardados' : 'Borrador guardado', 'ok');
+  };
+  const bs = [{ t: `${ic('eye', 18)} Vista previa`, fn: async () => { const r = await api('panelContratoEnl', Object.assign({ accion: 'previa' }, leer())); hoja({ titulo: 'Vista previa', ancho: 1, cls: 'contr', html: `<div class="aviso info sm" style="margin-bottom:12px">${ic('eye', 18)}<div>Así lo leerá tu cliente. Todavía no se ha enviado.</div></div>${r.html}` }); } }];
+  if (!pend) bs.push({ t: 'Guardar borrador', fn: () => guardar(false) });
+  bs.push({ t: pend ? '✓ Guardar cambios' : `${ic('link', 18)} Crear enlace`, cls: 'pri', fn: () => guardar(true) });
+  h.botones(bs);
+}
 /* ===================== PANEL · SARFACT-VM =====================
    Administra las empresas de SarFact-VM (facturación) desde el Panel Molina.
    SarFact vive en su propio servidor (Supabase «sarfact-vm», app en sarfact.molinasoluciones.com).
@@ -4916,6 +5004,7 @@ function pnDashboard(d) {
   const k = d.kpis, res = k.resultadoMes || 0;
   const pend = [];
   if ((d.comprobantes || []).length) pend.push(pnFila('panelIrComp', 'coin', 'var(--okb, #e6f7ef)', 'Comprobantes por revisar', d.comprobantes.slice(0, 2).map(c => esc(c.negocio) + ' · ' + money(c.monto)).join(' · '), d.comprobantes.length));
+  if (d.contratosNuevos) pend.push(pnFila('panelTab', 'doc', 'var(--okb, #e6f7ef)', d.contratosNuevos === 1 ? 'Contrato firmado' : 'Contratos firmados', 'Tu cliente ya firmó: míralo y guarda tu copia', d.contratosNuevos, ' data-k="contr"'));
   if (d.soporteSin) pend.push(pnFila('panelSoporteLista', 'chat', 'var(--pri2)', 'Soporte sin leer', 'Mensajes de los negocios', d.soporteSin));
   if ((d.sinPago || []).length) pend.push(pnFila('panelVer', 'bank', 'var(--warnb)', `Activación${d.sinPago.length > 1 ? 'es' : ''} sin pago anotado`, d.sinPago.map(x => esc(x.negocio) + ' (' + x.que + ')').join(' · '), d.sinPago.length, ` data-id="${esc(d.sinPago[0].id)}"`));
   // Plan de pagos en curso: ya abonó y le faltan cuotas. Solo cuenta como pendiente si la próxima ya venció
