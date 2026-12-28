@@ -770,6 +770,12 @@ function RECORDATORIOS_(ids) {
         out.push({ negocio: '_panel', tipo: 'pagos', titulo: '💳 Pago de licencia · ' + corto(li.negocio || 'Un negocio', 40), cuerpo: corto((cu.concepto || 'Pago') + ' · L ' + (Number(cu.monto) || 0).toFixed(2) + ' · envió su comprobante', 140), url: 'panel', tag: 'lic-' + (cu.negocioId || '') });
         return;
       }
+      // Vic: un cliente firmó un contrato por enlace
+      if (o.op === 'upd' && o.t === 'ContratosEnlace' && !o.n && o.row && o.row.estado === 'firmado') {
+        const co = objFila(tablaM('ContratosEnlace'), o.k && o.k.id) || {};
+        out.push({ negocio: '_panel', tipo: 'pagos', titulo: '✍️ Contrato firmado · ' + corto(o.row.firmadoPor || co.cliente || 'Tu cliente', 40), cuerpo: corto(co.titulo || 'Ábrelo en Panel › Contratos', 140), url: 'panel', tag: 'cenl-' + (o.k && o.k.id) });
+        return;
+      }
       if (o.op !== 'ins' || !o.row) return;
       const r = o.row;
       if (o.t === 'Pedidos' && o.n) {
