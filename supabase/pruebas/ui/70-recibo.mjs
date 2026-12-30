@@ -151,7 +151,7 @@ await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
 await pg.evaluate(id => ACC.verCliente({ dataset: { id } }), ana); await pg.waitForTimeout(1500);
 ok('Ficha del cliente: botón «Recibo»', (await pg.locator('[data-a=reciboCli]').count()) === 1);
 await pg.accion('reciboCli'); await pg.waitForTimeout(500);
-ok('Desde la ficha: el recibo ya trae al cliente', /Ana Martínez/.test(await pg.locator('.cli-sel').last().innerText()) && (await pg.locator('#rb-disp').count()) === 1);
+ok('Desde la ficha: el recibo ya trae al cliente', /Ana Martínez/.test(await pg.locator('.cli-sel').last().innerText()) && (await pg.locator('#rb-disp').count()) + (await pg.locator('.rb-f').count()) >= 1); // 1.9.158: si debe, abre en «Pagar facturas»
 await pg.keyboard.press('Escape'); await pg.waitForTimeout(300); await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
 // Detalle del recibo: marcar / desmarcar disponible
 await pg.evaluate(v => detalleVenta(Object.assign({}, v, { detalle: [] })), rv); await pg.waitForTimeout(600);
