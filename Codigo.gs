@@ -158,7 +158,7 @@ const CONFIG_DEF = {
   vetNombre: '', vetRegistro: '', vetFirma: '', recetaDx: 'si', vacAviso: '7',
   // Cotizaciones y contratos (servicios)
   // Ventas a plazos (1.9.115): interés fijo mensual sobre el precio completo, mora opcional y datos del contrato
-  plazos: '', plzTasa: '3', plzMeses: '12', plzMora: 'no', plzMoraTipo: 'fijo', plzMoraMonto: '100', plzMoraGracia: '5',
+  plazos: '', plzTasa: '3', plzMeses: '12', plzMora: 'no', plzMoraTipo: 'fijo', plzMoraMonto: '100', plzMoraGracia: '5', plzCapital: 'no',
   plzCampos: 'dni,direccion,marca,anio,color,serie,motor', plzClausulas: '',
   cotizaciones: '', cotCond: '• Para iniciar el trabajo se requiere un anticipo del {anticipo}% del total.\n• Los pagos se realizan en las fechas del plan de pagos.\n• Esta cotización es válida por {validez} días.', cotGracias: 'Gracias por la confianza en nuestro trabajo.', cotValidez: '15', cotAnticipo: '50',
   cotContrato: 'Entre {negocio} («el prestador») y {cliente} («el cliente») se acuerda la prestación de los servicios del proyecto «{proyecto}», detallados en la cotización {numero}.\n\nMonto total: {total}. Forma de pago: {pagos}.\n\nEntrega estimada: {entrega}. El prestador inicia al recibir el anticipo. Si el cliente cancela, el anticipo cubre el trabajo realizado. El saldo pendiente se paga en las fechas acordadas. Cualquier trabajo adicional se cotiza por separado.',
@@ -507,6 +507,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'reciboDisp':      return lock_(() => reciboDisp_(u, d));
     case 'editarVenta':     return lock_(() => editarVenta_(u, d));
     case 'abono':           return lock_(() => unaVez_('ab', d, () => abono_(u, d)));
+    case 'abonoCapital':    return lock_(() => unaVez_('abc', d, () => abonoCapital_(u, d)));
     case 'anularAbono':     return lock_(() => anularAbono_(u, d));
     case 'cuentaCliente':   return cuentaCliente_(u, d);
     case 'carteraPlazos':   return carteraPlazos_(u, d);
@@ -1085,7 +1086,7 @@ function respaldoHojas_(u) {
     });
     pagos.forEach(a => {
       if (a.anulado || !a[campoId]) return;
-      parseJ_(a.aplicado, []).forEach(x => { if (x && incl.has(x.id)) poner(a[campoId], { f: String(a.fecha || ''), doc: cobrar ? 'Abono' : 'Pago', det: (x.numero ? 'Aplicado a ' + x.numero : '') + (a.nota ? ' · ' + a.nota : ''), metodo: a.metodo || '', cargo: 0, abono: r2_(x.monto) }); });
+      parseJ_(a.aplicado, []).forEach(x => { if (x && incl.has(x.id)) poner(a[campoId], { f: String(a.fecha || ''), doc: x.capital ? 'Abono a capital' : cobrar ? 'Abono' : 'Pago', det: (x.numero ? 'Aplicado a ' + x.numero : '') + (a.nota ? ' · ' + a.nota : ''), metodo: a.metodo || '', cargo: 0, abono: r2_(x.monto) }); });
     });
     const filas = [];
     Object.keys(por).sort((a, b) => String(nom(mapa, a)).localeCompare(String(nom(mapa, b)))).forEach(id => {
@@ -6357,21 +6358,27 @@ function plazoPlan_(p, total, porPagar, prima, cfg) {
   if (campos.indexOf('serie') >= 0 && !prod.serie) throw new Error('Escribe el N.º de serie o chasis en «Datos del producto»');
   if (campos.indexOf('motor') >= 0 && !prod.motor) throw new Error('Escribe el N.º de motor en «Datos del producto»');
   const mora = cfg.plzMora === 'si' ? { tipo: cfg.plzMoraTipo === 'pct' ? 'pct' : 'fijo', monto: Math.max(0, r2_(cfg.plzMoraMonto)), gracia: Math.max(0, Math.min(60, parseInt(cfg.plzMoraGracia, 10) || 0)) } : null;
-  return { tasa: tasa, meses: meses, primer: primer, base: total, prima: prima, fin: fin, im: im, interes: interes, cuota: r2_(cuotas[0].c + cuotas[0].i), cuotas: cuotas, prod: prod, mora: mora };
+  return { tasa: tasa, meses: meses, primer: primer, base: total, prima: prima, fin: fin, im: im, interes: interes, cuota: r2_(cuotas[0].c + cuotas[0].i), cuotas: cuotas, prod: prod, mora: mora, conCapital: cfg.plzCapital === 'si' };
 }
 
 // Estado de las cuotas: lo pagado a cuotas = (saldo financiado + intereses) − saldo (la mora se cobra y paga en el mismo abono)
 function diasEntre_(a, b) { return Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5); }
+// Cuotas vigentes: las del contrato menos el capital abonado por adelantado y el interés que por eso ya no se cobra (plazo.caps).
+// Las del contrato (plazo.cuotas) nunca se tocan. La app hace el mismo cálculo en plzCuotas().
+function plazoCuotas_(pl) {
+  const m = {}; (pl.caps || []).forEach(x => (x.q || []).forEach(q => { const y = m[q.n] = m[q.n] || { c: 0, i: 0 }; y.c = r2_(y.c + q.c); y.i = r2_(y.i + q.i); }));
+  return pl.cuotas.map(q => ({ n: q.n, f: q.f, c0: r2_(q.c), i0: r2_(q.i), c: r2_(q.c - (m[q.n] ? m[q.n].c : 0)), i: r2_(q.i - (m[q.n] ? m[q.n].i : 0)) }));
+}
 function plazoEstado_(v) {
-  const pl = parseJ_(v.plazo, null); if (!pl || !Array.isArray(pl.cuotas)) return { morasPend: [] };
-  const hoy = hoy_(), cobradas = {}; (pl.moras || []).forEach(m => { cobradas[m.n] = 1; });
-  let ac = r2_(pl.fin + pl.interes - (Number(v.saldo) || 0));
+  const pl = parseJ_(v.plazo, null); if (!pl || !Array.isArray(pl.cuotas)) return { morasPend: [], cs: [] };
+  const hoy = hoy_(), cs = plazoCuotas_(pl), cobradas = {}; (pl.moras || []).forEach(m => { cobradas[m.n] = 1; });
+  let ac = r2_(cs.reduce((t, q) => t + q.c + q.i, 0) - (Number(v.saldo) || 0));
   const morasPend = [];
-  pl.cuotas.forEach(q => {
-    const tot = r2_(q.c + q.i), pag = Math.min(tot, Math.max(0, ac)); ac = r2_(ac - pag);
+  cs.forEach(q => {
+    const tot = r2_(q.c + q.i), pag = Math.min(tot, Math.max(0, ac)); ac = r2_(ac - pag); q.debe = r2_(tot - pag);
     if (tot - pag > 0.004 && q.f < hoy && pl.mora && !cobradas[q.n]) { const dias = diasEntre_(q.f, hoy); if (dias > (Number(pl.mora.gracia) || 0)) morasPend.push({ n: q.n, dias: dias, monto: pl.mora.tipo === 'pct' ? r2_(tot * (Number(pl.mora.monto) || 0) / 100) : r2_(pl.mora.monto) }); }
   });
-  return { morasPend: morasPend };
+  return { morasPend: morasPend, cs: cs };
 }
 // Cartera de ventas a plazos: ventas con plan y los pagos que se les aplicaron (el estado de cada cuota lo arma la app)
 function carteraPlazos_(u, d) {
@@ -6422,6 +6429,36 @@ function abono_(u, d) {
   return { abono: a, saldo: saldosClientes_()[cli.id] || 0 };
 }
 
+/* Abono a capital de una venta a plazos (1.9.157): cancela capital desde la última cuota hacia atrás.
+ * La cuota cuyo capital queda cubierto se salda sin interés; la que queda a medias paga interés en proporción al capital que le falta.
+ * Solo con el cliente al día. La próxima cuota no se toca: se paga completa en su fecha. */
+function abonoCapital_(u, d) {
+  req_(u, ['admin','cajero']);
+  const cfg = config_();
+  if (cfg.plzCapital !== 'si') throw new Error('Activa «Abono a capital» en Ajustes › Ventas a plazos');
+  const v = rows_('Ventas').find(x => x.id === d.ventaId && x.clienteId === d.clienteId && x.plazo && !x.anulada && !x.corregida);
+  if (!v || !(v.saldo > 0.004)) throw new Error('Esa venta a plazos ya no tiene saldo');
+  const monto = r2_(d.monto);
+  if (!(monto > 0)) throw new Error('El monto debe ser mayor a cero');
+  const hoy = hoy_(), cs = plazoEstado_(v).cs, deben = cs.filter(q => q.debe > 0.004);
+  if (deben.some(q => q.f < hoy)) throw new Error('El cliente tiene cuotas atrasadas: primero cobra lo vencido');
+  const cola = deben.slice(1).filter(q => q.c > 0.004), max = r2_(cola.reduce((t, q) => t + q.c, 0));
+  if (!(max > 0)) throw new Error('Solo queda la próxima cuota: cóbrala en «Pagar cuotas»');
+  if (monto > max + 0.004) throw new Error('Lo máximo que se puede abonar a capital es ' + money_(max, cfg) + ' (la próxima cuota se paga completa en su fecha)');
+  let resta = monto, perd = 0;
+  const qs = [];
+  for (let k = cola.length - 1; k >= 0 && resta > 0.004; k--) {
+    const q = cola[k], c = r2_(Math.min(resta, q.c)), rc = r2_(q.c - c), ri = rc <= 0.004 ? 0 : Math.min(q.i, r2_(q.i0 * rc / q.c0)), i = r2_(q.i - ri);
+    qs.push({ n: q.n, c: c, i: i, rc: rc, ri: ri }); resta = r2_(resta - c); perd = r2_(perd + i);
+  }
+  const metodo = ['Efectivo','Tarjeta','Transferencia'].indexOf(d.metodo) >= 0 ? d.metodo : 'Efectivo';
+  const a = upsert_('Abonos', { fecha: ahora_(), clienteId: v.clienteId, monto: monto, metodo: metodo, aplicado: JSON.stringify([{ id: v.id, numero: v.numero, monto: monto, capital: 1, perd: perd, qs: qs }]), usuarioId: u.id, nota: txt_(d.nota, 200), anulado: false, sucursal: tiendaReq_(u, d) || (tiendasAct_().length > 1 ? tiendasAct_()[0] : '') });
+  const pl = parseJ_(v.plazo, {});
+  pl.caps = (pl.caps || []).concat([{ ab: a.id, f: hoy, q: qs.map(q => ({ n: q.n, c: q.c, i: q.i })) }]);
+  upsert_('Ventas', { id: v.id, saldo: r2_(v.saldo - monto - perd), plazo: JSON.stringify(pl) });
+  return { abono: a, saldo: saldosClientes_()[v.clienteId] || 0 };
+}
+
 // Sucursales: se trabaja en el local del documento (quien tiene local solo toca los de su local)
 function anularAbono_(u, d) { return conDocLocal_(u, rows_('Abonos').find(x => x.id === d.id), 'Este abono', () => anularAbonoEn_(u, d)); }
 function anularAbonoEn_(u, d) {
@@ -6433,8 +6470,11 @@ function anularAbonoEn_(u, d) {
     if (vl) throw new Error('Este anticipo ya se aplicó en la venta ' + vl.numero + '. Anula primero esa venta.'); }
   noMuyViejo_(a, a.metodo === 'Efectivo', 'Este abono');
   const vm = porId_(rows_('Ventas'));
+  // Los abonos a capital se anulan del más nuevo al más viejo: cada uno siguió desde donde quedó el anterior
+  parseJ_(a.aplicado, []).filter(x => x.capital).forEach(x => { const cp = vm[x.id] ? parseJ_(vm[x.id].plazo, {}).caps || [] : []; if (cp.length && cp[cp.length - 1].ab !== a.id && cp.some(y => y.ab === a.id)) throw new Error('Hay un abono a capital más reciente en esta venta. Anula primero ese.'); });
   parseJ_(a.aplicado, []).forEach(x => { const v = vm[x.id]; if (!v || v.anulada) return;
-    const upd = { id: v.id, saldo: r2_(v.saldo + x.monto - (Number(x.mora) || 0)) };
+    const upd = { id: v.id, saldo: r2_(v.saldo + x.monto - (Number(x.mora) || 0) + (Number(x.perd) || 0)) };
+    if (x.capital) { const pl = parseJ_(v.plazo, {}); pl.caps = (pl.caps || []).filter(m => m.ab !== a.id); upd.plazo = JSON.stringify(pl); }
     if (x.mora && v.plazo) { const pl = parseJ_(v.plazo, {}); pl.moras = (pl.moras || []).filter(m => m.ab !== a.id); upd.plazo = JSON.stringify(pl); }
     upsert_('Ventas', upd); });
   upsert_('Abonos', { id: a.id, anulado: true, anulacion: marca_(), nota: (a.nota ? a.nota + ' · ' : '') + 'Anulado por ' + u.nombre + ' ' + ahora_().replace('T', ' ') });
@@ -7887,7 +7927,7 @@ function diario_(u, d) {
     partes.slice(1).forEach((q, k) => { if (q.m > 0.004 && q.f.slice(0, 7) === mes) mov.push({ id: v.id + '-ed' + k, fecha: q.f, tipo: 'cobro', numero: v.numero, concepto: 'Cobro al editar la venta ' + v.numero, categoria: 'Cobro', deVenta: true,
       tercero: v.clienteId && cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || 'Consumidor final', metodo: v.metodo === 'Crédito' ? 'Efectivo' : v.metodo, usuario: parseJ_(v.edicion, {}).por || '', monto: q.m, cobrado: q.m, anulado: false }); });
   });
-  rows_('Abonos').filter(a => a.fecha.slice(0, 7) === mes && enL(a)).forEach(a => mov.push({ id: a.id, fecha: a.fecha, tipo: 'cobro', numero: '', concepto: 'Abono a cuenta', categoria: 'Cobro',
+  rows_('Abonos').filter(a => a.fecha.slice(0, 7) === mes && enL(a)).forEach(a => mov.push({ id: a.id, fecha: a.fecha, tipo: 'cobro', numero: '', concepto: parseJ_(a.aplicado, []).some(x => x.capital) ? 'Abono a capital' : 'Abono a cuenta', categoria: 'Cobro',
     tercero: cm[a.clienteId] ? cm[a.clienteId].nombre : 'Cliente', metodo: a.metodo, usuario: us[a.usuarioId] ? us[a.usuarioId].nombre : '', monto: a.monto, cobrado: a.monto, anulado: a.anulado }));
   rows_('Gastos').filter(g => g.fechaGasto.slice(0, 7) === mes && enL(g)).forEach(g => mov.push({ id: g.id,
     fecha: g.fechaGasto + 'T' + (String(g.creado).slice(0, 10) === g.fechaGasto ? String(g.creado).slice(11, 16) : '00:00'),
@@ -10221,7 +10261,8 @@ function asientosDerivados_(desde, hasta) {
 
   rows_('Abonos').forEach(a => {
     const mora = r2_(parseJ_(a.aplicado, []).reduce((t, x) => t + (Number(x.mora) || 0), 0)); // venta a plazos: la mora no estaba en cuentas por cobrar
-    emite(a.id, a.fecha, 'cobro', (a.ref ? 'Anticipo de cliente' : 'Cobro a cliente') + (a.ref ? ' · ' + a.ref : ''), a.id, [lin_(ctaMetodo_(m, a.metodo), a.monto, 0, a.metodo), lin_(m.cxc, 0, r2_(a.monto - mora), cm[a.clienteId] ? cm[a.clienteId].nombre : 'Cliente')].concat(mora > 0 ? [lin_(m.otrosIngresos, 0, mora, 'Mora venta a plazos')] : []), a.anulado, cm[a.clienteId] ? cm[a.clienteId].nombre : '', fAnul(a));
+    const perd = r2_(parseJ_(a.aplicado, []).reduce((t, x) => t + (Number(x.perd) || 0), 0)); // abono a capital: el interés que ya no se cobra se resta de otros ingresos
+    emite(a.id, a.fecha, 'cobro', (a.ref ? 'Anticipo de cliente' : 'Cobro a cliente') + (a.ref ? ' · ' + a.ref : ''), a.id, [lin_(ctaMetodo_(m, a.metodo), a.monto, 0, a.metodo), lin_(m.cxc, 0, r2_(a.monto - mora + perd), cm[a.clienteId] ? cm[a.clienteId].nombre : 'Cliente')].concat(mora > 0 ? [lin_(m.otrosIngresos, 0, mora, 'Mora venta a plazos')] : []).concat(perd > 0 ? [lin_(m.otrosIngresos, perd, 0, 'Interés no cobrado · abono a capital')] : []), a.anulado, cm[a.clienteId] ? cm[a.clienteId].nombre : '', fAnul(a));
   });
 
   rows_('Compras').forEach(c => {

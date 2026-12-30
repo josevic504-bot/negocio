@@ -715,7 +715,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .plz-nx{display:flex;justify-content:space-between;font-size:13.5px;margin-top:8px}.plz-nx span{color:var(--mut)}.plz-acc{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .plz-qt{border:1.5px solid var(--line);border-radius:14px;overflow:hidden}.plz-qt>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;font-size:13.5px;border-bottom:1px solid var(--line)}.plz-qt>div:last-child{border:0}.plz-qt small{display:block;color:var(--mut);font-size:11.5px}
 .plz-mo{display:flex;gap:10px;align-items:center;border:1.5px solid #e0a100;background:rgba(224,161,0,.1);border-radius:14px;padding:9px 12px;margin-top:8px;font-size:13.5px;cursor:pointer}.plz-mo small{display:block;color:var(--mut);font-size:12px}.plz-mo input{width:20px;height:20px;flex:none}
-.plz-ap{background:rgba(0,181,110,.1);color:#0a8f5a;border-radius:12px;padding:8px 11px;font-size:12.5px;margin-top:4px}.plz-ap.mal{background:rgba(229,72,77,.1);color:#d4183d}.plz-wa{flex:none;margin-left:6px}
+.plz-ap{background:rgba(0,181,110,.1);color:#0a8f5a;border-radius:12px;padding:8px 11px;font-size:12.5px;margin-top:4px}.plz-cap{margin:4px 0 14px}.plz-cap .plz-ap{margin-top:8px}.plz-cap b.n{white-space:nowrap;text-align:right}.plz-cap s{display:block;color:var(--mut);font-weight:400;font-size:12px}.plz-ap.mal{background:rgba(229,72,77,.1);color:#d4183d}.plz-wa{flex:none;margin-left:6px}
 .plz-doc-prev{background:#fff;border-radius:12px;padding:14px;box-shadow:var(--sh)}.ck-chip{cursor:pointer}.ck-chip input{margin-right:4px}
 .rsv-p{display:flex;align-items:center;gap:8px;margin:10px 0;padding:8px 11px;border-radius:11px;background:color-mix(in srgb,#2f6fed 11%,var(--card));color:var(--rsv);font-size:13px}.rsv-p svg{flex:none}
 :root{--rsv:#2459c4}:root.dark{--rsv:#8fb4ff}
@@ -2131,7 +2131,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.156';
+const APP_VER = '1.9.157';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -3741,7 +3741,7 @@ ACC.cambiarNegocio = () => {
  * Con 2 o más giros, cada giro trabaja como una tienda. Al entrar se elige la tienda y la app muestra solo lo suyo:
  * Inicio, Vender, Productos, Pedidos, Ventas, Gastos, Compras, Caja y Reportes. El administrador también puede ver
  * «Todas las tiendas». Un usuario con tienda asignada entra directo a la suya y no puede cambiarla (el servidor lo cumple). */
-const TIENDA_ACC = new Set(['bootstrap', 'parcial', 'inicio', 'ventas', 'venta', 'gastos', 'guardarGasto', 'abono', 'compra', 'compras', 'pago', 'caja', 'cerrarCaja', 'abrirCaja', 'pedidos', 'pendientes',
+const TIENDA_ACC = new Set(['bootstrap', 'parcial', 'inicio', 'ventas', 'venta', 'gastos', 'guardarGasto', 'abono', 'abonoCapital', 'compra', 'compras', 'pago', 'caja', 'cerrarCaja', 'abrirCaja', 'pedidos', 'pendientes',
   'ordenGuardar', 'agendaGuardar', 'gastoProyecto', 'anticipoPedido', 'proyectoAInventario']); // también anticipos y gastos de proyecto: entran o salen de la caja de la tienda
 // Sucursales (función en prueba): un negocio de un giro con sucursales trabaja por locales ('P' = principal, 'S1'… = sucursales)
 const modoSuc = () => !!(S.user && S.config) && beta('sucursales') && girosOn().length === 1 && (S.sucursales || []).length > 1;
@@ -8955,6 +8955,7 @@ function plzContratoHtml(v) {
   const cl = ['El comprador pagará las cuotas en las fechas indicadas en el plan de pagos.'];
   if (pl.mora) cl.push('Mora: por cada cuota pagada después de ' + (num(pl.mora.gracia) ? num(pl.mora.gracia) + ' días de' : 'la fecha de') + ' su vencimiento se cobrará ' + (pl.mora.tipo === 'pct' ? plzPct(pl.mora.monto) + ' % de la cuota' : money(num(pl.mora.monto))) + '.');
   cl.push('Los intereses se calculan como interés fijo mensual del ' + plzPct(pl.tasa) + ' % sobre el precio de contado del producto (' + money(pl.base) + '). El ISV corresponde al precio del producto; los intereses no llevan ISV.');
+  if (pl.conCapital) cl.push('Abono a capital: estando al día, el comprador puede abonar a capital. El abono cancela el capital desde la última cuota hacia atrás; las cuotas cuyo capital quede cubierto no cobran interés y la que quede a medias lo paga en proporción al capital que le falte. La próxima cuota se paga completa en su fecha.');
   String(cfg.plzClausulas || '').split(/\n\s*\n|\n/).map(x => x.trim()).filter(Boolean).forEach(x => cl.push(x));
   const fechaV = parseLocal(v.fecha).toLocaleDateString('es-HN', { day: '2-digit', month: 'long', year: 'numeric' });
   const prodTxt = [pd.marca, pd.anio, pd.color ? 'color ' + pd.color.toLowerCase() : ''].filter(Boolean).join(', ');
@@ -8979,27 +8980,46 @@ function plzContratoHtml(v) {
 /* ---------- Ventas a plazos: cobranza (1.9.116) ----------
  * Cada abono se aplica: primero la mora que se cobró en ese abono, luego la cuota más vieja; dentro de la cuota, interés y luego capital. */
 const plzApl = a => { try { return JSON.parse(a.aplicado || '[]'); } catch (e) { return []; } };
+// Cuotas vigentes: las del contrato menos el capital abonado por adelantado y el interés que ya no se cobra (igual que plazoCuotas_ en el servidor)
+function plzCuotas(pl) {
+  const m = {}; (pl.caps || []).forEach(x => (x.q || []).forEach(q => { const y = m[q.n] = m[q.n] || { c: 0, i: 0 }; y.c = r2(y.c + num(q.c)); y.i = r2(y.i + num(q.i)); }));
+  return pl.cuotas.map(q => ({ n: q.n, f: q.f, c0: num(q.c), i0: num(q.i), c: r2(num(q.c) - (m[q.n] ? m[q.n].c : 0)), i: r2(num(q.i) - (m[q.n] ? m[q.n].i : 0)), cap: m[q.n] ? m[q.n].c : 0 }));
+}
+const plzPerd = pl => r2((pl.caps || []).reduce((t, x) => t + (x.q || []).reduce((s, q) => s + num(q.i), 0), 0));
+const plzRango = l => { const s = [...l].sort((a, b) => a - b); return s.length === 1 ? 'cuota ' + s[0] : s.length === 2 ? 'cuotas ' + s[0] + ' y ' + s[1] : 'cuotas ' + s[0] + ' a ' + s[s.length - 1]; };
+// Abono a capital: qué hace en la venta. Lo mismo que abonoCapital_ en el servidor, que es quien lo registra
+function plzCapital(e, monto) {
+  const deben = e.cs.filter(q => q.debe > 0.004), cola = deben.slice(1).filter(q => q.c > 0.004), max = r2(cola.reduce((t, q) => t + q.c, 0)), qs = []; let r = r2(monto), perd = 0;
+  for (let k = cola.length - 1; k >= 0 && r > 0.004; k--) { const q = cola[k], c = r2(Math.min(r, q.c)), rc = r2(q.c - c), ri = rc <= 0.004 ? 0 : Math.min(q.i, r2(q.i0 * rc / q.c0)), i = r2(q.i - ri); qs.push({ n: q.n, c, i, rc, ri, antes: q.tot }); r = r2(r - c); perd = r2(perd + i); }
+  const sald = qs.filter(q => q.rc <= 0.004), med = qs.find(q => q.rc > 0.004) || null, sig = deben[0] || null, ult = deben.filter(q => !sald.some(s => s.n === q.n)).pop() || null, ultA = deben[deben.length - 1] || null;
+  return { max, qs, perd, sald, med, sig, ult, ultA };
+}
+const plzCapDe = a => plzApl(a).find(x => x.capital) || null;
+// Lo que hizo un abono a capital ya registrado: «saldó cuotas 10 a 12 · cuota 9 baja a L 2,900.00 · ahorró L 4,500.00 de interés»
+function plzCapTxt(x) { const s = (x.qs || []).filter(q => q.rc <= 0.004).map(q => q.n), m = (x.qs || []).find(q => q.rc > 0.004); return [s.length ? 'saldó ' + plzRango(s) : '', m ? 'cuota ' + m.n + ' baja a ' + money(r2(m.rc + m.ri)) : '', num(x.perd) ? 'ahorró ' + money(x.perd) + ' de interés' : ''].filter(Boolean).join(' · '); }
 const plzDias = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5);
 const plzProdTxt = pl => { const p = (pl && pl.prod) || {}; return [p.marca, p.anio].filter(Boolean).join(' · '); };
 function plzEstado(v, abonos) {
   const pl = plzDe(v); if (!pl || !Array.isArray(pl.cuotas)) return null;
   const hoyS = hoy(), cobr = {}; (pl.moras || []).forEach(m => { cobr[m.n] = r2((cobr[m.n] || 0) + num(m.monto)); });
-  const pagos = (abonos || []).filter(a => !a.anulado).map(a => { const x = plzApl(a).find(y => y.id === v.id); return x ? { id: a.id, f: a.fecha, metodo: a.metodo, monto: num(x.monto), mora: num(x.mora), int: 0, cuotas: [] } : null; }).filter(Boolean).sort((a, b) => a.f < b.f ? -1 : 1);
-  const cs = pl.cuotas.map(q => ({ n: q.n, f: q.f, c: num(q.c), i: num(q.i), tot: r2(num(q.c) + num(q.i)), pag: 0, pagI: 0, fPago: '' }));
+  const pagos = (abonos || []).filter(a => !a.anulado).map(a => { const x = plzApl(a).find(y => y.id === v.id); return x ? { id: a.id, f: a.fecha, metodo: a.metodo, monto: num(x.monto), mora: num(x.mora), int: 0, cuotas: [], cap: x.capital ? x : null } : null; }).filter(Boolean).sort((a, b) => a.f < b.f ? -1 : 1);
+  const cs = plzCuotas(pl).map(q => Object.assign(q, { tot: r2(q.c + q.i), pag: 0, pagI: 0, fPago: '' }));
   const reparte = (monto, p) => { let r = monto, k = cs.findIndex(q => q.pag < q.tot - 0.004);
-    while (r > 0.004 && k >= 0 && k < cs.length) { const q = cs[k], x = r2(Math.min(r, q.tot - q.pag)), xi = r2(Math.min(x, Math.max(0, q.i - q.pagI)));
+    while (r > 0.004 && k >= 0 && k < cs.length) { const q = cs[k]; if (q.tot <= 0.004) { k++; continue; } const x = r2(Math.min(r, q.tot - q.pag)), xi = r2(Math.min(x, Math.max(0, q.i - q.pagI)));
       q.pagI = r2(q.pagI + xi); q.pag = r2(q.pag + x); r = r2(r - x); if (p) { p.int = r2(p.int + xi); if (!p.cuotas.includes(q.n)) p.cuotas.push(q.n); }
       if (q.pag >= q.tot - 0.004) { if (p) q.fPago = p.f.slice(0, 10); k++; } } };
-  pagos.forEach(p => reparte(r2(p.monto - p.mora), p));
-  const total = r2(pl.fin + pl.interes - num(v.saldo)), hecho = r2(cs.reduce((t, q) => t + q.pag, 0));
+  pagos.filter(p => !p.cap).forEach(p => reparte(r2(p.monto - p.mora), p));
+  const total = r2(cs.reduce((t, q) => t + q.tot, 0) - num(v.saldo)), hecho = r2(cs.reduce((t, q) => t + q.pag, 0));
   if (Math.abs(total - hecho) > 0.01) { cs.forEach(q => { q.pag = 0; q.pagI = 0; }); reparte(Math.max(0, total), null); } // datos viejos: solo por montos
   cs.forEach(q => { q.debe = r2(q.tot - q.pag);
-    if (q.debe <= 0.004) { q.est = 'pagada'; q.tarde = q.fPago && q.fPago > q.f ? plzDias(q.f, q.fPago) : 0; }
+    if (q.tot <= 0.004 && q.cap) q.est = 'capital';
+    else if (q.debe <= 0.004) { q.est = 'pagada'; q.tarde = q.fPago && q.fPago > q.f ? plzDias(q.f, q.fPago) : 0; }
     else if (q.f < hoyS) { q.est = 'atrasada'; q.dias = plzDias(q.f, hoyS); if (pl.mora && !cobr[q.n] && q.dias > num(pl.mora.gracia)) q.mora = pl.mora.tipo === 'pct' ? r2(q.tot * num(pl.mora.monto) / 100) : r2(num(pl.mora.monto)); }
     else q.est = q.pag > 0.004 ? 'parcial' : 'pendiente'; });
   const atrasadas = cs.filter(q => q.est === 'atrasada');
-  return { pl, cs, pagos, atrasadas, pagadas: cs.filter(q => q.est === 'pagada').length, vencido: r2(atrasadas.reduce((t, q) => t + q.debe, 0)), moraPend: r2(cs.reduce((t, q) => t + (q.mora || 0), 0)),
-    moraCob: r2(Object.values(cobr).reduce((t, x) => t + x, 0)), proxima: cs.find(q => q.est !== 'pagada' && q.est !== 'atrasada') || null, diasAtraso: atrasadas.length ? atrasadas[0].dias : 0, pagado: total };
+  const capital = r2(cs.reduce((t, q) => t + q.cap, 0));
+  return { pl, cs, pagos, atrasadas, saldadas: cs.filter(q => q.est === 'capital').length, capital, perd: plzPerd(pl), pagadas: cs.filter(q => q.est === 'pagada').length, vencido: r2(atrasadas.reduce((t, q) => t + q.debe, 0)), moraPend: r2(cs.reduce((t, q) => t + (q.mora || 0), 0)),
+    moraCob: r2(Object.values(cobr).reduce((t, x) => t + x, 0)), proxima: cs.find(q => q.est !== 'pagada' && q.est !== 'atrasada' && q.est !== 'capital') || null, diasAtraso: atrasadas.length ? atrasadas[0].dias : 0, pagado: r2(total + capital) };
 }
 function plzRecordatorio(c, e) {
   const nom = String(c.nombre || '').split(' ')[0], neg = S.config.nombre || '';
@@ -9007,38 +9027,45 @@ function plzRecordatorio(c, e) {
   if (e.proxima) return `Hola ${nom}, te saluda ${neg}. Te recordamos que tu cuota ${e.proxima.n} de ${money(e.proxima.debe)} vence el ${fFechaC(e.proxima.f)}. ¡Gracias por tu puntualidad!`;
   return `Hola ${nom}, te saluda ${neg}. ¡Gracias! Tu crédito está pagado por completo.`;
 }
-const plzEstTxt = q => q.est === 'pagada' ? 'Pagada ' + fFechaC(q.fPago || q.f) + (q.tarde ? ' · ' + q.tarde + (q.tarde === 1 ? ' día' : ' días') + ' tarde' : '') : q.est === 'atrasada' ? 'Atrasada ' + q.dias + (q.dias === 1 ? ' día' : ' días') + (q.pag > 0 ? ' · abonado ' + money(q.pag) : '') : q.est === 'parcial' ? 'Abonado ' + money(q.pag) : 'Pendiente';
-const plzPagoTxt = p => [p.mora ? 'mora ' + money(p.mora) : '', p.cuotas.length ? (p.cuotas.length === 1 ? 'cuota ' + p.cuotas[0] : 'cuotas ' + p.cuotas[0] + ' a ' + p.cuotas[p.cuotas.length - 1]) : ''].filter(Boolean).join(' + ');
+const plzEstTxt = q => q.est === 'capital' ? 'Saldada a capital' : q.est === 'pagada' ? 'Pagada ' + fFechaC(q.fPago || q.f) + (q.tarde ? ' · ' + q.tarde + (q.tarde === 1 ? ' día' : ' días') + ' tarde' : '') : q.est === 'atrasada' ? 'Atrasada ' + q.dias + (q.dias === 1 ? ' día' : ' días') + (q.pag > 0 ? ' · abonado ' + money(q.pag) : '') : q.est === 'parcial' ? 'Abonado ' + money(q.pag) : 'Pendiente';
+const plzPagoTxt = p => p.cap ? plzCapTxt(p.cap) : [p.mora ? 'mora ' + money(p.mora) : '', p.cuotas.length ? (p.cuotas.length === 1 ? 'cuota ' + p.cuotas[0] : 'cuotas ' + p.cuotas[0] + ' a ' + p.cuotas[p.cuotas.length - 1]) : ''].filter(Boolean).join(' + ');
 function plzFicha(c, d) {
   if (!modOn('plazos') && !d.ventas.some(v => v.plazo)) return '';
   const vs = d.ventas.filter(v => v.plazo && !v.anulada).map(v => ({ v, e: plzEstado(v, d.abonos) })).filter(x => x.e);
   if (!vs.length) return '';
   const card = ({ v, e }) => { const n = e.cs.length, pz = e.pl.prod || {}, q = e.atrasadas[0], fin = v.saldo <= 0.004;
     return `<div class="plz-card ${fin ? 'fin' : ''}"><div class="plz-ch"><div><b>${esc(plzProdTxt(e.pl) || 'Venta ' + v.numero)}</b><small>Contrato ${esc(e.pl.num || '')}${pz.serie ? ' · serie …' + esc(pz.serie.slice(-4)) : ''}</small></div><span class="badge ${fin ? 'b-ok' : q ? 'b-bad' : 'b-ok'}">${fin ? 'Pagado' : q ? 'Atrasado' : 'Al día'}</span></div>
-      <div class="plz-bar"><i style="width:${e.pagadas / n * 100}%;background:var(--ok,#00b56e)"></i><i style="width:${e.atrasadas.length / n * 100}%;background:#e5484d"></i></div>
-      <div class="plz-lg"><span><b class="pos">${e.pagadas} ${e.pagadas === 1 ? 'pagada' : 'pagadas'}</b>${e.atrasadas.length ? ` · <b class="neg">${e.atrasadas.length} ${e.atrasadas.length === 1 ? 'atrasada' : 'atrasadas'}</b>` : ''} · ${n - e.pagadas - e.atrasadas.length} pendientes</span><span>de ${n}</span></div>
+      <div class="plz-bar"><i style="width:${e.pagadas / n * 100}%;background:var(--ok,#00b56e)"></i><i style="width:${e.atrasadas.length / n * 100}%;background:#e5484d"></i>${e.saldadas ? `<i style="width:${(n - e.pagadas - e.atrasadas.length - e.saldadas) / n * 100}%;background:transparent"></i><i style="width:${e.saldadas / n * 100}%;background:var(--ok,#00b56e)"></i>` : ''}</div>
+      <div class="plz-lg"><span><b class="pos">${e.pagadas} ${e.pagadas === 1 ? 'pagada' : 'pagadas'}</b>${e.atrasadas.length ? ` · <b class="neg">${e.atrasadas.length} ${e.atrasadas.length === 1 ? 'atrasada' : 'atrasadas'}</b>` : ''}${e.saldadas ? ` · <b class="pos">${e.saldadas} ${e.saldadas === 1 ? 'saldada' : 'saldadas'} a capital</b>` : ''} · ${n - e.pagadas - e.atrasadas.length - e.saldadas} pendientes</span><span>de ${n}</span></div>
       ${q ? `<div class="plz-at">${ic('alert', 18)}<div><b>Cuota ${q.n} venció el ${esc(fFechaC(q.f))}</b> (${q.dias} ${q.dias === 1 ? 'día' : 'días'})<br>${money(q.debe)}${e.moraPend ? ' + mora ' + money(e.moraPend) : ''}${e.atrasadas.length > 1 ? ' · vencido total ' + money(e.vencido) : ''}</div></div>` : ''}
       ${e.proxima ? `<div class="plz-nx"><span>Próxima: cuota ${e.proxima.n} · ${esc(fFechaC(e.proxima.f))}</span><b class="n">${money(e.proxima.debe)}</b></div>` : ''}
+      ${(() => { const u = e.capital && !fin ? e.cs.filter(x => x.debe > 0.004).pop() : null; return u && u !== e.proxima ? `<div class="plz-nx"><span>Última: cuota ${u.n} · ${esc(fFechaC(u.f))}</span><b class="n">${money(u.debe)}</b></div>` : ''; })()}
       <div class="plz-acc">${!fin ? `<button class="btn sm pri" data-a="plzAbonar" data-id="${esc(v.id)}" data-c="${esc(c.id)}">${ic('coin', 16)} Abonar</button>` : ''}<button class="btn sm" data-a="plzEstadoCta" data-id="${esc(v.id)}">${ic('doc', 16)} Estado de cuenta</button>${c.telefono ? `<a class="btn sm wa" href="${waLink(c.telefono, plzRecordatorio(c, e))}" target="_blank" rel="noopener">${ic('wa', 16)} Recordar</a>` : ''}<button class="btn sm" data-a="plzContrato" data-id="${esc(v.id)}">Contrato</button></div></div>`; };
-  const hist = [].concat(...vs.map(({ v, e }) => e.pagos.map(p => ({ f: p.f, t: `Abono ${money(p.monto)}`, s: `${fFechaC(p.f)} · ${p.metodo} · ${plzPagoTxt(p)}`, ok: 1 })).concat(num(v.recibido) > 0 ? [{ f: v.fecha, t: `Prima ${money(num(v.recibido))}`, s: `${fFechaC(v.fecha)} · venta ${v.numero}` }] : []))).sort((a, b) => a.f < b.f ? 1 : -1);
+  const hist = [].concat(...vs.map(({ v, e }) => e.pagos.map(p => ({ f: p.f, t: `${p.cap ? 'Abono a capital' : 'Abono'} ${money(p.monto)}`, s: `${fFechaC(p.f)} · ${p.metodo} · ${plzPagoTxt(p)}`, ok: 1 })).concat(num(v.recibido) > 0 ? [{ f: v.fecha, t: `Prima ${money(num(v.recibido))}`, s: `${fFechaC(v.fecha)} · venta ${v.numero}` }] : []))).sort((a, b) => a.f < b.f ? 1 : -1);
   return `<div class="sec-t"><h3>Ventas a plazos</h3></div>${vs.map(card).join('')}
-    <div class="sec-t"><h3>Historial de pagos</h3></div><div class="list">${hist.map(x => `<div class="li"><div class="av ${x.ok ? 't-verde' : 't-pri'}">${ic(x.ok ? 'check' : 'cal', 18)}</div><div class="tx"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></div></div>`).join('')}</div>`;
+    <div class="sec-t"><h3>Historial de pagos</h3></div><div class="list">${hist.map(x => `<div class="li"><div class="av ${x.ok ? 't-verde' : 't-pri'}">${ic(x.ok ? 'check' : 'cal', 18)}</div><div class="tx"><b>${esc(x.t)}</b><small style="white-space:normal">${esc(x.s)}</small></div></div>`).join('')}</div>`;
 }
 ACC.plzAbonar = el => abonar(byId(S.clientes, el.dataset.c), el.dataset.id);
 function plzAbBind(el, plz, c) {
   const pinta = () => {
     const x = plz.vs.find(y => y.v.id === plz.sel), box = $('#ab-plz', el);
     if (!x) { box.innerHTML = plzAbSel(plz) + '<p class="sm mut" style="margin:6px 2px 0">Se aplica a la deuda más antigua primero.</p>'; return; }
-    const e = x.e, ver = e.cs.filter(q => q.est === 'atrasada').concat(e.proxima ? [e.proxima] : []).slice(0, 4);
-    const sigs = e.cs.filter(q => q.est !== 'pagada');
+    const e = x.e, hayCap = S.config.plzCapital === 'si'; if (!hayCap || (e.atrasadas.length && plz.cap)) plz.cap = false;
+    const seg = hayCap ? `<div class="seg" style="margin:4px 0 8px"><button type="button" class="${plz.cap ? '' : 'on'}" data-abcap="">Pagar cuotas</button><button type="button" class="${plz.cap ? 'on' : ''}" data-abcap="1">Abono a capital</button></div>` : '';
+    if (plz.cap) { const mx = plzCapital(e, 0).max; box.innerHTML = plzAbSel(plz) + seg + `<p class="sm mut" style="margin:0 2px">Cancela capital desde la última cuota hacia atrás. Esas cuotas ya no cobran interés.${mx > 0 ? ' Máximo: ' + money(mx) + '.' : ''}</p>`; return; }
+    const ver = e.cs.filter(q => q.est === 'atrasada').concat(e.proxima ? [e.proxima] : []).slice(0, 4);
+    const sigs = e.cs.filter(q => q.debe > 0.004);
     const chip = (t, m) => `<button type="button" class="chip" data-abm="${m}">${t}</button>`;
-    box.innerHTML = plzAbSel(plz) + `<div class="plz-qt">${ver.map(q => `<div><span><b>Cuota ${q.n}</b><small>${q.est === 'atrasada' ? 'venció ' + esc(fFechaC(q.f)) + ' · ' + q.dias + ' días' : 'vence ' + esc(fFechaC(q.f))}</small></span><span class="badge ${q.est === 'atrasada' ? 'b-bad' : 'b-mut'}">${q.est === 'atrasada' ? 'Atrasada' : q.est === 'parcial' ? 'Abonada' : 'Pendiente'}</span><b class="n">${money(q.debe)}</b></div>`).join('')}</div>
+    box.innerHTML = plzAbSel(plz) + seg + `<div class="plz-qt">${ver.map(q => `<div><span><b>Cuota ${q.n}</b><small>${q.est === 'atrasada' ? 'venció ' + esc(fFechaC(q.f)) + ' · ' + q.dias + ' días' : 'vence ' + esc(fFechaC(q.f))}</small></span><span class="badge ${q.est === 'atrasada' ? 'b-bad' : 'b-mut'}">${q.est === 'atrasada' ? 'Atrasada' : q.est === 'parcial' ? 'Abonada' : 'Pendiente'}</span><b class="n">${money(q.debe)}</b></div>`).join('')}</div>
       ${e.moraPend ? `<label class="plz-mo"><input type="checkbox" id="ab-mora" checked><div><b>Cobrar mora de ${e.cs.filter(q => q.mora).map(q => 'la cuota ' + q.n).join(', ')}: ${money(e.moraPend)}</b><small>${esc(plzMoraTxt(e.pl.mora))}</small></div></label>` : ''}
       <div class="chips wrap" style="margin:8px 0 0">${e.vencido ? chip('Lo vencido' + (e.moraPend ? ' + mora' : ''), 'venc') : ''}${sigs[0] ? chip('1 cuota', '1') : ''}${sigs[1] ? chip('2 cuotas', '2') : ''}${chip('Todo', 'todo')}</div>`;
   };
   el.addEventListener('change', ev => { if (ev.target.id === 'ab-v') { plz.sel = ev.target.value; pinta(); plzAbAplica(el, plz, c); } if (ev.target.id === 'ab-mora') plzAbAplica(el, plz, c); });
+  el.addEventListener('click', ev => { const b = ev.target.closest('[data-abcap]'); if (!b) return; const x = plz.vs.find(y => y.v.id === plz.sel); if (!x) return;
+    if (b.dataset.abcap && x.e.atrasadas.length) return toast('Tiene cuotas atrasadas: primero cobra lo vencido', 'error');
+    plz.cap = !!b.dataset.abcap; pinta(); plzAbAplica(el, plz, c); });
   el.addEventListener('click', ev => { const b = ev.target.closest('[data-abm]'); if (!b) return; const x = plz.vs.find(y => y.v.id === plz.sel); if (!x) return;
-    const e = x.e, mk = $('#ab-mora', el), mora = mk && mk.checked ? e.moraPend : 0, sigs = e.cs.filter(q => q.est !== 'pagada'), k = b.dataset.abm;
+    const e = x.e, mk = $('#ab-mora', el), mora = mk && mk.checked ? e.moraPend : 0, sigs = e.cs.filter(q => q.debe > 0.004), k = b.dataset.abm;
     $('#ab-m', el).value = r2(k === 'venc' ? e.vencido + mora : k === 'todo' ? num(x.v.saldo) + mora : sigs.slice(0, +k).reduce((t, q) => t + q.debe, 0) + mora); plzAbAplica(el, plz, c); });
   $('#ab-m', el).insertAdjacentHTML('afterend', ''); $('#ab-m', el).closest('.fld').insertAdjacentHTML('afterend', '<div class="plz-ap" id="ab-ap" hidden></div>');
   $('#ab-m', el).addEventListener('input', () => plzAbAplica(el, plz, c));
@@ -9048,9 +9075,17 @@ const plzAbSel = plz => `<label class="fld" style="margin:12px 0 6px"><span>Abon
 function plzAbAplica(el, plz, c) {
   const box = $('#ab-ap', el), x = plz.vs.find(y => y.v.id === plz.sel), m = r2($('#ab-m', el).value); if (!box) return;
   if (!x || !(m > 0)) { box.hidden = true; return; }
+  if (plz.cap) {
+    const k = plzCapital(x.e, m); box.hidden = false;
+    if (m > k.max + 0.004) { box.className = 'plz-ap mal'; box.textContent = k.max > 0 ? 'Lo máximo a capital es ' + money(k.max) + ': la próxima cuota se paga completa en su fecha.' : 'Solo queda la próxima cuota: cóbrala en «Pagar cuotas».'; return; }
+    box.className = 'plz-cap'; const f = s => String(s).slice(0, 7), men = k.ult && k.ultA ? (+f(k.ultA.f).slice(0, 4) - +f(k.ult.f).slice(0, 4)) * 12 + (+f(k.ultA.f).slice(5) - +f(k.ult.f).slice(5)) : 0;
+    box.innerHTML = `<div class="plz-qt">${k.sald.length ? `<div><span><b>${esc(cap(plzRango(k.sald.map(q => q.n))))}</b><small>capital ${money(k.sald.reduce((t, q) => t + q.c, 0))}</small></span><span class="badge b-ok">${k.sald.length === 1 ? 'Saldada' : 'Saldadas'}</span></div>` : ''}${k.med ? `<div><span><b>Cuota ${k.med.n}</b><small>queda ${money(k.med.rc)} de capital${k.med.ri ? ' + ' + money(k.med.ri) + ' de interés' : ''}</small></span><b class="n"><s>${money(k.med.antes)}</s>${money(r2(k.med.rc + k.med.ri))}</b></div>` : ''}${k.perd ? `<div><span>Intereses que ya no paga</span><b class="n pos">${money(k.perd)}</b></div>` : ''}<div><span>Nuevo saldo</span><b class="n">${money(r2(num(x.v.saldo) - m - k.perd))}</b></div></div>
+      <div class="plz-ap">${men > 0 ? `Termina de pagar el ${esc(fFechaC(k.ult.f))}, ${men} ${men === 1 ? 'mes' : 'meses'} antes. ` : ''}La cuota ${k.sig.n} sigue venciendo el ${esc(fFechaC(k.sig.f))}.</div>`;
+    return;
+  }
   const e = x.e, mk = $('#ab-mora', el), mora = mk && mk.checked ? e.moraPend : 0, partes = [];
   let r = m; if (mora) { const y = Math.min(r, mora); partes.push('mora ' + money(y)); r = r2(r - y); }
-  for (const q of e.cs) { if (r <= 0.004) break; if (q.est === 'pagada') continue; const x2 = r2(Math.min(r, q.debe)), xi = r2(Math.min(x2, Math.max(0, q.i - q.pagI))), xc = r2(x2 - xi); partes.push(`cuota ${q.n} (${xi ? money(xi) + ' interés' : ''}${xi && xc ? ' + ' : ''}${xc ? money(xc) + ' capital' : ''})${x2 < q.debe - 0.004 ? ' parcial' : ''}`); r = r2(r - x2); }
+  for (const q of e.cs) { if (r <= 0.004) break; if (q.debe <= 0.004) continue; const x2 = r2(Math.min(r, q.debe)), xi = r2(Math.min(x2, Math.max(0, q.i - q.pagI))), xc = r2(x2 - xi); partes.push(`cuota ${q.n} (${xi ? money(xi) + ' interés' : ''}${xi && xc ? ' + ' : ''}${xc ? money(xc) + ' capital' : ''})${x2 < q.debe - 0.004 ? ' parcial' : ''}`); r = r2(r - x2); }
   const queda = r2(num(x.v.saldo) + mora - m);
   box.hidden = false; box.className = 'plz-ap' + (m < mora - 0.004 ? ' mal' : '');
   box.textContent = m < mora - 0.004 ? 'El abono debe cubrir al menos la mora (' + money(mora) + ').' : 'Se aplica: ' + partes.join(' → ') + (queda >= -0.004 ? '. De esta venta queda debiendo ' + money(Math.max(0, queda)) + '.' : '. El resto (' + money(-queda) + ') va a sus otras deudas.');
@@ -9063,11 +9098,11 @@ ACC.plzEstadoCta = el => {
   h.botones([{ t: `${ic('print', 18)} Imprimir o guardar PDF`, cls: 'pri', fn: () => imprimirContrato(html) }].concat(cli.telefono ? [{ t: `${ic('wa', 18)} Enviar resumen`, fn: () => window.open(waLink(cli.telefono, plzResumenWa(cli, v, e)), '_blank') }] : []));
 };
 function plzResumenWa(c, v, e) {
-  return `Hola ${String(c.nombre || '').split(' ')[0]}, este es tu estado de cuenta en ${S.config.nombre || ''} (contrato ${e.pl.num || v.numero}):\n• Cuotas pagadas: ${e.pagadas} de ${e.cs.length}\n${e.atrasadas.length ? '• Atrasadas: ' + e.atrasadas.length + ' (' + money(e.vencido) + ')' + (e.moraPend ? ' + mora ' + money(e.moraPend) : '') + '\n' : ''}${e.proxima ? '• Próxima: cuota ' + e.proxima.n + ' de ' + money(e.proxima.debe) + ' el ' + fFechaC(e.proxima.f) + '\n' : ''}• Saldo total: ${money(num(v.saldo))}\nGracias.`;
+  return `Hola ${String(c.nombre || '').split(' ')[0]}, este es tu estado de cuenta en ${S.config.nombre || ''} (contrato ${e.pl.num || v.numero}):\n• Cuotas pagadas: ${e.pagadas} de ${e.cs.length}\n${e.saldadas ? '• Saldadas con abono a capital: ' + e.saldadas + '\n' : ''}${e.atrasadas.length ? '• Atrasadas: ' + e.atrasadas.length + ' (' + money(e.vencido) + ')' + (e.moraPend ? ' + mora ' + money(e.moraPend) : '') + '\n' : ''}${e.proxima ? '• Próxima: cuota ' + e.proxima.n + ' de ' + money(e.proxima.debe) + ' el ' + fFechaC(e.proxima.f) + '\n' : ''}• Saldo total: ${money(num(v.saldo))}\nGracias.`;
 }
 function plzEstadoHtml(v, e, cli) {
   const pl = e.pl, cfg = S.config, pd = pl.prod || {}, hoyL = parseLocal(hoy() + 'T12:00').toLocaleDateString('es-HN', { day: '2-digit', month: 'long', year: 'numeric' });
-  const chip = q => `<span class="ch ${q.est === 'pagada' ? 'ok' : q.est === 'atrasada' ? 'bad' : ''}">${esc(plzEstTxt(q))}</span>`;
+  const chip = q => `<span class="ch ${q.est === 'pagada' || q.est === 'capital' ? 'ok' : q.est === 'atrasada' ? 'bad' : ''}">${esc(plzEstTxt(q))}</span>`;
   return `<div class="plz-ct"><style>.plz-ct{font:12.5px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;color:#1f1a24}.plz-ct .hd{display:flex;justify-content:space-between;gap:16px;border-bottom:3px solid var(--pri,#d10f6f);padding-bottom:8px;margin-bottom:10px}
 .plz-ct h1{font-family:var(--serif,Georgia,serif);font-size:26px;margin:0;color:var(--h1,#8e0a5a)}.plz-ct .hd small,.plz-ct .neg{color:#77707f;font-size:11.5px}.plz-ct .neg{text-align:right}.plz-ct .neg b{color:#1f1a24;font-size:13.5px}
 .plz-ct h3{font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--pri,#d10f6f);margin:12px 0 5px}.plz-ct .g2{display:grid;grid-template-columns:1fr 1fr;gap:3px 20px}.plz-ct .g2 span{color:#77707f}
@@ -9077,10 +9112,10 @@ function plzEstadoHtml(v, e, cli) {
 .plz-ct .pie{margin-top:14px;font-size:10px;color:#77707f;text-align:center}@media (max-width:520px){.plz-ct .cond{grid-template-columns:1fr 1fr}.plz-ct .g2{grid-template-columns:1fr}.plz-ct .hd{flex-direction:column}.plz-ct .neg{text-align:left}.plz-ct .cap,.plz-ct .int{display:none}}</style>
   <div class="hd"><div><h1>Estado de cuenta</h1><small>Al ${esc(hoyL)} · contrato ${esc(pl.num || '')}</small></div><div class="neg"><b>${esc(cfg.nombre || '')}</b>${cfg.rtn ? '<br>RTN ' + esc(fmtRtn(cfg.rtn)) : ''}${cfg.telefono ? '<br>Tel. ' + esc(cfg.telefono) : ''}</div></div>
   <div class="g2"><div><span>Cliente:</span> ${esc(cli.nombre || '')}${cli.dni ? ' · DNI ' + esc(cli.dni) : ''}</div><div><span>Producto:</span> ${esc([pd.marca, pd.anio].filter(Boolean).join(', '))}${pd.serie ? ' · serie ' + esc(pd.serie) : ''}</div>${cli.telefono ? `<div><span>Teléfono:</span> ${esc(cli.telefono)}</div>` : ''}<div><span>Venta:</span> ${esc(v.numero)} del ${esc(fFechaC(v.fecha))} · ${pl.meses} cuotas de ${money(pl.cuota)}</div></div>
-  <h3>Resumen</h3><div class="cond"><div><span>Total del crédito</span><b>${money(r2(pl.fin + pl.interes))}</b></div><div class="ok"><span>Pagado (sin prima)</span><b>${money(e.pagado)}</b></div><div class="ok"><span>Cuotas pagadas</span><b>${e.pagadas} de ${e.cs.length}</b></div><div><span>Mora cobrada</span><b>${money(e.moraCob)}</b></div>
+  <h3>Resumen</h3><div class="cond"><div><span>Total del crédito</span><b>${money(r2(pl.fin + pl.interes))}</b></div><div class="ok"><span>Pagado (sin prima)</span><b>${money(e.pagado)}</b></div><div class="ok"><span>Cuotas pagadas</span><b>${e.pagadas} de ${e.cs.length}${e.saldadas ? ' + ' + e.saldadas + ' a capital' : ''}</b></div>${e.capital ? `<div class="ok"><span>Abonado a capital</span><b>${money(e.capital)}</b></div><div class="ok"><span>Interés que ya no paga</span><b>${money(e.perd)}</b></div>` : ''}<div><span>Mora cobrada</span><b>${money(e.moraCob)}</b></div>
     <div class="${e.vencido ? 'bad' : ''}"><span>Vencido hoy</span><b>${money(e.vencido)}</b></div><div class="${e.moraPend ? 'bad' : ''}"><span>Mora pendiente</span><b>${money(e.moraPend)}</b></div><div><span>Próxima cuota</span><b>${e.proxima ? esc(fFechaC(e.proxima.f)) + ' · ' + money(e.proxima.debe) : '—'}</b></div><div class="k"><span>Saldo total</span><b>${money(num(v.saldo))}</b></div></div>
-  <h3>Cuotas</h3><table><thead><tr><th>Cuota</th><th>Vence</th><th class="cap">Capital</th><th class="int">Interés</th><th>Cuota</th><th>Pagado</th><th>Estado</th></tr></thead><tbody>${e.cs.map(q => `<tr><td>${q.n}</td><td>${esc(fFechaC(q.f))}</td><td class="cap">${money(q.c)}</td><td class="int">${money(q.i)}</td><td><b>${money(q.tot)}</b></td><td>${q.pag ? money(q.pag) : '—'}</td><td>${chip(q)}</td></tr>`).join('')}</tbody></table>
-  <h3>Historial de pagos</h3><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Monto</th><th>Aplicado a</th></tr></thead><tbody>${num(v.recibido) > 0 ? `<tr><td>${esc(fFechaC(v.fecha))}</td><td>Prima</td><td>${money(num(v.recibido))}</td><td>Venta ${esc(v.numero)}</td></tr>` : ''}${e.pagos.map(p => `<tr><td>${esc(fFechaC(p.f))}</td><td>Abono · ${esc(p.metodo)}</td><td>${money(p.monto)}</td><td>${esc(plzPagoTxt(p))}</td></tr>`).join('') || '<tr><td colspan="4">Todavía no hay abonos.</td></tr>'}</tbody></table>
+  <h3>Cuotas</h3><table><thead><tr><th>Cuota</th><th>Vence</th><th class="cap">Capital</th><th class="int">Interés</th><th>Cuota</th><th>Pagado</th><th>Estado</th></tr></thead><tbody>${e.cs.map(q => `<tr><td>${q.n}</td><td>${esc(fFechaC(q.f))}</td><td class="cap">${money(q.c)}</td><td class="int">${money(q.i)}</td><td><b>${money(q.tot)}</b></td><td>${q.pag || q.cap ? money(r2(q.pag + (q.est === 'capital' ? q.cap : 0))) : '—'}</td><td>${chip(q)}</td></tr>`).join('')}</tbody></table>
+  <h3>Historial de pagos</h3><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Monto</th><th>Aplicado a</th></tr></thead><tbody>${num(v.recibido) > 0 ? `<tr><td>${esc(fFechaC(v.fecha))}</td><td>Prima</td><td>${money(num(v.recibido))}</td><td>Venta ${esc(v.numero)}</td></tr>` : ''}${e.pagos.map(p => `<tr><td>${esc(fFechaC(p.f))}</td><td>${p.cap ? 'Abono a capital' : 'Abono'} · ${esc(p.metodo)}</td><td>${money(p.monto)}</td><td>${esc(plzPagoTxt(p))}</td></tr>`).join('') || '<tr><td colspan="4">Todavía no hay abonos.</td></tr>'}</tbody></table>
   <div class="pie">Generado con Gestión de Negocio VM · Molina Soluciones Digitales</div></div>`;
 }
 function billetes(t) {
@@ -11144,7 +11179,7 @@ ACC.verCliente = async el => {
       ${pend.length ? `<div class="sec-t"><h3>Facturas pendientes</h3><a data-a="cliEstadoCta" data-id="${c.id}">${ic('doc', 16)} Estado de cuenta</a></div><div class="list">${pend.map(v => `<div class="li" data-a="cuentaVenta" data-id="${v.id}"><div class="av t-naranja">${ic('doc', 20)}</div><div class="tx"><b>${esc(v.numero)}</b><small>${esc(fFechaC(v.fecha))} · total ${money(v.total)}</small>${ctaItems(v)}${v.nota ? `<small style="white-space:normal">${esc(v.nota)}</small>` : ''}</div><div class="am n">${money(v.saldo)}<small>pendiente</small></div></div>`).join('')}</div>` : ''}
       <div class="sec-t"><h3>Historial</h3></div><div class="list">${hist.map(x => x.t === 'v'
         ? `<div class="li ${x.v.anulada ? 'anul' : ''}" data-a="cuentaVenta" data-id="${x.v.id}"><div class="av t-pri">${ic('bag', 20)}</div><div class="tx"><b>Compra ${esc(x.v.numero)}</b><small>${esc(fFechaC(x.f))} · ${esc(x.v.metodo)}${x.v.plazo ? ' · a plazos' : ''}${x.v.anulada ? ' · anulada' : ''}</small></div><div class="am n">${money(x.v.total)}</div></div>`
-        : `<div class="li ${x.a.anulado ? 'anul' : ''}" data-a="verAbono" data-id="${x.a.id}" data-c="${c.id}"><div class="av t-verde">${ic('coin', 20)}</div><div class="tx"><b>Abono · ${esc(x.a.metodo)}</b><small>${esc(fFechaC(x.f))} ${fHora(x.f)}${x.a.anulado ? ' · anulado' : ''}</small></div><div class="am n pos">${money(x.a.monto)}${puede('admin') && !x.a.anulado ? `<small><a data-a="anularAbono" data-id="${x.a.id}" data-c="${c.id}">Anular</a></small>` : ''}</div></div>`).join('') || '<div class="empty">Sin compras todavía</div>'}</div>`;
+        : `<div class="li ${x.a.anulado ? 'anul' : ''}" data-a="verAbono" data-id="${x.a.id}" data-c="${c.id}"><div class="av t-verde">${ic('coin', 20)}</div><div class="tx"><b>${plzCapDe(x.a) ? 'Abono a capital' : 'Abono'} · ${esc(x.a.metodo)}</b><small>${esc(fFechaC(x.f))} ${fHora(x.f)}${x.a.anulado ? ' · anulado' : ''}</small></div><div class="am n pos">${money(x.a.monto)}${puede('admin') && !x.a.anulado ? `<small><a data-a="anularAbono" data-id="${x.a.id}" data-c="${c.id}">Anular</a></small>` : ''}</div></div>`).join('') || '<div class="empty">Sin compras todavía</div>'}</div>`;
   };
   S.hCli = { h, pinta };
   try { await pinta(); } catch (e) { err(e); h.cerrar(); }
@@ -11220,7 +11255,7 @@ async function abonar(c, ventaId) {
     <label class="fld" style="margin-top:12px"><span>Monto del abono</span><div class="input-row"><input id="ab-m" inputmode="decimal" placeholder="0.00"><button class="btn" type="button" id="ab-todo">Todo</button></div></label>
     <div class="fld"><span>Forma de pago</span><div class="pays three" id="ab-p">${[['Efectivo', 'cash'], ['Tarjeta', 'card'], ['Transferencia', 'transfer']].map(([m, i]) => `<button class="pay ${m === metodo ? 'on' : ''}" data-m="${m}">${ic(i)}${m === 'Transferencia' ? 'Transfer.' : m}</button>`).join('')}</div></div>
     <label class="fld"><span>Nota (opcional)</span><input id="ab-n" maxlength="200"></label>` });
-  $('#ab-todo', h.el).onclick = () => { $('#ab-m', h.el).value = c.saldo; if (plz) plzAbAplica(h.el, plz, c); };
+  $('#ab-todo', h.el).onclick = () => { const xc = plz && plz.cap && plz.vs.find(y => y.v.id === plz.sel); $('#ab-m', h.el).value = xc ? plzCapital(xc.e, 0).max : c.saldo; if (plz) plzAbAplica(h.el, plz, c); };
   if (plz) plzAbBind(h.el, plz, c);
   $('#ab-p', h.el).addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; metodo = b.dataset.m; $$('#ab-p .pay', h.el).forEach(x => x.classList.toggle('on', x === b)); });
   h.botones([{ t: 'Registrar abono', cls: 'pri', fn: async () => {
@@ -11229,13 +11264,14 @@ async function abonar(c, ventaId) {
     const antes = c.saldo;
     const dat = { clienteId: c.id, monto, metodo, nota: $('#ab-n', h.el).value };
     if (plz && plz.sel) { dat.ventaId = plz.sel; const x = plz.vs.find(y => y.v.id === plz.sel), mk = $('#ab-mora', h.el); if (x && mk && mk.checked && x.e.moraPend > 0) dat.mora = { ventaId: plz.sel, cuotas: x.e.cs.filter(q => q.mora).map(q => q.n) }; }
-    const r = await apiUna(h, 'abono', dat);
+    const esCap = !!(plz && plz.sel && plz.cap);
+    const r = await apiUna(h, esCap ? 'abonoCapital' : 'abono', dat), xCap = plzCapDe(r.abono);
     c.saldo = r.saldo; guardarCache(); S.inicio = null; h.cerrar();
     if (S.hCli) S.hCli.pinta().catch(() => {});
     if (S.vista === 'clientes') listaClientes(); else if (S.vista === 'inicio') R.inicio();
     S.ultAbono = { a: r.abono, c, antes };
-    const ok = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic('check', 40)}</i><h2>Abono registrado</h2><p class="mut">${esc(c.nombre)} · ${esc(metodo)}</p><div class="ok-tot n">${money(monto)}</div><div class="cambio ${r.saldo > 0 ? 'warn' : ''}"><span>Nuevo saldo</span><b class="n">${money(r.saldo)}</b></div></div>
-      <div class="acciones"><button class="btn" data-a="recAbono">${ic('image', 18)} Comprobante</button>${c.telefono ? `<a class="btn wa" href="${waLink(c.telefono, `Hola ${c.nombre.split(' ')[0]}, recibimos tu abono de ${money(monto)} en ${S.config.nombre}. Tu nuevo saldo es ${money(r.saldo)}. ¡Gracias!`)}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>` });
+    const ok = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic('check', 40)}</i><h2>${xCap ? 'Abono a capital registrado' : 'Abono registrado'}</h2><p class="mut">${esc(c.nombre)} · ${esc(metodo)}</p><div class="ok-tot n">${money(monto)}</div>${xCap ? `<p class="mut sm" style="margin:2px 0 10px">${esc(cap(plzCapTxt(xCap)))}</p>` : ''}<div class="cambio ${r.saldo > 0 ? 'warn' : ''}"><span>Nuevo saldo</span><b class="n">${money(r.saldo)}</b></div></div>
+      <div class="acciones"><button class="btn" data-a="recAbono">${ic('image', 18)} Comprobante</button>${c.telefono ? `<a class="btn wa" href="${waLink(c.telefono, `Hola ${c.nombre.split(' ')[0]}, recibimos tu abono${xCap ? ' a capital' : ''} de ${money(monto)} en ${S.config.nombre}.${xCap ? ' Detalle: ' + plzCapTxt(xCap) + '.' : ''} Tu nuevo saldo es ${money(r.saldo)}. ¡Gracias!`)}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>` });
     ok.botones([{ t: 'Listo', cls: 'pri big', fn: () => ok.cerrar() }]);
   } }]);
 }
@@ -11244,12 +11280,12 @@ ACC.recAbono = () => S.ultAbono && imagenRecibo('abono', S.ultAbono);
 ACC.verAbono = el => {
   const a = (S.cuentaAbonos || []).find(x => x.id === el.dataset.id), c = byId(S.clientes, el.dataset.c); if (!a || !c) return;
   const ap = (() => { try { return JSON.parse(a.aplicado || '[]'); } catch (e) { return []; } })();
-  const hv = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic(a.anulado ? 'x' : 'check', 40)}</i><h2>${a.anulado ? 'Abono anulado' : 'Abono'}</h2><p class="mut">${esc(c.nombre)} · ${esc(a.metodo)}</p><div class="ok-tot n">${money(a.monto)}</div>
+  const hv = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic(a.anulado ? 'x' : 'check', 40)}</i><h2>${plzCapDe(a) ? 'Abono a capital' : 'Abono'}${a.anulado ? ' anulado' : ''}</h2><p class="mut">${esc(c.nombre)} · ${esc(a.metodo)}</p><div class="ok-tot n">${money(a.monto)}</div>
       <p class="mut sm" style="margin:2px 0 10px">${esc(fFechaC(a.fecha))} · ${fHora(a.fecha)}</p>
-      ${ap.length ? `<div class="list" style="text-align:left">${ap.map(x => `<div class="li"><div class="tx"><b>Abono a ${esc(x.numero)}</b></div><div class="am n">${money(x.monto)}</div></div>`).join('')}</div>` : ''}
+      ${ap.length ? `<div class="list" style="text-align:left">${ap.map(x => `<div class="li"><div class="tx"><b>${x.capital ? 'Abono a capital · ' : 'Abono a '}${esc(x.numero)}</b>${x.capital ? `<small style="white-space:normal">${esc(plzCapTxt(x))}</small>` : ''}</div><div class="am n">${money(x.monto)}</div></div>`).join('')}</div>` : ''}
       ${a.nota ? `<p class="mut sm" style="margin-top:8px">Nota: ${esc(a.nota)}</p>` : ''}
       <div class="cambio ${c.saldo > 0 ? 'warn' : ''}" style="margin-top:10px"><span>Saldo a hoy</span><b class="n">${money(c.saldo)}</b></div></div>
-      ${a.anulado ? '' : `<div class="acciones"><button class="btn" id="va-rec">${ic('image', 18)} Comprobante</button>${c.telefono ? `<a class="btn wa" href="${waLink(c.telefono, `Hola ${c.nombre.split(' ')[0]}, te confirmamos tu abono de ${money(a.monto)} del ${fFechaC(a.fecha)} en ${S.config.nombre}. Tu saldo a hoy es ${money(c.saldo)}. ¡Gracias!`)}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>`}` });
+      ${a.anulado ? '' : `<div class="acciones"><button class="btn" id="va-rec">${ic('image', 18)} Comprobante</button>${c.telefono ? `<a class="btn wa" href="${waLink(c.telefono, `Hola ${c.nombre.split(' ')[0]}, te confirmamos tu abono${plzCapDe(a) ? ' a capital' : ''} de ${money(a.monto)} del ${fFechaC(a.fecha)} en ${S.config.nombre}. Tu saldo a hoy es ${money(c.saldo)}. ¡Gracias!`)}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>`}` });
   const b = $('#va-rec', hv.el); if (b) b.onclick = () => imagenRecibo('abono', { a, c, antes: null });
   hv.botones([{ t: 'Cerrar', cls: 'pri big', fn: () => hv.cerrar() }]);
 };
@@ -12494,6 +12530,7 @@ R.ajustes = () => {
     <div class="f2"><label class="fld"><span>Interés mensual (%)</span><input data-k="plzTasa" inputmode="decimal" value="${v('plzTasa')}" placeholder="3"></label><label class="fld"><span>Meses</span><input data-k="plzMeses" inputmode="numeric" value="${v('plzMeses')}" placeholder="12"></label></div>
     <label class="fld"><span>¿Cobras mora por atraso?</span>${sel('plzMora', [['no', 'No: las cuotas atrasadas solo se marcan en rojo'], ['si', 'Sí, cobro mora']])}</label>
     <div class="f3"><label class="fld"><span>Tipo de mora</span>${sel('plzMoraTipo', [['fijo', 'Monto fijo'], ['pct', '% de la cuota']])}</label><label class="fld"><span>Mora por cuota</span><input data-k="plzMoraMonto" inputmode="decimal" value="${v('plzMoraMonto')}" placeholder="100"></label><label class="fld"><span>Días de gracia</span><input data-k="plzMoraGracia" inputmode="numeric" value="${v('plzMoraGracia')}" placeholder="5"></label></div>
+    <label class="fld"><span>¿Aceptas abonos a capital?</span>${sel('plzCapital', [['no', 'No: todo abono paga las cuotas en orden'], ['si', 'Sí, el cliente al día puede abonar a capital']])}<small class="hint">Cancela capital desde la última cuota hacia atrás y esas cuotas ya no cobran interés: el cliente termina antes y tu negocio gana menos intereses.</small></label>
     <div class="fld"><span>Datos que pide el contrato</span><div class="chips wrap" id="aj-plzc">${PLZ_CAMPOS.map(([k, t]) => `<label class="chip ck-chip"><input type="checkbox" value="${k}" ${cs.includes(k) ? 'checked' : ''}> ${t}</label>`).join('')}</div><small class="hint">Los del producto se piden al vender; los del cliente, en su ficha. Serie y motor marcados son obligatorios.</small></div>
     <label class="fld"><span>Cláusulas adicionales del contrato</span><textarea data-k="plzClausulas" rows="5" maxlength="3000" placeholder="Ej.: La motocicleta queda a nombre del vendedor hasta que se pague la última cuota (reserva de dominio).">${v('plzClausulas')}</textarea><small class="hint">Una cláusula por párrafo. Conviene que las revise un abogado.</small></label>
     <button class="btn pri" data-a="guardarAj" data-s="plazos">Guardar</button>`, c.plzMora === 'si' ? 'Con mora por atraso' : 'Sin mora'); }
@@ -16539,6 +16576,9 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.157', fecha: '2026-12-30', items: [
+    { i: 'coin', t: 'Ventas a plazos: abono a capital', d: 'Actívalo en Ajustes › Ventas a plazos. Al abonar eliges «Abono a capital»: cancela desde la última cuota hacia atrás, esas cuotas ya no cobran interés y ves cuánto se ahorra tu cliente antes de registrar. El recibo dice «Abono a capital».', si: () => modOn('plazos') && puede('admin') }
+  ] },
   { v: '1.9.147', fecha: '2026-12-15', items: [
     { i: 'barcode', t: 'Imprime etiquetas con código de barras', d: 'En Productos toca «Etiquetas», al lado de la búsqueda. Salen con el nombre, el precio y el código de barras de todos tus productos o de los que elijas, con la cantidad de cada uno. Puedes usar rollo de etiquetas u hoja carta con 10, 30 u 80 por hoja. En cada compra también hay un botón «Etiquetas» con lo que entró.', si: () => puede('admin', 'bodega') }
   ] },
@@ -17182,6 +17222,11 @@ function textoVenta(v, det) {
 function qrTiendaSVG(px) {
   try { if (!S.plus || S.config.tienda !== 'si' || !window.qrcode) return ''; const q = qrcode(0, 'M'); q.addData(linkTiendaFijo()); q.make(); return q.createSvgTag({ cellSize: 3, margin: 0, scalable: true }).replace('<svg ', `<svg width="${px}" height="${px}" `); } catch (e) { return ''; }
 }
+// Recibo de un abono a capital: la venta, qué cuotas saldó, cómo quedó la que está a medias y el interés que ya no se cobra
+function recCapital(x) {
+  const s = (x.qs || []).filter(q => q.rc <= 0.004), m = (x.qs || []).find(q => q.rc > 0.004);
+  return `<div class="rc-i"><span>Abono a capital · ${esc(x.numero)}</span><b>${money(x.monto)}</b></div>${s.length ? `<div class="rc-s"><span>${esc(cap(plzRango(s.map(q => q.n))))}</span><span>${s.length === 1 ? 'Saldada' : 'Saldadas'}</span></div>` : ''}${m ? `<div class="rc-s"><span>Cuota ${m.n} queda en</span><span>${money(r2(m.rc + m.ri))}</span></div>` : ''}${num(x.perd) ? `<div class="rc-s"><span>Interés que ya no se cobra</span><span>${money(x.perd)}</span></div>` : ''}`;
+}
 function reciboHTML(tipo, d) {
   const c = S.config;
   const qr = qrTiendaSVG(74), tiendaPie = qr ? `<div class="rc-qr" style="background:${mezcla((TEMAS[S.tema] || TEMAS[TEMA_DEF]).pri, '#ffffff', .91)}">${qr}<div><b>Pide desde tu casa</b><small>Escanea el código o entra a<br>${esc(linkTienda().replace('https://', ''))}</small></div></div>` : '';
@@ -17201,11 +17246,11 @@ function reciboHTML(tipo, d) {
   if (tipo === 'abono') {
     const a = d.a;
     const ap = (() => { try { return JSON.parse(a.aplicado || '[]'); } catch (e) { return []; } })();
-    return `<div class="rc">${cab}<div class="rc-b"><div class="rc-t"><b>Comprobante de abono</b><small>${esc(fFechaC(a.fecha))} · ${fHora(a.fecha)}</small></div>
+    return `<div class="rc">${cab}<div class="rc-b"><div class="rc-t"><b>${plzCapDe(a) ? 'Abono a capital' : 'Comprobante de abono'}</b><small>${esc(fFechaC(a.fecha))} · ${fHora(a.fecha)}</small></div>
       <div class="rc-m"><div><small>Cliente</small>${esc(d.c.nombre)}</div><div><small>Pago</small>${esc(a.metodo)}</div></div>
-      ${ap.map(x => `<div class="rc-i"><span>Abono a ${esc(x.numero)}</span><b>${money(x.monto)}</b></div>`).join('')}
+      ${ap.map(x => x.capital ? recCapital(x) : `<div class="rc-i"><span>Abono a ${esc(x.numero)}</span><b>${money(x.monto)}</b></div>`).join('')}
       ${d.antes == null ? `<div class="rc-s"><span>Saldo a hoy</span><span>${money(d.c.saldo)}</span></div>` : `<div class="rc-s"><span>Saldo anterior</span><span>${money(d.antes)}</span></div><div class="rc-s"><span>Saldo actual</span><span>${money(d.c.saldo)}</span></div>`}
-      <div class="rc-tot"><span>Abono recibido</span><b>${money(a.monto)}</b></div></div>${pie.replace('¡Gracias por su compra!', '¡Gracias por su pago!')}</div>`;
+      <div class="rc-tot"><span>${plzCapDe(a) ? 'Abono a capital' : 'Abono recibido'}</span><b>${money(a.monto)}</b></div></div>${pie.replace('¡Gracias por su compra!', '¡Gracias por su pago!')}</div>`;
   }
   return '';
 }
