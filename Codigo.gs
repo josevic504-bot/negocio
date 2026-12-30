@@ -507,6 +507,7 @@ function rutaUsuario_(a, u, d, req) {
     case 'reciboDisp':      return lock_(() => reciboDisp_(u, d));
     case 'editarVenta':     return lock_(() => editarVenta_(u, d));
     case 'abono':           return lock_(() => unaVez_('ab', d, () => abono_(u, d)));
+    case 'reciboFacturas':  return lock_(() => unaVez_('rcf', d, () => reciboFacturas_(u, d)));
     case 'abonoCapital':    return lock_(() => unaVez_('abc', d, () => abonoCapital_(u, d)));
     case 'anularAbono':     return lock_(() => anularAbono_(u, d));
     case 'cuentaCliente':   return cuentaCliente_(u, d);
@@ -1086,7 +1087,7 @@ function respaldoHojas_(u) {
     });
     pagos.forEach(a => {
       if (a.anulado || !a[campoId]) return;
-      parseJ_(a.aplicado, []).forEach(x => { if (x && incl.has(x.id)) poner(a[campoId], { f: String(a.fecha || ''), doc: x.capital ? 'Abono a capital' : cobrar ? 'Abono' : 'Pago', det: (x.numero ? 'Aplicado a ' + x.numero : '') + (a.nota ? ' · ' + a.nota : ''), metodo: a.metodo || '', cargo: 0, abono: r2_(x.monto) }); });
+      parseJ_(a.aplicado, []).forEach(x => { if (x && incl.has(x.id)) poner(a[campoId], { f: String(a.fecha || ''), doc: x.capital ? 'Abono a capital' : x.rec ? 'Recibo' : cobrar ? 'Abono' : 'Pago', det: (x.numero ? 'Aplicado a ' + x.numero : '') + (a.nota ? ' · ' + a.nota : ''), metodo: a.metodo || '', cargo: 0, abono: r2_(x.monto) }); });
     });
     const filas = [];
     Object.keys(por).sort((a, b) => String(nom(mapa, a)).localeCompare(String(nom(mapa, b)))).forEach(id => {
@@ -6429,6 +6430,30 @@ function abono_(u, d) {
   return { abono: a, saldo: saldosClientes_()[cli.id] || 0 };
 }
 
+/* Recibo aplicado a facturas pendientes (1.9.158): el usuario elige una o varias y cuánto va a cada una.
+ * Se guarda como un abono (baja la deuda y entra a Caja); no es una venta nueva, porque la factura ya contó cuando se hizo. */
+function reciboFacturas_(u, d) {
+  req_(u, ['admin','cajero']);
+  const cfg = config_(), cli = rows_('Clientes').find(c => c.id === d.clienteId);
+  if (!cli) throw new Error('Selecciona un cliente');
+  const vm = porId_(rows_('Ventas').filter(v => v.clienteId === cli.id && !v.anulada && !v.corregida)), vistas = {};
+  const partes = (Array.isArray(d.partes) ? d.partes : []).slice(0, 100).map(x => ({ v: vm[x && x.id], monto: r2_(x && x.monto) }));
+  if (!partes.length) throw new Error('Elige al menos una factura');
+  partes.forEach(x => {
+    if (!x.v || !(x.v.saldo > 0.004)) throw new Error('Una de las facturas ya no tiene saldo. Vuelve a abrir el recibo.');
+    if (vistas[x.v.id]) throw new Error('La factura ' + x.v.numero + ' está dos veces'); vistas[x.v.id] = 1;
+    if (!(x.monto > 0)) throw new Error('Escribe cuánto va a la factura ' + x.v.numero);
+    if (x.monto > x.v.saldo + 0.004) throw new Error('La factura ' + x.v.numero + ' solo debe ' + money_(x.v.saldo, cfg));
+  });
+  const monto = r2_(partes.reduce((t, x) => t + x.monto, 0));
+  if (Math.abs(monto - r2_(d.monto)) > 0.004) throw new Error('Lo aplicado a las facturas no suma el valor del recibo');
+  const aplicado = partes.map(x => ({ id: x.v.id, numero: x.v.numero, fac: x.v.factura || '', monto: x.monto, rec: 1, queda: r2_(x.v.saldo - x.monto) }));
+  aplicado.forEach(x => upsert_('Ventas', { id: x.id, saldo: x.queda }));
+  const metodo = ['Efectivo','Tarjeta','Transferencia'].indexOf(d.metodo) >= 0 ? d.metodo : 'Efectivo';
+  const a = upsert_('Abonos', { fecha: ahora_(), clienteId: cli.id, monto: monto, metodo: metodo, aplicado: JSON.stringify(aplicado), usuarioId: u.id, nota: txt_(d.nota, 200), anulado: false, sucursal: tiendaReq_(u, d) || (tiendasAct_().length > 1 ? tiendasAct_()[0] : '') });
+  return { abono: a, saldo: saldosClientes_()[cli.id] || 0 };
+}
+
 /* Abono a capital de una venta a plazos (1.9.157): cancela capital desde la última cuota hacia atrás.
  * La cuota cuyo capital queda cubierto se salda sin interés; la que queda a medias paga interés en proporción al capital que le falta.
  * Solo con el cliente al día. La próxima cuota no se toca: se paga completa en su fecha. */
@@ -7927,7 +7952,7 @@ function diario_(u, d) {
     partes.slice(1).forEach((q, k) => { if (q.m > 0.004 && q.f.slice(0, 7) === mes) mov.push({ id: v.id + '-ed' + k, fecha: q.f, tipo: 'cobro', numero: v.numero, concepto: 'Cobro al editar la venta ' + v.numero, categoria: 'Cobro', deVenta: true,
       tercero: v.clienteId && cm[v.clienteId] ? cm[v.clienteId].nombre : v.clienteNombre || 'Consumidor final', metodo: v.metodo === 'Crédito' ? 'Efectivo' : v.metodo, usuario: parseJ_(v.edicion, {}).por || '', monto: q.m, cobrado: q.m, anulado: false }); });
   });
-  rows_('Abonos').filter(a => a.fecha.slice(0, 7) === mes && enL(a)).forEach(a => mov.push({ id: a.id, fecha: a.fecha, tipo: 'cobro', numero: '', concepto: parseJ_(a.aplicado, []).some(x => x.capital) ? 'Abono a capital' : 'Abono a cuenta', categoria: 'Cobro',
+  rows_('Abonos').filter(a => a.fecha.slice(0, 7) === mes && enL(a)).forEach(a => mov.push({ id: a.id, fecha: a.fecha, tipo: 'cobro', numero: '', concepto: parseJ_(a.aplicado, []).some(x => x.capital) ? 'Abono a capital' : parseJ_(a.aplicado, []).some(x => x.rec) ? 'Recibo a facturas' : 'Abono a cuenta', categoria: 'Cobro',
     tercero: cm[a.clienteId] ? cm[a.clienteId].nombre : 'Cliente', metodo: a.metodo, usuario: us[a.usuarioId] ? us[a.usuarioId].nombre : '', monto: a.monto, cobrado: a.monto, anulado: a.anulado }));
   rows_('Gastos').filter(g => g.fechaGasto.slice(0, 7) === mes && enL(g)).forEach(g => mov.push({ id: g.id,
     fecha: g.fechaGasto + 'T' + (String(g.creado).slice(0, 10) === g.fechaGasto ? String(g.creado).slice(11, 16) : '00:00'),

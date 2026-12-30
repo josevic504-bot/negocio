@@ -234,6 +234,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 /* Recibo (1.9.117) */
 .rb-val{font:600 30px var(--font)!important;text-align:right;padding:14px 16px!important}
 .rb-tot{display:flex;justify-content:space-between;align-items:center;background:var(--pri2);border-radius:14px;padding:12px 16px;margin:0 0 12px}.rb-tot b{font-size:20px}.rb-tot small{display:block;color:var(--mut);font-size:12px}
+.rb-fs{border:1.5px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:8px}.rb-f{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px}.rb-f:last-child{border:0}.rb-f.on{background:var(--pri2)}.rb-f label{display:flex;gap:10px;align-items:center;flex:1;min-width:0;cursor:pointer}.rb-f input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--pri)}.rb-f span{min-width:0;overflow-wrap:anywhere}.rb-f small{display:block;color:var(--mut);font-size:12px}.rb-f small em{font-style:normal;font-weight:600;color:#0a8f5a}.rb-f small i{font-style:normal;color:#d4183d}.rb-m{width:106px;flex:none;text-align:right;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;font:600 14px var(--font);background:var(--card);color:var(--ink)}.rb-tot b{white-space:nowrap}
 .rb-ayuda{font-size:12px;color:var(--mut);margin:-6px 0 10px}
 .rb-desc{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:end}.rb-desc>b{margin-bottom:24px;font-weight:600}
 .rb-disp{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin:2px 0 12px;cursor:pointer}.rb-disp.on{border-color:var(--pri);background:var(--pri2)}.rb-disp input{width:22px;height:22px;margin-top:2px;flex:none}.rb-disp b{display:block}.rb-disp small{color:var(--mut);font-size:12.5px}
@@ -2131,7 +2132,7 @@ function demoCompilar(src, DEMO) {
    ========================================================== */
 // Servidor: Supabase desde el 30 oct 2026 (antes Google Apps Script: https://script.google.com/macros/s/AKfycbydoXTHuahXlpTZymAtY5n-3zBnn57ofHkg5lO3x6XFcDjmoJFEjhrwNNlNmhkAp4hJ/exec)
 const API_URL_DEFAULT = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/api';
-const APP_VER = '1.9.157';
+const APP_VER = '1.9.158';
 // Supabase: avisos con la app cerrada (llave pública VAPID) y cambios al instante entre equipos (Realtime). Las dos llaves son públicas.
 const SB = { url: 'https://qvhtlezxjklhwlnvexje.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2aHRsZXp4amtsaHdsbnZleGplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2NTEsImV4cCI6MjEwODk4NDY1MX0.y95iOCUtPiT-KbMDKsbPtCGs1qXG_SWOL_2Vmsv5bZo', vapid: 'BFhvkY6QnNffCWKKReTUs18yHm3spAWoFCA9FHvVA12YneejN3SRX-2UJqklGV-vWOlJz2uCisgeEB9DBTXOgFI' };
 const CONTACTO_WA = '50433130265';
@@ -3741,7 +3742,7 @@ ACC.cambiarNegocio = () => {
  * Con 2 o más giros, cada giro trabaja como una tienda. Al entrar se elige la tienda y la app muestra solo lo suyo:
  * Inicio, Vender, Productos, Pedidos, Ventas, Gastos, Compras, Caja y Reportes. El administrador también puede ver
  * «Todas las tiendas». Un usuario con tienda asignada entra directo a la suya y no puede cambiarla (el servidor lo cumple). */
-const TIENDA_ACC = new Set(['bootstrap', 'parcial', 'inicio', 'ventas', 'venta', 'gastos', 'guardarGasto', 'abono', 'abonoCapital', 'compra', 'compras', 'pago', 'caja', 'cerrarCaja', 'abrirCaja', 'pedidos', 'pendientes',
+const TIENDA_ACC = new Set(['bootstrap', 'parcial', 'inicio', 'ventas', 'venta', 'gastos', 'guardarGasto', 'abono', 'abonoCapital', 'reciboFacturas', 'compra', 'compras', 'pago', 'caja', 'cerrarCaja', 'abrirCaja', 'pedidos', 'pendientes',
   'ordenGuardar', 'agendaGuardar', 'gastoProyecto', 'anticipoPedido', 'proyectoAInventario']); // también anticipos y gastos de proyecto: entran o salen de la caja de la tienda
 // Sucursales (función en prueba): un negocio de un giro con sucursales trabaja por locales ('P' = principal, 'S1'… = sucursales)
 const modoSuc = () => !!(S.user && S.config) && beta('sucursales') && girosOn().length === 1 && (S.sucursales || []).length > 1;
@@ -8499,34 +8500,84 @@ function elegirCliente(o) {
 ACC.recibo = () => abrirRecibo('');
 ACC.reciboCli = el => abrirRecibo(el.dataset.id);
 function abrirRecibo(clienteId) {
-  const R = { modo: 'pagado', metodo: 'Efectivo', clienteId: clienteId || '', nombre: '', disp: false };
+  const R = { modo: 'pagado', metodo: 'Efectivo', clienteId: clienteId || '', nombre: '', disp: false, fac: null, aFac: true, sel: [], auto: true };
   const h = hoja({ titulo: 'Recibo', cls: 'cobro', foco: '#rb-val', html: `
     <div class="seg full" id="rb-modo" style="margin-bottom:14px"><button class="on" data-a="rbModo" data-m="pagado">${ic('check', 16)} Pagado</button><button data-a="rbModo" data-m="debe">${ic('cal', 16)} Queda debiendo</button></div>
-    <label class="fld"><span>Valor *</span><input id="rb-val" class="rb-val" inputmode="decimal" placeholder="0.00"></label>
-    <label class="fld"><span>Concepto</span><input id="rb-con" maxlength="80" placeholder="Ej. Servicio de reparación, abono a encargo…"></label>
-    <div class="rb-ayuda">Sale así en el comprobante. Si lo dejas vacío dice «Recibo».</div>
-    <div class="fld" id="rb-pago"><span>Forma de pago</span><div class="pays" style="grid-template-columns:repeat(3,1fr)">${[['Efectivo', 'cash'], ['Tarjeta', 'card'], ['Transferencia', 'transfer']].map(([m, i]) => `<button class="pay ${m === 'Efectivo' ? 'on' : ''}" data-a="rbMet" data-m="${m}">${ic(i)}${m === 'Transferencia' ? 'Transfer.' : m}</button>`).join('')}</div></div>
-    <div class="rb-desc"><label class="fld"><span>Descuento</span><input id="rb-dp" inputmode="decimal" placeholder="0 %"></label><b>=</b><label class="fld"><span>&nbsp;</span><input id="rb-dl" inputmode="decimal" placeholder="L 0.00"></label></div>
-    <div class="rb-tot"><span>Total del recibo<small>Sin ISV</small></span><b class="n" id="rb-tot">${money(0)}</b></div>
     <div class="fld"><span id="rb-cli-l">Cliente (opcional)</span><div id="rb-cli-w"></div></div>
+    <label class="fld"><span id="rb-val-l">Valor *</span><input id="rb-val" class="rb-val" inputmode="decimal" placeholder="0.00"></label>
+    <div id="rb-fac" hidden></div>
+    <label class="fld" id="rb-con-f"><span>Concepto</span><input id="rb-con" maxlength="80" placeholder="Ej. Servicio de reparación, abono a encargo…"></label>
+    <div class="rb-ayuda" id="rb-con-a">Sale así en el comprobante. Si lo dejas vacío dice «Recibo».</div>
+    <div class="fld" id="rb-pago"><span>Forma de pago</span><div class="pays" style="grid-template-columns:repeat(3,1fr)">${[['Efectivo', 'cash'], ['Tarjeta', 'card'], ['Transferencia', 'transfer']].map(([m, i]) => `<button class="pay ${m === 'Efectivo' ? 'on' : ''}" data-a="rbMet" data-m="${m}">${ic(i)}${m === 'Transferencia' ? 'Transfer.' : m}</button>`).join('')}</div></div>
+    <div class="rb-desc" id="rb-desc"><label class="fld"><span>Descuento</span><input id="rb-dp" inputmode="decimal" placeholder="0 %"></label><b>=</b><label class="fld"><span>&nbsp;</span><input id="rb-dl" inputmode="decimal" placeholder="L 0.00"></label></div>
+    <div class="rb-tot"><span id="rb-tot-l">Total del recibo<small>Sin ISV</small></span><b class="n" id="rb-tot">${money(0)}</b></div>
     <div id="rb-x"></div>
     <label class="fld"><span>Nota (opcional)</span><input id="rb-nota" maxlength="200"></label>` });
   const $h = q => $(q, h.el);
   const valor = () => r2(num($h('#rb-val').value)), desc = () => Math.min(r2(num($h('#rb-dl').value)), valor()), total = () => r2(valor() - desc());
-  const pintaTot = () => { $h('#rb-tot').textContent = money(total()); h.botones([{ t: `${ic('check')} Guardar recibo ${money(total())}`, cls: 'pri big', fn: guardar }]); };
+  // Recibo a facturas pendientes (1.9.158): se marcan una o varias; el valor se reparte en ese orden y cada monto se puede cambiar
+  const enFac = () => R.modo === 'pagado' && R.aFac && !!(R.fac && R.fac.length);
+  const suma = () => r2(R.sel.reduce((t, x) => t + num(x.m), 0)), deFac = id => R.fac.find(f => f.v.id === id);
+  const reparte = () => {
+    if (R.auto) { R.sel.forEach(x => { if (!x.man) x.m = num(deFac(x.id).v.saldo); }); $h('#rb-val').value = R.sel.length ? String(suma()) : ''; return; }
+    let r = r2(valor() - R.sel.filter(x => x.man).reduce((t, x) => t + num(x.m), 0));
+    R.sel.filter(x => !x.man).forEach(x => { x.m = Math.max(0, r2(Math.min(r, num(deFac(x.id).v.saldo)))); r = r2(r - x.m); });
+  };
+  const estFac = (f, x) => { const s = num(f.v.saldo), m = x ? num(x.m) : 0; return 'debe ' + money(s) + (!x ? '' : m > s + 0.004 ? ' · <i>es más de lo que debe</i>' : m <= 0 ? ' · <i>no alcanzó</i>' : s - m <= 0.004 ? ' · <em>queda pagada</em>' : ' · <em>queda debiendo ' + money(r2(s - m)) + '</em>'); };
+  const avisoFac = () => { const d = r2(valor() - suma()); return !R.sel.length ? 'Marca una o varias facturas.' : R.sel.some(x => num(x.m) > num(deFac(x.id).v.saldo) + 0.004) ? 'Una factura tiene más de lo que debe.' : d > 0.004 ? 'Faltan ' + money(d) + ' por aplicar: marca otra factura o baja el valor.' : d < -0.004 ? 'Lo aplicado pasa del valor del recibo por ' + money(-d) + '.' : ''; };
+  const refrescaFac = salvo => { // actualiza montos y textos sin redibujar (para no perder el cursor)
+    $$('.rb-f', h.el).forEach(el => { const f = deFac(el.dataset.f), x = R.sel.find(y => y.id === el.dataset.f); $('small.e', el).innerHTML = estFac(f, x); const i = $('.rb-m', el); if (i && i !== salvo && x) i.value = fmtN(num(x.m)).replace(/,/g, ''); });
+    const av = avisoFac(), a = $h('#rb-fa'); if (a) { a.textContent = av; a.hidden = !av || !valor(); } pintaTot();
+  };
+  const pintaFac = () => {
+    const hay = R.modo === 'pagado' && !!(R.fac && R.fac.length), on = enFac(), box = $h('#rb-fac');
+    box.hidden = !hay; ['#rb-con-f', '#rb-con-a', '#rb-desc'].forEach(q => { $h(q).hidden = on; $h(q).style.display = on ? 'none' : ''; });
+    $h('#rb-val-l').textContent = on ? 'Valor recibido *' : 'Valor *';
+    if (!hay) { box.innerHTML = ''; return; }
+    const mora = on && R.fac.some(f => f.e && f.e.moraPend && R.sel.some(x => x.id === f.v.id));
+    box.innerHTML = `<div class="seg full" style="margin-bottom:12px"><button type="button" class="${on ? 'on' : ''}" data-rbt="1">Pagar facturas</button><button type="button" class="${on ? '' : 'on'}" data-rbt="">Otro ingreso</button></div>` + (on ? `<div class="fld" style="margin-bottom:0"><span>¿A qué facturas se aplica?</span></div>
+      <div class="rb-fs">${R.fac.map(f => { const x = R.sel.find(y => y.id === f.v.id), it = f.v.detalle || []; return `<div class="rb-f ${x ? 'on' : ''}" data-f="${esc(f.v.id)}"><label><input type="checkbox" ${x ? 'checked' : ''}><span><b>${esc(f.v.factura || f.v.numero)}</b>${f.v.plazo ? ' · a plazos' : ''}<small>${esc(fFechaC(f.v.fecha))}${it.length ? ' · ' + esc(it[0].descripcion) + (it.length > 1 ? ' y ' + (it.length - 1) + ' más' : '') : ''}</small><small class="e">${estFac(f, x)}</small></span></label>${x ? `<input class="rb-m" inputmode="decimal" aria-label="Monto para ${esc(f.v.numero)}" value="${fmtN(num(x.m)).replace(/,/g, '')}">` : ''}</div>`; }).join('')}</div>
+      <div class="plz-ap mal" id="rb-fa" style="margin-bottom:10px" hidden></div>${mora ? '<div class="aviso warn sm" style="margin-bottom:10px"><div>Tiene cuotas con mora. Aquí se pagan las cuotas en orden, sin cobrar la mora. Para cobrarla usa «Abonar» en la ficha del cliente.</div></div>' : ''}` : '');
+    if (on) refrescaFac();
+  };
+  const cargaFac = async () => { // facturas con saldo del cliente elegido, de la más vieja a la más nueva
+    const id = R.clienteId, c = id ? byId(S.clientes, id) : null; R.fac = null; R.sel = []; pintaFac(); pintaTot();
+    if (!c || !(num(c.saldo) > 0.004) || S.sinRed || navigator.onLine === false) return;
+    try { const d = await api('cuentaCliente', { id }, true); if (R.clienteId !== id || !h.el.isConnected) return;
+      R.fac = d.ventas.filter(v => !v.anulada && num(v.saldo) > 0.004).sort((x, y) => String(x.fecha).localeCompare(String(y.fecha)) || String(x.numero).localeCompare(String(y.numero))).map(v => ({ v, e: v.plazo ? plzEstado(v, d.abonos) : null }));
+      R.auto = !(valor() > 0); R.aFac = !$h('#rb-con').value.trim(); pintaFac(); pintaTot(); } catch (e) { /* sin datos: recibo normal */ }
+  };
+  $h('#rb-fac').addEventListener('click', ev => { const b = ev.target.closest('[data-rbt]'); if (!b) return; R.aFac = !!b.dataset.rbt; pintaFac(); pintaX(); pintaTot(); });
+  $h('#rb-fac').addEventListener('change', ev => { if (ev.target.type !== 'checkbox') return; const id = ev.target.closest('.rb-f').dataset.f;
+    if (ev.target.checked) R.sel.push({ id, m: 0, man: false }); else R.sel = R.sel.filter(x => x.id !== id); reparte(); pintaFac(); pintaTot(); });
+  $h('#rb-fac').addEventListener('input', ev => { if (!ev.target.classList.contains('rb-m')) return; const x = R.sel.find(y => y.id === ev.target.closest('.rb-f').dataset.f); x.m = r2(num(ev.target.value)); x.man = true; reparte(); refrescaFac(ev.target); });
+  const guardarFac = async () => {
+    if (!(valor() > 0)) throw new Error('Escribe el valor recibido');
+    if (!R.sel.length) throw new Error('Marca a qué factura se aplica, o elige «Otro ingreso»');
+    const partes = R.sel.filter(x => num(x.m) > 0), av = avisoFac(); if (av) throw new Error(av);
+    const c = byId(S.clientes, R.clienteId), antes = c.saldo;
+    const r = await apiUna(h, 'reciboFacturas', { clienteId: c.id, monto: valor(), metodo: R.metodo, nota: $h('#rb-nota').value.trim(), partes: partes.map(x => ({ id: x.id, monto: num(x.m) })) });
+    c.saldo = r.saldo; guardarCache(); S.inicio = null; h.onClose = null; h.cerrar();
+    if (S.hCli) S.hCli.pinta().catch(() => {}); if (S.vista === 'clientes') listaClientes(); else if (S.vista === 'inicio') render();
+    recFacListo(r.abono, c, antes);
+  };
+  const pintaTot = () => { if (enFac()) { const n = R.sel.filter(x => num(x.m) > 0).length, c = byId(S.clientes, R.clienteId);
+      $h('#rb-tot-l').innerHTML = `Total aplicado<small>${n} ${n === 1 ? 'factura' : 'facturas'}${n && c ? ' · nuevo saldo ' + money(Math.max(0, r2(num(c.saldo) - suma()))) : ''}</small>`; $h('#rb-tot').textContent = money(suma());
+      h.botones([{ t: `${ic('check')} Guardar recibo ${money(valor())}`, cls: 'pri big', fn: guardarFac }]); return; }
+    $h('#rb-tot-l').innerHTML = 'Total del recibo<small>Sin ISV</small>'; $h('#rb-tot').textContent = money(total()); h.botones([{ t: `${ic('check')} Guardar recibo ${money(total())}`, cls: 'pri big', fn: guardar }]); };
   const pintaX = () => { // campo cliente, casilla «disponible» (solo con cliente) y aviso de lo que queda debiendo
     const c = R.clienteId ? byId(S.clientes, R.clienteId) : null;
     $h('#rb-cli-w').innerHTML = campoCli('rbCli', R.clienteId, R.nombre);
     $h('#rb-cli-l').textContent = R.modo === 'debe' ? 'Cliente *' : 'Cliente (opcional)';
     $h('#rb-x').innerHTML = (R.modo === 'debe' ? `<div class="cambio warn"><span>Queda debiendo</span><b class="n">${money(total())}</b></div>` : '')
-      + (c ? `<label class="rb-disp ${R.disp ? 'on' : ''}"><input type="checkbox" id="rb-disp" ${R.disp ? 'checked' : ''}><div><b>Queda disponible para una factura</b><small>Si después le haces una factura a ${esc(c.nombre.split(' ')[0])}, podrás usar este recibo para pagarla.</small></div></label>` : '');
+      + (c && !enFac() ? `<label class="rb-disp ${R.disp ? 'on' : ''}"><input type="checkbox" id="rb-disp" ${R.disp ? 'checked' : ''}><div><b>Queda disponible para una factura</b><small>Si después le haces una factura a ${esc(c.nombre.split(' ')[0])}, podrás usar este recibo para pagarla.</small></div></label>` : '');
     const ck = $h('#rb-disp'); if (ck) ck.addEventListener('change', () => { R.disp = ck.checked; ck.closest('.rb-disp').classList.toggle('on', R.disp); });
   };
-  $h('#rb-val').addEventListener('input', () => { const p = num($h('#rb-dp').value); if (p > 0) $h('#rb-dl').value = fmtN(Math.min(r2(valor() * p / 100), valor())).replace(/,/g, ''); pintaTot(); if (R.modo === 'debe') pintaX(); });
+  $h('#rb-val').addEventListener('input', () => { R.auto = !(valor() > 0); if (enFac()) { reparte(); refrescaFac(); return; } const p = num($h('#rb-dp').value); if (p > 0) $h('#rb-dl').value = fmtN(Math.min(r2(valor() * p / 100), valor())).replace(/,/g, ''); pintaTot(); if (R.modo === 'debe') pintaX(); });
   $h('#rb-dp').addEventListener('input', () => { const p = num($h('#rb-dp').value); $h('#rb-dl').value = p > 0 ? fmtN(Math.min(r2(valor() * p / 100), valor())).replace(/,/g, '') : ''; pintaTot(); if (R.modo === 'debe') pintaX(); });
   $h('#rb-dl').addEventListener('input', () => { $h('#rb-dp').value = ''; pintaTot(); if (R.modo === 'debe') pintaX(); });
-  ACC.rbCli = () => elegirCliente({ selId: R.clienteId, nombre: R.nombre, libre: R.modo !== 'debe', alElegir: r => { R.clienteId = r.id || ''; R.nombre = r.nombre || ''; if (!r.id) R.disp = false; pintaX(); } });
-  ACC.rbModo = el => { R.modo = el.dataset.m; $$('#rb-modo button', h.el).forEach(b => b.classList.toggle('on', b === el)); $h('#rb-pago').hidden = R.modo === 'debe'; pintaX(); };
+  ACC.rbCli = () => elegirCliente({ selId: R.clienteId, nombre: R.nombre, libre: R.modo !== 'debe', alElegir: r => { R.clienteId = r.id || ''; R.nombre = r.nombre || ''; if (!r.id) R.disp = false; pintaX(); cargaFac().then(pintaX); } });
+  ACC.rbModo = el => { R.modo = el.dataset.m; $$('#rb-modo button', h.el).forEach(b => b.classList.toggle('on', b === el)); $h('#rb-pago').hidden = R.modo === 'debe'; pintaFac(); pintaX(); pintaTot(); };
   ACC.rbMet = el => { R.metodo = el.dataset.m; $$('[data-a=rbMet]', h.el).forEach(b => b.classList.toggle('on', b === el)); };
   const guardar = async () => {
     const v = valor(), con = $h('#rb-con').value.trim().replace(/\s+/g, ' ').slice(0, 80), nomL = R.clienteId ? '' : R.nombre;
@@ -8549,7 +8600,24 @@ function abrirRecibo(clienteId) {
     if (S.vista === 'inicio') render();
     ventaLista(r.venta, r.detalle, []);
   };
-  pintaX(); pintaTot();
+  pintaX(); pintaTot(); if (R.clienteId) cargaFac().then(pintaX);
+}
+// Recibo a facturas ya guardado: comprobante, imprimir y WhatsApp
+const recFacDe = a => plzApl(a).filter(x => x.rec);
+const recFacQueda = x => num(x.queda) > 0.004 ? 'Queda debiendo ' + money(x.queda) : 'Pagada';
+const recFacWa = (a, c) => `Hola ${c.nombre.split(' ')[0]}, recibimos tu pago de ${money(a.monto)} en ${S.config.nombre}:\n${recFacDe(a).map(x => `• Factura ${x.fac || x.numero}: ${money(x.monto)} (${recFacQueda(x).replace(/^./, s => s.toLowerCase())})`).join('\n')}\nTu saldo es ${money(c.saldo)}. ¡Gracias!`;
+function impRecFac(a, c) { // se imprime como los demás recibos: una línea por factura
+  const m = num(a.monto);
+  imprimirTicket({ numero: a.id, fecha: a.fecha, clienteId: c.id, clienteNombre: c.nombre, usuarioId: a.usuarioId, subtotal: m, descuento: 0, isv: 0, total: m, metodo: a.metodo, recibido: m, cambio: 0, saldo: 0, anticipo: 0, recibo: 'si', nota: a.nota || '' },
+    recFacDe(a).map(x => ({ descripcion: 'Factura ' + (x.fac || x.numero) + ' · ' + recFacQueda(x).replace(/^./, s => s.toLowerCase()), cantidad: 1, precio: x.monto, total: x.monto })));
+}
+function recFacListo(a, c, antes) {
+  const ok = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic('check', 40)}</i><h2>¡Recibo registrado!</h2><p class="mut">${esc(c.nombre)} · ${esc(a.metodo)}</p><div class="ok-tot n">${money(a.monto)}</div>
+      <div class="list" style="text-align:left">${recFacDe(a).map(x => `<div class="li"><div class="tx"><b>Factura ${esc(x.fac || x.numero)}</b><small>${esc(recFacQueda(x))}</small></div><div class="am n">${money(x.monto)}</div></div>`).join('')}</div>
+      <div class="cambio ${c.saldo > 0 ? 'warn' : ''}" style="margin-top:10px"><span>Nuevo saldo</span><b class="n">${money(c.saldo)}</b></div></div>
+      <div class="acciones"><button class="btn" id="rf-rec">${ic('image', 18)} Comprobante</button><button class="btn" id="rf-imp">${ic('print', 18)} Imprimir</button>${c.telefono ? `<a class="btn wa" href="${waLink(c.telefono, recFacWa(a, c))}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>` });
+  $('#rf-rec', ok.el).onclick = () => imagenRecibo('abono', { a, c, antes }); $('#rf-imp', ok.el).onclick = () => impRecFac(a, c);
+  ok.botones([{ t: `${ic('check')} Listo`, cls: 'pri big', fn: () => ok.cerrar() }]);
 }
 ACC.itemLibre = () => {
   const h = hoja({ titulo: 'Artículo sin registrar', cls: 'chica', foco: '#il-d', html: `<label class="fld"><span>Descripción</span><input id="il-d" maxlength="80" placeholder="Ej. Servicio de envío"></label>
@@ -11179,7 +11247,7 @@ ACC.verCliente = async el => {
       ${pend.length ? `<div class="sec-t"><h3>Facturas pendientes</h3><a data-a="cliEstadoCta" data-id="${c.id}">${ic('doc', 16)} Estado de cuenta</a></div><div class="list">${pend.map(v => `<div class="li" data-a="cuentaVenta" data-id="${v.id}"><div class="av t-naranja">${ic('doc', 20)}</div><div class="tx"><b>${esc(v.numero)}</b><small>${esc(fFechaC(v.fecha))} · total ${money(v.total)}</small>${ctaItems(v)}${v.nota ? `<small style="white-space:normal">${esc(v.nota)}</small>` : ''}</div><div class="am n">${money(v.saldo)}<small>pendiente</small></div></div>`).join('')}</div>` : ''}
       <div class="sec-t"><h3>Historial</h3></div><div class="list">${hist.map(x => x.t === 'v'
         ? `<div class="li ${x.v.anulada ? 'anul' : ''}" data-a="cuentaVenta" data-id="${x.v.id}"><div class="av t-pri">${ic('bag', 20)}</div><div class="tx"><b>Compra ${esc(x.v.numero)}</b><small>${esc(fFechaC(x.f))} · ${esc(x.v.metodo)}${x.v.plazo ? ' · a plazos' : ''}${x.v.anulada ? ' · anulada' : ''}</small></div><div class="am n">${money(x.v.total)}</div></div>`
-        : `<div class="li ${x.a.anulado ? 'anul' : ''}" data-a="verAbono" data-id="${x.a.id}" data-c="${c.id}"><div class="av t-verde">${ic('coin', 20)}</div><div class="tx"><b>${plzCapDe(x.a) ? 'Abono a capital' : 'Abono'} · ${esc(x.a.metodo)}</b><small>${esc(fFechaC(x.f))} ${fHora(x.f)}${x.a.anulado ? ' · anulado' : ''}</small></div><div class="am n pos">${money(x.a.monto)}${puede('admin') && !x.a.anulado ? `<small><a data-a="anularAbono" data-id="${x.a.id}" data-c="${c.id}">Anular</a></small>` : ''}</div></div>`).join('') || '<div class="empty">Sin compras todavía</div>'}</div>`;
+        : `<div class="li ${x.a.anulado ? 'anul' : ''}" data-a="verAbono" data-id="${x.a.id}" data-c="${c.id}"><div class="av t-verde">${ic('coin', 20)}</div><div class="tx"><b>${plzCapDe(x.a) ? 'Abono a capital' : recFacDe(x.a).length ? 'Recibo' : 'Abono'} · ${esc(x.a.metodo)}</b><small>${esc(fFechaC(x.f))} ${fHora(x.f)}${x.a.anulado ? ' · anulado' : ''}</small></div><div class="am n pos">${money(x.a.monto)}${puede('admin') && !x.a.anulado ? `<small><a data-a="anularAbono" data-id="${x.a.id}" data-c="${c.id}">Anular</a></small>` : ''}</div></div>`).join('') || '<div class="empty">Sin compras todavía</div>'}</div>`;
   };
   S.hCli = { h, pinta };
   try { await pinta(); } catch (e) { err(e); h.cerrar(); }
@@ -11280,13 +11348,14 @@ ACC.recAbono = () => S.ultAbono && imagenRecibo('abono', S.ultAbono);
 ACC.verAbono = el => {
   const a = (S.cuentaAbonos || []).find(x => x.id === el.dataset.id), c = byId(S.clientes, el.dataset.c); if (!a || !c) return;
   const ap = (() => { try { return JSON.parse(a.aplicado || '[]'); } catch (e) { return []; } })();
-  const hv = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic(a.anulado ? 'x' : 'check', 40)}</i><h2>${plzCapDe(a) ? 'Abono a capital' : 'Abono'}${a.anulado ? ' anulado' : ''}</h2><p class="mut">${esc(c.nombre)} · ${esc(a.metodo)}</p><div class="ok-tot n">${money(a.monto)}</div>
+  const hv = hoja({ titulo: '', cls: 'exito', html: `<div class="ok-big"><i>${ic(a.anulado ? 'x' : 'check', 40)}</i><h2>${plzCapDe(a) ? 'Abono a capital' : recFacDe(a).length ? 'Recibo' : 'Abono'}${a.anulado ? ' anulado' : ''}</h2><p class="mut">${esc(c.nombre)} · ${esc(a.metodo)}</p><div class="ok-tot n">${money(a.monto)}</div>
       <p class="mut sm" style="margin:2px 0 10px">${esc(fFechaC(a.fecha))} · ${fHora(a.fecha)}</p>
-      ${ap.length ? `<div class="list" style="text-align:left">${ap.map(x => `<div class="li"><div class="tx"><b>${x.capital ? 'Abono a capital · ' : 'Abono a '}${esc(x.numero)}</b>${x.capital ? `<small style="white-space:normal">${esc(plzCapTxt(x))}</small>` : ''}</div><div class="am n">${money(x.monto)}</div></div>`).join('')}</div>` : ''}
+      ${ap.length ? `<div class="list" style="text-align:left">${ap.map(x => `<div class="li"><div class="tx"><b>${x.capital ? 'Abono a capital · ' : x.rec ? 'Factura ' : 'Abono a '}${esc(x.fac || x.numero)}</b>${x.rec ? `<small>${esc(recFacQueda(x))}</small>` : ''}${x.capital ? `<small style="white-space:normal">${esc(plzCapTxt(x))}</small>` : ''}</div><div class="am n">${money(x.monto)}</div></div>`).join('')}</div>` : ''}
       ${a.nota ? `<p class="mut sm" style="margin-top:8px">Nota: ${esc(a.nota)}</p>` : ''}
       <div class="cambio ${c.saldo > 0 ? 'warn' : ''}" style="margin-top:10px"><span>Saldo a hoy</span><b class="n">${money(c.saldo)}</b></div></div>
-      ${a.anulado ? '' : `<div class="acciones"><button class="btn" id="va-rec">${ic('image', 18)} Comprobante</button>${c.telefono ? `<a class="btn wa" href="${waLink(c.telefono, `Hola ${c.nombre.split(' ')[0]}, te confirmamos tu abono${plzCapDe(a) ? ' a capital' : ''} de ${money(a.monto)} del ${fFechaC(a.fecha)} en ${S.config.nombre}. Tu saldo a hoy es ${money(c.saldo)}. ¡Gracias!`)}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>`}` });
+      ${a.anulado ? '' : `<div class="acciones"><button class="btn" id="va-rec">${ic('image', 18)} Comprobante</button>${recFacDe(a).length ? `<button class="btn" id="va-imp">${ic('print', 18)} Imprimir</button>` : ''}${c.telefono ? `<a class="btn wa" href="${waLink(c.telefono, `Hola ${c.nombre.split(' ')[0]}, te confirmamos tu abono${plzCapDe(a) ? ' a capital' : ''} de ${money(a.monto)} del ${fFechaC(a.fecha)} en ${S.config.nombre}. Tu saldo a hoy es ${money(c.saldo)}. ¡Gracias!`)}" target="_blank" rel="noopener">${ic('wa', 18)} WhatsApp</a>` : ''}</div>`}` });
   const b = $('#va-rec', hv.el); if (b) b.onclick = () => imagenRecibo('abono', { a, c, antes: null });
+  const bi = $('#va-imp', hv.el); if (bi) bi.onclick = () => impRecFac(a, c);
   hv.botones([{ t: 'Cerrar', cls: 'pri big', fn: () => hv.cerrar() }]);
 };
 
@@ -16576,6 +16645,9 @@ ACC.pasosOcultar = () => { const st = LS.json(pasosKey(), {}) || {}; st.oculta =
 ACC.pasosFin = () => { const st = LS.json(pasosKey(), {}) || {}; st.fin = 1; LS.set(pasosKey(), JSON.stringify(st)); const c = $('#pp-card'); if (c) c.remove(); };
 
 const NOVEDADES = [
+  { v: '1.9.158', fecha: '2026-12-30', items: [
+    { i: 'doc', t: 'Recibo: elige qué facturas paga', d: 'Al hacer un recibo a un cliente que te debe salen sus facturas pendientes. Marca una o varias: el valor se reparte solo y puedes cambiar cuánto va a cada una. El recibo dice cuáles quedaron pagadas y cuánto falta. Para un ingreso que no es de una factura elige «Otro ingreso».', si: () => puede('admin', 'cajero') }
+  ] },
   { v: '1.9.157', fecha: '2026-12-30', items: [
     { i: 'coin', t: 'Ventas a plazos: abono a capital', d: 'Actívalo en Ajustes › Ventas a plazos. Al abonar eliges «Abono a capital»: cancela desde la última cuota hacia atrás, esas cuotas ya no cobran interés y ves cuánto se ahorra tu cliente antes de registrar. El recibo dice «Abono a capital».', si: () => modOn('plazos') && puede('admin') }
   ] },
@@ -17246,11 +17318,11 @@ function reciboHTML(tipo, d) {
   if (tipo === 'abono') {
     const a = d.a;
     const ap = (() => { try { return JSON.parse(a.aplicado || '[]'); } catch (e) { return []; } })();
-    return `<div class="rc">${cab}<div class="rc-b"><div class="rc-t"><b>${plzCapDe(a) ? 'Abono a capital' : 'Comprobante de abono'}</b><small>${esc(fFechaC(a.fecha))} · ${fHora(a.fecha)}</small></div>
+    return `<div class="rc">${cab}<div class="rc-b"><div class="rc-t"><b>${plzCapDe(a) ? 'Abono a capital' : recFacDe(a).length ? 'Recibo' : 'Comprobante de abono'}</b><small>${esc(fFechaC(a.fecha))} · ${fHora(a.fecha)}</small></div>
       <div class="rc-m"><div><small>Cliente</small>${esc(d.c.nombre)}</div><div><small>Pago</small>${esc(a.metodo)}</div></div>
-      ${ap.map(x => x.capital ? recCapital(x) : `<div class="rc-i"><span>Abono a ${esc(x.numero)}</span><b>${money(x.monto)}</b></div>`).join('')}
+      ${ap.map(x => x.capital ? recCapital(x) : x.rec ? `<div class="rc-i"><span>Factura ${esc(x.fac || x.numero)}<br><small>${esc(recFacQueda(x))}</small></span><b>${money(x.monto)}</b></div>` : `<div class="rc-i"><span>Abono a ${esc(x.numero)}</span><b>${money(x.monto)}</b></div>`).join('')}
       ${d.antes == null ? `<div class="rc-s"><span>Saldo a hoy</span><span>${money(d.c.saldo)}</span></div>` : `<div class="rc-s"><span>Saldo anterior</span><span>${money(d.antes)}</span></div><div class="rc-s"><span>Saldo actual</span><span>${money(d.c.saldo)}</span></div>`}
-      <div class="rc-tot"><span>${plzCapDe(a) ? 'Abono a capital' : 'Abono recibido'}</span><b>${money(a.monto)}</b></div></div>${pie.replace('¡Gracias por su compra!', '¡Gracias por su pago!')}</div>`;
+      <div class="rc-tot"><span>${plzCapDe(a) ? 'Abono a capital' : recFacDe(a).length ? 'Total recibido' : 'Abono recibido'}</span><b>${money(a.monto)}</b></div></div>${pie.replace('¡Gracias por su compra!', '¡Gracias por su pago!')}</div>`;
   }
   return '';
 }
@@ -17289,7 +17361,7 @@ async function imagenRecibo(tipo, d) {
   let blob;
   try { blob = await aImagen(box.firstElementChild); } catch (e) { box.innerHTML = ''; return err(e); }
   box.innerHTML = '';
-  const nombre = (tipo === 'venta' ? (d.v.factura ? 'factura-' + d.v.factura : 'comprobante-' + d.v.numero) : 'abono-' + d.c.nombre.split(' ')[0]) + '.png';
+  const nombre = (tipo === 'venta' ? (d.v.factura ? 'factura-' + d.v.factura : 'comprobante-' + d.v.numero) : (recFacDe(d.a).length ? 'recibo-' : 'abono-') + d.c.nombre.split(' ')[0]) + '.png';
   const url = URL.createObjectURL(blob);
   const h = hoja({ titulo: 'Comprobante', cls: 'chica', html: `<div class="rc-prev"><img src="${url}" alt="Comprobante"></div>`, onClose: () => setTimeout(() => URL.revokeObjectURL(url), 1000) });
   h.botones([{ t: `${ic('save', 18)} Descargar`, fn: () => descargar(blob, nombre) }, { t: `${ic('share', 18)} Compartir`, cls: 'pri', fn: () => compartirArchivo(blob, nombre, tipo === 'venta' ? textoVenta(d.v, d.det) : '') }]);
