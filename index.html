@@ -4697,10 +4697,10 @@ function ceForm(v) {
 }
 /* ===================== PANEL · SARFACT-VM =====================
    Administra las empresas de SarFact-VM (facturación) desde el Panel Molina.
-   SarFact vive en su propio servidor (Supabase «sarfact-vm», app en sarfact.molinasoluciones.com).
+   SarFact vive en este mismo proyecto de Supabase, en su propio esquema «sarfact» (función «sarfact», app en sarfact.molinasoluciones.com).
    Usa la misma clave del Panel: SarFact la guarda con su propio cifrado y entrega un acceso aparte.
    Al entrar al Panel con la clave, SarFact se abre solo; si no, la pestaña la pide una vez. */
-const SF_API = 'https://utzrkncfpsgsypcxatsk.supabase.co/functions/v1/api';
+const SF_API = 'https://qvhtlezxjklhwlnvexje.supabase.co/functions/v1/sarfact';
 const SF_APP = 'https://sarfact.molinasoluciones.com';
 const SFM = { tok: LS.get('sfMolinaTok', ''), d: null, f: '', q: '' };
 const SF_ROL = { admin: 'Administrador', auditor: 'Auditor', facturador2: 'Facturador 2', facturador: 'Facturador' };
