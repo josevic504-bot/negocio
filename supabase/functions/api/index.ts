@@ -1,6 +1,7 @@
 // GESTIÓN DE NEGOCIO VM · Servidor en Supabase (Edge Function «api»)
 // Recibe lo mismo que el Apps Script (POST con {action, token, panel, data}) y responde igual ({ok, data | error}).
 // El Codigo.gs se descarga del repositorio al arrancar: publicar en GitHub actualiza el servidor (ya no se pega en Apps Script).
+import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { htmlAPdf } from './pdf.js';
@@ -50,7 +51,20 @@ const cab = { apikey: CLAVE, Authorization: 'Bearer ' + CLAVE, 'Content-Type': '
 async function rpc(fn: string, p: unknown) {
   const r = await fetch(`${URL_SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: cab, body: JSON.stringify({ p }) });
   if (!r.ok) throw new Error('Base de datos: ' + r.status + ' ' + (await r.text()).slice(0, 300));
-  return r.json();
+  const txt = await r.text();
+  if (fn.indexOf('api_') === 0) contarDatos('base', txt);
+  return JSON.parse(txt);
+}
+/* Estimado de lo que Supabase cobra como «datos» (Panel › Uso de Supabase): lo que se lee de la base y lo que se responde, ya comprimido.
+   No se comprime todo (gastaría procesador): 1 de cada 25 sirve de muestra para saber cuánto se encoge. */
+const MUESTRA: Record<string, { n: number; r: number }> = {};
+function contarDatos(k: string, txt: string) {
+  try {
+    const m = MUESTRA[k] || (MUESTRA[k] = { n: 0, r: 0.15 }), largo = Buffer.byteLength(txt);
+    if (largo > 1000 && m.n++ % 25 === 0) { const x = gzipSync(txt.slice(0, 300000), { level: 1 }).length / Buffer.byteLength(txt.slice(0, 300000)); m.r = m.n === 1 ? x : m.r * 0.7 + x * 0.3; }
+    const key = diaHN() + '\u0001l\u0001' + k, o = USO.get(key) || { n: 0, b: 0 };
+    o.n++; o.b += Math.round(largo > 1000 ? largo * m.r : largo) + 350; USO.set(key, o);
+  } catch (_e) { /* contar nunca frena una respuesta */ }
 }
 // Tareas que siguen después de responder (avisos al teléfono y aviso de cambios): la respuesta no las espera
 const despues = (p: Promise<unknown>) => { const q = p.catch(e => console.log('Tarea de fondo falló:', String(e))); const er = (globalThis as any).EdgeRuntime; if (er && er.waitUntil) er.waitUntil(q); else return q; };
@@ -253,6 +267,7 @@ async function vaciarUso() {
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const json = (o: unknown, body?: any) => {
   const txt = JSON.stringify(o);
+  contarDatos('resp', txt);
   contarUso(body === undefined ? { action: 'GET' } : body, Buffer.byteLength(txt) + 350); // + encabezados de la respuesta
   return new Response(txt, { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' } });
 };
